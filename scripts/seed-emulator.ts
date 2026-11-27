@@ -34,6 +34,7 @@ import {
   db,
   functions,
   functionsEmulatorIsUp,
+  ownerExists,
   ownerListIds,
   triggersAreRunning,
   usersMissingProfiles,
@@ -885,6 +886,8 @@ async function createUsers() {
       displayName: info.displayName,
       displayLocation: info.location,
       timezone: info.timezone,
+      // Long-time users answered the one-time "your currency" prompt long ago.
+      defaultCurrency: info.currency,
       // A couple of users have drawn avatars; the rest show their initial.
       ...(info.key === "alice"
         ? { avatar: presetGrid("smile") }
@@ -1115,6 +1118,97 @@ async function createInvites() {
   console.log(`✅ Alice's invite link (${ALICE_INVITE_CODE})`);
 }
 
+// ---------------------------------------------------------------------------
+// Friends and knick-knacks: enough to walk the drawer, a reveal, unwrapping a gift,
+// giving one, and a friend's shelf. docs/user-states.md lists what each account has.
+// ---------------------------------------------------------------------------
+type FindSeed = {
+  item: string;
+  daysAgo: number;
+  /** Still waiting for the buddy to reveal it (a find from a log) or to be unwrapped. */
+  unseen?: boolean;
+  /** "roll" by default: what the buddy found. */
+  source?: "roll" | "gift" | "special";
+  ledgerId?: string | null;
+  giftedBy?: string;
+};
+
+/**
+ * A find as the server writes it (knickknackFind.ts, knickknackGrants.ts). Rolls are
+ * random, so there's no callable to make a given one: these are owner writes, like the
+ * seed's other scheduled-job output. Milestone knick-knacks aren't seeded: the server
+ * awards them for the seeded activity itself (Alice gets four, waiting to be revealed).
+ */
+async function writeFind(userKey: UserKey, id: string, find: FindSeed) {
+  const foundAt = daysAgo(find.daysAgo);
+  const source = find.source ?? "roll";
+  await ownerWrite(`users/${users[userKey].docId}/knickknacks/${id}`, {
+    item: find.item,
+    ledgerId: find.ledgerId ?? null,
+    foundAt,
+    seenAt: find.unseen ? null : new Date(foundAt.getTime() + HOUR),
+    // Roll finds carry no source; everything else says where it came from.
+    ...(source === "roll" ? {} : { source }),
+    ...(find.giftedBy ? { giftedBy: find.giftedBy, giftedAt: foundAt } : {}),
+  });
+}
+
+/**
+ * Alice and Bob, and Alice and Charlie, are friends; Diana has asked Alice and is
+ * waiting. Through the real friend callables, which write the pair docs and the
+ * notifications. Then knick-knacks: Alice's drawer has two acorns to give away, a super
+ * common, a rare and a special from the forest spirit; a chestnut from her personal log
+ * waits for the buddy to reveal (with the server's milestone awards, which can't be
+ * given once kept); and a gift from Bob, sent through the real giftKnickKnack, waits to
+ * be unwrapped. Bob has a shelf for his profile.
+ */
+async function createFriendsAndKnickKnacks(ledgerIds: Record<string, string>) {
+  const requestFriend = httpsCallable(functions, "requestFriend");
+  const respondFriend = httpsCallable(functions, "respondFriend");
+  const befriend = async (from: UserKey, to: UserKey, accept: boolean) => {
+    await signInAs(from);
+    await requestFriend({ otherUserDocId: users[to].docId });
+    if (!accept) return;
+    await signInAs(to);
+    await respondFriend({ otherUserDocId: users[from].docId, accept: true });
+  };
+  await befriend("alice", "bob", true);
+  await befriend("charlie", "alice", true);
+  await befriend("diana", "alice", false);
+  console.log("✅ Alice is friends with Bob and Charlie; Diana's request is waiting");
+
+  const personal = ledgerIds["personal:alice"];
+  const aliceFinds: Record<string, FindSeed> = {
+    "seed-acorn-1": { item: "acorn", daysAgo: 21 },
+    "seed-acorn-2": { item: "acorn", daysAgo: 9 },
+    "seed-pebble": { item: "pebble", daysAgo: 14 },
+    "seed-maple": { item: "maple_leaf", daysAgo: 6, ledgerId: personal },
+    "seed-cherry": { item: "cherry_blossom", daysAgo: 30 },
+    "seed-enoki": { item: "enoki_bunch", daysAgo: 4, source: "gift", giftedBy: "~forest-spirit" },
+    // Found in her personal log today: the buddy has it to reveal.
+    "seed-chestnut": { item: "chestnut", daysAgo: 0, unseen: true, ledgerId: personal },
+  };
+  for (const [id, find] of Object.entries(aliceFinds)) await writeFind("alice", id, find);
+
+  const bobFinds: Record<string, FindSeed> = {
+    "seed-holly": { item: "holly", daysAgo: 10 },
+    "seed-feather": { item: "feather", daysAgo: 8 },
+    "seed-dragonfly": { item: "dragonfly", daysAgo: 25 },
+    // Bob gives this one to Alice below.
+    "seed-persimmon": { item: "persimmon", daysAgo: 5 },
+  };
+  for (const [id, find] of Object.entries(bobFinds)) await writeFind("bob", id, find);
+
+  await signInAs("bob");
+  await httpsCallable(
+    functions,
+    "giftKnickKnack",
+  )({ findId: "seed-persimmon", toUserDocId: users.alice.docId });
+  console.log(
+    "✅ Alice: 6 knick-knacks kept, a chestnut to reveal, a gift from Bob to unwrap; Bob: 3",
+  );
+}
+
 async function createPersonas() {
   for (const key of PERSONA_KEYS) {
     await resetPersona(key);
@@ -1212,7 +1306,10 @@ async function checkEmulators(fresh: boolean) {
   }
 }
 
-/** Every user doc gets its public profile from the mirrorProfile trigger; wait for them. */
+/**
+ * Every user doc gets its public profile from the mirrorProfile trigger, and kept
+ * knick-knacks a public shelf from mirrorShelf; wait for them.
+ */
 async function checkProfilesMirrored() {
   let missing: string[] = [];
   const done = await waitFor(async () => {
@@ -1223,6 +1320,12 @@ async function checkProfilesMirrored() {
     throw new Error(
       `${missing.length} user(s) have no profiles/ mirror after 30s: ${missing.join(", ")}`,
     );
+  }
+  for (const key of ["alice", "bob"] as const) {
+    const shelf = `shelves/${users[key].docId}`;
+    if (!(await waitFor(() => ownerExists(shelf), 30_000))) {
+      throw new Error(`${users[key].displayName} has knick-knacks but no ${shelf} after 30s`);
+    }
   }
 }
 
@@ -1254,12 +1357,15 @@ async function seedEmulator() {
     console.log("\n✉️  Invites");
     await createInvites();
 
+    console.log("\n🎁 Friends and knick-knacks");
+    await createFriendsAndKnickKnacks(ledgerIds);
+
     console.log("\n🐣 New-user personas (reset any time: npm run reset-persona -- <name|all>)");
     await createPersonas();
 
     console.log("\n⏳ Waiting for the triggers to mirror every profile...");
     await checkProfilesMirrored();
-    console.log("✅ Every user has a public profile");
+    console.log("✅ Every user has a public profile, and Alice and Bob their shelves");
 
     console.log("\n🎉 Done. Sign in as alice.vancouver@test.com / test123 to see:");
     console.log(
@@ -1271,6 +1377,10 @@ async function seedEmulator() {
     console.log(
       "   - sublogs: business and bali 2026 (shared with Bob) as lines in her personal log",
     );
+    console.log(
+      "   - knick-knacks: a drawer to give from, a chestnut to reveal, Bob's gift to unwrap",
+    );
+    console.log("   - friends: Bob and Charlie; a request from Diana waiting");
     console.log("   Charlie (charlie.london@test.com) sees a log that's ending soon.");
     console.log("   Erik (erik.tokyo@test.com) is good for trying account deletion: one solo");
     console.log('   log to purge, one shared log where his posts become a "deleted user".');

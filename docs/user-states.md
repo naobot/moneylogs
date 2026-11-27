@@ -19,7 +19,7 @@ account's password is `test123`.
 | `fresh@test.com`           | Just signed up; `onboardingPending`, so every page sends them to `/welcome`; email unconfirmed              | `npm run reset-persona -- fresh`                       |
 | `empty@test.com`           | Finished the wizard (Toronto, CAD); empty personal log; tour and Home nudge not seen yet; email unconfirmed | `npm run reset-persona -- empty`                       |
 | `lapsed@test.com`          | Joined ~6 months ago (Sydney, AUD), logged three months, quiet since; this month is empty                   | `npm run reset-persona -- lapsed`                      |
-| `alice.vancouver@test.com` | Long-time user with something in every state                                                                | restart the emulators and seed again                   |
+| `alice.vancouver@test.com` | Long-time user with something in every state                                                                | `npm run reseed`                                       |
 | any new email              | Not an account yet: sign up through one of the invite links below                                           | (restart the emulators)                                |
 | signed out                 | Spectator on a public log, landing pages                                                                    | sign out, or use a private window                      |
 | guest                      | "Try without an account" on the landing page or `/login`, in a private window                               | sign out (confirms first), or close the private window |
@@ -27,6 +27,14 @@ account's password is `test123`.
 `npm run reset-persona -- all` resets all three. Resetting deletes the account through the
 real `deleteAccount` function, so whatever a persona did in someone else's log stays
 behind as "deleted user", just as it would in production.
+
+**Alice's friends and knick-knacks.**
+
+- Friends with Bob and Charlie. Diana's friend request is waiting.
+- Six knick-knacks kept: two acorns to give away, plus a super common, a rare and a special from the forest spirit.
+- Waiting for her buddy to reveal: a chestnut from her personal log, and the milestone knick-knacks the server awarded for her activity. Once kept, milestones can't be given away.
+- Waiting to be unwrapped: a gift from Bob.
+- Bob has a shelf on his profile.
 
 **Invite links** (the seed prints them; the friend code is fixed):
 
