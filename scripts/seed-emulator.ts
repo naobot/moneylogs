@@ -2,7 +2,8 @@
 //
 // Fills a fresh emulator session with users, social logs at every stage of their life,
 // financial logs with budgets, and a notification inbox. Run it once per emulator
-// session (`firebase emulators:start`, then `npm run seed-emulator`).
+// session (`firebase emulators:start`, then `npm run seed-emulator`), or any time with
+// `npm run reseed`, which clears Firestore and Auth first (`--fresh`).
 //
 // Writes go through the client SDK as the acting user, so the security rules are
 // exercised the same way the app exercises them. Derived data comes from the Cloud
@@ -33,6 +34,11 @@ import {
   db,
   functions,
   functionsEmulatorIsUp,
+  ownerListIds,
+  triggersAreRunning,
+  usersMissingProfiles,
+  waitFor,
+  wipeEmulators,
   docPath,
   markEmailVerified,
   ownerWrite,
@@ -49,7 +55,7 @@ const presetGrid = (id: string): string[] => {
 
 // This script runs under tsx (Node); `process` is provided by the runtime but
 // this file is outside the app tsconfig, so declare the bit we use.
-declare const process: { exit(code?: number): never };
+declare const process: { exit(code?: number): never; argv: string[] };
 
 // ---------------------------------------------------------------------------
 // Time helpers. "Wall clock" strings are timezone-agnostic, like the ones the create
@@ -865,9 +871,7 @@ async function createUsers() {
       } = await createUserWithEmailAndPassword(auth, info.email, PASSWORD));
     } catch (error) {
       if ((error as { code?: string })?.code === "auth/email-already-in-use") {
-        throw new Error(
-          "The emulator is already seeded. Restart the emulators for a clean slate, then seed again.",
-        );
+        throw new Error("The emulator is already seeded: `npm run reseed` starts it over.");
       }
       throw error;
     }
@@ -1182,9 +1186,52 @@ async function writeNotifications(
   console.log(`🔔 ${count} membership and timeline notifications`);
 }
 
+/** Stop before writing anything if the seed couldn't finish properly. */
+async function checkEmulators(fresh: boolean) {
+  if (!(await functionsEmulatorIsUp())) {
+    throw new Error(
+      "The Functions emulator isn't answering on :5001. Build the functions " +
+        "(cd functions && npm run build), start the emulators, then seed.",
+    );
+  }
+  // Profiles, ledger month totals and notifications come from the Firestore triggers. A
+  // seed without them looks fine but leaves profile pages saying "no one here".
+  console.log("⏳ Checking the Functions emulator runs the Firestore triggers...");
+  if (!(await triggersAreRunning())) {
+    throw new Error(
+      "The Functions emulator is up but its Firestore triggers didn't run (a users/ write " +
+        "wasn't mirrored to profiles/ within 30s). Rebuild the functions " +
+        "(cd functions && npm run build), restart the emulators, then seed.",
+    );
+  }
+  if (fresh) {
+    console.log("🧹 Clearing Firestore and Auth...");
+    await wipeEmulators();
+  } else if ((await ownerListIds("users")).length > 0) {
+    throw new Error("The emulator already has data: `npm run reseed` clears it and seeds again.");
+  }
+}
+
+/** Every user doc gets its public profile from the mirrorProfile trigger; wait for them. */
+async function checkProfilesMirrored() {
+  let missing: string[] = [];
+  const done = await waitFor(async () => {
+    missing = await usersMissingProfiles();
+    return missing.length === 0;
+  }, 30_000);
+  if (!done) {
+    throw new Error(
+      `${missing.length} user(s) have no profiles/ mirror after 30s: ${missing.join(", ")}`,
+    );
+  }
+}
+
 async function seedEmulator() {
-  console.log("🌱 Seeding the emulators...");
+  const fresh = process.argv.includes("--fresh");
+  console.log(fresh ? "🌱 Reseeding the emulators..." : "🌱 Seeding the emulators...");
   try {
+    await checkEmulators(fresh);
+
     console.log("\n👥 Users");
     await createUsers();
 
@@ -1210,6 +1257,10 @@ async function seedEmulator() {
     console.log("\n🐣 New-user personas (reset any time: npm run reset-persona -- <name|all>)");
     await createPersonas();
 
+    console.log("\n⏳ Waiting for the triggers to mirror every profile...");
+    await checkProfilesMirrored();
+    console.log("✅ Every user has a public profile");
+
     console.log("\n🎉 Done. Sign in as alice.vancouver@test.com / test123 to see:");
     console.log(
       "   - home: an ongoing log with new posts, an upcoming one, the 3 latest past logs",
@@ -1229,13 +1280,6 @@ async function seedEmulator() {
     console.log(`   - social log: ${APP_URL}/g/${groupIds.roommates}/invite`);
     console.log(`   - financial log: ${APP_URL}/l/${ledgerIds.home}/invite`);
 
-    if (!(await functionsEmulatorIsUp())) {
-      console.warn(
-        "\n⚠️  The Functions emulator isn't answering on :5001, so ledger month totals, budget " +
-          "alerts and comment/reaction notifications weren't generated. Build the functions " +
-          "(cd functions && npm run build), restart the emulators and seed again.",
-      );
-    }
     console.log("\n🔗 Emulator UI: http://127.0.0.1:1331/");
   } catch (error) {
     console.error("❌ Error seeding emulator:", error);

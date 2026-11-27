@@ -9,7 +9,10 @@ page is also their spec.
 ## Test accounts
 
 Run `firebase emulators:start` (with the functions built), then `npm run seed-emulator`.
-Every account's password is `test123`.
+In a session that already has data, `npm run reseed` clears Firestore and Auth and seeds
+again. Both stop before writing anything if the Functions emulator isn't running its
+Firestore triggers, which build the profiles, month totals and notifications. Every
+account's password is `test123`.
 
 | Account                    | Stage                                                                                                       | Reset                                                  |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
