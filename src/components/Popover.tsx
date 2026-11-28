@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import cx from "classnames";
 
 import { visibleViewportHeight } from "@/utils/keyboardInset";
-import { Align, arrowOffset, computePosition, Placement } from "./popoverPosition";
+import { Align, arrowOffset, computePosition, Placement, roomOnSide } from "./popoverPosition";
 import "./Popover.scss";
 
 type PopoverProps = {
@@ -65,6 +65,7 @@ export const Popover = ({
     side: Placement;
     arrow: number;
     maxWidth?: number;
+    room: number;
   }>();
 
   const update = useCallback(() => {
@@ -85,6 +86,7 @@ export const Popover = ({
       ...placed,
       arrow: arrowOffset(rect, placed.left, panel.offsetWidth),
       maxWidth: box?.width,
+      room: roomOnSide(rect, placed.side, visibleViewportHeight()),
     });
   }, [anchor, placement, align, bounds]);
 
@@ -130,12 +132,14 @@ export const Popover = ({
 
   // Measured before it's shown, so it never flashes in the wrong place. Panels with a
   // tail point it at the anchor with --popover-arrow-x (px from the panel's left edge),
-  // which stays right when the panel slides sideways to fit on screen.
+  // which stays right when the panel slides sideways to fit on screen. --popover-room is
+  // the height free on its side, for a panel that scrolls rather than run off screen.
   const style: CSSProperties = position
     ? ({
         top: position.top,
         left: position.left,
         "--popover-arrow-x": `${position.arrow}px`,
+        "--popover-room": `${position.room}px`,
         ...(position.maxWidth !== undefined && { maxWidth: position.maxWidth }),
       } as CSSProperties)
     : { top: 0, left: 0, visibility: "hidden" };

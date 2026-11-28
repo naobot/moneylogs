@@ -3,6 +3,7 @@ import {
   arrowOffset,
   computeCenteredPosition,
   computePosition,
+  roomOnSide,
 } from "@/components/popoverPosition";
 
 const viewport = { width: 400, height: 800 };
@@ -81,5 +82,14 @@ describe("computeCenteredPosition", () => {
   it("stays on screen", () => {
     const anchor = { top: 0, bottom: 20, left: 380, right: 400, width: 20 };
     expect(computeCenteredPosition(anchor, panel, viewport)).toEqual({ top: 8, left: 192 });
+  });
+});
+
+describe("roomOnSide", () => {
+  it("is the height between the anchor and the viewport's edge, less the gap and margin", () => {
+    const anchor = { top: 300, bottom: 320 };
+    expect(roomOnSide(anchor, "bottom", 800)).toBe(800 - 320 - 6 - 8);
+    expect(roomOnSide(anchor, "top", 800)).toBe(300 - 6 - 8);
+    expect(roomOnSide({ top: 4, bottom: 20 }, "top", 800)).toBe(0);
   });
 });

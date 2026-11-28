@@ -179,7 +179,7 @@ export const ProfileSection = () => {
         />
       </div>
 
-      <div className="Menu">
+      <div className="ButtonRow">
         <Button
           text="Set my user profile"
           variant="primary"

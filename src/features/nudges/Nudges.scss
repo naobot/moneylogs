@@ -15,33 +15,11 @@
     gap: var(--space-2);
   }
 
-  &__anchor {
-    display: inline-flex;
-  }
-
-  // Popover panel, or listed in place inside another menu.
+  // Listed in place inside another menu (the home friends menu).
   &__cheers {
     display: flex;
     flex-direction: column;
     padding: var(--space-1);
-  }
-
-  &__cheer {
-    display: block;
-    width: 100%;
-    padding: ui(0.2em) ui(0.6em);
-    font: inherit;
-    font-size: type-floor(0.85em);
-    text-align: left;
-    color: var(--ink);
-    background: none;
-    border: none;
-    cursor: pointer;
-
-    @include hover("&:focus-visible, &:active") {
-      background: var(--inverse-surface);
-      color: var(--inverse-ink);
-    }
   }
 }
 

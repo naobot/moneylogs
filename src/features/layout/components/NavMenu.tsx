@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import Button from "@/components/Button";
-import Icon from "@/components/Icon";
-import { LoadingDots } from "@/components/LoadingDots";
+import Menu, { MenuItem } from "@/components/Menu";
 import Modal from "@/components/Modal";
-import Popover from "@/components/Popover";
 import { SizeRows, ThemeRow } from "@/features/account/DisplaySection";
 import { useSignOut } from "@/features/auth/hooks/useSignOut";
 import { track } from "@/utils/analytics";
@@ -53,8 +51,6 @@ export const QuickDisplay = ({
 export const NavMenu = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const { pathname } = useLocation();
   const { signOut, isPending: signOutPending } = useSignOut();
-  const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Any navigation closes it, back and forward included: reset during render when the
   // path changes (no effect, so it never paints open on the new page). Remembering the
@@ -67,72 +63,54 @@ export const NavMenu = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
   const [displayOpen, setDisplayOpen] = useState(false);
   const themeToggle = useThemeToggle(isLoggedIn);
 
-  // Keyboard users land on the first item, as in any menu.
-  useEffect(() => {
-    if (open) menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-  }, [open]);
-
   const openDisplay = () => {
-    setOpen(false);
     setDisplayOpen(true);
     track("quick_display", { signed_in: isLoggedIn });
   };
 
   return (
     <>
-      <span ref={setAnchor} className="NavMenu">
-        <Button
-          variant="icon"
-          className="NavMenu__trigger"
-          title="Menu"
-          aria-label={isLoggedIn ? "Menu: display, theme and sign out" : "Menu: display and theme"}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-controls="nav-menu"
-          icon="caret"
-          onClick={() => setOpen(!open)}
-        />
-      </span>
-      <Popover
-        anchor={anchor}
+      <Menu
+        aria-label="Menu"
         open={open}
-        onClose={() => setOpen(false)}
-        placement="bottom"
+        onOpenChange={setOpen}
         align="end"
         className="NavMenu__panel"
+        trigger={({ className, ...trigger }) => (
+          <span className="NavMenu">
+            <Button
+              variant="icon"
+              className={`NavMenu__trigger ${className}`}
+              title="Menu"
+              aria-label={
+                isLoggedIn ? "Menu: display, theme and sign out" : "Menu: display and theme"
+              }
+              icon="caret"
+              {...trigger}
+            />
+          </span>
+        )}
       >
-        <div ref={menuRef} id="nav-menu" role="menu" aria-label="Menu">
-          <button type="button" role="menuitem" className="NavMenu__item" onClick={openDisplay}>
-            <Icon type="eye" />
-            display
-          </button>
-          {/* Phones only (see App.scss): it stays open, so the next tap cycles on. */}
-          <button
-            type="button"
-            role="menuitem"
-            className="NavMenu__item NavMenu__item--theme"
-            aria-label={themeToggle.label}
-            onClick={() => setTheme(themeToggle.next)}
-          >
-            <Icon type={themeIcon(themeToggle.theme)} />
-            {`theme · ${THEME_LABELS[themeToggle.theme].toLowerCase()}`}
-          </button>
-          {isLoggedIn && (
-            <button
-              type="button"
-              role="menuitem"
-              className="NavMenu__item"
-              onClick={signOut}
-              disabled={signOutPending}
-              aria-busy={signOutPending || undefined}
-            >
-              <Icon type="exit" />
-              sign out
-              {signOutPending && <LoadingDots label="" />}
-            </button>
-          )}
-        </div>
-      </Popover>
+        <MenuItem icon="eye" onSelect={openDisplay}>
+          display
+        </MenuItem>
+        {/* Phones only (see App.scss): it stays open, so the next tap cycles on. */}
+        <MenuItem
+          icon={themeIcon(themeToggle.theme)}
+          className="NavMenu__item--theme"
+          aria-label={themeToggle.label}
+          keepOpen
+          onSelect={() => setTheme(themeToggle.next)}
+        >
+          {`theme · ${THEME_LABELS[themeToggle.theme].toLowerCase()}`}
+        </MenuItem>
+        {isLoggedIn && (
+          // Stays open while it works, so the dots show it hasn't stuck.
+          <MenuItem icon="exit" busy={signOutPending} keepOpen onSelect={signOut}>
+            sign out
+          </MenuItem>
+        )}
+      </Menu>
       <QuickDisplay
         isOpen={displayOpen}
         onClose={() => setDisplayOpen(false)}

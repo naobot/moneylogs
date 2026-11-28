@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import Popover from "@/components/Popover";
+import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
 import { useToastContext } from "@/hooks/useToastContext";
 
@@ -36,18 +36,14 @@ export const NudgeActions = ({
 }: NudgeActionsProps) => {
   const { poke, cheer, sent, canSend } = useSendNudge(userDocId, toUid);
   const { showToast } = useToastContext();
-  const [cheerAnchor, setCheerAnchor] = useState<HTMLSpanElement | null>(null);
   const [cheersOpen, setCheersOpen] = useState(false);
 
   if (!canSend) return null;
 
   const cheerList = CHEERS.map((c) => (
-    <button
+    <MenuItem
       key={c.key}
-      type="button"
-      role="menuitem"
-      className="NudgeActions__cheer"
-      onClick={() => {
+      onSelect={() => {
         setCheersOpen(false);
         void cheer(c.key);
         showToast(`Sent to ${name}: “${c.text}”`, "success");
@@ -55,7 +51,7 @@ export const NudgeActions = ({
       }}
     >
       {c.text}
-    </button>
+    </MenuItem>
   ));
 
   return (
@@ -64,36 +60,39 @@ export const NudgeActions = ({
         <RowButton onClick={poke} aria-label={`Poke ${name}`}>
           {sent > 0 ? `poked ×${sent}` : "poke"}
         </RowButton>
-        {/* RowButton doesn't take a ref, so the popover anchors on this wrapper. */}
-        <span ref={setCheerAnchor} className="NudgeActions__anchor">
+        {inline ? (
           <RowButton
+            className="MenuTrigger"
             aria-haspopup="menu"
             aria-expanded={cheersOpen}
             onClick={() => setCheersOpen((open) => !open)}
           >
             cheer {cheersOpen ? "▴" : "▾"}
           </RowButton>
-        </span>
-      </div>
-      {inline ? (
-        cheersOpen && (
-          <div role="menu" aria-label={`Cheer ${name} on`} className="NudgeActions__cheers">
+        ) : (
+          <Menu
+            aria-label={`Cheer ${name} on`}
+            quiet
+            open={cheersOpen}
+            onOpenChange={setCheersOpen}
+            trigger={(trigger, open) => (
+              <RowButton {...trigger}>cheer {open ? "▴" : "▾"}</RowButton>
+            )}
+          >
             {cheerList}
-          </div>
-        )
-      ) : (
-        <Popover
-          anchor={cheerAnchor}
-          open={cheersOpen}
-          onClose={() => setCheersOpen(false)}
-          placement="bottom"
-          align="start"
+          </Menu>
+        )}
+      </div>
+      {/* Already inside a menu (a popover in a popover would close the outer one on
+          every tap): the cheers list in place. */}
+      {inline && cheersOpen && (
+        <div
           role="menu"
           aria-label={`Cheer ${name} on`}
-          className="NudgeActions__cheers"
+          className="Menu Menu--quiet NudgeActions__cheers"
         >
           {cheerList}
-        </Popover>
+        </div>
       )}
     </div>
   );

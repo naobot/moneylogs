@@ -44,6 +44,17 @@ export const computePosition = (
   return { top: Math.max(MARGIN, top), left, side };
 };
 
+/** How tall a panel placed on `side` of `anchor` can be and still stay on screen. */
+export const roomOnSide = (
+  anchor: { top: number; bottom: number },
+  side: Placement,
+  viewportHeight: number,
+): number =>
+  Math.max(
+    0,
+    side === "bottom" ? viewportHeight - anchor.bottom - GAP - MARGIN : anchor.top - GAP - MARGIN,
+  );
+
 const ARROW_INSET = 12; // keeps an arrow clear of the panel's square corners
 
 /**

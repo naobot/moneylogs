@@ -168,7 +168,7 @@ let currentContainer: HTMLDivElement | undefined;
  * Controls whose grown hit area doesn't reach past their own box: something clips it
  * (an `overflow: hidden` on the control or a scrolling row around it). Samples just
  * outside each edge, inside the area it should cover; a tap there that lands on another
- * control is stolenTaps' business, not this.
+ * control (in the scene, or a menu floating over it) is stolenTaps' business, not this.
  */
 export const clippedTapAreas = (root: Element): string[] => {
   const found = new Set<string>();
@@ -197,7 +197,9 @@ export const clippedTapAreas = (root: Element): string[] => {
       if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
       const hit = document.elementFromPoint(x, y);
       if (!hit || control.contains(hit)) continue;
-      if (controls.some((other) => other !== control && other.contains(hit))) continue;
+      // Another control, or a floating layer (an open menu) that sits over the page on
+      // purpose: it takes taps under it until it closes.
+      if (hit.closest(INTERACTIVE) || hit.closest(".Popover")) continue;
       found.add(
         `${describeElement(control)} "${control.textContent?.trim().slice(0, 12)}" (${x < box.left ? "left" : x > box.right ? "right" : y < box.top ? "top" : "bottom"} edge lands on ${describeElement(hit)})`,
       );
@@ -215,9 +217,12 @@ export const clippedTapAreas = (root: Element): string[] => {
 const assertPhoneRules = (scene: string) => {
   const textSize = document.documentElement.dataset.textSize ?? "m";
   if (textSize !== "m" || window.innerWidth > 600) return;
-  const roots = [currentContainer, document.getElementById("modal-root")].filter(
-    (el): el is HTMLElement => !!el,
-  );
+  // Modals and floating panels (menus, tooltips) are portalled out of the scene.
+  const roots = [
+    currentContainer,
+    document.getElementById("modal-root"),
+    ...document.querySelectorAll<HTMLElement>("body > .Popover"),
+  ].filter((el): el is HTMLElement => !!el);
   const problems = [
     ...roots.flatMap(textBelowFloor).map((p) => `text under ${TYPE_FLOOR_PX}px: ${p}`),
     ...roots.flatMap(stolenTaps).map((p) => `tap area overlaps a control: ${p}`),
