@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import HelpTip from "@/components/HelpTip";
-import Icon from "@/components/Icon";
+import FreshNotice from "@/components/FreshNotice";
 import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
 import { useFriendships } from "@/hooks/useFriendships";
@@ -29,17 +29,10 @@ import "./Dashboard.scss";
 export const KNICK_KNACK_HELP =
   "Budget buddies in financial logs sometimes find random things throughout the day. Rumour has it that better spending habits increase your luck. So does dropping by every day.";
 
-/** The bouncing "!" on the drawer's alerts. */
-const AlertMark = () => (
-  <span className="KnickKnackDrawer__alertMark" aria-hidden="true">
-    <Icon type="warning" size={14} />
-  </span>
-);
-
 /**
  * Everything the budget buddies have found for you, on the dashboard. Always there,
  * even empty. Finds your buddy hasn't shown you yet, and gifts from friends, wait
- * behind centred alerts with a bouncing "!"; clicking one opens the reveal pop-up,
+ * behind fresh alerts (FreshNotice) with a bouncing "!"; clicking one opens the reveal,
  * which is what completes the event. Each kept knick-knack opens a closer look (its
  * rarity and the buddy's line); with a friend to give to, that's also where gifting one
  * copy starts (except milestone ones). `?giftTo=<userDocId>` (from a friend's profile)
@@ -119,30 +112,22 @@ export const KnickKnackDrawer = () => {
         {(waiting.length > 0 || gifts.length > 0) && (
           <div className="KnickKnackDrawer__alerts">
             {waiting.length > 0 && (
-              <button
-                type="button"
-                className="KnickKnackDrawer__alert KnickKnackDrawer__alert--bounce"
+              <FreshNotice
+                className="KnickKnackDrawer__alert keep-case"
                 onClick={() => setReveal({ queue: waiting, at: 0 })}
               >
-                <AlertMark />
-                <span className="keep-case">
-                  your budget buddy has{" "}
-                  {waiting.length > 1 ? `${waiting.length} things` : "something"} to show you
-                </span>
-              </button>
+                your budget buddy has{" "}
+                {waiting.length > 1 ? `${waiting.length} things` : "something"} to show you
+              </FreshNotice>
             )}
             {gifts.map((gift) => (
-              <button
+              <FreshNotice
                 key={gift.id}
-                type="button"
-                className="KnickKnackDrawer__alert"
+                className="KnickKnackDrawer__alert keep-case"
                 onClick={() => setReveal({ queue: [gift], at: 0 })}
               >
-                <AlertMark />
-                <span className="keep-case">
-                  {giverName(gift.giftedBy)} has sent you something!
-                </span>
-              </button>
+                {giverName(gift.giftedBy)} has sent you something!
+              </FreshNotice>
             ))}
           </div>
         )}

@@ -1,95 +1,99 @@
+@use "/src/constants.scss";
 @use "@/states" as *;
-// A toast is a small framed card that pops up in the middle of the screen, so it
-// lands where the eye already is. The page behind dims with the modal scrim; a click
-// on the dimmed layer dismisses the toast.
 
-@keyframes snackbar-enter {
-  from {
-    transform: scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
+// Toasts (design-system Snackbar, 2026-11 audit): the floating layer, like menus. Paper,
+// a frame whose weight says what happened (2px done, 3px went wrong), shadow-float, and
+// a close ×. They don't dim or block the page: only the toasts themselves take taps.
+// Phones stack them at the bottom, inside 12px; wide screens, bottom-left.
 
-@keyframes snackbar-dim {
+@keyframes Snackbar-rise {
   from {
+    transform: translateY(8px);
     opacity: 0;
   }
 }
 
 .Snackbar {
   position: fixed;
-  inset: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--z-snackbar);
-  background-color: var(--scrim);
-  cursor: pointer;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  // Clear the notch / home indicator and keep a phone-width gutter.
-  padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
+  flex-direction: column;
+  gap: var(--gap-between);
+  padding: 0 12px calc(var(--safe-bottom) + var(--keyboard-inset, 0px) + 12px);
+  pointer-events: none;
 
-  @media (prefers-reduced-motion: no-preference) {
-    animation: snackbar-dim 0.18s ease-out;
+  @media (min-width: constants.$breakpoint-sm + 1) {
+    right: auto;
+    width: min(380px, calc(100vw - 32px));
+    padding: 0 0 calc(var(--safe-bottom) + 16px) 16px;
   }
 
   &__item {
-    cursor: default;
+    pointer-events: auto;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: var(--space-4);
-    width: 100%;
-    max-width: var(--modal-width);
-    padding: var(--space-5) var(--space-6);
+    gap: 10px;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 2px 2px 2px 12px;
+    color: var(--ink);
+    background: var(--paper);
+    border: var(--border-rule) solid var(--ink);
     border-radius: var(--radius-none);
-    // Errors are warnings: inverted, heavy frame.
-    background-color: var(--inverse-surface);
-    color: var(--inverse-ink);
-    border: var(--border-heavy) solid var(--ink);
+    box-shadow: var(--shadow-float);
 
     @media (prefers-reduced-motion: no-preference) {
-      animation: snackbar-enter 0.18s ease-out;
+      animation: Snackbar-rise 0.2s ease-out;
     }
 
-    &--success {
-      background-color: var(--sheet);
-      color: var(--ink);
-      border-width: var(--border-rule);
-
-      .Snackbar__close {
-        color: var(--ink);
-      }
+    // Went wrong: said with weight, never colour.
+    &--error {
+      border-width: var(--border-heavy);
     }
+  }
+
+  &__mark {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    width: 18px;
+    font-weight: 700;
   }
 
   &__message {
-    font-size: 0.9rem;
+    flex: 1;
+    min-width: 0;
+    font-size: var(--phone-small);
     line-height: 1.4;
-    text-align: center;
+    overflow-wrap: break-word;
   }
 
-  // A small caps-lock text button, like every button label.
   &__close {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: 16px;
+    color: inherit;
     background: none;
     border: none;
-    color: var(--inverse-ink);
-    opacity: 0.7;
     cursor: pointer;
-    font: inherit;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: var(--space-1) var(--space-3);
-    line-height: 1;
 
-    @include hover("&:focus-visible") {
-      opacity: 1;
-      text-decoration: underline;
+    @include hover("&:active", "&:hover") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: -4px;
     }
   }
 }

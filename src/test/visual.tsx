@@ -70,6 +70,12 @@ const settle = async () => {
       .filter((a) => a.effect?.getTiming().iterations !== Infinity)
       .map((a) => a.finished.catch(() => undefined)),
   );
+  // Loops are held at their first frame, so a bouncing badge is shot at rest every time.
+  for (const a of document.getAnimations()) {
+    if (a.effect?.getTiming().iterations !== Infinity) continue;
+    a.pause();
+    a.currentTime = 0;
+  }
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   );
@@ -330,10 +336,12 @@ export const useVisualHarness = () => {
         setSize("uiSize", ui);
         await page.viewport(width, PHONE.height);
         await settle();
-        // An open modal is portalled outside the container and fixed to the viewport,
-        // so it's shot at a phone's height. Anything else grows the viewport to fit:
-        // tests run in an iframe that only paints what's inside it.
-        const modalOpen = !!document.getElementById("modal-root")?.childElementCount;
+        // An open modal (portalled outside the container) and toasts are fixed to the
+        // viewport, so they're shot at a phone's height. Anything else grows the viewport
+        // to fit: tests run in an iframe that only paints what's inside it.
+        const modalOpen =
+          !!document.getElementById("modal-root")?.childElementCount ||
+          !!document.querySelector(".Snackbar");
         await page.viewport(
           width,
           modalOpen ? PHONE.height : Math.max(PHONE.height, Math.ceil(container.scrollHeight)),

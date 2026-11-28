@@ -123,11 +123,15 @@ const App = () => {
       <NativeBridge />
       <NavigationHold />
       <PageViewTracker />
-      {updateAvailable && !updateDismissed && (
-        <UpdateBanner onRefresh={refresh} onDismiss={() => setUpdateDismissed(true)} />
-      )}
       <DefaultCurrencyPrompt />
-      <Layout>
+      <Layout
+        banner={
+          updateAvailable &&
+          !updateDismissed && (
+            <UpdateBanner onRefresh={refresh} onDismiss={() => setUpdateDismissed(true)} />
+          )
+        }
+      >
         <ErrorBoundary>
           <OnboardingGate>
             <Routes>

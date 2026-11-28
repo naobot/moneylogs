@@ -86,6 +86,8 @@ describe("KnickKnackDrawer", () => {
     );
   const alerts = () =>
     Array.from(container.querySelectorAll<HTMLButtonElement>(".KnickKnackDrawer__alert"));
+  /** An alert's line, without its › and mark. */
+  const text = (alert: Element) => alert.querySelector(".FreshNotice__text")?.textContent;
   const reveal = () => document.querySelector(".KnickKnackReveal");
   const revealButton = () => reveal()!.querySelector<HTMLButtonElement>(".Modal__footer button")!;
 
@@ -126,15 +128,15 @@ describe("KnickKnackDrawer", () => {
     expect(container.querySelector(".KnickKnackDrawer__empty")).toBeNull();
   });
 
-  it("shows one centred alert for everything your buddy has to show, without revealing it", () => {
+  it("shows one fresh alert for everything your buddy has to show, without revealing it", () => {
     state.finds = [find("f1", "tulip", false, "l9")];
     render();
     expect(alerts()).toHaveLength(1);
-    expect(alerts()[0].textContent).toBe("your budget buddy has something to show you");
+    expect(text(alerts()[0])).toBe("your budget buddy has something to show you");
     expect(alerts()[0].closest(".KnickKnackDrawer__alerts")).not.toBeNull();
-    expect(alerts()[0].querySelector(".KnickKnackDrawer__alertMark")).not.toBeNull();
-    // The buddy's alert hops as a whole.
-    expect(alerts()[0].classList.contains("KnickKnackDrawer__alert--bounce")).toBe(true);
+    // A FreshNotice row: the bouncing "!" and a ›.
+    expect(alerts()[0]).toHaveClass("FreshNotice");
+    expect(alerts()[0].querySelector(".FreshNotice__mark")).not.toBeNull();
     expect(container.querySelector('svg[aria-label="tulip"]')).toBeNull();
   });
 
@@ -145,7 +147,7 @@ describe("KnickKnackDrawer", () => {
       { ...find("f2", "friendship_bracelet", false), ledgerId: null },
     ];
     render();
-    expect(alerts()[0].textContent).toBe("your budget buddy has 2 things to show you");
+    expect(text(alerts()[0])).toBe("your budget buddy has 2 things to show you");
 
     act(() => alerts()[0].click());
     expect(reveal()!.textContent).toContain("heart-shaped leaf");
@@ -166,8 +168,7 @@ describe("KnickKnackDrawer", () => {
       { ...find("f5", "holly", false), ledgerId: null, source: "gift", giftedBy: "mina" },
     ];
     render();
-    expect(alerts().map((a) => a.textContent)).toEqual(["Mina has sent you something!"]);
-    expect(alerts()[0].classList.contains("KnickKnackDrawer__alert--bounce")).toBe(false);
+    expect(alerts().map(text)).toEqual(["Mina has sent you something!"]);
     expect(container.querySelector('svg[aria-label="holly"]')).toBeNull();
     expect(container.querySelector(".KnickKnackDrawer__empty")).toBeNull();
 
