@@ -29,17 +29,18 @@
     }
   }
 
-  // It found something: a "!" beside the face, which hops once as it appears.
+  // It found something: the NudgeBadge's "!" beside the face, bouncing until it's heard.
   &__found {
-    display: inline-block;
-    margin-left: ui(0.15em);
+    margin-left: ui(0.3em);
     vertical-align: middle;
-    animation: buddy-bounce 0.45s ease-out 1;
+  }
+
+  &[aria-expanded="true"] &__found {
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    &__face--react,
-    &__found {
+    &__face--react {
       animation: none;
     }
   }
@@ -58,55 +59,18 @@
   }
 }
 
-// What it says: a speech bubble (--radius-bubble is the token for exactly this),
-// with a small tail pointing up at the cat (wherever the cat is: see Popover).
+// What it says: a Bubble with its tail under the cat (wherever the cat is: Popover aims
+// it). Saying it has a find to show, it's inverted, and the words are the button that
+// opens the reveal pop-up.
 .BuddyBubble {
   max-width: min(18em, calc(100vw - 32px));
-  padding: var(--space-3) var(--space-4);
-  border-width: var(--border-rule);
-  border-radius: var(--radius-bubble);
-  overflow: visible;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: -7px;
-    // Under the cat, even when the bubble has slid sideways to stay on screen.
-    left: var(--popover-arrow-x, 50%);
-    width: 10px;
-    height: 10px;
-    margin-left: -5px;
-    background: var(--paper);
-    border-top: var(--border-rule) solid var(--ink);
-    border-left: var(--border-rule) solid var(--ink);
-    transform: rotate(45deg);
-  }
-
-  // Flipped above the cat when there's no room below: the tail points down instead.
-  &.Popover--top::before {
-    top: auto;
-    bottom: -7px;
-    transform: rotate(225deg);
-  }
 
   &__text {
     margin: 0;
-    font-size: type-floor(0.9em);
-    line-height: 1.4;
   }
 
-  // Saying it has a find to show: inverted (emphasis is inversion), and the words are
-  // the button that opens the reveal pop-up.
   &--find {
-    color: var(--inverse-ink);
-    background-color: var(--inverse-surface);
-    border-color: var(--inverse-surface);
     max-width: min(22em, calc(100vw - 32px));
-
-    &::before {
-      background: var(--inverse-surface);
-      border-color: var(--inverse-surface);
-    }
   }
 
   &__teaser {
@@ -115,7 +79,7 @@
     border: none;
     background: none;
     color: inherit;
-    font-family: inherit;
+    font: inherit;
     text-align: left;
     text-decoration: underline dashed;
     text-underline-offset: 0.2em;

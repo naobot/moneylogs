@@ -6,6 +6,7 @@
 @use "./surfaces.scss";
 @use "@/ui-size" as *;
 @use "@/states" as *;
+@use "@/speech" as speech;
 
 :root {
   font-family: var(--font-mono);
@@ -1786,9 +1787,11 @@ input[type="search"] {
     // The tail sits a fixed distance from the top (it used to be 22% down) so the
     // speaker's avatar can sit right beside it however tall the bubble is.
     --comment-tail-top: 20px;
+    --comment-fill: var(--paper);
+    --comment-line: var(--ink);
 
     position: relative;
-    background: var(--paper);
+    background: var(--comment-fill);
     border-radius: var(--radius-bubble); // sanctioned: speech balloon
     padding: ui(0.5em);
     border: var(--border-hairline) solid var(--ink);
@@ -1833,38 +1836,13 @@ input[type="search"] {
       }
     }
 
+    // The viewer's own or the newest: inverted, tail and all.
     &--highlight {
+      --comment-fill: var(--ink);
+      --comment-line: var(--ink);
+
       background: var(--ink);
       color: var(--inverse-ink);
-
-      @media (min-width: constants.$breakpoint-md) {
-        &::after {
-          content: "";
-          position: absolute;
-          display: block;
-          width: 0;
-          z-index: 1;
-          border-style: solid;
-          border-width: 0 12px 12px 0;
-          border-color: transparent var(--ink) transparent transparent !important;
-          top: var(--comment-tail-top);
-          left: -10px;
-          margin-top: -10px;
-        }
-        &::before {
-          content: "";
-          position: absolute;
-          width: 0;
-          z-index: 0;
-          border-style: solid;
-          border-width: 0 13px 13px 0;
-          border-color: transparent var(--ink) transparent transparent !important;
-          top: var(--comment-tail-top);
-          left: -12px;
-          margin-top: -11px;
-          display: block;
-        }
-      }
 
       .wmde-markdown {
         --link-ink: var(--accent-inverse);
@@ -1873,33 +1851,14 @@ input[type="search"] {
       }
     }
 
+    // The square tail, pointing left at the commenter (Comment, and see Bubble). Below
+    // bp-md the comments are a sideways strip and drop it.
     @media (min-width: constants.$breakpoint-md) {
-      &::after {
-        content: "";
-        position: absolute;
-        display: block;
-        width: 0;
-        z-index: 1;
-        border-style: solid;
-        border-width: 0 12px 12px 0;
-        border-color: transparent var(--paper) transparent transparent;
-        top: var(--comment-tail-top);
-        left: -10px;
-        margin-top: -10px;
-      }
-      &::before {
-        content: "";
-        position: absolute;
-        width: 0;
-        z-index: 0;
-        border-style: solid;
-        border-width: 0 13px 13px 0;
-        border-color: transparent var(--ink) transparent transparent;
-        top: var(--comment-tail-top);
-        left: -12px;
-        margin-top: -11px;
-        display: block;
-      }
+      @include speech.tail-square-left(
+        calc(var(--comment-tail-top) - 11px),
+        var(--comment-line),
+        var(--comment-fill)
+      );
     }
 
     @media (max-width: constants.$breakpoint-md) {

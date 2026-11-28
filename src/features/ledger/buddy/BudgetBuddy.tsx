@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import cx from "classnames";
 
-import Icon from "@/components/Icon";
+import { NudgeMark } from "@/components/Bubble";
+import { bubbleClassName } from "@/components/bubbleClassName";
 import Popover from "@/components/Popover";
 import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
@@ -260,11 +261,7 @@ export const BudgetBuddy = ({
         >
           {face}
         </span>
-        {find && !revealing && (
-          <span className="BudgetBuddy__found" aria-hidden="true">
-            <Icon type="warning" size={14} />
-          </span>
-        )}
+        {find && !revealing && <NudgeMark className="BudgetBuddy__found" />}
       </button>
       <Popover
         anchor={anchor}
@@ -272,7 +269,10 @@ export const BudgetBuddy = ({
         onClose={() => setBubble(null)}
         placement="bottom"
         bounds={bubbleBounds}
-        className={cx("BuddyBubble", { "BuddyBubble--find": bubble?.teaser })}
+        className={bubbleClassName(
+          { inverse: !!bubble?.teaser },
+          cx("BuddyBubble", { "BuddyBubble--find": bubble?.teaser }),
+        )}
         role="dialog"
         aria-label="Budget buddy says"
       >
