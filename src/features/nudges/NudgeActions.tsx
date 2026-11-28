@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import Menu, { MenuItem } from "@/components/Menu";
-import RowButton from "@/components/RowButton";
+import ActionPair, { ActionPairButton } from "@/components/ActionPair";
 import { useToastContext } from "@/hooks/useToastContext";
 
 import { CHEERS } from "./cheers";
@@ -25,7 +25,7 @@ type NudgeActionsProps = {
 
 /**
  * Poke a friend (mash away: taps are sent together) or pick some words of encouragement
- * from the presets. One tap sends; there's nothing to confirm.
+ * from the presets, as one joined pair (ActionPair). One tap sends; nothing to confirm.
  */
 export const NudgeActions = ({
   userDocId,
@@ -56,33 +56,35 @@ export const NudgeActions = ({
 
   return (
     <div className="NudgeActions">
-      <div className="NudgeActions__buttons">
-        <RowButton onClick={poke} aria-label={`Poke ${name}`}>
+      <ActionPair aria-label={`Nudge ${name}`}>
+        <ActionPairButton onClick={poke} aria-label={`Poke ${name}`}>
           {sent > 0 ? `poked ×${sent}` : "poke"}
-        </RowButton>
+        </ActionPairButton>
         {inline ? (
-          <RowButton
+          <ActionPairButton
             className="MenuTrigger"
             aria-haspopup="menu"
             aria-expanded={cheersOpen}
             onClick={() => setCheersOpen((open) => !open)}
           >
             cheer {cheersOpen ? "▴" : "▾"}
-          </RowButton>
+          </ActionPairButton>
         ) : (
           <Menu
             aria-label={`Cheer ${name} on`}
             quiet
             open={cheersOpen}
             onOpenChange={setCheersOpen}
-            trigger={(trigger, open) => (
-              <RowButton {...trigger}>cheer {open ? "▴" : "▾"}</RowButton>
+            trigger={({ className, ...trigger }, open) => (
+              <ActionPairButton className={className} {...trigger}>
+                cheer {open ? "▴" : "▾"}
+              </ActionPairButton>
             )}
           >
             {cheerList}
           </Menu>
         )}
-      </div>
+      </ActionPair>
       {/* Already inside a menu (a popover in a popover would close the outer one on
           every tap): the cheers list in place. */}
       {inline && cheersOpen && (

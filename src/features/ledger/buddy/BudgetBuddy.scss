@@ -92,11 +92,29 @@
   }
 }
 
-// Choices under a question (the month-start review), wrapping on narrow screens.
+// Choices under a question (the month-start review): the main one full width, the quiet
+// ways out under it at either end.
 .BuddyBubble__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  margin-top: var(--gap-between);
+}
+
+.BuddyBubble__main {
   justify-content: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  min-height: var(--tap-target);
+}
+
+.BuddyBubble__quiet {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--gap-inside);
+
+  .TextButton:first-child {
+    padding-left: 0;
+  }
+
+  .TextButton:last-child {
+    padding-right: 0;
+  }
 }
