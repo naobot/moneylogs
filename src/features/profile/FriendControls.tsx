@@ -3,7 +3,7 @@ import { useState } from "react";
 import { removeFriend, requestFriend, respondFriend, useFriendships } from "@/hooks/useFriendships";
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
-import Popover from "@/components/Popover";
+import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
 import NudgeActions from "@/features/nudges/NudgeActions";
 
@@ -17,8 +17,6 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
   const { run, pending } = useFriendAction();
   const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
   // "friends ▾" tucks unfriend away in a menu, so it's never one stray tap away.
-  const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const state = stateWith(userDocId);
   const friendUid = uidOf(userDocId);
 
@@ -72,38 +70,22 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
 
       {state === "friends" && (
         <>
-          <button
-            ref={setMenuAnchor}
-            type="button"
-            className="FriendControls__friends"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
+          <Menu
+            aria-label={`Friends with ${name}`}
+            trigger={(trigger) => (
+              <button
+                type="button"
+                {...trigger}
+                className={`FriendControls__friends ${trigger.className}`}
+              >
+                ✓ friends ▾
+              </button>
+            )}
           >
-            ✓ friends ▾
-          </button>
-          <Popover
-            anchor={menuAnchor}
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            placement="bottom"
-            align="start"
-            role="menu"
-            className="FriendControls__menu"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="FriendControls__menuItem"
-              disabled={!!pending}
-              onClick={() => {
-                setMenuOpen(false);
-                setConfirmingUnfriend(true);
-              }}
-            >
+            <MenuItem disabled={!!pending} onSelect={() => setConfirmingUnfriend(true)}>
               unfriend
-            </button>
-          </Popover>
+            </MenuItem>
+          </Menu>
           <Button
             text="Send a gift"
             size="sm"

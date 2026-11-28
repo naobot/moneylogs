@@ -71,7 +71,7 @@ const AuthForms = ({ signedIn }: { signedIn: boolean }) => {
           <Link to="/about">[?]</Link>
         </small>
       </h1>
-      <div className="Menu">
+      <div className="ButtonRow">
         <Button
           onClick={() => setCurrentView("register")}
           isSelected={currentView === "register"}

@@ -164,32 +164,6 @@
       text-decoration: underline;
     }
   }
-
-  &__menu {
-    padding: var(--space-1);
-  }
-
-  &__menuItem {
-    display: block;
-    width: 100%;
-    padding: ui(0.2em) ui(0.6em);
-    font: inherit;
-    font-size: type-floor(0.85em);
-    text-align: left;
-    color: var(--ink-muted);
-    background: none;
-    border: none;
-    cursor: pointer;
-
-    @include hover("&:focus-visible, &:active:not(:disabled)", "&:hover:not(:disabled)") {
-      background: var(--inverse-surface);
-      color: var(--inverse-ink);
-    }
-
-    &:disabled {
-      cursor: default;
-    }
-  }
 }
 
 // Hover card on an avatar: a mini profile with a quick friend action.

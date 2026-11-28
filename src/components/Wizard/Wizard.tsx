@@ -83,7 +83,7 @@ export const Wizard = ({
 
       <div className="Wizard__body">{children}</div>
 
-      <div className="Menu Wizard__actions">
+      <div className="ButtonRow Wizard__actions">
         {stepIndex > 0 ? (
           <Button text="Back" variant="secondary" disabled={busy} onClick={onBack} />
         ) : (

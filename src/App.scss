@@ -281,57 +281,15 @@ html {
   display: inline-flex;
 }
 
-// The nav menu: a short list of icon + word rows, inverting on hover like row buttons.
-.NavMenu__panel [role="menu"] {
-  display: flex;
-  flex-direction: column;
-  padding: ui(0.25em) 0;
-  min-width: 10em;
-}
-
-.NavMenu__item {
-  display: flex;
-  align-items: center;
-  gap: ui(0.6em);
-  padding: ui(0.45em) ui(0.9em);
-  font: inherit;
-  font-size: type-floor(0.9em);
-  text-align: left;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  cursor: pointer;
-
-  @include hover("&:focus-visible, &:active:not(:disabled)", "&:hover:not(:disabled)") {
-    background: var(--inverse-surface);
-    color: var(--inverse-ink);
-    outline: none;
-
-    .Icon {
-      filter: var(--icon-filter-inverse);
-    }
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-
-  // Wide screens have the theme toggle in the nav itself.
-  &--theme {
+// Wide screens have the theme toggle in the nav itself; phones keep it in the caret menu.
+@media (min-width: constants.$breakpoint-sm + 1) {
+  .Menu__item.NavMenu__item--theme {
     display: none;
   }
-
-  // Comfortable taps on phones (and bigger at UI L, like the nav icons).
-  @media (max-width: constants.$breakpoint-sm) {
-    min-height: calc(44px * var(--icon-scale));
-
-    &--theme {
-      display: flex;
-    }
-  }
 }
 
-.Menu {
+// A row of buttons, centred in a window (sign in, a wizard's back · next).
+.ButtonRow {
   display: inline-flex;
   grid-gap: ui(0.4em);
   font-size: type-floor(0.8em);
@@ -786,7 +744,7 @@ input[type="search"] {
   border-radius: var(--radius-none);
   width: 100%;
 
-  .Menu {
+  .ButtonRow {
     align-self: center;
   }
 }
