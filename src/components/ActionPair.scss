@@ -2,7 +2,8 @@
 @use "@/states" as *;
 
 // ActionPair (design-system ActionPair, 2026-11 audit): two halves in one 1px frame, split
-// by its line. 44px tall on phones (no hit area to grow), 36px on wide.
+// by its line. 44px tall on phones and 36px on wide, frame included; each half's hit area
+// reaches over the frame, so it's still 44px to tap.
 .ActionPair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -21,13 +22,17 @@
 }
 
 .ActionPair__action {
+  // The control's height, less the frame above and below.
+  --pair-height: var(--tap-target);
+
+  position: relative;
   flex: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-width: 0;
-  height: var(--tap-target);
+  height: calc(var(--pair-height) - 2 * var(--border-hairline));
   padding: 0 var(--gap-between);
   font: inherit;
   font-size: var(--phone-small);
@@ -39,7 +44,15 @@
   cursor: pointer;
 
   @media (min-width: constants.$breakpoint-sm + 1) {
-    height: max(36px, var(--tap-min));
+    --pair-height: max(36px, var(--tap-min));
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: max(100%, var(--tap-target));
+    transform: translateY(-50%);
   }
 
   @include hover("&:active:not(:disabled)", "&:hover:not(:disabled)") {

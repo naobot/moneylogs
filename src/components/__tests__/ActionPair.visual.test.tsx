@@ -53,11 +53,18 @@ describe("ActionPair, TextButton (visual)", () => {
     await v.snapshot("action weight · cheer open");
   });
 
-  it("is 36px tall on wide screens", async () => {
+  it("is 44px tall on phones, frame included", async () => {
+    await v.viewport({ width: 390, height: 844 });
+    v.render(<Weights />);
+    await v.settled();
+    expect(document.querySelector(".ActionPair")!.getBoundingClientRect().height).toBe(44);
+  });
+
+  it("is 36px tall on wide screens, frame included", async () => {
     await v.viewport({ width: 1440, height: 900 });
     v.render(<Weights />);
     await v.settled();
-    expect(document.querySelector(".ActionPair__action")!.getBoundingClientRect().height).toBe(36);
+    expect(document.querySelector(".ActionPair")!.getBoundingClientRect().height).toBe(36);
     await v.snapshot("action weight · wide");
   });
 
