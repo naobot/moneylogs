@@ -391,49 +391,11 @@
 
   // Finds your buddy hasn't shown you yet, and gifts still wrapped: centred buttons
   // that open the reveal pop-up without saying what's inside.
+  // Fresh news (FreshNotice rows), stacked: what the buddies found, gifts from friends.
   &__alerts {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  &__alert {
-    display: inline-flex;
-    align-items: center;
-    gap: ui(0.4em);
-    padding: ui(0.3em) ui(0.7em);
-    border: var(--border-hairline) dashed var(--ink);
-    background: none;
-    color: var(--ink);
-    font-family: inherit;
-    font-size: type-floor(0.85em);
-    text-align: center;
-    cursor: pointer;
-
-    @include hover("&:focus-visible") {
-      border-style: solid;
-      outline: none;
-    }
-
-    // The buddy's finds: the whole alert hops, so its "!" stops hopping on its own.
-    &--bounce {
-      @media (prefers-reduced-motion: no-preference) {
-        animation: drawer-alert-bounce 1.2s ease-in-out infinite;
-      }
-
-      .KnickKnackDrawer__alertMark {
-        animation: none;
-      }
-    }
-  }
-
-  &__alertMark {
-    display: inline-flex;
-
-    @media (prefers-reduced-motion: no-preference) {
-      animation: drawer-alert-bounce 1.2s ease-in-out infinite;
-    }
+    gap: var(--gap-between);
   }
 
   &__givingTo {
@@ -459,20 +421,5 @@
     margin: 0;
     font-size: type-floor(0.85em);
     color: var(--ink-muted);
-  }
-}
-
-// The "!" on the drawer's alerts hops, then rests a beat.
-@keyframes drawer-alert-bounce {
-  0%,
-  50%,
-  100% {
-    transform: translateY(0);
-  }
-  20% {
-    transform: translateY(-4px);
-  }
-  35% {
-    transform: translateY(1px);
   }
 }

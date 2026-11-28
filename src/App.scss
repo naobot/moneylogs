@@ -346,35 +346,46 @@ html {
   }
 }
 
+// UpdateBanner (2026-11 audit): fresh news, so the 4px left edge on a 1px frame. It sits
+// under the nav (Layout's banner slot), inside the page's margin, across the content.
 .UpdateBanner {
-  position: fixed;
-  bottom: calc(1em + var(--safe-bottom) + var(--keyboard-inset));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  grid-gap: ui(0.75em);
-  max-width: calc(100vw - 2em);
+  gap: var(--gap-between);
+  margin: var(--gap-between) ui(0.5em) 0;
+  padding: 4px 0 4px 12px;
   box-sizing: border-box;
-  padding: ui(0.5em) ui(0.5em) ui(0.5em) ui(1em);
+  font-size: var(--phone-small);
   background-color: var(--paper);
-  border: var(--border-rule) solid var(--ink);
+  border: var(--border-hairline) solid var(--ink);
+  border-left: var(--border-fresh) solid var(--ink);
   border-radius: var(--radius-none);
-  font-size: type-floor(0.85em);
+
+  @media (min-width: constants.$breakpoint-sm + 1) {
+    margin: var(--gap-between) ui(1em) 0;
+  }
 
   &__text {
-    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
   }
 
   &__dismiss {
-    border: none;
-    background: none;
-    cursor: pointer;
-    font-size: 1.2em;
-    line-height: 1;
-    padding: 0 ui(0.25em);
+    flex-shrink: 0;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: 16px;
     color: var(--ink);
+    background: none;
+    border: none;
+    cursor: pointer;
+
+    @include hover("&:active", "&:hover") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
   }
 }
 
