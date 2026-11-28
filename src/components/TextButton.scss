@@ -1,0 +1,43 @@
+@use "@/states" as *;
+
+// TextButton (design-system TextButton, 2026-11 audit): no frame, a dotted underline,
+// 40px tall. On phones its hit area grows to 44px, up and down only: quiet alternatives
+// sit side by side ("ask me tomorrow · not this month").
+.TextButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--phone-small);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: max(100%, var(--tap-target));
+    transform: translateY(-50%);
+  }
+
+  @include hover("&:active:not(:disabled)", "&:hover:not(:disabled)") {
+    text-decoration-style: solid;
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: var(--opacity-disabled);
+  }
+}

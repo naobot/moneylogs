@@ -522,9 +522,12 @@ h6 {
     }
   }
 
+  // The main action (Action weight, 2026-11): 2px on white (sheet), so it stands off the
+  // paper around it.
   &--primary {
     border-width: var(--border-rule);
     font-weight: 700;
+    background-color: var(--sheet);
   }
 
   &--icon {

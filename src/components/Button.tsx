@@ -6,7 +6,8 @@ import { LoadingDots } from "./LoadingDots";
 
 /**
  * One look per role, so it's never a per-screen choice:
- * - primary: the one committing action of a surface (Save, Join, Submit). 2px frame.
+ * - primary: the one committing action of a surface (Save, Join, Submit). 2px frame on
+ *   white (sheet).
  * - secondary: any other word action (Cancel, Back, Load more). 1px frame.
  * - toggle: one option of a segmented choice. 1px frame, filled when `isSelected`.
  * - icon: icon-only chrome (nav icons, theme toggle). No frame.
