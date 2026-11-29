@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
+import BudgetMeter from "@/components/Meter";
 import cx from "classnames";
 import { Link } from "react-router-dom";
 
@@ -20,6 +21,8 @@ import Totals from "./Totals";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
 import { canEditTotal } from "@/utils/monthlyBudget";
 import {
+  BudgetMeterSegment,
+  budgetMeterSegments,
   BudgetRow,
   BudgetSummary,
   budgetSummary,
@@ -276,6 +279,11 @@ export const LedgerStatsPanel = ({
         <BudgetSection
           budget={budget}
           currency={currency}
+          segments={budgetMeterSegments(
+            catRows,
+            categoryBarSegments(catShares, categories).segmentOf,
+            budget.isTotal,
+          )}
           onEdit={onEditBudget}
           onEditTotal={editTotal}
         />
@@ -551,11 +559,14 @@ export const CategorySection = ({
 const BudgetSection = ({
   budget,
   currency,
+  segments,
   onEdit,
   onEditTotal,
 }: {
   budget: BudgetSummary;
   currency: Currency;
+  /** What counted against the budget, by category (budgetMeterSegments). */
+  segments: BudgetMeterSegment[];
   onEdit: () => void;
   /** Makes the budget amount a button that opens the monthly total (current month). */
   onEditTotal?: () => void;
@@ -591,19 +602,15 @@ const BudgetSection = ({
         </h4>
         <RowButton onClick={onEdit}>edit</RowButton>
       </div>
+      <BudgetMeter
+        budget={budget.budget}
+        spent={budget.spent}
+        segments={segments}
+        format={(n) => formatAmount(n, currency)}
+        label={`${currency} budget used`}
+        className="LedgerStats__budget__track"
+      />
       <div className="LedgerStats__budget__meter">
-        <span
-          className={cx("Meter__track Meter__track--budget LedgerStats__budget__track", {
-            "Meter__track--over": budget.over,
-          })}
-          role="meter"
-          aria-label={`${currency} budget used`}
-          aria-valuemin={0}
-          aria-valuemax={budget.budget}
-          aria-valuenow={budget.spent}
-        >
-          <span className="Meter__fill" style={{ width: pct(Math.min(budget.used, 1)) }} />
-        </span>
         <strong>
           {formatAmount(budget.spent, currency)} /{" "}
           {onEditTotal ? (
@@ -617,8 +624,7 @@ const BudgetSection = ({
             </button>
           ) : (
             formatAmount(budget.budget, currency)
-          )}{" "}
-          ({pct(budget.used)})
+          )}
         </strong>
       </div>
       <ul className="LedgerStats__insights">
