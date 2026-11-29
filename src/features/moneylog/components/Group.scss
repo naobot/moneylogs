@@ -119,7 +119,7 @@
     }
   }
 
-  // Where the log is in its days, and everyone's spending so far.
+  // Where the log is in its days.
   &__status {
     display: flex;
     flex-wrap: wrap;
@@ -130,10 +130,6 @@
 
     &__when {
       color: var(--ink-muted);
-    }
-
-    &__total {
-      font-variant-numeric: tabular-nums;
     }
   }
 
@@ -687,6 +683,23 @@
 .CommentsPane {
   display: flex;
   flex-direction: column;
+}
+
+// Phones, while a post's comments are open: the page (Layout's .Container) moves up by the
+// height of everything above the feed, and grows by as much, so the header scrolls out of
+// view and the open post can sit at the top of the screen. A margin, not a transform,
+// so the panel and scrim (position: fixed) stay put. Back down on close.
+.Container:has(.Group__main) {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      margin-top 0.25s ease-out,
+      height 0.25s ease-out;
+  }
+}
+
+.Container--lifted {
+  margin-top: calc(-1 * var(--header-lift, 0px));
+  height: calc(var(--viewport-height) + var(--header-lift, 0px));
 }
 
 // Phones: the thread slides up from the bottom, "comments · 2" in its black bar, over a

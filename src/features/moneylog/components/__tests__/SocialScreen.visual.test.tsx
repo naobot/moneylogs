@@ -236,7 +236,8 @@ describe("social log screen (visual)", () => {
     expect(summary.getAttribute("aria-disabled")).toBe("true");
 
     expect(text(c.querySelector(".Group__status__when"))).toBe("day 3 of 6 · ends sun 29 nov");
-    expect(text(c.querySelector(".Group__status__total"))).toBe("12,700 JPY so far");
+    // No spending total in the heading.
+    expect(c.querySelector(".Group__status")!.textContent).not.toContain("JPY");
     // Members: everyone first; ken's two new posts on a fresh frame.
     const strip = [...c.querySelectorAll(".LogsMenu--strip > button")];
     expect(strip.map((b) => text(b.querySelector(".LogsMenu__item__title")))).toEqual([
@@ -312,12 +313,29 @@ describe("social log screen (visual)", () => {
 
   it("on a phone, comments slide up: the post stays lit, the thread runs sideways to the latest", async () => {
     await v.viewport(PHONE);
-    // The app's layout gives the page a fixed height, so the feed's column scrolls.
-    v.render(<div style={{ height: PHONE.height - 40 }}>{screen()}</div>);
+    // The app's page (Layout's .Container) has a fixed height, so the feed's column scrolls.
+    v.render(
+      <div className="Container" style={{ height: PHONE.height - 40, padding: 0 }}>
+        {screen()}
+      </div>,
+    );
     click(v.container.querySelector(".LogsMenu__item--all"));
     click(v.container.querySelector(".Post__comments"));
     await v.settled();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
     const sheet = document.querySelector(".CommentsSheet")!;
+    // The header slides up out of view and the post scrolls to the top of the page.
+    const page = v.container.querySelector<HTMLElement>(".Container")!;
+    expect(page.classList).toContain("Container--lifted");
+    // Where the page starts (inside the scene's padding): the post now sits there.
+    const wrapper = page.parentElement!;
+    const pageTop =
+      wrapper.getBoundingClientRect().top + parseFloat(getComputedStyle(wrapper).paddingTop);
+    expect(v.container.querySelector(".TitleBar")!.getBoundingClientRect().bottom).toBeLessThan(
+      pageTop,
+    );
+    const postTop = v.container.querySelector(".Post--selected")!.getBoundingClientRect().top;
+    expect(Math.abs(postTop - pageTop)).toBeLessThan(2);
     expect(text(sheet.querySelector(".CommentsSheet__title"))).toBe("comments · 2");
     expect([...sheet.querySelectorAll(".LogPostComments__meta")].map(text)).toEqual([
       "nao · 19:52",
@@ -344,6 +362,9 @@ describe("social log screen (visual)", () => {
     expect(sheet.querySelector("textarea")!.placeholder).toBe("add a comment");
     expect(text(sheet.querySelector(".LogPostComments__send"))).toBe("Send");
     await v.snapshot("social log phone · comments");
+    // Closed: the header comes back.
+    click(sheet.querySelector(".CommentsSheet__close"));
+    expect(page.classList).not.toContain("Container--lifted");
   });
 
   it("at medium width: sidebar, feed, and the comments column", async () => {
@@ -392,7 +413,7 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log wide · night");
   });
 
-  it("once ended: the summary first, digest back on the toggle, the total in all", async () => {
+  it("once ended: the summary first, digest back on the toggle", async () => {
     await v.viewport(PHONE);
     v.render(screen(ENDED));
     await v.settled();
@@ -402,7 +423,6 @@ describe("social log screen (visual)", () => {
     );
     expect(c.querySelector<HTMLButtonElement>(".Segmented__option")!.disabled).toBe(false);
     expect(text(c.querySelector(".Group__status__when"))).toBe("ended mon 23 nov");
-    expect(text(c.querySelector(".Group__status__total"))).toBe("12,700 JPY in all");
     expect(c.querySelector(".Group__new")).toBeNull();
     await v.snapshot("social log phone · ended");
   });

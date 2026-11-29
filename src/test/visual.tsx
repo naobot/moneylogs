@@ -188,7 +188,9 @@ export const clippedTapAreas = (root: Element): string[] => {
     const h = parseFloat(after.height) || 0;
     const cx = box.left + box.width / 2;
     const cy = box.top + box.height / 2;
-    // Under an open modal or sheet: not reachable at all, so nothing to clip.
+    // Scrolled off the screen (a header slid away), or under an open modal or sheet:
+    // not reachable at all, so nothing to clip.
+    if (cx < 0 || cy < 0 || cx >= window.innerWidth || cy >= window.innerHeight) continue;
     const atCentre = document.elementFromPoint(cx, cy);
     if (atCentre && !control.contains(atCentre)) continue;
     // Sample halfway into the margin the area adds past each edge. A margin under a

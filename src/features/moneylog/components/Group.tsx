@@ -32,8 +32,6 @@ import Menu, { MenuItem } from "@/components/Menu";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { CommentsAsideContext } from "./LogPosts/commentsAside";
 import { socialLogPhase, socialLogStatus } from "@/utils/socialStatus";
-import { postAmounts } from "@/utils/postAmounts";
-import { formatTotals } from "@/utils/ledgerEntries";
 import { inZone } from "@/utils/timezone";
 import Modal from "@/components/Modal";
 import TutorialTooltip from "@/components/TutorialTooltip";
@@ -339,18 +337,6 @@ export const Group = ({
     readyIn: timeUntilReadOnly(group, now),
     formatDay: (d) => formatDate(d, { year: false }),
   });
-  // Everyone's spending so far (in all, once ended), once every post is loaded: a
-  // partial sum would be wrong.
-  const spentSoFar = useMemo(() => {
-    if (!logPostRes.isSuccess || logPostRes.hasMore) return null;
-    const total: Record<string, number> = {};
-    for (const post of logPostRes.posts) {
-      for (const [currency, amount] of Object.entries(postAmounts(post))) {
-        total[currency] = (total[currency] ?? 0) + amount;
-      }
-    }
-    return Object.keys(total).length ? formatTotals(total) : null;
-  }, [logPostRes.isSuccess, logPostRes.hasMore, logPostRes.posts]);
 
   // Digest | summary. The summary opens once the log has ended for everyone; until then
   // the greyed option says when.
@@ -519,11 +505,6 @@ export const Group = ({
               <div className="Group__main">
                 <div className="Group__status">
                   <span className="Group__status__when">{status}</span>
-                  {spentSoFar && (
-                    <strong className="Group__status__total">
-                      {spentSoFar} {isReadOnly ? "in all" : "so far"}
-                    </strong>
-                  )}
                 </div>
                 {!wide && memberPicker("strip")}
 

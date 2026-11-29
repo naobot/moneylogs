@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { LogPost } from "@/types/user";
@@ -17,8 +17,9 @@ type CommentsPaneProps = {
  *
  * Phones: a panel that slides up from the bottom, "comments · 2" in its black bar, over
  * a scrim that dims the feed but not the post: the open post (Post--selected) sits
- * between the two, so you can read it while you read its comments. The comments run
- * sideways in the panel; tapping the scrim, × or Escape closes it.
+ * between the two, so you can read it while you read its comments. The header slides
+ * away so that post can reach the top of the screen. The comments run sideways in the
+ * panel; tapping the scrim, × or Escape closes it.
  *
  * Medium and wide: the right-hand column beside the feed, no heading, lined up with the
  * open post (which scrolls to the top of its pane).
@@ -66,10 +67,29 @@ const CommentsSheet = ({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // While it's open, the page's header (the app's nav, the log's title bar and toggle)
+  // slides up out of view, so the post scrolled to the top of the feed sits at the top
+  // of the screen with the most room above the panel. It comes back on close.
+  const sheetRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const feed = sheetRef.current?.closest<HTMLElement>(".Group__main");
+    const page = feed?.closest<HTMLElement>(".Container");
+    if (!feed || !page) return;
+    // Up to the safe area: the post stops just under a notch, not behind it.
+    const safeTop = parseFloat(getComputedStyle(page).paddingTop) || 0;
+    const lift = feed.getBoundingClientRect().top - page.getBoundingClientRect().top - safeTop;
+    page.style.setProperty("--header-lift", `${Math.max(0, lift)}px`);
+    page.classList.add("Container--lifted");
+    return () => {
+      page.classList.remove("Container--lifted");
+      page.style.removeProperty("--header-lift");
+    };
+  }, []);
+
   return (
     <>
       <div className="CommentsSheet__scrim" aria-hidden="true" onClick={onClose} />
-      <section className="CommentsSheet" role="dialog" aria-label="Comments">
+      <section ref={sheetRef} className="CommentsSheet" role="dialog" aria-label="Comments">
         <header className="CommentsSheet__header">
           <h2 className="CommentsSheet__title">comments · {count.toLocaleString()}</h2>
           <button
