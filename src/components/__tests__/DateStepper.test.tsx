@@ -59,4 +59,29 @@ describe("DateStepper", () => {
     });
     expect(() => act(() => native().click())).not.toThrow();
   });
+
+  it("keeps the last whole date when the input reports an empty one mid-edit", () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      set.call(native(), "");
+      native().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => {
+      set.call(native(), "2026-12-24");
+      native().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith("2026-12-24");
+  });
+
+  it("steps a day with ↑ and ↓, since the date's parts aren't visible to edit", () => {
+    const press = (key: string) =>
+      act(() => {
+        native().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    press("ArrowUp");
+    expect(onChange).toHaveBeenLastCalledWith("2026-12-01");
+    press("ArrowDown");
+    expect(onChange).toHaveBeenLastCalledWith("2026-11-29");
+  });
 });

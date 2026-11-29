@@ -68,7 +68,20 @@ const DateStepper = ({
               disabled={disabled}
               aria-invalid={error ? true : undefined}
               aria-describedby={describedBy}
-              onChange={(e) => onChange(e.target.value)}
+              // Safari reports an empty value while a part of the date is mid-edit (and
+              // some pickers offer "clear"): the stepper always holds a date, so keep the
+              // last whole one.
+              onChange={(e) => {
+                if (e.target.value) onChange(e.target.value);
+              }}
+              // The date's parts are invisible here, so the arrows can't edit one you
+              // can't see: ↑ and ↓ step a day, like › and ‹.
+              onKeyDown={(e) => {
+                if ((e.key === "ArrowUp" || e.key === "ArrowDown") && day.isValid()) {
+                  e.preventDefault();
+                  step(e.key === "ArrowUp" ? 1 : -1);
+                }
+              }}
               // Desktop browsers open the calendar only from their own icon, which is
               // hidden here: open it from anywhere on the date.
               onClick={(e) => {
