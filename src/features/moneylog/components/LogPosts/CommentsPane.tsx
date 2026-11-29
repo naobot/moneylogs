@@ -80,9 +80,13 @@ const CommentsSheet = ({
     const lift = feed.getBoundingClientRect().top - page.getBoundingClientRect().top - safeTop;
     page.style.setProperty("--header-lift", `${Math.max(0, lift)}px`);
     page.classList.add("Container--lifted");
+    // The feed holds still meanwhile: only the open post's own text scrolls, so a drag
+    // or a wheel can't carry you off to other entries.
+    feed.classList.add("Group__main--held");
     return () => {
       page.classList.remove("Container--lifted");
       page.style.removeProperty("--header-lift");
+      feed.classList.remove("Group__main--held");
     };
   }, []);
 

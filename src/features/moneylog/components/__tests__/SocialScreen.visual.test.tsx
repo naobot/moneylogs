@@ -384,9 +384,14 @@ describe("social log screen (visual)", () => {
     expect(sheet.querySelector("textarea")!.placeholder).toBe("add a comment");
     expect(text(sheet.querySelector(".LogPostComments__send"))).toBe("Send");
     await v.snapshot("social log phone · comments");
-    // Closed: the header comes back.
+    // Only the post's own text scrolls meanwhile: the feed holds still, so it can't be
+    // scrolled away to other entries.
+    const feed = v.container.querySelector<HTMLElement>(".Group__main")!;
+    expect(getComputedStyle(feed).overflowY).toBe("hidden");
+    // Closed: the header comes back and the feed scrolls again.
     click(sheet.querySelector(".CommentsSheet__close"));
     expect(page.classList).not.toContain("Container--lifted");
+    expect(getComputedStyle(feed).overflowY).toBe("auto");
   });
 
   it("at medium width: sidebar, feed, and the comments column", async () => {

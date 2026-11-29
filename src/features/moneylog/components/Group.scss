@@ -714,6 +714,11 @@
   }
 }
 
+// …and the feed holds still: only the open post's text scrolls (scrollTo still moves it).
+.Group__main--held {
+  overflow-y: hidden;
+}
+
 .Container--lifted {
   margin-top: calc(-1 * var(--header-lift, 0px));
   height: calc(var(--viewport-height) + var(--header-lift, 0px));

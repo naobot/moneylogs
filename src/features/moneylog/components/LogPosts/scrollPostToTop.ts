@@ -3,6 +3,8 @@ export const scrollParent = (el: HTMLElement): HTMLElement | null => {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const overflow = getComputedStyle(p).overflowY;
     if (overflow === "auto" || overflow === "scroll") return p;
+    // The feed held still while a post's comments are open: it still scrolls by script.
+    if (p.classList.contains("Group__main--held")) return p;
   }
   return null;
 };
@@ -19,7 +21,10 @@ export const scrollPostToTop = (post: HTMLElement | null) => {
     if (!column) return;
     const top =
       column.scrollTop + post.getBoundingClientRect().top - column.getBoundingClientRect().top;
-    column.scrollTo({ top, behavior: "smooth" });
+    // A held column (comments open on a phone) is set straight, not smooth-scrolled:
+    // the header sliding away is the motion there.
+    if (column.classList.contains("Group__main--held")) column.scrollTop = top;
+    else column.scrollTo({ top, behavior: "smooth" });
   }, 100);
 };
 
