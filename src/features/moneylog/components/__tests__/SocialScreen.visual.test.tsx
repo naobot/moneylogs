@@ -233,8 +233,7 @@ describe("social log screen (visual)", () => {
     const bar = c.querySelector(".TitleBar")!.getBoundingClientRect();
     expect(c.querySelector(".Segmented")!.getBoundingClientRect().top).toBe(bar.bottom);
     const summary = c.querySelector<HTMLButtonElement>(".Segmented__option:last-child")!;
-    expect(summary.disabled).toBe(true);
-    expect(summary.title).toBe("the summary opens when the log ends");
+    expect(summary.getAttribute("aria-disabled")).toBe("true");
 
     expect(text(c.querySelector(".Group__status__when"))).toBe("day 3 of 6 · ends sun 29 nov");
     expect(text(c.querySelector(".Group__status__total"))).toBe("12,700 JPY so far");
@@ -270,6 +269,23 @@ describe("social log screen (visual)", () => {
       expect(action.getBoundingClientRect().height).toBe(44);
     }
     await v.sizes("social log phone");
+  });
+
+  it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    const summary = v.container.querySelector(".Segmented__option:last-child")!;
+    click(summary);
+    await v.settled();
+    const tip = document.querySelector('[role="tooltip"]')!;
+    expect(text(tip)).toBe(
+      "The summary opens once the log has ended for everyone, in every timezone: Mon 30 Nov 2026 19:00.",
+    );
+    expect(summary.getAttribute("aria-describedby")).toBe(tip.querySelector("p")!.id);
+    // Still the digest: the greyed option explains, it doesn't switch.
+    expect(text(v.container.querySelector(".Segmented__option--selected"))).toBe("digest");
+    expect(v.container.querySelector(".LogsSummary")).toBeNull();
+    await v.snapshot("social log phone · summary not open yet");
   });
 
   it("on a phone, everyone's day: the stepper, today's bar, everyone's posts", async () => {

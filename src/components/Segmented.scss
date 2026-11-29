@@ -61,15 +61,16 @@
       outline-offset: -4px;
     }
 
-    // Not open yet (a social log's summary before it ends): shown, not pressable.
-    &:disabled {
-      cursor: default;
+    // Not open yet (a social log's summary before it ends): greyed, and it explains
+    // itself (HintButton) instead of inverting when pressed.
+    &[aria-disabled="true"] {
+      cursor: help;
 
       .Segmented__label {
         opacity: var(--opacity-disabled);
       }
 
-      @include hover(null) {
+      @include hover("&:active") {
         background: var(--paper);
         color: var(--ink);
       }

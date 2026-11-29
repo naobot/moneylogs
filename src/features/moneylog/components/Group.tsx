@@ -27,6 +27,7 @@ import cx from "classnames";
 import LogsSummary from "./LogsSummary/LogsSummary";
 import TitleBar from "@/components/TitleBar";
 import Segmented from "@/components/Segmented";
+import HintButton from "@/components/HintButton";
 import Menu, { MenuItem } from "@/components/Menu";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { CommentsAsideContext } from "./LogPosts/commentsAside";
@@ -351,7 +352,13 @@ export const Group = ({
     return Object.keys(total).length ? formatTotals(total) : null;
   }, [logPostRes.isSuccess, logPostRes.hasMore, logPostRes.posts]);
 
-  // Digest | summary. The summary opens once the log has ended for everyone.
+  // Digest | summary. The summary opens once the log has ended for everyone; until then
+  // the greyed option says when.
+  const summaryHint = isPostingClosed
+    ? `The summary is ready ${timeUntilReadOnly(group, now)}, once everyone's posting window has closed.`
+    : `The summary opens once the log has ended for everyone, in every timezone: ${formatDateTime(
+        inZone(absoluteEnd(group).valueOf(), userTz),
+      )}.`;
   const view = displaySummary ? "summary" : "digest";
   const views = [
     { id: "digest" as const, label: "digest" },
@@ -359,11 +366,7 @@ export const Group = ({
       id: "summary" as const,
       label: "summary",
       disabled: !isReadOnly,
-      title: isReadOnly
-        ? undefined
-        : isPostingClosed
-          ? `summary ready ${timeUntilReadOnly(group, now)}`
-          : "the summary opens when the log ends",
+      hint: isReadOnly ? undefined : summaryHint,
     },
   ];
   const changeView = (next: "digest" | "summary") =>
@@ -486,24 +489,28 @@ export const Group = ({
                     role="group"
                     aria-label="View"
                   >
-                    {views.map((v) => (
-                      <button
-                        key={v.id}
-                        type="button"
-                        className={cx("GroupSidebar__item", {
-                          "GroupSidebar__item--active": view === v.id,
-                        })}
-                        aria-pressed={view === v.id}
-                        disabled={v.disabled}
-                        title={v.title}
-                        // The digest here is everyone's: a member's log is picked below.
-                        onClick={() =>
-                          v.id === "summary" ? handleViewSummary() : handleUserChange()
-                        }
-                      >
-                        {v.label}
-                      </button>
-                    ))}
+                    {views.map((v) =>
+                      v.disabled ? (
+                        <HintButton key={v.id} className="GroupSidebar__item" hint={v.hint}>
+                          {v.label}
+                        </HintButton>
+                      ) : (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className={cx("GroupSidebar__item", {
+                            "GroupSidebar__item--active": view === v.id,
+                          })}
+                          aria-pressed={view === v.id}
+                          // The digest here is everyone's: a member's log is picked below.
+                          onClick={() =>
+                            v.id === "summary" ? handleViewSummary() : handleUserChange()
+                          }
+                        >
+                          {v.label}
+                        </button>
+                      ),
+                    )}
                   </div>
                   {memberPicker("list")}
                 </nav>

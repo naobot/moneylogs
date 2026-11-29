@@ -244,11 +244,12 @@
       cursor: default;
     }
 
-    &:disabled {
-      cursor: default;
+    // Not open yet: greyed, and it explains itself (HintButton) when hovered or tapped.
+    &[aria-disabled="true"] {
+      cursor: help;
       color: var(--ink-muted);
 
-      @include hover(null) {
+      @include hover("&:active") {
         background: none;
         color: var(--ink-muted);
       }
