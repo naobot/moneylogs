@@ -1,4 +1,5 @@
 import { ReactNode, useMemo, useState } from "react";
+import dayjs from "@/utils/configuredDayjs";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useStatsCurrency } from "./useStatsCurrency";
 import BudgetMeter from "@/components/Meter";
@@ -45,6 +46,7 @@ import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingCh
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import { monthName } from "@/features/ledger/buddy/monthReview";
+import { tightestBudget, weekendShare } from "@/utils/weekStats";
 import LedgerSummary from "./LedgerSummary";
 import StatsInsights from "./StatsInsights";
 
@@ -68,8 +70,11 @@ type LedgerStatsProps = {
   buddy: ReactNode;
   /** The aside on medium and wide screens: insights go there, open. */
   aside: HTMLElement | null;
-  /** The month review card, under the summary when it's due (S14 restyles it). */
-  review?: ReactNode;
+  /** Opens the categories window ("manage" on the categories section). */
+  onManageCategories?: () => void;
+  /** The month review card, under the summary when it's due (S14 restyles it), given the
+   *  month's budget result in the shown currency. */
+  review?: (budget: BudgetSummary | null, currency: Currency) => ReactNode;
 };
 
 /**
@@ -90,6 +95,7 @@ export const LedgerStatsPanel = ({
   buddy,
   aside,
   review,
+  onManageCategories,
 }: LedgerStatsProps) => {
   const [chartMode, setChartMode] = useState<"bars" | "cumulative">("bars");
   const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
@@ -163,7 +169,7 @@ export const LedgerStatsPanel = ({
         }
       />
 
-      {review}
+      {!restLoading && review?.(budget, currency)}
 
       {currencies.length > 1 && (
         <Segmented
@@ -212,7 +218,18 @@ export const LedgerStatsPanel = ({
 
           {!hasEntries && <p className="Ledger__empty">No entries in {formatMonth(month)} yet.</p>}
 
-          <StatsInsights items={hasEntries ? insightLines(insights, currency) : []} aside={aside} />
+          <StatsInsights
+            items={
+              hasEntries
+                ? insightLines(insights, currency, {
+                    tight: tightestBudget(catRows, categories),
+                    daysLeft: budget?.daysLeft ?? null,
+                    weekends: weekendShare(monthDays(month), agg.byDay, currency, today),
+                  })
+                : []
+            }
+            aside={aside}
+          />
 
           {(hasEntries || catRows.length > 0) && (
             <CategorySection
@@ -222,6 +239,7 @@ export const LedgerStatsPanel = ({
               segmentOf={segmentOf}
               sublogs={sublogs}
               elapsedShare={monthElapsedShare(month, today)}
+              onManage={onManageCategories}
               note={
                 budget &&
                 "Categories with a budget show progress toward it; the rest show their share of spending."
@@ -298,6 +316,7 @@ export const ShareRows = ({
   segmentOf,
   sublogs,
   showPace = false,
+  markUnbudgeted = false,
 }: {
   rows: Array<Share & Partial<Pick<SortedCategoryRow, "budget" | "over" | "pace">>>;
   currency: Currency;
@@ -308,6 +327,8 @@ export const ShareRows = ({
   sublogs?: SublogPaths;
   /** Budgeted rows show their pace (1.0× = on pace) instead of the share used. */
   showPace?: boolean;
+  /** Some categories have budgets: the others say "no budget" where the bar would be. */
+  markUnbudgeted?: boolean;
 }) => (
   <ul className="LedgerStats__shares" aria-label={label}>
     {rows.map((row) => {
@@ -316,7 +337,13 @@ export const ShareRows = ({
       const pace = showPace && row.pace !== undefined ? row.pace : undefined;
       const isSublog = !!sublogs?.has(row.id);
       return (
-        <li key={row.id} className={cx({ "LedgerStats__shares--over": row.over })}>
+        <li
+          key={row.id}
+          className={cx({
+            "LedgerStats__shares--over": row.over,
+            "LedgerStats__shares--unbudgeted": markUnbudgeted && !budgeted && !isSublog,
+          })}
+        >
           {segmentOf?.has(row.id) ? (
             <span
               className={cx(`LedgerStats__swatch LedgerStats__bar__seg--${segmentOf.get(row.id)}`, {
@@ -352,18 +379,32 @@ export const ShareRows = ({
               {pct(ratio)}
             </span>
           )}
-          <span
-            className={cx("Meter__track LedgerStats__shares__track", {
-              "Meter__track--budget": budgeted,
-              "Meter__track--over": row.over,
-            })}
-            aria-hidden="true"
-          >
-            <span className="Meter__fill" style={{ width: pct(Math.min(ratio, 1)) }} />
-          </span>
-          <span className="LedgerStats__shares__budget">
-            {budgeted && `of ${formatAmount(row.budget!, currency)}`}
-          </span>
+          {isSublog ? (
+            // Its entries are in the sublog, so there's no bar to fill here.
+            <span className="LedgerStats__shares__note">
+              <span className="LedgerStats__shares__note--long">
+                a sublog: its entries live in <span className="keep-case">{row.name}</span>
+              </span>
+              <span className="LedgerStats__shares__note--short">logged in its own log</span>
+            </span>
+          ) : (
+            <>
+              <span
+                className={cx("Meter__track LedgerStats__shares__track", {
+                  "Meter__track--budget": budgeted,
+                  "Meter__track--over": row.over,
+                })}
+                aria-hidden="true"
+              >
+                <span className="Meter__fill" style={{ width: pct(Math.min(ratio, 1)) }} />
+              </span>
+              <span className="LedgerStats__shares__budget">
+                {budgeted
+                  ? `of ${formatAmount(row.budget!, currency)}`
+                  : markUnbudgeted && "no budget"}
+              </span>
+            </>
+          )}
         </li>
       );
     })}
@@ -405,6 +446,7 @@ export const CategorySection = ({
   sublogs,
   elapsedShare,
   note,
+  onManage,
 }: {
   rows: ReadonlyArray<BudgetRow>;
   currency: Currency;
@@ -414,6 +456,8 @@ export const CategorySection = ({
   /** How much of the month or period has gone by (0–1), for pace. */
   elapsedShare: number;
   note?: string | null | false;
+  /** Opens the categories window: the section's one text action. */
+  onManage?: () => void;
 }) => {
   const [picked, setSort] = useCategorySort();
   const canPace = rows.some((r) => r.budget !== undefined);
@@ -424,20 +468,20 @@ export const CategorySection = ({
     <section className="LedgerStats__section" aria-label="Categories">
       <SectionLabel
         count={<span className="keep-case">{currency}</span>}
-        aside={
-          rows.length > 1 && (
-            <Segmented
-              weight="sub"
-              aria-label="sort categories by"
-              value={sort}
-              options={options.map((o) => ({ id: o.sort, label: o.label }))}
-              onChange={setSort}
-            />
-          )
-        }
+        aside={onManage && <SectionLabel.Action onClick={onManage}>manage</SectionLabel.Action>}
       >
         categories
       </SectionLabel>
+      {rows.length > 1 && (
+        <Segmented
+          weight="sub"
+          aria-label="sort categories by"
+          value={sort}
+          options={options.map((o) => ({ id: o.sort, label: o.label }))}
+          onChange={setSort}
+          className="LedgerStats__sort"
+        />
+      )}
       {note && <p className="LedgerStats__note">{note}</p>}
       {sort === "pace" && (
         <p className="LedgerStats__note">
@@ -452,6 +496,7 @@ export const CategorySection = ({
         segmentOf={segmentOf}
         sublogs={sublogs}
         showPace={sort === "pace"}
+        markUnbudgeted={canPace}
       />
     </section>
   );
@@ -555,13 +600,46 @@ const BudgetSection = ({
   );
 };
 
+/** A month's days, "YYYY-MM-DD". */
+const monthDays = (month: string): string[] =>
+  Array.from(
+    { length: dayjs(`${month}-01`).daysInMonth() },
+    (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`,
+  );
+
 /** What stands out in the month, one sentence each (for StatsInsights). */
-const insightLines = (insights: ReturnType<typeof buildInsights>, currency: Currency): string[] => {
+const insightLines = (
+  insights: ReturnType<typeof buildInsights>,
+  currency: Currency,
+  {
+    tight,
+    daysLeft,
+    weekends,
+  }: {
+    /** The everyday budget nearest its limit (tightestBudget). */
+    tight: (BudgetRow & { budget: number }) | null;
+    /** Days left this month, counting today; null for past months. */
+    daysLeft: number | null;
+    /** Share spent on Saturdays and Sundays (weekendShare). */
+    weekends: number | null;
+  },
+): string[] => {
   const { topCategory, vsLastMonth, noSpendDays, elapsed } = insights;
   const items: string[] = [];
   if (topCategory) {
     items.push(`Most spent on ${topCategory.name} (${pct(topCategory.share)} of ${currency}).`);
   }
+  if (tight) {
+    const gap = formatAmount(Math.abs(tight.budget - tight.amount), currency);
+    items.push(
+      tight.over
+        ? `${tight.name} is ${gap} over its budget.`
+        : daysLeft !== null
+          ? `${tight.name} is ${gap} under its budget with ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.`
+          : `${tight.name} ended ${gap} under its budget.`,
+    );
+  }
+  if (weekends !== null) items.push(`Weekends took ${pct(weekends)} of the month.`);
   if (vsLastMonth && vsLastMonth.change !== null) {
     const change = Math.round(Math.abs(vsLastMonth.change) * 100);
     items.push(

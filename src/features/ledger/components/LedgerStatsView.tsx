@@ -6,6 +6,7 @@ import { formatMonth } from "@/utils/ledger";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
 import { LedgerStatsPanel } from "./LedgerStats";
 import PeriodStats from "./PeriodStats";
+import WeekStats from "./WeekStats";
 import MonthReviewCard from "./MonthReviewCard";
 import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
@@ -22,6 +23,17 @@ export const LedgerStatsView = ({ ledger }: LedgerStatsViewProps) => (
     {(ctx) =>
       ctx.period.kind === "month" ? (
         <MonthStats ledger={ledger} {...ctx} />
+      ) : ctx.period.kind === "week" ? (
+        <WeekStats
+          key={ctx.period.key}
+          ledger={ledger}
+          period={ctx.period}
+          today={ctx.today}
+          periodNav={ctx.periodNav}
+          buddy={ctx.buddy}
+          aside={ctx.aside}
+          onManageCategories={ctx.manageCategories}
+        />
       ) : (
         <PeriodStats
           key={ctx.period.key}
@@ -32,6 +44,7 @@ export const LedgerStatsView = ({ ledger }: LedgerStatsViewProps) => (
           periodNav={ctx.periodNav}
           buddy={ctx.buddy}
           aside={ctx.aside}
+          onManageCategories={ctx.manageCategories}
         />
       )
     }
@@ -47,6 +60,7 @@ const MonthStats = ({
   periodNav,
   buddy,
   aside,
+  manageCategories,
 }: LedgerStatsViewProps & LedgerShellContext) => {
   const { user } = useCurrentUser();
   const entriesQuery = useGetLedgerEntries({ ledgerId: ledger.id, month });
@@ -67,12 +81,20 @@ const MonthStats = ({
   return (
     <>
       <LedgerStatsPanel
+        onManageCategories={manageCategories}
         periodNav={periodNav}
         buddy={buddy}
         aside={aside}
-        review={
-          <MonthReviewCard ledger={ledger} month={month} today={today} onEditBudget={openBudgets} />
-        }
+        review={(budget, currency) => (
+          <MonthReviewCard
+            ledger={ledger}
+            month={month}
+            today={today}
+            budget={budget}
+            currency={currency}
+            onEditBudget={openBudgets}
+          />
+        )}
         ledger={ledger}
         month={month}
         today={today}

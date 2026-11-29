@@ -53,11 +53,11 @@ export type AnalyticsEvents = {
   schedule_payment: { action: "create" | "pause" | "resume" | "delete"; repeat: "month" | "year" };
   remove_budget: Record<string, never>;
   monthly_total: { action: "set" | "remove" };
-  stats_period: { period: "month" | "quarter" | "year" };
+  stats_period: { period: "week" | "month" | "quarter" | "year" };
   stats_sort: { sort: "order" | "amount" | "pace" };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
-  /** The categories window opened: from the header's pencil or the entry form's picker. */
-  categories_opened: { from: "header" | "entry_picker" };
+  /** The categories window opened: from the header's pencil, the entry form's picker or stats. */
+  categories_opened: { from: "header" | "entry_picker" | "stats" };
   /** A log made a sublog of another: from the create wizard or its log actions. */
   sublog_linked: { from: "wizard" | "log_actions"; include_past: boolean; shared_parent: boolean };
   /** A sublog link ended, from the sublog's side or the parent's. */

@@ -4,6 +4,11 @@ import { saveMonthReview, useMonthReview } from "@/hooks/useMonthReview";
 import { Ledger } from "@/types/ledger";
 import { monthKeyOf } from "@/utils/ledger";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
+import { formatAmount } from "@/utils/ledgerEntries";
+import { BudgetSummary, budgetSummary } from "@/utils/ledgerStats";
+import { Currency } from "@/types/user";
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import { track } from "@/utils/analytics";
 import { monthName, reviewedMonth } from "@/features/ledger/buddy/monthReview";
 
@@ -12,6 +17,9 @@ type MonthReviewCardProps = {
   /** The month the stats view shows. */
   month: string;
   today: string;
+  /** How the reviewed month did against its budget, in the stats' currency. */
+  budget?: BudgetSummary | null;
+  currency?: Currency;
   onEditBudget: () => void;
 };
 
@@ -21,14 +29,40 @@ type MonthReviewCardProps = {
  * Either answer ends the review. Budgets are standing amounts, so a change now applies
  * from this month on; last month keeps its own (see utils/budgetHistory).
  */
-export const MonthReviewCard = ({ ledger, month, today, onEditBudget }: MonthReviewCardProps) => {
+export const MonthReviewCard = ({
+  ledger,
+  month,
+  today,
+  budget,
+  currency,
+  onEditBudget,
+}: MonthReviewCardProps) => {
   const { user } = useCurrentUser();
   const active = reviewedMonth(today) === month;
   const { state } = useMonthReview(user?.id, ledger.id, active ? month : null);
   if (!active || !user?.id || state?.status !== "reviewing") return null;
 
   const hasBudgets = hasAnyBudget(ledger.categories ?? [], ledger.monthlyBudget);
-  const thisMonth = monthName(monthKeyOf(today));
+  const thisMonthKey = monthKeyOf(today);
+  const thisMonth = monthName(thisMonthKey);
+  // What this month's budget stands at now, to offer keeping it.
+  const standing =
+    currency &&
+    budgetSummary({
+      month: thisMonthKey,
+      today,
+      currency,
+      agg: { byCategory: {} },
+      categories: ledger.categories ?? [],
+      totals: ledger.monthlyBudget,
+    })?.budget;
+  // "October came in 4,700 JPY under budget. Keep 78,000 JPY for november?"
+  const offer =
+    hasBudgets && budget && currency && standing
+      ? `${capitalise(monthName(month))} came in ${formatAmount(Math.abs(budget.remaining), currency)} ${
+          budget.over ? "over" : "under"
+        } budget. Keep ${formatAmount(standing, currency)} for ${thisMonth}?`
+      : null;
 
   const answer = (action: "adjust" | "keep") => {
     track("month_review", { action });
@@ -41,23 +75,31 @@ export const MonthReviewCard = ({ ledger, month, today, onEditBudget }: MonthRev
     <section className="MonthReview" aria-label={`${monthName(month)} in review`}>
       <h4 className="MonthReview__header">{monthName(month)} in review</h4>
       <p className="MonthReview__text keep-case">
-        {hasBudgets
-          ? `here's how ${monthName(month)} went. want to change the budgets for ${thisMonth}?`
-          : `here's how ${monthName(month)} went. want to set a budget for ${thisMonth}?`}
+        {offer ??
+          (hasBudgets
+            ? `here's how ${monthName(month)} went. want to change the budgets for ${thisMonth}?`
+            : `here's how ${monthName(month)} went. want to set a budget for ${thisMonth}?`)}
       </p>
-      <div className="MonthReview__actions">
-        <Button
-          text={hasBudgets ? "adjust budgets" : "set a budget"}
-          size="sm"
-          onClick={() => answer("adjust")}
-        />
-        <Button
-          text={hasBudgets ? "keep them" : "not now"}
-          size="sm"
-          variant="secondary"
-          onClick={() => answer("keep")}
-        />
-      </div>
+      {offer ? (
+        <div className="MonthReview__actions">
+          <Button text="keep" size="sm" onClick={() => answer("keep")} />
+          <Button text="change" size="sm" variant="secondary" onClick={() => answer("adjust")} />
+        </div>
+      ) : (
+        <div className="MonthReview__actions">
+          <Button
+            text={hasBudgets ? "adjust budgets" : "set a budget"}
+            size="sm"
+            onClick={() => answer("adjust")}
+          />
+          <Button
+            text={hasBudgets ? "keep them" : "not now"}
+            size="sm"
+            variant="secondary"
+            onClick={() => answer("keep")}
+          />
+        </div>
+      )}
     </section>
   );
 };

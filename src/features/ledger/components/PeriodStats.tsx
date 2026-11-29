@@ -33,6 +33,7 @@ import RowButton from "@/components/RowButton";
 import SectionLabel from "@/components/SectionLabel";
 import Segmented from "@/components/Segmented";
 import StatsInsights from "./StatsInsights";
+import StatsSummary from "./StatsSummary";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import Totals from "./Totals";
 import { CategorySection } from "./LedgerStats";
@@ -50,6 +51,7 @@ type PeriodStatsProps = {
   buddy: ReactNode;
   /** The aside on medium and wide screens: insights go there, open. */
   aside: HTMLElement | null;
+  onManageCategories?: () => void;
 };
 
 /**
@@ -67,6 +69,7 @@ export const PeriodStats = ({
   periodNav,
   buddy,
   aside,
+  onManageCategories,
 }: PeriodStatsProps) => {
   const months = periodMonths(period);
   const previousMonths = periodMonths(shiftPeriod(period, -1));
@@ -97,16 +100,7 @@ export const PeriodStats = ({
 
   // The stepper stays put while the period's months load.
   const summary = (amount: ReactNode) => (
-    <section
-      className={cx("LedgerSummary LedgerSummary--stats", { "LedgerSummary--buddy": !!buddy })}
-      aria-label={`${label} total`}
-    >
-      <div className="LedgerSummary__nav">{periodNav}</div>
-      <div className="LedgerSummary__total">
-        <strong className="LedgerSummary__amount">{amount}</strong>
-      </div>
-      {buddy && <div className="LedgerSummary__buddy">{buddy}</div>}
-    </section>
+    <StatsSummary label={label} periodNav={periodNav} amount={amount} buddy={buddy} />
   );
 
   if (monthsLoading || snapshotsLoading)
@@ -230,6 +224,7 @@ export const PeriodStats = ({
             segmentOf={categoryBarSegments(catShares, categories).segmentOf}
             sublogs={sublogs}
             elapsedShare={periodElapsedShare(months, today)}
+            onManage={onManageCategories}
             note={
               budget &&
               "Budgets add up each month's budget so far; categories without one show their share of spending."

@@ -1206,6 +1206,12 @@
   gap: var(--gap-section);
   min-width: 0;
 
+  // The categories' sort, under their label (the label's action is "manage").
+  &__sort {
+    align-self: flex-start;
+    min-width: 15em;
+  }
+
   // Two or more currencies this month: a sub-choice under the summary.
   &__currency {
     align-self: flex-start;
@@ -1447,6 +1453,55 @@
       font-size: var(--phone-caption);
       color: var(--ink-muted);
       white-space: nowrap;
+    }
+
+    // A sublog's row: no bar (its entries live in the sublog), a note in its place, the
+    // sentence on phones and the short form in the table.
+    &__note {
+      grid-column: 2 / -1;
+      grid-row: 2;
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+
+      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+        grid-column: 5 / -1;
+        grid-row: 1;
+      }
+
+      &--short {
+        display: none;
+      }
+
+      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+        &--long {
+          display: none;
+        }
+
+        &--short {
+          display: inline;
+        }
+      }
+    }
+
+    // No budget of its own, in a log that budgets: the table says so where the bar would
+    // be. Phones keep the share bar.
+    &--unbudgeted {
+      .LedgerStats__shares__budget {
+        @media (max-width: constants.$breakpoint-sm) {
+          display: none;
+        }
+
+        @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+          grid-column: 5 / -1;
+          justify-self: start;
+        }
+      }
+
+      .LedgerStats__shares__track {
+        @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+          display: none;
+        }
+      }
     }
 
     // Over its budget: the share inverts (state, not structure).
