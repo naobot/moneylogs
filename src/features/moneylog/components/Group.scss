@@ -323,17 +323,12 @@
       text-overflow: ellipsis;
     }
 
-    // New activity: a small inverted tag, the bell or speech bubble and a count.
+    // New activity: a small inverted tag with the bell or speech bubble.
     &__badge {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
       flex-shrink: 0;
-      padding: 1px 3px;
-      font-size: var(--phone-micro);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: var(--inverse-ink);
+      padding: 1px;
       background: var(--inverse-surface);
     }
 
@@ -379,10 +374,6 @@
     max-width: 76px;
     font-size: var(--phone-micro);
 
-    .LogsMenu__item__badge {
-      padding: 0 2px;
-    }
-
     &[aria-pressed="true"] .LogsMenu__face {
       background: var(--inverse-surface);
       color: var(--inverse-ink);
@@ -419,8 +410,7 @@
 
     .LogsMenu__item__badge {
       margin-left: auto;
-      padding: 2px 6px;
-      font-size: var(--phone-caption);
+      padding: 3px;
     }
 
     &.LogsMenu__item--active {

@@ -108,7 +108,7 @@ const member = (id: string, name: string, extra: Record<string, unknown> = {}) =
 });
 
 const ME = member("nao", "nao", {
-  // Ken's two new posts since the viewer last looked.
+  // Ken has new posts since the viewer last looked.
   viewTracking: { g1: { ken: { lastViewedAt: at("2026-11-26T12:00:00+09:00") } } },
   commentSubscriptions: {},
   pinnedPosts: { g1: { pinnedPost: "p-nao-pinned" } },
@@ -247,7 +247,7 @@ describe("social log screen (visual)", () => {
     expect(text(c.querySelector(".Group__status__when"))).toBe("day 3 of 6 · ends sun 29 nov");
     // No spending total in the heading.
     expect(c.querySelector(".Group__status")!.textContent).not.toContain("JPY");
-    // Members: everyone first; ken's two new posts on a fresh frame.
+    // Members: everyone first; ken's new posts: the bell on a fresh frame, no count.
     const strip = [...c.querySelectorAll(".LogsMenu--strip > button")];
     expect(strip.map((b) => text(b.querySelector(".LogsMenu__item__title")))).toEqual([
       "everyone",
@@ -258,7 +258,7 @@ describe("social log screen (visual)", () => {
     ]);
     const ken = strip[3];
     expect(ken.classList).toContain("LogsMenu__item--fresh");
-    expect(text(ken.querySelector(".LogsMenu__item__badge"))).toBe("22 new posts");
+    expect(text(ken.querySelector(".LogsMenu__item__badge"))).toBe("new posts");
     // Your own log by default: "[+] new post", today's date and where you are.
     expect(strip[1].getAttribute("aria-pressed")).toBe("true");
     expect(text(c.querySelector(".Group__new__bar strong"))).toBe("[+] new post");

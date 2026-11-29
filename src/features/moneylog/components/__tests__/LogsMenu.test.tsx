@@ -15,8 +15,6 @@ vi.mock("@/utils/unread", () => ({
   memberHasUnreadPosts: ({ member }: { member: { id: string } }) =>
     state.unreadPostsFor.has(member.id),
   postHasUnreadComments: (post: { id: string }) => state.unreadCommentsOn.has(post.id),
-  unreadPostCount: ({ member }: { member: { id: string } }) =>
-    state.unreadPostsFor.has(member.id) ? 2 : 0,
 }));
 vi.mock("@/hooks/useDragReorderEnabled", () => ({ default: () => state.dragEnabled }));
 vi.mock("@/platform", () => ({ storage: { getJSON: () => null, setJSON: () => {} } }));
@@ -78,16 +76,16 @@ describe("LogsMenu member rows", () => {
     )!;
   const badge = (name: string) => row(name).querySelector(".LogsMenu__item__badge");
 
-  it("tags new posts with the bell and a count, new comments with a bubble, and frames both", () => {
+  it("tags new posts with the bell (no count), new comments with a bubble, and frames both", () => {
     state.unreadPostsFor = new Set(["mina"]);
     state.unreadCommentsOn = new Set(["p-sam"]);
     render();
 
-    // The tag sits with the name; the count is shown, the words are for screen readers.
+    // The tag sits with the name: an icon, its words for screen readers.
     expect(row("Mina").querySelector(".LogsMenu__item__name .LogsMenu__item__badge")).not.toBe(
       null,
     );
-    expect(badge("Mina")!.textContent).toBe("22 new posts");
+    expect(badge("Mina")!.textContent).toBe("new posts");
     expect(row("Mina").classList).toContain("LogsMenu__item--fresh");
 
     expect(badge("Sam")!.textContent).toBe("new comments");
@@ -123,7 +121,7 @@ describe("LogsMenu member rows", () => {
     state.unreadCommentsOn = new Set(["p-mina"]);
     render();
     expect(row("Mina").querySelectorAll(".LogsMenu__item__badge")).toHaveLength(1);
-    expect(badge("Mina")!.textContent).toBe("22 new posts");
+    expect(badge("Mina")!.textContent).toBe("new posts");
   });
 
   it("leaves quiet rows plain", () => {

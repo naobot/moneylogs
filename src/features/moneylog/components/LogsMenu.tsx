@@ -22,7 +22,7 @@ import { UserData } from "@/hooks/useGetUserInfo";
 import { FullUserData } from "@/hooks/useGetGroupUsers";
 
 import { applyMemberOrder } from "@/utils/memberOrder";
-import { memberHasUnreadPosts, postHasUnreadComments, unreadPostCount } from "@/utils/unread";
+import { memberHasUnreadPosts, postHasUnreadComments } from "@/utils/unread";
 import { shouldShowCommentBadge, shouldShowPostBell } from "./navBadges";
 import useDragReorderEnabled from "@/hooks/useDragReorderEnabled";
 import Avatar from "@/components/Avatar";
@@ -65,8 +65,8 @@ const MAX_MEMBER_SKELETONS = 8;
 /**
  * Whose posts the social log shows (2026-11 audit, S4). Your own log first, then the
  * order you dragged them into. A member with something new keeps the 4px fresh frame,
- * the only heavy frame on screen, and a tag: the bell and how many posts, or a speech
- * bubble for new comments.
+ * the only heavy frame on screen, and a tag: the bell for new posts, or a speech bubble
+ * for new comments.
  */
 const LogsMenu = ({
   displaySummary = false,
@@ -144,7 +144,6 @@ const LogsMenu = ({
       member={member}
       displayUser={displayUser}
       user={user}
-      groupId={groupId}
       onChangeUser={onChangeUser}
       isSpectator={isSpectator}
       showDragHandle={dragEnabled}
@@ -265,7 +264,6 @@ type LogsMenuMemberProps = {
   logPosts: LogPost[];
   displayUser: UserData | null | undefined;
   user: UserData | undefined;
-  groupId: string;
   onChangeUser: (user?: unknown) => void;
   isSpectator: boolean;
   showDragHandle: boolean;
@@ -280,7 +278,6 @@ const LogsMenuMember = ({
   logPosts,
   displayUser,
   user,
-  groupId,
   onChangeUser,
   isSpectator,
   showDragHandle,
@@ -308,18 +305,10 @@ const LogsMenuMember = ({
     memberHasUnreadPosts: member.hasUnreadPosts,
   };
   // At most one: the post bell wins for other members (see navBadges).
-  const showBell = shouldShowPostBell(badgeInput);
-  const newPosts = showBell
-    ? unreadPostCount({ member, posts: logPosts, viewTracking: user?.viewTracking, groupId })
-    : 0;
-  const badge = showBell
-    ? {
-        icon: "notification" as const,
-        count: newPosts,
-        label: `${newPosts} new post${newPosts === 1 ? "" : "s"}`,
-      }
+  const badge = shouldShowPostBell(badgeInput)
+    ? { icon: "notification" as const, label: "new posts" }
     : shouldShowCommentBadge({ ...badgeInput, hasUnreadComments })
-      ? { icon: "speech" as const, count: 0, label: "new comments" }
+      ? { icon: "speech" as const, label: "new comments" }
       : null;
 
   return (
@@ -346,7 +335,6 @@ const LogsMenuMember = ({
         {badge ? (
           <span className="LogsMenu__item__badge">
             <Icon type={badge.icon} size={14} fill="white" />
-            {badge.count > 0 && <span aria-hidden="true">{badge.count}</span>}
             <span className="sr-only">{badge.label}</span>
           </span>
         ) : (

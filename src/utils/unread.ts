@@ -83,32 +83,3 @@ export const postHasUnreadComments = (
     isSubscribedToComments(post, user.id) && commentsAreUnseen(post, user.commentSubscriptions)
   );
 };
-
-type CountablePost = { author: { id: string }; createdAt?: TimestampLike | null };
-
-/**
- * How many of a member's posts are new to the viewer: the number beside their bell in
- * the members strip. Zero unless memberHasUnreadPosts says there's something new; then
- * the loaded posts by that member written after the viewer last looked, and at least
- * one (the newest can be outside the loaded window, or not stamped yet).
- */
-export const unreadPostCount = ({
-  member,
-  posts,
-  viewTracking,
-  groupId,
-}: {
-  member: UnreadMember | undefined;
-  posts: ReadonlyArray<CountablePost>;
-  viewTracking: ViewTracking | undefined;
-  groupId: string;
-}): number => {
-  if (!member || !memberHasUnreadPosts({ member, viewTracking, groupId })) return 0;
-  const lastViewedAt = viewTracking?.[groupId]?.[member.id]?.lastViewedAt?.seconds;
-  const fresh = posts.filter(
-    (post) =>
-      post.author.id === member.id &&
-      (lastViewedAt === undefined || (post.createdAt?.seconds ?? Infinity) > lastViewedAt),
-  ).length;
-  return Math.max(1, fresh);
-};
