@@ -181,12 +181,24 @@ html {
     font-size: type-floor(0.8em);
   }
 
+  // The ongoing logs: past what fits, the row scrolls sideways (as on phones) instead of
+  // pushing the page wider than the screen.
   &__logs {
+    min-width: 0;
     padding: ui(0.4em);
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   &__brand {
     margin-left: auto;
+    padding-left: ui(0.6em);
+    flex-shrink: 0;
   }
 
   &__item--icon {

@@ -36,3 +36,33 @@ export const scrollWithinPane = (el: HTMLElement, block: "center" | "end") => {
   const top = pane.scrollTop + offset - (block === "end" ? room : room / 2);
   pane.scrollTo({ top: Math.max(0, top), behavior: block === "center" ? "smooth" : "auto" });
 };
+
+/**
+ * Slide a scroller sideways to `left` over `ms`, eased, so the move is seen (a browser's
+ * smooth scroll is over too quickly to notice on a short strip). Returns a cancel.
+ */
+export const slideTo = (el: HTMLElement, left: number, ms = 600): (() => void) => {
+  const from = el.scrollLeft;
+  const to = Math.min(Math.max(0, left), el.scrollWidth - el.clientWidth);
+  // Scroll snapping would pull every in-between frame to the nearest stop: off meanwhile.
+  const snap = el.style.scrollSnapType;
+  el.style.scrollSnapType = "none";
+  const done = () => {
+    el.style.scrollSnapType = snap;
+  };
+  let frame = 0;
+  let start: number | undefined;
+  const ease = (t: number) => 1 - (1 - t) ** 3;
+  const step = (now: number) => {
+    start ??= now;
+    const t = Math.min(1, (now - start) / ms);
+    el.scrollLeft = from + (to - from) * ease(t);
+    if (t < 1) frame = requestAnimationFrame(step);
+    else done();
+  };
+  frame = requestAnimationFrame(step);
+  return () => {
+    cancelAnimationFrame(frame);
+    done();
+  };
+};

@@ -746,9 +746,11 @@
     padding-bottom: 0;
   }
 
-  // Nothing said yet: just the reply box, no empty strip above it.
+  // Nothing said yet: no empty strip above the reply box, but the panel keeps some height,
+  // so it still reads as a panel (an ended log, with no reply box, would be a bare bar).
   &:has(.LogPostComments__thread:empty) {
     height: auto;
+    min-height: min(160px, 30dvh);
   }
 
   &__scrim {

@@ -17,7 +17,7 @@ import { useMemberProfile } from "./memberNames";
 import { reportError } from "@/utils/reportError";
 import { useDateFormat } from "@/utils/dateFormat";
 import { inZone } from "@/utils/timezone";
-import { scrollWithinPane } from "./scrollPostToTop";
+import { scrollWithinPane, slideTo } from "./scrollPostToTop";
 import { useCommentsAside } from "./commentsAside";
 
 /** Comments are short: the box says so near the limit. */
@@ -109,8 +109,18 @@ const LogPostComments = ({
     const thread = threadRef.current;
     if (thread && getComputedStyle(thread).flexDirection === "row") {
       const left = linked ? linked.offsetLeft - thread.offsetLeft : thread.scrollWidth;
-      thread.scrollTo?.({ left, behavior: linked ? "smooth" : "auto" });
-      return;
+      // Slide there where you can see it, once the panel has risen: the strip moving from
+      // the first comment to the latest says there are more to swipe back through.
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        thread.scrollTo?.({ left });
+        return;
+      }
+      let cancel: (() => void) | undefined;
+      const wait = setTimeout(() => (cancel = slideTo(thread, left)), 350);
+      return () => {
+        clearTimeout(wait);
+        cancel?.();
+      };
     }
     if (linked) {
       scrollWithinPane(linked, "center");

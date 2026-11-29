@@ -447,5 +447,17 @@ describe("social log screen (visual)", () => {
     expect(text(c.querySelector(".Group__status__when"))).toBe("ended mon 23 nov");
     expect(c.querySelector(".Group__new")).toBeNull();
     await v.snapshot("social log phone · ended");
+
+    // A post with no comments, on a log nobody can comment on any more: the panel keeps
+    // some height instead of shrinking to its bar.
+    click(c.querySelector(".Segmented__option"));
+    const quiet = [...c.querySelectorAll(".Post")].find(
+      (p) => p.querySelector(".Post__comments")!.textContent === "+",
+    )!;
+    click(quiet.querySelector(".Post__comments"));
+    await v.settled();
+    const sheet = document.querySelector(".CommentsSheet")!;
+    expect(sheet.querySelector(".LogPostComments__compose")).toBeNull();
+    expect(sheet.getBoundingClientRect().height).toBeGreaterThanOrEqual(160);
   });
 });
