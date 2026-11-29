@@ -306,7 +306,11 @@ describe("financial log screen (visual)", () => {
   it("stats at medium width: insights open in the aside", async () => {
     await v.viewport(MEDIUM);
     v.render(screen("stats"));
-    expect(v.container.querySelector(".Ledger__aside .StatsInsights__list")).not.toBeNull();
+    const list = v.container.querySelector(".Ledger__aside .StatsInsights__list")!;
+    // Each bullet sits flush with the header's left edge.
+    const header = v.container.querySelector(".Ledger__aside .StatsInsights .Disclosure__toggle")!;
+    const bullet = list.querySelector("li")!.getBoundingClientRect();
+    expect(bullet.left).toBe(header.getBoundingClientRect().left);
     await v.snapshot("financial log stats medium");
   });
 

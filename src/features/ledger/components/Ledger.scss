@@ -1542,9 +1542,21 @@
     border-left: 0;
   }
 
+  // The bullet is the first column, flush with the header's left edge; a sentence that
+  // wraps stays aligned with its first line.
   &__list {
     margin: 0;
-    padding-left: 1.2em;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      grid-template-columns: 1.2em minmax(0, 1fr);
+
+      &::before {
+        content: "•";
+      }
+    }
 
     li + li {
       margin-top: var(--gap-between);
