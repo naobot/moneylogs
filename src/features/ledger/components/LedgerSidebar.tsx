@@ -17,6 +17,8 @@ type LedgerSidebarProps = {
   view: LedgerView;
   period: Period;
   currentMonth: string;
+  /** YYYY-MM-DD, to find this week. */
+  today: string;
   /** When set and the log has no sublogs, a "+ sublog" item that calls it. */
   onAddSublog?: () => void;
 };
@@ -37,6 +39,7 @@ export const LedgerSidebar = ({
   view,
   period,
   currentMonth,
+  today,
   onAddSublog,
 }: LedgerSidebarProps) => {
   const { tip } = useLedgerTour();
@@ -47,6 +50,7 @@ export const LedgerSidebar = ({
     view,
     period,
     currentMonth,
+    today,
   });
 
   const item = (active: boolean, extra?: string) =>

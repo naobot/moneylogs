@@ -28,7 +28,9 @@ vi.mock("@/hooks/useUserQuery", () => ({
   recordLedgerTour: async () => {},
   updateUserFields: async () => {},
 }));
-vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => ({ ledgers: [] }) }));
+// The viewer's logs: household (the coffee fund's parent) when a test needs to find it.
+const myLogs = vi.hoisted(() => ({ ledgers: [] as unknown[] }));
+vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => myLogs }));
 vi.mock("@/hooks/useGetLedgerEntries", () => ({
   useGetLedgerEntries: ({ ledgerId }: { ledgerId: string }) => ({
     entries: ledgerId === "l1" ? ENTRIES : [],
@@ -36,8 +38,29 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
     isError: false,
   }),
 }));
+// The coffee fund sublog's November, rolled up into household.
 vi.mock("@/hooks/useLedgerRollups", () => ({
-  useLedgerRollups: () => ({ rollups: [], isLoading: false, isError: false }),
+  useLedgerRollups: ({ ledger, month }: { ledger: { id: string }; month: string }) => ({
+    rollups:
+      ledger.id === "l1" && month === "2026-11"
+        ? [
+            {
+              month: "2026-11",
+              linkId: "k1",
+              categoryId: "coffee",
+              entryCount: 3,
+              totals: { JPY: 1900 },
+              byCategory: { coffee: { JPY: 1900 } },
+              byMember: { u1: { JPY: 1900 } },
+              byDay: { "24": { JPY: 1040 }, "26": { JPY: 860 } },
+              countByDay: { "24": 2, "26": 1 },
+              names: { u1: "Momo" },
+            },
+          ]
+        : [],
+    isLoading: false,
+    isError: false,
+  }),
 }));
 vi.mock("@/hooks/useLedgerEntryQuery", () => {
   const mutation = { mutate: async () => {}, isLoading: false };
@@ -51,14 +74,41 @@ vi.mock("@/hooks/useLedgerCategoryQuery", () => ({
     isCategoryUsed: { mutate: async () => false },
   }),
 }));
+// Earlier months' summaries, for the trend, "vs last month" and quarters.
+const monthDoc = (month: string, total: number) => ({
+  month,
+  entryCount: 20,
+  totals: { JPY: total },
+  byCategory: {
+    groceries: { JPY: Math.round(total * 0.4) },
+    dining: { JPY: Math.round(total * 0.3) },
+    transit: { JPY: total - Math.round(total * 0.4) - Math.round(total * 0.3) },
+  },
+  byMember: { u1: { JPY: total } },
+  byDay: { "01": { JPY: total } },
+});
 vi.mock("@/hooks/useLedgerMonths", () => ({
-  useLedgerMonths: () => ({ byMonth: {}, isLoading: false }),
+  useLedgerMonths: () => ({
+    byMonth: Object.fromEntries(
+      [
+        ["2026-06", 61000],
+        ["2026-07", 69000],
+        ["2026-08", 57000],
+        ["2026-09", 74000],
+        ["2026-10", 52900],
+        ["2026-11", 40890],
+      ].map(([m, t]) => [m, monthDoc(m as string, t as number)]),
+    ),
+    isLoading: false,
+  }),
 }));
 vi.mock("@/hooks/useBudgetSnapshots", () => ({
   useBudgetSnapshots: () => ({ snapshots: [], isLoading: false }),
 }));
+// The buddy's month review: not under way unless a test says so.
+const review = vi.hoisted(() => ({ status: null as string | null }));
 vi.mock("@/hooks/useMonthReview", () => ({
-  useMonthReview: () => ({ review: null, isLoading: false }),
+  useMonthReview: () => ({ state: review.status ? { status: review.status } : null }),
   saveMonthReview: async () => {},
 }));
 vi.mock("@/hooks/useLedgerSchedules", () => ({ useLedgerSchedules: () => ({ schedules: [] }) }));
@@ -78,6 +128,8 @@ vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
 import { Ledger } from "../Ledger";
 import { LedgerStatsView } from "../LedgerStatsView";
 import { PHONE, useVisualHarness } from "@/test/visual";
+// The charts' styles load with the app (the social summary's stylesheet), not with them.
+import "@/features/moneylog/components/LogsSummary/styles.scss";
 
 const MEDIUM = { width: 1024, height: 900 };
 const WIDE = { width: 1440, height: 900 };
@@ -95,6 +147,7 @@ const LEDGER = {
     { id: "trips", name: "weekend trips with the whole family", order: 2 },
     { id: "transit", name: "transit", order: 3 },
     { id: "home", name: "household", order: 4 },
+    { id: "coffee", name: "coffee fund", order: 5, sublog: { linkId: "k1" } },
   ],
   monthlyBudget: { JPY: 78000 },
 } as unknown as LedgerType;
@@ -166,13 +219,20 @@ describe("financial log screen (visual)", () => {
     // No sidebar or aside on phones; the buddy shares the total's row.
     expect(c.querySelector(".LedgerSidebar")).toBeNull();
     expect(c.querySelector(".LedgerSummary__buddy .BudgetBuddy")).not.toBeNull();
-    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("40,890");
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("42,790");
     expect(c.querySelector(".LedgerSummary__days")!.textContent).toBe("5 days left");
     // The form folds; the breakdown starts folded.
     expect(c.querySelector(".EntryForm__bar")).not.toBeNull();
     expect(c.querySelector(".Breakdown__list")).toBeNull();
     // One black bar: today's.
     expect(c.querySelectorAll(".SectionLabel--today")).toHaveLength(1);
+    // The folded breakdown says how many lines it holds; phones leave out "spent".
+    expect(c.querySelector(".Breakdown .Disclosure__note")!.textContent).toBe("5 lines");
+    expect(getComputedStyle(c.querySelector(".LedgerSummary__spent")!).display).toBe("none");
+    // A sublog's day row says where its entries are.
+    expect(c.querySelector(".SublogRow__count")!.textContent).toBe(
+      "1 entry · logged in its own log",
+    );
     await v.sizes("financial log phone");
   });
 
@@ -201,14 +261,162 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log phone · log actions");
   });
 
-  it("on a phone's stats view, the period is a sub-choice", async () => {
+  it("on a phone's stats view: period sub-choice, the summary, then labelled sections", async () => {
     await v.viewport(PHONE);
     v.render(screen("stats"));
-    const groups = [...v.container.querySelectorAll(".Segmented")].map((s) =>
-      s.getAttribute("aria-label"),
-    );
+    const c = v.container;
+    const groups = [...c.querySelectorAll(".Segmented")].map((s) => s.getAttribute("aria-label"));
     expect(groups.slice(0, 2)).toEqual(["View", "Period"]);
-    await v.snapshot("financial log phone · stats");
+    // The same summary as entries: stepper, total, last month under it, the buddy beside.
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("42,790");
+    expect(c.querySelector(".LedgerSummary__compare")!.textContent).toBe("52,900 JPY in october");
+    expect(c.querySelector(".LedgerSummary__buddy .BudgetBuddy")).not.toBeNull();
+    // No strip, no panel frame: sections under labels, the budget meter in its own.
+    const labels = [...c.querySelectorAll(".LedgerStats .SectionLabel__name")].map(
+      (h) => h.textContent?.split(" · ")[0],
+    );
+    expect(labels).toEqual(["budget", "categories", "day by day", "by person", "last 6 months"]);
+    expect(getComputedStyle(c.querySelector(".LedgerStats__budget .Meter")!).display).not.toBe(
+      "none",
+    );
+    // Every category's bar is the same length, whatever its amount.
+    const tracks = [
+      ...c.querySelectorAll('[aria-label="Categories"] .LedgerStats__shares__track'),
+    ].map((t) => t.getBoundingClientRect().width);
+    expect(new Set(tracks).size).toBe(1);
+    // Categories: "manage" opens the window; the sort sits under the label.
+    expect(c.querySelector('[aria-label="Categories"] .SectionLabel__action')!.textContent).toBe(
+      "manage",
+    );
+    // A sublog's row has a note instead of a bar.
+    expect(c.querySelector(".LedgerStats__shares__note--long")!.textContent).toBe(
+      "a sublog: its entries live in coffee fund",
+    );
+    // The budget's lines are bulleted flush with its heading.
+    const budgetSection = c.querySelector('[aria-label="Budget"]')!;
+    expect(
+      budgetSection.querySelector(".LedgerStats__lines li")!.getBoundingClientRect().left,
+    ).toBe(budgetSection.querySelector(".SectionLabel")!.getBoundingClientRect().left);
+    // By person: no swatch column, so names and bars start flush with the heading.
+    const people = c.querySelector('[aria-label="By person"]')!;
+    const heading = people.querySelector(".SectionLabel")!.getBoundingClientRect().left;
+    expect(people.querySelector(".LedgerStats__shares__name")!.getBoundingClientRect().left).toBe(
+      heading,
+    );
+    expect(people.querySelector(".LedgerStats__shares__track")!.getBoundingClientRect().left).toBe(
+      heading,
+    );
+    // Insights fold away on phones; the new ones are there when opened.
+    const toggle = c.querySelector<HTMLButtonElement>(".StatsInsights .Disclosure__toggle")!;
+    expect(toggle.textContent).toContain("[+] insights");
+    act(() => toggle.click());
+    const insights = c.querySelector(".StatsInsights__list")!.textContent;
+    expect(insights).toContain("dining out is 4,400 JPY under its budget with 5 days left.");
+    expect(insights).toMatch(/Weekends took \d+% of the month\./);
+    act(() => toggle.click());
+    await v.sizes("financial log stats phone");
+  });
+
+  it("stats at medium width: insights open in the aside", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen("stats"));
+    const list = v.container.querySelector(".Ledger__aside .StatsInsights__list")!;
+    // Each bullet sits flush with the header's left edge.
+    const header = v.container.querySelector(".Ledger__aside .StatsInsights .Disclosure__toggle")!;
+    const bullet = list.querySelector("li")!.getBoundingClientRect();
+    expect(bullet.left).toBe(header.getBoundingClientRect().left);
+    await v.snapshot("financial log stats medium");
+  });
+
+  it("stats wide: the meter in the summary row, once", async () => {
+    await v.viewport(WIDE);
+    v.render(screen("stats"));
+    const c = v.container;
+    const meters = [...c.querySelectorAll(".Meter")].filter(
+      (m) => getComputedStyle(m).display !== "none" && m.getBoundingClientRect().width > 0,
+    );
+    expect(meters).toHaveLength(1);
+    expect(meters[0].closest(".LedgerSummary")).not.toBeNull();
+    // Category rows are table rows: one line each.
+    const row = c.querySelector(".LedgerStats__shares li")!.getBoundingClientRect();
+    expect(row.height).toBeLessThan(50);
+    // In the table, rows without a budget say so; the sublog says where it's logged.
+    const unbudgeted = c.querySelector(".LedgerStats__shares--unbudgeted")!;
+    expect(unbudgeted.querySelector(".LedgerStats__shares__budget")!.textContent).toBe("no budget");
+    expect(getComputedStyle(unbudgeted.querySelector(".LedgerStats__shares__track")!).display).toBe(
+      "none",
+    );
+    expect(
+      getComputedStyle(c.querySelector(".LedgerStats__shares__note--short")!).display,
+    ).not.toBe("none");
+    await v.snapshot("financial log stats wide");
+  });
+
+  it("a week: its days, last week's total, categories by share", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter initialEntries={["/l/l1/stats?week=2026-11-23"]}>
+        <LedgerStatsView ledger={LEDGER} />
+      </MemoryRouter>,
+    );
+    const c = v.container;
+    const period = [...c.querySelectorAll('.Segmented[aria-label="Period"] .Segmented__option')];
+    expect(period.map((o) => o.textContent)).toEqual(["week", "month", "year"]);
+    expect(c.querySelector(".PeriodNav__label")!.textContent).toBe("23 Nov – 29 Nov");
+    // Mon 23 – Thu 26: 6,900 + 3,140 here, plus the coffee fund's 1,900.
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("11,940");
+    const labels = [...c.querySelectorAll(".LedgerStats .SectionLabel__name")].map(
+      (h) => h.textContent?.split(" · ")[0],
+    );
+    expect(labels).toEqual(["categories", "day by day", "by person"]);
+    // Budgets are monthly: no budget section, and no "no budget" on rows.
+    expect(c.querySelector(".LedgerStats__shares--unbudgeted")).toBeNull();
+    await v.snapshot("financial log stats phone · week");
+  });
+
+  it("an old ?quarter= link still opens its quarter", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter initialEntries={["/l/l1/stats?quarter=2026-Q4"]}>
+        <LedgerStatsView ledger={LEDGER} />
+      </MemoryRouter>,
+    );
+    const c = v.container;
+    expect(c.querySelector(".PeriodNav__label")!.textContent?.toLowerCase()).toContain("q4");
+    // The joined toggle keeps its full width (a legacy .Segmented rule once squashed it).
+    expect(c.querySelector(".Ledger__views .Segmented")!.getBoundingClientRect().width).toBe(
+      c.querySelector(".TitleBar")!.getBoundingClientRect().width,
+    );
+    const labels = [...c.querySelectorAll(".LedgerStats .SectionLabel__name")].map(
+      (h) => h.textContent?.split(" · ")[0],
+    );
+    expect(labels).toEqual(["budget", "month by month", "categories"]);
+    await v.snapshot("financial log stats phone · quarter");
+  });
+
+  it("the month review offers to keep this month's budget", async () => {
+    // 2 Dec: November's review is under way.
+    vi.setSystemTime(new Date("2026-12-02T09:00:00Z"));
+    review.status = "reviewing";
+    try {
+      await v.viewport(PHONE);
+      v.render(
+        <MemoryRouter initialEntries={["/l/l1/stats?month=2026-11"]}>
+          <LedgerStatsView ledger={LEDGER} />
+        </MemoryRouter>,
+      );
+      const card = v.container.querySelector(".MonthReview")!;
+      expect(card.querySelector(".MonthReview__text")!.textContent).toBe(
+        "November came in 35,210 JPY under budget. Keep 78,000 JPY for december?",
+      );
+      expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+        "keep",
+        "change",
+      ]);
+      await v.snapshot("financial log stats phone · month review");
+    } finally {
+      review.status = null;
+    }
   });
 
   it("at medium width: three columns, total and its share beside the stepper, meter below", async () => {
@@ -227,7 +435,10 @@ describe("financial log screen (visual)", () => {
     expect(Math.abs(nav.top + nav.height / 2 - (total.top + total.height / 2))).toBeLessThan(2);
     // The spec's medium row: the total with its share of the budget; the meter goes below
     // on its own, with the budget and the days left under it.
-    expect(c.querySelector(".LedgerSummary__total")!.textContent).toContain("52% of budget");
+    expect(c.querySelector(".LedgerSummary__total")!.textContent).toContain("55% of budget");
+    // "spent" over the total beside the stepper; the aside's breakdown names the month.
+    expect(getComputedStyle(c.querySelector(".LedgerSummary__spent")!).display).toBe("block");
+    expect(c.querySelector(".Ledger__aside .Disclosure__note")!.textContent).toBe("november");
     expect(meter.top).toBeGreaterThan(total.bottom);
     expect(caption.top).toBeGreaterThanOrEqual(meter.bottom);
     // The percentage is already beside the total, so the caption leaves it out.
@@ -260,6 +471,32 @@ describe("financial log screen (visual)", () => {
     v.night();
     v.render(screen());
     await v.snapshot("financial log wide · night");
+  });
+
+  it("inside a sublog with no budget: where its budget is set, no meter", async () => {
+    myLogs.ledgers = [LEDGER];
+    try {
+      await v.viewport(PHONE);
+      v.render(
+        screen("entries", {
+          ...LEDGER,
+          id: "l3",
+          title: "coffee fund",
+          parentLink: { linkId: "k1", categoryId: "coffee", since: "2026-01", linkedBy: "u1" },
+          categories: [{ id: "coffee", name: "coffee", order: 0 }],
+          monthlyBudget: undefined,
+        } as unknown as LedgerType),
+      );
+      const c = v.container;
+      expect(c.querySelector(".LedgerSummary__compare")!.textContent).toBe(
+        "no budget here · household sets it",
+      );
+      expect(c.querySelector(".LedgerSummary__cta")).toBeNull();
+      expect(c.querySelector(".Meter")).toBeNull();
+      await v.snapshot("financial log phone · sublog without a budget");
+    } finally {
+      myLogs.ledgers = [];
+    }
   });
 
   it("an empty month: nothing spent yet, a way to set a budget", async () => {

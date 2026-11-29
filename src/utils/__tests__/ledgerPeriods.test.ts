@@ -8,8 +8,12 @@ import {
   parsePeriod,
   periodMonths,
   periodOf,
+  PERIOD_KINDS,
   periodSearchParams,
   shiftPeriod,
+  switchPeriod,
+  weekDays,
+  weekStart,
 } from "@/utils/ledgerPeriods";
 
 describe("periodOf", () => {
@@ -126,5 +130,72 @@ describe("periodSearchParams / ledgerPeriodPath", () => {
     expect(ledgerPeriodPath("abc", "entries", { kind: "quarter", key: "2026-Q2" }, "2026-11")).toBe(
       "/l/abc?month=2026-06",
     );
+  });
+});
+
+describe("weeks", () => {
+  it("run Monday to Sunday, keyed by their Monday", () => {
+    expect(weekStart("2026-11-26")).toBe("2026-11-23"); // a Thursday
+    expect(weekStart("2026-11-29")).toBe("2026-11-23"); // Sunday ends the week
+    expect(weekStart("2026-11-30")).toBe("2026-11-30"); // Monday starts the next
+    expect(periodOf("2026-11-26", "week")).toEqual({ kind: "week", key: "2026-11-23" });
+    // From a month alone: the week the month starts in.
+    expect(periodOf("2026-12", "week")).toEqual({ kind: "week", key: "2026-11-30" });
+  });
+
+  it("list their days and the months they touch", () => {
+    const week = { kind: "week" as const, key: "2026-11-30" };
+    expect(weekDays(week)).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+    ]);
+    expect(periodMonths(week)).toEqual(["2026-11", "2026-12"]);
+    expect(monthWithin(week, "2026-12")).toBe("2026-12");
+  });
+
+  it("step a week at a time, across month and year ends", () => {
+    expect(shiftPeriod({ kind: "week", key: "2026-12-28" }, 1)).toEqual({
+      kind: "week",
+      key: "2027-01-04",
+    });
+    expect(shiftPeriod({ kind: "week", key: "2026-11-02" }, -1).key).toBe("2026-10-26");
+  });
+
+  it("are only valid from a Monday", () => {
+    expect(isValidPeriod({ kind: "week", key: "2026-11-23" })).toBe(true);
+    expect(isValidPeriod({ kind: "week", key: "2026-11-24" })).toBe(false);
+    expect(isValidPeriod({ kind: "week", key: "2026-13-01" })).toBe(false);
+  });
+
+  it("are read from ?week= on stats; the entries view shows a month within", () => {
+    const params = new URLSearchParams("week=2026-11-30");
+    expect(parsePeriod(params, "2026-12")).toEqual({ kind: "week", key: "2026-11-30" });
+    expect(parsePeriod(params, "2026-12", "entries")).toEqual({ kind: "month", key: "2026-12" });
+    expect(ledgerPeriodPath("l1", "stats", { kind: "week", key: "2026-11-30" }, "2026-12")).toBe(
+      "/l/l1/stats?week=2026-11-30",
+    );
+  });
+
+  it("are labelled by their first and last day", () => {
+    expect(formatPeriod({ kind: "week", key: "2026-11-23" })).toBe("23 Nov – 29 Nov");
+  });
+});
+
+describe("switchPeriod", () => {
+  const today = "2026-11-26";
+  it("goes to the week or year around today while you're in it", () => {
+    expect(switchPeriod({ kind: "month", key: "2026-11" }, "week", today).key).toBe("2026-11-23");
+    expect(switchPeriod({ kind: "week", key: "2026-11-23" }, "year", today).key).toBe("2026");
+  });
+
+  it("else to the one around the period's start", () => {
+    expect(switchPeriod({ kind: "month", key: "2026-09" }, "week", today).key).toBe("2026-08-31");
+    expect(switchPeriod({ kind: "week", key: "2026-08-31" }, "month", today).key).toBe("2026-08");
+    expect(PERIOD_KINDS).toEqual(["week", "month", "year"]);
   });
 });

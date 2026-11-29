@@ -73,6 +73,8 @@ export type LedgerShellContext = {
   aside: HTMLElement | null;
   /** Opens the categories window (from the entry form's picker). */
   openCategories: () => void;
+  /** Opens the categories window from stats ("manage" on its categories section). */
+  manageCategories: () => void;
   /** Opens the monthly budgets editor. */
   openBudgets: () => void;
   /** Opens the month's total budget, on one currency. */
@@ -129,7 +131,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   // A sublog can't have sublogs of its own, so only other logs offer to start one.
   const canHaveSublogs = !ledger.parentLink;
 
-  const openCategories = (from: "header" | "entry_picker") => {
+  const openCategories = (from: "header" | "entry_picker" | "stats") => {
     track("categories_opened", { from });
     setShowCategories(true);
   };
@@ -141,7 +143,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const currentMonth = monthKeyOf(today);
   const period = parsePeriod(searchParams, currentMonth, view);
   const month = monthWithin(period, currentMonth);
-  const currentPeriod = periodOf(currentMonth, period.kind);
+  const currentPeriod = periodOf(period.kind === "week" ? today : currentMonth, period.kind);
   const setPeriod = (next: Period) => setSearchParams(periodSearchParams(next, currentMonth));
   const setMonth = (next: string) => setPeriod({ kind: "month", key: next });
 
@@ -170,6 +172,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
     view,
     period,
     currentMonth,
+    today,
   });
 
   const periodNav = (
@@ -281,6 +284,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               view={view}
               period={period}
               currentMonth={currentMonth}
+              today={today}
               onAddSublog={canHaveSublogs ? () => setIntroAsked("sidebar") : undefined}
             />
           )}
@@ -295,13 +299,6 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
                 onChange={(kind) => track("stats_period", { period: kind })}
               />
             )}
-            {/* The entries view puts the stepper in its summary, beside the total. */}
-            {view === "stats" && (
-              <div className="Ledger__month">
-                {periodNav}
-                {!wide && buddy}
-              </div>
-            )}
 
             {children({
               month,
@@ -312,6 +309,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               buddy: wide ? null : buddy,
               aside: wide ? aside : null,
               openCategories: () => openCategories("entry_picker"),
+              manageCategories: () => openCategories("stats"),
               openBudgets: () => setShowBudgets(true),
               openTotal: setTotalCurrency,
             })}

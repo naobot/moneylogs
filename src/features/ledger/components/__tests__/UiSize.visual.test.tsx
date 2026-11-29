@@ -64,6 +64,7 @@ describe("ledger parts at each size (visual)", () => {
             view="entries"
             period={{ kind: "month", key: "2026-11" }}
             currentMonth="2026-11"
+            today="2026-11-25"
             onAddSublog={() => {}}
           />
           <EntryForm

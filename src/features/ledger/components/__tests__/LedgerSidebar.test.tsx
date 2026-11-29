@@ -43,6 +43,7 @@ describe("LedgerSidebar", () => {
             view="entries"
             period={{ kind: "month", key: "2026-11" }}
             currentMonth="2026-11"
+            today="2026-11-25"
             onAddSublog={onAddSublog}
           />
         </MemoryRouter>,

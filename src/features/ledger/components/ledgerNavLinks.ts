@@ -4,39 +4,40 @@ import {
   Period,
   PERIOD_KINDS,
   PeriodKind,
-  periodMonths,
-  periodOf,
+  switchPeriod,
 } from "@/utils/ledgerPeriods";
 
 export const VIEW_LABELS: Record<LedgerView, string> = { entries: "entries", stats: "stats" };
 export const PERIOD_LABELS: Record<PeriodKind, string> = {
-  month: "monthly",
-  quarter: "quarterly",
-  year: "yearly",
+  week: "week",
+  month: "month",
+  quarter: "quarter",
+  year: "year",
 };
 
 export type LedgerNavLink<Id extends string> = { id: Id; label: string; to: string };
 
 /**
  * Where the financial log's view and period choices lead: entries | stats, and the stats
- * period (a month, a quarter or a year). Quarters and years are stats-only, so from the
- * entries view picking one moves to stats. Switching period keeps your place: the quarter
- * or year around the month you're on. Shared by the sidebar and the phone's toggles.
+ * period (a week, a month or a year). Weeks and years are stats-only, so from the entries
+ * view picking one moves to stats. Switching period keeps your place: the week or year
+ * around today while you're in it, else around where you are. Shared by the sidebar and
+ * the phone's toggles.
  */
 export const ledgerNavLinks = ({
   ledgerId,
   view,
   period,
   currentMonth,
+  today,
 }: {
   ledgerId: string;
   view: LedgerView;
   period: Period;
   currentMonth: string;
+  /** YYYY-MM-DD, to find this week. */
+  today: string;
 }) => {
-  const anchor = periodMonths(period).includes(currentMonth)
-    ? currentMonth
-    : periodMonths(period)[0];
   const views: LedgerNavLink<LedgerView>[] = (["entries", "stats"] as const).map((v) => ({
     id: v,
     label: VIEW_LABELS[v],
@@ -48,7 +49,7 @@ export const ledgerNavLinks = ({
     to:
       view === "entries" && kind === "month"
         ? ledgerPeriodPath(ledgerId, "entries", period, currentMonth)
-        : ledgerPeriodPath(ledgerId, "stats", periodOf(anchor, kind), currentMonth),
+        : ledgerPeriodPath(ledgerId, "stats", switchPeriod(period, kind, today), currentMonth),
   }));
   // On the entries view it's always a month.
   const activePeriod: PeriodKind = view === "stats" ? period.kind : "month";

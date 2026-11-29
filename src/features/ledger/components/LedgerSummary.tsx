@@ -6,7 +6,8 @@ import cx from "classnames";
 import { LoadingDots } from "@/components/LoadingDots";
 import BudgetMeter from "@/components/Meter";
 import Icon from "@/components/Icon";
-import { Ledger, LedgerEntry, LedgerRollup } from "@/types/ledger";
+import { Currency } from "@/types/user";
+import { CurrencyAmounts, Ledger, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { formatMonth, ledgerViewPath, monthKeyOf } from "@/utils/ledger";
 import { formatAmount } from "@/utils/ledgerEntries";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
@@ -17,9 +18,10 @@ import {
   categoryBudgetRows,
   categoryShares,
 } from "@/utils/ledgerStats";
-import { hasSpending, mergeMonth } from "@/utils/sublogs";
+import { hasSpending, mergeMonth, parentInMyLogs } from "@/utils/sublogs";
+import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
-import { CategoryBar } from "./LedgerStats";
+import { CategoryBar } from "./CategoryBar";
 import { useStatsCurrency } from "./useStatsCurrency";
 import Breakdown from "./Breakdown";
 import Totals from "./Totals";
@@ -44,6 +46,19 @@ type LedgerSummaryProps = {
   aside: HTMLElement | null;
   /** Opens the budgets editor. */
   onEditBudget: () => void;
+  /**
+   * stats: the top of the stats view. The total isn't a link (this is stats), there's no
+   * breakdown (the categories section is right below), and the meter joins the row only
+   * on wide screens (narrower, the budget section has it).
+   */
+  variant?: "entries" | "stats";
+  /** The stats view's chosen currency (else the month's most-used one). */
+  currency?: Currency;
+  /** The budgets the month had (stats on a past month), else the log's current ones. */
+  categories?: ReadonlyArray<LedgerCategory>;
+  totals?: CurrencyAmounts;
+  /** A muted line under the total: "52,900 JPY in october". */
+  compare?: ReactNode;
 };
 
 /**
@@ -64,10 +79,16 @@ export const LedgerSummary = ({
   buddy,
   aside,
   onEditBudget,
+  variant = "entries",
+  currency: chosen,
+  categories = ledger.categories ?? [],
+  totals = ledger.monthlyBudget,
+  compare,
 }: LedgerSummaryProps) => {
-  const categories = ledger.categories ?? [];
+  const stats = variant === "stats";
   const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
-  const { currency } = useStatsCurrency(ledger, month, entries, rollups);
+  const { currency: mostUsed } = useStatsCurrency(ledger, month, entries, rollups);
+  const currency = chosen ?? mostUsed;
   const shares = categoryShares(agg, currency, categories);
   const { segmentOf } = categoryBarSegments(shares, categories);
   const sublogs = useSublogLinks(categories);
@@ -78,17 +99,19 @@ export const LedgerSummary = ({
     currency,
     agg,
     categories,
-    totals: ledger.monthlyBudget,
+    totals,
   });
-  const noBudget = !hasAnyBudget(categories, ledger.monthlyBudget);
+  const noBudget = !hasAnyBudget(categories, totals);
   const statsPath = ledgerViewPath(ledger.id, "stats", month, monthKeyOf(today));
   const format = (n: number) => formatAmount(n, currency);
 
   const breakdown = (open: boolean) =>
+    !stats &&
     hasEntries &&
     !isLoading && (
       <Breakdown
         id={open ? "ledger-breakdown-aside" : "ledger-breakdown"}
+        note={open ? "month" : "count"}
         defaultOpen={open}
         month={month}
         shares={shares}
@@ -97,27 +120,58 @@ export const LedgerSummary = ({
       />
     );
 
+  const amount = isLoading ? (
+    <LoadingDots />
+  ) : hasEntries ? (
+    <Totals totals={agg.totals} />
+  ) : (
+    <span className="LedgerSummary__nothing">Nothing spent yet</span>
+  );
+
+  // Stats has its own budget section, so without a budget there's nothing to show here.
+  const showMeter = !isLoading && (stats ? !!budget : budget || hasEntries || noBudget);
+  // A sublog with no budget of its own: its budget lives in the parent, so no meter and
+  // no "set budget", just where it's set.
+  const sublogNoBudget = !stats && !!ledger.parentLink && noBudget;
+  const { ledgers: myLedgers } = useGetMyLedgers({ enabled: sublogNoBudget });
+  const parentTitle = sublogNoBudget ? parentInMyLogs(ledger, myLedgers)?.parent.title : undefined;
+
   return (
     <section
-      className={cx("LedgerSummary", { "LedgerSummary--buddy": !!buddy })}
+      className={cx("LedgerSummary", {
+        "LedgerSummary--buddy": !!buddy,
+        "LedgerSummary--stats": stats,
+      })}
       aria-label={`${formatMonth(month)} total`}
     >
       <div className="LedgerSummary__nav">{periodNav}</div>
 
       <div className="LedgerSummary__total">
-        <Link
-          className="LedgerSummary__amount"
-          to={statsPath}
-          aria-label={`${formatMonth(month)} stats${isLoading ? ", loading" : ""}`}
-        >
-          {isLoading ? (
-            <LoadingDots />
-          ) : hasEntries ? (
-            <Totals totals={agg.totals} />
-          ) : (
-            <span className="LedgerSummary__nothing">Nothing spent yet</span>
-          )}
-        </Link>
+        {/* Medium and wide: a caption over the total, beside the stepper. */}
+        <span className="LedgerSummary__spent">spent</span>
+        {stats ? (
+          <strong className="LedgerSummary__amount">{amount}</strong>
+        ) : (
+          <Link
+            className="LedgerSummary__amount"
+            to={statsPath}
+            aria-label={`${formatMonth(month)} stats${isLoading ? ", loading" : ""}`}
+          >
+            {amount}
+          </Link>
+        )}
+        {compare && !isLoading && <span className="LedgerSummary__compare">{compare}</span>}
+        {sublogNoBudget && !isLoading && (
+          <span className="LedgerSummary__compare">
+            no budget here
+            {parentTitle && (
+              <>
+                {" · "}
+                <span className="keep-case">{parentTitle}</span> sets it
+              </>
+            )}
+          </span>
+        )}
         {/* Medium screens: how much of the budget, beside the total (the rest goes under
             the meter). */}
         {!isLoading && budget && (
@@ -129,7 +183,7 @@ export const LedgerSummary = ({
 
       {buddy && <div className="LedgerSummary__buddy">{buddy}</div>}
 
-      {!isLoading && (budget || hasEntries || noBudget) && (
+      {showMeter && (
         <div className="LedgerSummary__meter">
           {budget ? (
             <>
@@ -183,7 +237,7 @@ export const LedgerSummary = ({
                   />
                 </Link>
               )}
-              {noBudget && (
+              {noBudget && !sublogNoBudget && (
                 <button type="button" className="LedgerSummary__cta" onClick={onEditBudget}>
                   <Icon type="wallet" size={20} />
                   set budget
