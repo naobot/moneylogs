@@ -37,10 +37,12 @@ type LogPostCommentsProps = {
 };
 
 /**
- * A post's comments (2026-11 audit, S4): one column of speech bubbles, each spoken by
- * its commenter's avatar through the bubble's square tail, with the name and time on
- * top. The reply box (dashed: you type here) and Send come last. The post's author's
- * own comments invert, so their replies stand out in the thread.
+ * A post's comments (2026-11 audit, S4): speech bubbles, each spoken by its commenter's
+ * avatar through the bubble's square tail, with the name and time on top. In the
+ * comments column (medium, wide) they stack; in the phone panel they run sideways, each
+ * one as tall as the panel allows, opening on the latest. The reply box (dashed: you
+ * type here) and Send come last. The post's author's own comments invert, so their
+ * replies stand out in the thread.
  */
 const LogPostComments = ({
   currentLogAuthorId,
@@ -58,6 +60,7 @@ const LogPostComments = ({
   const { user } = useCurrentUser();
 
   const commentRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const threadRef = useRef<HTMLDivElement>(null);
 
   const { addComment } = useLogPostQuery();
 
@@ -96,8 +99,16 @@ const LogPostComments = ({
   useLayoutEffect(() => {
     if (!isSuccessComments) return;
     const linked = pendingFocus.current ? commentRefs.current.get(pendingFocus.current) : undefined;
+    if (linked) pendingFocus.current = undefined;
+    // Phones: the thread runs sideways in the panel, so go to the linked comment or the
+    // latest one along it. Wider: it's a column; bring the comment or the reply box up.
+    const thread = threadRef.current;
+    if (thread && getComputedStyle(thread).flexDirection === "row") {
+      const left = linked ? linked.offsetLeft - thread.offsetLeft : thread.scrollWidth;
+      thread.scrollTo?.({ left, behavior: linked ? "smooth" : "auto" });
+      return;
+    }
     if (linked) {
-      pendingFocus.current = undefined;
       scrollWithinPane(linked, "center");
       return;
     }
@@ -112,18 +123,20 @@ const LogPostComments = ({
 
   return (
     <div className="LogPostComments__wrapper">
-      {isLoadingComments && <LoadingDots />}
-      {!isLoadingComments &&
-        isSuccessComments &&
-        comments?.map((comment) => (
-          <CommentBubble
-            key={comment.id}
-            elRef={setRef(comment.id)}
-            comment={comment}
-            isAuthors={comment?.authorId?.id === currentLogAuthorId}
-            colorMode={markdownColorMode(theme, comment?.authorId?.id === currentLogAuthorId)}
-          />
-        ))}
+      <div className="LogPostComments__thread" ref={threadRef}>
+        {isLoadingComments && <LoadingDots />}
+        {!isLoadingComments &&
+          isSuccessComments &&
+          comments?.map((comment) => (
+            <CommentBubble
+              key={comment.id}
+              elRef={setRef(comment.id)}
+              comment={comment}
+              isAuthors={comment?.authorId?.id === currentLogAuthorId}
+              colorMode={markdownColorMode(theme, comment?.authorId?.id === currentLogAuthorId)}
+            />
+          ))}
+      </div>
       {!isReadOnly && isSpectator && (
         <p className="LogPostComments__notice LogPostComments__item--notice">
           Only logged in participants can comment.

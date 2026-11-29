@@ -310,19 +310,36 @@ describe("social log screen (visual)", () => {
     await v.sizes("social log phone · everyone");
   });
 
-  it("on a phone, comments open as a sheet: bubbles, then the reply box", async () => {
+  it("on a phone, comments slide up: the post stays lit, the thread runs sideways to the latest", async () => {
     await v.viewport(PHONE);
-    v.render(screen());
+    // The app's layout gives the page a fixed height, so the feed's column scrolls.
+    v.render(<div style={{ height: PHONE.height - 40 }}>{screen()}</div>);
     click(v.container.querySelector(".LogsMenu__item--all"));
     click(v.container.querySelector(".Post__comments"));
     await v.settled();
     const sheet = document.querySelector(".CommentsSheet")!;
-    expect(text(sheet.querySelector(".Modal__title"))).toBe("comments · 2");
+    expect(text(sheet.querySelector(".CommentsSheet__title"))).toBe("comments · 2");
     expect([...sheet.querySelectorAll(".LogPostComments__meta")].map(text)).toEqual([
       "nao · 19:52",
       "mika · 20:05",
     ]);
-    // The post's author answering inverts; the box says what it is.
+    // The post the comments are for is above the scrim; the rest of the feed is under it.
+    const post = v.container.querySelector(".Post--selected")!.getBoundingClientRect();
+    const hit = document.elementFromPoint(post.left + post.width / 2, post.top + 20);
+    expect(hit?.closest(".Post--selected")).not.toBeNull();
+    const other = v.container.querySelectorAll(".Post")[1].getBoundingClientRect();
+    if (other.top < sheet.getBoundingClientRect().top - 10) {
+      expect(document.elementFromPoint(other.left + 20, other.top + 10)!.className).toBe(
+        "CommentsSheet__scrim",
+      );
+    }
+    // Sideways, each comment as tall as the strip, opened on the latest.
+    const thread = sheet.querySelector<HTMLElement>(".LogPostComments__thread")!;
+    expect(getComputedStyle(thread).flexDirection).toBe("row");
+    const items = [...thread.querySelectorAll<HTMLElement>(".LogPostComments__item")];
+    for (const item of items) expect(item.offsetHeight).toBe(thread.clientHeight - 4);
+    expect(thread.scrollLeft).toBe(thread.scrollWidth - thread.clientWidth);
+    // The post's author answering inverts; the box stays at the bottom.
     expect(sheet.querySelectorAll(".LogPostComments__item--highlight")).toHaveLength(1);
     expect(sheet.querySelector("textarea")!.placeholder).toBe("add a comment");
     expect(text(sheet.querySelector(".LogPostComments__send"))).toBe("Send");

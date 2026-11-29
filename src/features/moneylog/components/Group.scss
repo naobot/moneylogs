@@ -525,6 +525,12 @@
   &--selected {
     border-width: var(--border-rule);
     padding: 3px 3px 3px 11px;
+
+    // Phones: lifted between the comments panel's scrim and the panel, so the post you're
+    // reading the comments of isn't dimmed with the rest of the feed.
+    @media (max-width: constants.$breakpoint-md) {
+      z-index: var(--z-selected);
+    }
   }
 
   // Arrived at from a link: framed for a moment.
@@ -683,9 +689,129 @@
   flex-direction: column;
 }
 
-// Phones: the thread opens as a bottom sheet (Modal), "comments · 2" in its black bar.
-.CommentsSheet__body {
+// Phones: the thread slides up from the bottom, "comments · 2" in its black bar, over a
+// scrim that dims the feed. Scrim, open post, panel: in that order, so the post stays lit.
+.CommentsSheet {
+  --comments-sheet-height: min(420px, 55dvh);
+
+  position: fixed;
+  left: 0;
+  right: 0;
+  // Rides above the on-screen keyboard (iOS doesn't move fixed elements for it).
+  bottom: var(--keyboard-inset);
+  z-index: calc(var(--z-selected) + 1);
+  display: flex;
+  flex-direction: column;
+  height: var(--comments-sheet-height);
+  max-height: calc(var(--viewport-height) - var(--keyboard-inset) - var(--safe-top) - 48px);
+  padding-bottom: var(--safe-bottom);
   text-align: left;
+  background: var(--paper);
+  border-top: var(--border-rule) solid var(--ink);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: Modal-rise 0.2s ease-out;
+  }
+
+  :root[data-keyboard-open] & {
+    padding-bottom: 0;
+  }
+
+  // Nothing said yet: just the reply box, no empty strip above it.
+  &:has(.LogPostComments__thread:empty) {
+    height: auto;
+  }
+
+  &__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    background: var(--scrim);
+    // Taps close; drags don't scroll the feed under it.
+    touch-action: none;
+  }
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: var(--tap-target);
+    padding-left: 14px;
+    color: var(--inverse-ink);
+    background: var(--inverse-surface);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--phone-body);
+    font-weight: 700;
+  }
+
+  &__close {
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-heading);
+    font-weight: 700;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--inverse-ink);
+      outline-offset: -4px;
+    }
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding: 12px 12px 10px;
+  }
+
+  // The thread runs sideways and fills the panel's height; the reply box stays below.
+  .LogPostComments__wrapper {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .LogPostComments__thread {
+    flex: 1;
+    min-height: 0;
+    flex-direction: row;
+    align-items: stretch;
+    gap: var(--gap-between);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    // Room for the tails and the last bubble's edge.
+    padding: 0 4px 4px 0;
+  }
+
+  // Each comment as tall as the panel allows, most of the width, the next one peeking.
+  .LogPostComments__item {
+    flex: 0 0 min(82%, 320px);
+    scroll-snap-align: start;
+    min-height: 0;
+  }
+
+  .LogPostComments__bubble {
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+  }
+
+  .LogPostComments__item__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 
 // A post's comments: speech bubbles in one column, each spoken by its commenter's avatar
@@ -697,6 +823,17 @@
     gap: 12px;
     padding-left: 2px;
     text-align: left;
+  }
+
+  // The comments themselves (the reply box follows): a column, or a row in the phone panel.
+  &__thread {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    &:empty {
+      display: none;
+    }
   }
 
   &__item {
