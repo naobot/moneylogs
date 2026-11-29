@@ -55,12 +55,15 @@ describe("EntryForm", () => {
     return onSubmit;
   };
 
-  // Header controls are named by aria-label; the note has a visible "Note:" label.
-  const field = (label: string) =>
-    (container.querySelector(`[aria-label="${label}"]`) ??
-      Array.from(container.querySelectorAll("label"))
-        .find((l) => l.textContent?.startsWith(`${label}:`))
-        ?.querySelector("input")) as HTMLInputElement | HTMLSelectElement;
+  // Each control is found by its visible label (the currency cell by its aria-label).
+  const field = (label: string) => {
+    const named = container.querySelector(`[aria-label="${label}"]`);
+    if (named) return named as HTMLInputElement | HTMLSelectElement;
+    const l = Array.from(container.querySelectorAll("label")).find(
+      (el) => el.textContent === label.toLowerCase(),
+    );
+    return document.getElementById(l!.htmlFor) as HTMLInputElement | HTMLSelectElement;
+  };
 
   const setValue = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
     const proto =
@@ -89,7 +92,7 @@ describe("EntryForm", () => {
   it("labels the note visibly and shows example placeholder text", () => {
     render();
     const note = field("Note") as HTMLInputElement;
-    expect(note.closest("label")?.textContent).toContain("Note:");
+    expect(note.labels?.[0]?.textContent).toBe("note");
     expect(note.placeholder).toBe("Example: coffee, new shoes, etc.");
   });
 
@@ -181,7 +184,7 @@ describe("EntryForm", () => {
 });
 
 describe("EntryForm close button", () => {
-  it("only shows the × close control when the form can be cancelled", () => {
+  it("only shows the close control when the form can be cancelled", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     const onCancel = vi.fn();
@@ -197,5 +200,68 @@ describe("EntryForm close button", () => {
     act(() => (container.querySelector('[title="Close"]') as HTMLButtonElement).click());
     expect(onCancel).toHaveBeenCalled();
     act(() => root.unmount());
+  });
+});
+
+describe("EntryForm on phones", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const props = {
+    categories: CATEGORIES,
+    initial: INITIAL,
+    isSaving: false,
+    onSubmit: async () => {},
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    // A phone: the fold query matches.
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 600px)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  const bar = () => container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+
+  it("folds the add form into a bar with the date and currency it will use", () => {
+    act(() => root.render(<EntryForm mode="add" {...props} />));
+    expect(container.querySelector("form")).toBeNull();
+    expect(bar()!.textContent).toContain("[+] add entry");
+    expect(bar()!.textContent).toContain("Sun 8 Nov · JPY");
+  });
+
+  it("opens from the bar on the amount, folds back with [-], and remembers", () => {
+    act(() => root.render(<EntryForm mode="add" {...props} />));
+    act(() => bar()!.click());
+    expect(container.querySelector("form")).not.toBeNull();
+    expect(document.activeElement).toBe(container.querySelector(".Amount__input"));
+
+    // Left open, it's open next time.
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => root.render(<EntryForm mode="add" {...props} />));
+    expect(container.querySelector("form")).not.toBeNull();
+    // Open from before isn't a tap to add: no focus, so no keyboard popping up.
+    expect(document.activeElement).toBe(document.body);
+
+    act(() => container.querySelector<HTMLButtonElement>(".EntryForm__fold")!.click());
+    expect(bar()).not.toBeNull();
+  });
+
+  it("never folds an entry being edited", () => {
+    act(() => root.render(<EntryForm mode="edit" {...props} onCancel={() => {}} />));
+    expect(bar()).toBeNull();
+    expect(container.querySelector("form")).not.toBeNull();
   });
 });

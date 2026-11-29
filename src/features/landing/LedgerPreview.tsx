@@ -1,10 +1,10 @@
 import type { Ledger } from "@/types/ledger";
 import { formatMonth } from "@/utils/ledger";
-import { IconText } from "@/components/Icon";
-import RowButton from "@/components/RowButton";
+import TitleBar from "@/components/TitleBar";
 import { EntryForm } from "@/features/ledger/components/EntryForm";
 import { EntryList } from "@/features/ledger/components/EntryList";
-import { LedgerStatsStrip } from "@/features/ledger/components/LedgerStats";
+import { LedgerSummary } from "@/features/ledger/components/LedgerSummary";
+import { PeriodNav } from "@/features/ledger/components/PeriodNav";
 import { FACES } from "@/features/ledger/buddy/faces";
 
 import {
@@ -28,8 +28,8 @@ const SHOWN_DAYS = new Set(
 const SHOWN_ENTRIES = SAMPLE_LEDGER_ENTRIES.filter((e) => SHOWN_DAYS.has(e.date));
 
 /**
- * A personal financial log as it looks in use, for the landing page: the real header, month
- * bar, budget strip, add form and entry list, filled with the sample month. It's a picture,
+ * A personal financial log as it looks in use, for the landing page: the real title bar,
+ * month total and budget meter, add form and entry list, filled with the sample month. It's a picture,
  * so the whole thing is inert: nothing in it can be clicked, focused or typed into.
  */
 export const LedgerPreview = () => (
@@ -40,51 +40,29 @@ export const LedgerPreview = () => (
       if (el) el.inert = true;
     }}
   >
-    <div className="Group Ledger">
-      <div className="Group__header">
-        <div className="Group__header__left">
-          <div className="Group__header__item">financial</div>
-        </div>
-        <div className="Group__header__center">
-          <div className="Group__header__item Group__header__title">{ledger.title}</div>
-        </div>
-        <div className="Group__header__right">
-          <div className="Group__header__item Group__header__item--iconOnly">
-            <IconText type="gear" fill="white" text="manage" />
-          </div>
-          <div className="Group__header__item Group__header__item--iconOnly">
-            <IconText type="pencil" fill="white" text="categories" />
-          </div>
-          <div className="Group__header__item Group__header__item--iconOnly">
-            <IconText type="document" fill="white" text="import" />
-          </div>
-        </div>
+    <div className="Ledger">
+      <div className="Ledger__head">
+        <TitleBar title={<span className="keep-case">{ledger.title}</span>} meta="financial">
+          <TitleBar.Action label="manage" icon="gear" />
+          <TitleBar.Action label="categories" icon="pencil" />
+          <TitleBar.Action label="import" icon="document" />
+        </TitleBar>
       </div>
 
       <div className="Ledger__body">
-        <nav className="Ledger__month" aria-label="Month">
-          <div className="Ledger__month__controls">
-            <RowButton glyph aria-label="Previous month">
-              ‹
-            </RowButton>
-            <strong className="Ledger__month__label">{formatMonth(SAMPLE_LEDGER_MONTH)}</strong>
-            <RowButton glyph aria-label="Next month">
-              ›
-            </RowButton>
-          </div>
-          <div className="Ledger__month__buddy">
-            <span className="BudgetBuddy BudgetBuddy--happy keep-case">
-              {FACES.happy.resting[0]}
-            </span>
-          </div>
-        </nav>
-
-        <LedgerStatsStrip
+        <LedgerSummary
           ledger={ledger}
           month={SAMPLE_LEDGER_MONTH}
           today={SAMPLE_LEDGER_TODAY}
           entries={SAMPLE_LEDGER_ENTRIES}
           isLoading={false}
+          periodNav={<PeriodNav label={formatMonth(SAMPLE_LEDGER_MONTH)} kind="month" />}
+          buddy={
+            <span className="BudgetBuddy BudgetBuddy--happy keep-case">
+              {FACES.happy.resting[0]}
+            </span>
+          }
+          aside={null}
           onEditBudget={() => undefined}
         />
 
@@ -105,6 +83,7 @@ export const LedgerPreview = () => (
         <EntryList
           entries={SHOWN_ENTRIES}
           categories={ledger.categories}
+          today={SAMPLE_LEDGER_TODAY}
           showAuthors={false}
           isSavingEdit={false}
           isDeleting={false}

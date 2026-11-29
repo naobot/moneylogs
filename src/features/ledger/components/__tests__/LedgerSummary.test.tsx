@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test"
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { LedgerStatsStrip } from "@/features/ledger/components/LedgerStats";
+import { LedgerSummary } from "@/features/ledger/components/LedgerSummary";
 import { Ledger, LedgerCategory, LedgerEntry } from "@/types/ledger";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,12 +29,13 @@ const ENTRIES = [
   },
 ] as unknown as LedgerEntry[];
 
-describe("LedgerStatsStrip", () => {
+describe("LedgerSummary", () => {
   let container: HTMLDivElement;
   let root: Root;
   let onEditBudget: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
+    localStorage.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -50,12 +51,15 @@ describe("LedgerStatsStrip", () => {
     act(() =>
       root.render(
         <MemoryRouter>
-          <LedgerStatsStrip
+          <LedgerSummary
             ledger={ledgerWith(categories)}
             month="2026-11"
             today="2026-11-15"
             entries={ENTRIES}
             isLoading={false}
+            periodNav={null}
+            buddy={null}
+            aside={null}
             onEditBudget={onEditBudget}
           />
         </MemoryRouter>,
@@ -75,7 +79,26 @@ describe("LedgerStatsStrip", () => {
     expect(container.textContent).not.toContain("set budget");
     const status = buttons().find((b) => b.textContent?.includes("budget"))!;
     expect(status.textContent).toMatch(/25%.*4,000 JPY budget/);
+    // The current month counts down the days left, today included.
+    expect(container.textContent).toContain("16 days left");
     act(() => status.click());
     expect(onEditBudget).toHaveBeenCalled();
+  });
+
+  it("splits the budget meter by category", () => {
+    render([{ id: "food", name: "Food", order: 0, budget: { JPY: 4000 } }]);
+    const segments = container.querySelectorAll(".Meter__segment");
+    expect(segments).toHaveLength(1);
+    expect(segments[0].getAttribute("aria-label")).toMatch(/^Food: 100%/);
+  });
+
+  it("folds the breakdown behind [+] on phones", () => {
+    render([{ id: "food", name: "Food", order: 0 }]);
+    const toggle = container.querySelector<HTMLButtonElement>(".Disclosure__toggle")!;
+    expect(toggle.textContent).toContain("[+] breakdown");
+    expect(container.querySelector(".Breakdown__line")).toBeNull();
+    act(() => toggle.click());
+    const line = container.querySelector(".Breakdown__line")!;
+    expect(line.textContent).toBe("Food100%");
   });
 });

@@ -80,12 +80,12 @@ describe("Landing", () => {
     expect(ledger.querySelector<HTMLElement>(".Landing__ledger")!.inert).toBe(true);
 
     // The whole month's total, matching the "My spending" card, and the latest days' entries.
-    expect(ledger.querySelector(".LedgerStats__strip__totals")!.textContent).toContain("642.18");
+    expect(ledger.querySelector(".LedgerSummary__amount")!.textContent).toContain("642.18");
     const notes = Array.from(ledger.querySelectorAll(".EntryList__note")).map((n) => n.textContent);
     expect(notes[0]).toBe("Oat latte and a croissant");
     expect(notes).not.toContain("Pharmacy");
     // Nothing to edit or delete in a picture.
-    expect(ledger.querySelectorAll(".EntryList__menu .handler")).toHaveLength(0);
+    expect(ledger.querySelectorAll(".EntryList__actions button")).toHaveLength(0);
   });
 
   it("points every example card at /login", () => {

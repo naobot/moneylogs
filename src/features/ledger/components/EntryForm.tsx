@@ -4,11 +4,18 @@ import cx from "classnames";
 import { Currency } from "@/types/user";
 import { LedgerCategory, LedgerEntryInput } from "@/types/ledger";
 import type { EntryFormValues } from "@/utils/ledgerEntries";
-import { CURRENCIES } from "@/utils/currency";
 import { entryCategories, MAX_NOTE_LENGTH, resolveCategory, validateEntry } from "@/utils/ledger";
 import { toEntryInput } from "@/utils/ledgerEntries";
+import dayjs from "@/utils/configuredDayjs";
+import { useDateFormat } from "@/utils/dateFormat";
 
+import Amount from "@/components/Amount";
 import Button from "@/components/Button";
+import DateStepper from "@/components/DateStepper";
+import Field from "@/components/Field";
+import Select from "@/components/Select";
+import { useDisclosure } from "@/hooks/useDisclosure";
+import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import type { LedgerTourTarget } from "@/features/ledger/tour/tourRules";
@@ -29,12 +36,70 @@ type EntryFormProps = {
 /** The picker's "edit categories…" option: never a category id. */
 export const EDIT_CATEGORIES = "__edit_categories";
 
+/** Where the add form's open state is remembered on phones (see useDisclosure). */
+export const ENTRY_FORM_DISCLOSURE = "ledger-entry-form";
+
+/** Phones fold the add form into a bar (2026-11 audit); wider screens keep it open. */
+const FOLD_QUERY = "(max-width: 600px)";
+
+/** Tour steps that point into the add form, which has to be open for them. */
+const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
+  "amount",
+  "currency",
+  "category",
+  "date",
+  "note",
+]);
+
 /**
  * Compact, keyboard-first form for one entry. In "add" mode, a successful save clears the
  * amount and note but keeps currency/category/date, and refocuses the amount, so a run of
- * purchases can be logged quickly.
+ * purchases can be logged quickly. On phones the add form folds into a dashed "[+] add
+ * entry" bar (dashed: you type here) and remembers whether it was left open.
  */
-export const EntryForm = ({
+export const EntryForm = (props: EntryFormProps) => {
+  const folds = useMediaQuery(FOLD_QUERY) && props.mode === "add";
+  const [open, toggle] = useDisclosure(ENTRY_FORM_DISCLOSURE);
+  const { activeTarget } = useLedgerTour();
+  const { formatDate } = useDateFormat();
+  // Opened by a tap on the bar (not open from a visit before): go straight to the amount.
+  const [openedHere, setOpenedHere] = useState(false);
+  // The tour walks through the form's fields, so it opens the form while it does.
+  const touring = !!activeTarget && FORM_TARGETS.has(activeTarget);
+
+  if (folds && !open && !touring) {
+    return (
+      <button
+        type="button"
+        className="EntryForm__bar"
+        aria-expanded={false}
+        onClick={() => {
+          setOpenedHere(true);
+          toggle();
+        }}
+      >
+        <strong className="EntryForm__barTitle">
+          <span aria-hidden="true">[+]</span> add entry
+        </strong>
+        <span className="EntryForm__barNote">
+          <span className="EntryForm__barDate">
+            {formatDate(dayjs(props.initial.date), { year: false })}
+          </span>{" "}
+          · {props.initial.currency}
+        </span>
+      </button>
+    );
+  }
+  return (
+    <EntryFormFields
+      {...props}
+      onFold={folds && !touring ? toggle : undefined}
+      focusAmount={openedHere || props.mode === "edit"}
+    />
+  );
+};
+
+const EntryFormFields = ({
   mode,
   categories,
   initial,
@@ -42,14 +107,23 @@ export const EntryForm = ({
   onSubmit,
   onCancel,
   onEditCategories,
-}: EntryFormProps) => {
+  onFold,
+  focusAmount,
+}: EntryFormProps & {
+  /** Folds the add form back into its bar (phones). */
+  onFold?: () => void;
+  /** Focus the amount on mount: an edit, or the add form just opened from its bar. */
+  focusAmount: boolean;
+}) => {
   const [values, setValues] = useState<EntryFormValues>(initial);
   const [failed, setFailed] = useState(false);
-  const amountRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const tour = useLedgerTour();
   // The first-run tour only walks through the add form.
   const tip = (target: LedgerTourTarget, pointAt?: string) =>
     mode === "add" ? tour.tip(target, pointAt) : null;
+
+  const amountInput = () => formRef.current?.querySelector<HTMLInputElement>(".Amount__input");
 
   // A different default date (e.g. after switching month) resets the add form's date.
   useEffect(() => {
@@ -71,6 +145,12 @@ export const EntryForm = ({
     }
   }, [categories, mode, values.categoryId]);
 
+  // Only on mount: later renders mustn't pull focus back.
+  const focusOnMount = useRef(focusAmount);
+  useEffect(() => {
+    if (focusOnMount.current) amountInput()?.focus();
+  }, []);
+
   const set = (patch: Partial<EntryFormValues>) => {
     setFailed(false);
     setValues((v) => ({ ...v, ...patch }));
@@ -88,6 +168,18 @@ export const EntryForm = ({
   if (values.categoryId && !options.some((c) => c.id === values.categoryId)) {
     options.push(resolveCategory(values.categoryId, categories));
   }
+  const categoryOptions = [
+    ...options.map((c) => ({
+      value: c.id,
+      label: `${c.name}${c.archived ? " (archived)" : ""}`,
+    })),
+    ...(onEditCategories
+      ? [
+          { value: "__separator", label: "──────", disabled: true },
+          { value: EDIT_CATEGORIES, label: "edit categories…" },
+        ]
+      : []),
+  ];
 
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -97,7 +189,7 @@ export const EntryForm = ({
     const submitted = values;
     if (mode === "add") {
       setValues((v) => ({ ...v, amount: "", note: "" }));
-      amountRef.current?.focus();
+      amountInput()?.focus();
     }
     try {
       await onSubmit(input);
@@ -113,109 +205,87 @@ export const EntryForm = ({
 
   return (
     <form
-      className={cx("EntryForm", `EntryForm--${mode}`)}
+      ref={formRef}
+      className={cx("EntryForm", `EntryForm--${mode}`, { "EntryForm--unfolded": onFold })}
       onSubmit={handleSubmit}
       onKeyDown={(e) => {
         if (e.key === "Escape" && onCancel && !isSaving) onCancel();
       }}
       noValidate
     >
-      {/* Mirrors the social post editor: a compact, label-less header row
-          (date · amount + currency · category), then the note and a small button. */}
-      <div className="EntryForm__header">
-        <div className="EntryForm__header__left">
-          {tip("date", "input")}
-          <input
-            type="date"
-            aria-label="Date"
-            value={values.date}
-            aria-invalid={errors.includes("date")}
-            onChange={(e) => set({ date: e.target.value })}
-          />
-        </div>
-        <div className="EntryForm__header__center">
-          {tip("amount", ".EntryForm__amount")}
-          {tip("currency", 'select[aria-label="Currency"]')}
-          <input
-            ref={amountRef}
-            className="LogPostsCurrency__input EntryForm__amount"
-            aria-label="Amount"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            value={values.amount}
-            aria-invalid={amountTouched && errors.includes("amount")}
-            onChange={(e) => set({ amount: e.target.value })}
-            autoFocus={mode === "edit"}
-          />
-          <select
-            aria-label="Currency"
-            value={values.currency}
-            onChange={(e) => set({ currency: e.target.value as Currency })}
+      {onFold && (
+        <div className="EntryForm__head">
+          <strong>new entry</strong>
+          <button
+            type="button"
+            className="EntryForm__fold"
+            aria-label="Close entry form"
+            aria-expanded
+            onClick={onFold}
           >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            [-]
+          </button>
         </div>
-        <div className="EntryForm__header__right">
-          {tip("category", 'select[aria-label="Category"]')}
-          <select
-            aria-label="Category"
+      )}
+      <div className="EntryForm__fields">
+        <div className="EntryForm__cell EntryForm__cell--date">
+          {tip("date")}
+          <DateStepper label="date" value={values.date} onChange={(date) => set({ date })} />
+        </div>
+        <div className="EntryForm__cell EntryForm__cell--category">
+          {tip("category")}
+          <Select
+            label="category"
             value={values.categoryId}
-            onChange={(e) => {
+            options={categoryOptions}
+            onChange={(categoryId) => {
               // Opens the categories window; the picked category stays as it was.
-              if (e.target.value === EDIT_CATEGORIES) onEditCategories?.();
-              else set({ categoryId: e.target.value });
+              if (categoryId === EDIT_CATEGORIES) onEditCategories?.();
+              else set({ categoryId });
             }}
-          >
-            {options.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.archived ? " (archived)" : ""}
-              </option>
-            ))}
-            {onEditCategories && (
-              <>
-                <option disabled>──────</option>
-                <option value={EDIT_CATEGORIES}>edit categories…</option>
-              </>
-            )}
-          </select>
-          {onCancel && (
-            <Button
-              variant="secondary"
-              size="sm"
-              text={"×"}
-              title="Close"
-              disabled={isSaving}
-              onClick={onCancel}
-            />
-          )}
+          />
         </div>
-      </div>
-      <div className="EntryForm__body">
-        {tip("note", ".EntryForm__noteField")}
-        <label className="EntryForm__noteField">
-          <span className="EntryForm__noteLabel">Note:</span>
-          <input
-            className="LineInput EntryForm__note"
+        <div className="EntryForm__cell EntryForm__cell--amount">
+          {tip("amount", ".Amount__input")}
+          {tip("currency", ".Amount__currency")}
+          <Amount
+            label="amount"
+            value={values.amount}
+            currency={values.currency}
+            onChange={(amount) => set({ amount })}
+            onCurrencyChange={(currency: Currency) => set({ currency })}
+            placeholder="0"
+            aria-invalid={amountTouched && errors.includes("amount") ? true : undefined}
+          />
+        </div>
+        <div className="EntryForm__cell EntryForm__cell--note">
+          {tip("note")}
+          <Field
+            label="note"
             maxLength={MAX_NOTE_LENGTH}
             placeholder="Example: coffee, new shoes, etc."
             value={values.note}
             onChange={(e) => set({ note: e.target.value })}
           />
-        </label>
-        <Button
-          text={mode === "add" ? "Add" : "Save"}
-          variant="primary"
-          size="sm"
-          disabled={!canSave}
-          loading={mode === "edit" && isSaving}
-          onClick={() => void handleSubmit()}
-        />
+        </div>
+        <div className="EntryForm__actions">
+          {onCancel && (
+            <Button
+              variant="secondary"
+              text="Close"
+              title="Close"
+              disabled={isSaving}
+              onClick={onCancel}
+            />
+          )}
+          <Button
+            text={mode === "add" ? "Add" : "Save"}
+            variant="primary"
+            disabled={!canSave}
+            loading={mode === "edit" && isSaving}
+            onClick={() => void handleSubmit()}
+          />
+        </div>
       </div>
       {/* Enter in any field submits via the form's implicit submission. */}
       <button type="submit" className="EntryForm__submit" tabIndex={-1} aria-hidden="true" />
