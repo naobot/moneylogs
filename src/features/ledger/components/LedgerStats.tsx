@@ -1,21 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
+import { useStatsCurrency } from "./useStatsCurrency";
 import BudgetMeter from "@/components/Meter";
 import cx from "classnames";
-import { Link } from "react-router-dom";
 
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, Ledger, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { useLedgerMonths } from "@/hooks/useLedgerMonths";
 import { useBudgetSnapshots } from "@/hooks/useBudgetSnapshots";
 import { categoriesForMonth, totalsForMonth } from "@/utils/budgetHistory";
-import {
-  formatMonth,
-  ledgerViewPath,
-  monthKeyOf,
-  shiftMonth,
-  trailingMonths,
-} from "@/utils/ledger";
+import { formatMonth, monthKeyOf, shiftMonth, trailingMonths } from "@/utils/ledger";
 import { formatAmount } from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
@@ -40,19 +34,11 @@ import {
   SortedCategoryRow,
   sortCategoryRows,
 } from "@/utils/ledgerStats";
-import {
-  currenciesInMonth,
-  hasSpending,
-  memberNames,
-  mergeMonth,
-  sublogPaths,
-  SublogPaths,
-} from "@/utils/sublogs";
+import { hasSpending, memberNames, mergeMonth, sublogPaths, SublogPaths } from "@/utils/sublogs";
 import { track } from "@/utils/analytics";
 import { storage } from "@/platform";
 
 import Button from "@/components/Button";
-import Icon from "@/components/Icon";
 import RowButton from "@/components/RowButton";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
@@ -73,106 +59,6 @@ type LedgerStatsProps = {
   onEditBudget: () => void;
   /** Opens the month's total budget on one currency (stats page only). */
   onEditTotal?: (currency: Currency) => void;
-};
-
-/** Pick the currency to show: an explicit choice if still used, else the most-used one. */
-const useStatsCurrency = (
-  ledger: Ledger,
-  month: string,
-  entries: ReadonlyArray<LedgerEntry>,
-  rollups: ReadonlyArray<LedgerRollup>,
-) => {
-  const [picked, setPicked] = useState<Currency | null>(null);
-  const currencies = useMemo(() => currenciesInMonth(entries, rollups), [entries, rollups]);
-  // Reset an explicit pick when changing month (the new month may not use it).
-  useEffect(() => setPicked(null), [month]);
-  const currency: Currency =
-    picked && currencies.includes(picked) ? picked : (currencies[0] ?? ledger.defaultCurrency);
-  return { currency, currencies, setPicked };
-};
-
-/**
- * Compact, always-visible indicator on the entries page: this month's totals and a
- * category bar, linking to the full stats page for the same month, plus the budget
- * status (or a prompt to set one), which opens the budgets editor.
- */
-export const LedgerStatsStrip = ({
-  ledger,
-  month,
-  today,
-  entries,
-  rollups = NO_ROLLUPS,
-  isLoading,
-  onEditBudget,
-}: LedgerStatsProps) => {
-  const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
-  const { currency } = useStatsCurrency(ledger, month, entries, rollups);
-  const catShares = categoryShares(agg, currency, ledger.categories ?? []);
-  const sublogs = useSublogLinks(ledger.categories ?? []);
-  const hasEntries = hasSpending(agg);
-  const currentMonth = monthKeyOf(today);
-  const budget = budgetSummary({
-    month,
-    today,
-    currency,
-    agg,
-    categories: ledger.categories ?? [],
-    totals: ledger.monthlyBudget,
-  });
-
-  const statsPath = ledgerViewPath(ledger.id, "stats", month, currentMonth);
-  const noBudget = !hasAnyBudget(ledger.categories ?? [], ledger.monthlyBudget);
-
-  return (
-    <div className="LedgerStats LedgerStats__strip">
-      <Link
-        className="LedgerStats__strip__link"
-        to={statsPath}
-        aria-label={`${formatMonth(month)} stats${isLoading ? ", loading" : ""}`}
-      >
-        <span className="LedgerStats__strip__totals">
-          {isLoading ? (
-            <LoadingDots />
-          ) : hasEntries ? (
-            <Totals totals={agg.totals} />
-          ) : (
-            "Nothing spent yet"
-          )}
-        </span>
-        {hasEntries && !isLoading && (
-          <CategoryBar
-            shares={catShares}
-            currency={currency}
-            categories={ledger.categories ?? []}
-            sublogs={sublogs}
-          />
-        )}
-      </Link>
-      {!isLoading && budget && (
-        <button
-          type="button"
-          className={cx("LedgerStats__strip__budget", {
-            "LedgerStats__strip__budget--over": budget.over,
-          })}
-          title="Edit budgets"
-          onClick={onEditBudget}
-        >
-          {budget.over
-            ? `over budget by ${formatAmount(-budget.remaining, currency)}`
-            : `${pct(budget.used)} of ${formatAmount(budget.budget, currency)} budget`}
-        </button>
-      )}
-      {!isLoading && noBudget && (
-        <button type="button" className="LedgerStats__strip__cta" onClick={onEditBudget}>
-          <Icon type="wallet" size={20} />
-          set budget
-        </button>
-      )}
-      <Link className="LedgerStats__strip__toggle" to={statsPath} tabIndex={-1} aria-hidden>
-        ›
-      </Link>
-    </div>
-  );
 };
 
 /**

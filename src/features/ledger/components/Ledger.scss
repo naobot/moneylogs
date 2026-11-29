@@ -5,82 +5,103 @@
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
+// The financial log (2026-11 audit, screens S1–S2). Phones: the striped title bar with the
+// entries | stats toggle flush under it, then one column edge to edge. Medium and wide:
+// sidebar · main · aside, the aside holding the buddy and the breakdown.
 .Ledger {
-  // Phones: title · actions. The kind ("financial · 2 members") is left out, as the
-  // layout already says what kind of log this is, so the title gets the room: left-
-  // aligned, ellipsised when it's still too long. "(2 spots left)" is left out too.
-  > .Group__header {
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-gap: ui(0.75em);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  width: 100%;
+  height: 100%;
 
-      .Group__header__left {
-        display: none;
-      }
+  // The title bar and the toggle under it: one unit, sharing the bar's bottom line.
+  &__head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
 
-      .Group__header__center {
-        min-width: 0;
-        justify-content: flex-start;
-      }
+  &__views {
+    position: relative;
+  }
 
-      .Group__header__right {
-        grid-gap: ui(0.75em);
-      }
+  // The toggle flush underneath grows its hit areas up into the bar's frame, and the
+  // bar's actions grow theirs down into it: in that 2px the actions win, so the ones in
+  // the bar aren't cut short. The rest of the toggle keeps its reach.
+  &__head .TitleBar__actions {
+    position: relative;
+    z-index: 1;
+  }
 
-      // Invite stays; how many spots are left is for wider screens.
-      .Ledger__spots {
-        display: none;
-      }
+  // Invite keeps its word in the bar where there's room for it, framed as the one
+  // action that brings people in (as on the boards); phones show the icon.
+  &__invite {
+    @media (min-width: constants.$breakpoint-xl) {
+      height: 32px;
+      padding: 0 12px 0 8px;
+      background: var(--sheet);
+      border: var(--border-hairline) solid var(--ink);
     }
   }
 
-  // Sidebar · main column · aside, like the social log's members · posts · comments
-  // (.Group__body). The aside holds the buddy and mirrors the sidebar's width so the
-  // main column stays centred. Below md the sidebar becomes a strip on top, the aside
-  // goes and the buddy moves into the period row.
+  // Phones and medium: the ⋯'s menu anchor spans the bar's height like the icons beside it.
+  .TitleBar__actions > .MenuAnchor {
+    display: flex;
+  }
+
+  // Sidebar · main · aside. The sidebar and aside are fixed columns; the main column
+  // takes the rest, up to the content width. Below md it's one column.
   &__layout {
     display: flex;
-    gap: 20px;
+    gap: 24px;
     width: 100%;
     flex: 1;
     min-height: 0;
 
     @media (max-width: constants.$breakpoint-md) {
       flex-direction: column;
-      gap: ui(0.75em);
     }
 
     @media (min-width: constants.$breakpoint-md) {
       justify-content: center;
 
-      // The side columns share what's left beside the main column, but never shrink
-      // below a usable width: the main column gives way first.
-      > .LedgerSidebar,
+      > .LedgerSidebar {
+        flex: 0 0 180px;
+      }
+
       > .Ledger__aside {
-        flex: 1 1 0;
-        min-width: 10em;
-        max-width: var(--sidebar-width);
+        flex: 0 0 200px;
       }
 
       > .Ledger__body {
-        flex: 0 1 var(--main-width);
+        flex: 1 1 var(--main-width);
+      }
+    }
+
+    @media (min-width: constants.$breakpoint-xl) {
+      gap: 32px;
+
+      > .LedgerSidebar,
+      > .Ledger__aside {
+        flex-basis: 260px;
       }
     }
   }
 
-  // The buddy sits centred at the top, level with the period row beside it.
+  // The buddy (unframed), "share today" under it, then the breakdown.
   &__aside {
     display: flex;
-    justify-content: center;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: 22px;
+    padding-top: 6px;
 
     @media (max-width: constants.$breakpoint-md) {
       display: none;
     }
 
-    // Level with the middle of the period row beside it; "share today" under it.
-    > .Ledger__month__buddy {
-      padding-top: ui(0.15em);
+    > .Ledger__buddy {
       flex-direction: column;
     }
   }
@@ -88,177 +109,210 @@
   &__body {
     display: flex;
     flex-direction: column;
-    grid-gap: ui(1em);
+    gap: var(--gap-group);
     width: 100%;
     max-width: var(--main-width);
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
-    padding-bottom: ui(1em);
+    padding-bottom: var(--gap-section);
 
+    // The column scrolls, so a control at its top would have its grown hit area cut
+    // off: leave the 4px a 36px control grows by (taken from the gap above).
     @media (max-width: constants.$breakpoint-md) {
       align-self: center;
       flex: 1;
+      margin-top: -4px;
+      padding-top: 4px;
     }
   }
 
   &__empty {
-    opacity: 0.7; // muted text floor (5.5:1)
-    font-size: type-floor(0.9em);
+    color: var(--ink-muted);
+    font-size: var(--phone-small);
     text-align: center;
   }
 
-  // Period controls dead centre, the budget buddy at the right end (the empty first
-  // column balances it). On phones there's no room to balance them, so the controls
-  // sit on the left and the buddy at the right end of the same line.
-  &__month {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: ". controls buddy";
+  // The buddy and its "share today": beside the total on phones, in the aside wider up.
+  &__buddy {
+    display: flex;
     align-items: center;
-    gap: ui(0.5em) ui(0.75em);
-    padding-bottom: ui(0.5em);
-    border-bottom: var(--border-rule) solid var(--ink);
+    gap: var(--gap-between);
+  }
 
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-template-columns: auto 1fr;
-      grid-template-areas: "controls buddy";
+  // The stats view's period row: the stepper, and on phones the buddy on a row of its
+  // own under it, at the right.
+  &__month {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-between);
 
-      // UI size L: the bigger controls and buddy don't fit one phone row (the month
-      // would wrap mid-stepper), so the buddy takes the row below.
-      :root[data-ui-size="l"] & {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas:
-          "controls"
-          "buddy";
-
-        .Ledger__month__controls {
-          justify-content: flex-start;
-        }
-      }
-    }
-
-    &__controls {
-      grid-area: controls;
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: ui(0.5em) ui(0.75em);
+    > .PeriodNav {
+      flex: 1 1 100%;
       min-width: 0;
     }
 
-    &__buddy {
-      grid-area: buddy;
-      justify-self: end;
-      min-height: 1.6em;
-      display: flex;
-      align-items: center;
-      gap: ui(0.5em);
-    }
-
-    &__label {
-      min-width: 8ch;
-      text-align: center;
+    > .Ledger__buddy {
+      margin-left: auto;
     }
   }
 }
 
-// Visually matches the social post editor (.LogPosts__posts__item--selected + its
-// header row): white card, 2px border, small bold label-less controls.
-// The left column: views, then stats periods. Rows come from .LogsMenu__item; these are
-// links, so they keep the menu's ink instead of link styling.
-.LedgerSidebar {
-  gap: ui(1em);
+// ‹ period ›: framed 44px steppers at either end, the period bold between them. From
+// medium up it's a compact group (36px steppers) at the start of its row.
+.PeriodNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-between);
 
-  @media (max-width: constants.$breakpoint-md) {
-    font-size: type-floor(0.8em);
-    gap: var(--space-5);
-    padding-right: 0;
+  @media (min-width: constants.$breakpoint-md) {
+    justify-content: flex-start;
   }
 
-  &__group {
-    display: flex;
-    flex-direction: column;
-    gap: ui(0.4em);
+  &__step {
+    flex-shrink: 0;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-heading);
+    line-height: 1;
+    color: var(--ink);
+    background: var(--paper);
+    border: var(--border-hairline) solid var(--ink);
+    border-radius: var(--radius-none);
+    cursor: pointer;
 
-    @media (max-width: constants.$breakpoint-md) {
-      flex-direction: row;
-      flex-shrink: 0;
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
+
+    // Wider screens have a pointer: a smaller box, still easy to hit.
+    @media (min-width: constants.$breakpoint-md) {
+      width: 36px;
+      height: 36px;
     }
   }
 
-  // Periods are a sub-choice, so they sit a step quieter than the views.
-  &__group + &__group {
-    padding-top: ui(1em);
-    border-top: var(--border-hairline) dotted var(--ink);
+  &__middle {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: var(--gap-between);
+    min-width: 0;
+    text-align: center;
 
-    @media (max-width: constants.$breakpoint-md) {
-      padding-top: 0;
-      border-top: 0;
-      padding-left: var(--space-5);
-      border-left: var(--border-hairline) dotted var(--ink);
+    @media (min-width: constants.$breakpoint-md) {
+      min-width: 13ch;
+    }
+  }
+
+  &__label {
+    white-space: nowrap;
+    text-transform: lowercase;
+  }
+}
+
+// The left column: joined stacks, the views 2px, the periods and sublogs 1px. The
+// selected item inverts; the stacks sit 18px apart with no headings.
+.LedgerSidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+
+  &__stack {
+    display: flex;
+    flex-direction: column;
+    border: var(--border-hairline) solid var(--ink);
+
+    &--views {
+      border-width: var(--border-rule);
     }
   }
 
   &__item {
-    color: inherit;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-inside);
+    min-height: 38px;
+    padding: 0 14px;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    text-align: left;
     text-decoration: none;
-    font-weight: 700;
+    cursor: pointer;
 
-    // This file loads after App.scss, so `color: inherit` above would beat LogsMenu's
-    // inverted active item (same specificity) and leave ink on ink.
-    &.LogsMenu__item--active {
-      color: var(--inverse-ink);
+    & + & {
+      border-top: var(--border-hairline) solid var(--ink);
     }
 
-    &--period {
-      font-weight: 400;
-      border-width: var(--border-hairline);
-    }
+    .LedgerSidebar__stack--views > & {
+      min-height: var(--tap-target);
+      font-weight: 700;
 
-    &--sublog {
-      font-weight: 400;
-      border-width: var(--border-hairline);
-    }
-
-    // "+ sublog" on a log with none yet: a dashed (editable) frame, a step quieter
-    // than the real items. A button, so it drops the browser's button styling.
-    &--add {
-      font: inherit;
-      font-weight: 400;
-      color: var(--ink-muted);
-      background: none;
-      border-width: var(--border-hairline);
-      border-style: dashed;
-      cursor: pointer;
-
-      @include hover("&:focus-visible, &:active") {
-        color: var(--inverse-ink);
-        background: var(--inverse-surface);
+      & + .LedgerSidebar__item {
+        border-top-width: var(--border-rule);
       }
+    }
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
+
+    &--active {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      cursor: default;
+    }
+
+    // "+ sublog" on a log with none yet: dashed (it starts something), muted.
+    &--add {
+      color: var(--ink-muted);
     }
 
     // A sublog the viewer isn't in: listed, but not a link.
     &--closed {
       cursor: default;
       color: var(--ink-muted);
-      border-style: dotted;
+
+      @include hover(null) {
+        background: none;
+        color: var(--ink-muted);
+      }
     }
   }
 
-  &__heading {
-    font-size: type-floor(0.75em);
-    color: var(--ink-muted);
+  &__stack:has(&__item--add) {
+    border-style: dashed;
+  }
 
-    // The sideways strip on small screens: the ↳ on each item already says sublog.
-    @media (max-width: constants.$breakpoint-md) {
-      display: none;
-    }
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   &__glyph {
     color: var(--ink-muted);
+
+    @include hover(
+      ".LedgerSidebar__item:focus-visible &, .LedgerSidebar__item:active &",
+      ".LedgerSidebar__item:hover &"
+    ) {
+      color: inherit;
+    }
   }
 }
 
@@ -277,6 +331,18 @@
   > .NoSpendDay {
     margin-left: auto;
   }
+}
+
+// In a sublog: where its spending counts, pinned to the bottom of the scrolling column.
+.Ledger__crumb {
+  position: sticky;
+  bottom: calc(-1 * var(--gap-section));
+  z-index: 1;
+  margin-top: auto;
+  margin-bottom: calc(-1 * var(--gap-section));
+  padding: var(--gap-between) 0 var(--gap-section);
+  border-top: var(--border-hairline) solid var(--ink);
+  background: var(--paper);
 }
 
 // The buddy's month-start review, above last month's stats: a 2px frame with an
@@ -306,98 +372,162 @@
   }
 }
 
+// The entry form (2026-11 audit): the one container per view (2px on sheet). Phones fold
+// it into a dashed bar and open it as a 2×2 grid with the action under it; medium is three
+// columns; wide puts everything in one row.
 .EntryForm {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: ui(0.5em);
-  padding: ui(0.75em) ui(1em);
+  gap: var(--gap-between);
+  padding: 12px 16px 14px;
   border: var(--border-rule) solid var(--ink);
   background-color: var(--sheet);
 
-  &__header {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
+  // Opened from its bar: "new entry" and [-] on top, so the padding above goes.
+  &--unfolded {
+    padding-top: 0;
+  }
+
+  // Folded (phones): a dashed bar (you type here), the date and currency it will use.
+  &__bar {
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-    gap: ui(0.5em);
-    font-size: type-floor(0.8em);
+    gap: var(--gap-between);
+    min-height: 48px;
+    padding: 0 14px;
+    font: inherit;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--border-hairline) dashed var(--ink);
+    text-align: left;
+    cursor: pointer;
+
+    @include hover("&:focus-visible, &:active") {
+      border-style: solid;
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  &__barNote {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  &__barDate {
+    text-transform: lowercase;
+  }
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-right: -14px;
+  }
+
+  &__fold {
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
     font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
 
-    &__left,
-    &__center,
-    &__right {
-      display: inline-flex;
-      align-items: center;
-      gap: ui(0.2rem);
-      min-width: 0;
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
+  }
+
+  // Phones: category | date, amount | note, then the action across.
+  &__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "category date"
+      "amount note"
+      "actions actions";
+    gap: 10px;
+    align-items: end;
+
+    // Medium: date | category | amount, then the note (two columns) and the action.
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "date category amount"
+        "note note actions";
+      gap: 10px 12px;
     }
 
-    &__center {
-      justify-content: center;
+    // Wide: one row.
+    @media (min-width: constants.$breakpoint-xl) {
+      grid-template-columns: 12em 9.5em 10.5em minmax(8em, 1fr) auto;
+      grid-template-areas: "date category amount note actions";
+    }
+  }
+
+  // Each field's cell is the tour tip's anchor.
+  &__cell {
+    position: relative;
+    min-width: 0;
+
+    &--date {
+      grid-area: date;
     }
 
-    &__right {
+    &--category {
+      grid-area: category;
+    }
+
+    &--amount {
+      grid-area: amount;
+    }
+
+    &--note {
+      grid-area: note;
+    }
+  }
+
+  &__actions {
+    grid-area: actions;
+    display: flex;
+    gap: var(--gap-between);
+
+    // The main action fills the row on phones (cancel, when there is one, first).
+    > .Button {
+      min-height: var(--tap-target);
+
+      &:last-child {
+        flex: 1;
+      }
+    }
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       justify-content: flex-end;
 
-      select {
-        max-width: 12em;
-      }
-    }
-
-    // Same stacking as the social editor on small screens.
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-template-columns: 1fr auto;
-      grid-template-areas:
-        "left right"
-        "center center";
-      row-gap: ui(0.4em);
-
-      &__left {
-        grid-area: left;
-      }
-      &__center {
-        grid-area: center;
-      }
-      &__right {
-        grid-area: right;
+      > .Button:last-child {
+        flex: 0 0 auto;
       }
     }
   }
 
-  &__amount {
-    text-align: right;
-  }
-
-  input[aria-invalid="true"] {
-    outline: 1px solid var(--ink);
-  }
-
-  &__body {
-    display: flex;
-    align-items: center;
-    gap: ui(0.5em);
-  }
-
-  &__noteField {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: baseline;
-    gap: ui(0.5em);
-  }
-
-  &__noteLabel {
-    flex-shrink: 0;
-    font-size: type-floor(0.8em);
-    font-weight: 700;
-  }
-
-  // Two classes so the size wins over .LineInput's `font: inherit` regardless of
-  // stylesheet order.
-  &__note.LineInput {
-    flex: 1;
-    min-width: 0;
-    font-size: type-floor(0.9em);
+  // Editing an entry in the list: the same form, a little tighter.
+  &--edit {
+    padding: 12px;
   }
 
   // Visually hidden (not display:none) so Enter triggers implicit submission everywhere.
@@ -413,14 +543,16 @@
 
   &__error {
     margin: 0;
-    font-size: type-floor(0.8em);
+    font-size: var(--phone-caption);
   }
 }
 
+// The entries (design-system EntryList): days on the ground. Today's header is the black
+// bar; earlier days are section labels. Rows split by faint dashes, at least 44px tall.
 .EntryList {
   display: flex;
   flex-direction: column;
-  gap: ui(1em);
+  gap: var(--gap-group);
 
   // Dims the whole screen while an entry is being edited.
   &__scrim {
@@ -431,45 +563,47 @@
   }
 
   &__day {
+    display: flex;
+    flex-direction: column;
+
     ul {
       list-style: none;
       margin: 0;
       padding: 0;
     }
-
-    &__header {
-      display: flex;
-      justify-content: space-between;
-      gap: ui(1em);
-      @include surfaces.strip;
-      font-size: type-floor(0.85em);
-    }
   }
 
+  // Phones: what (category, the note under it) · amount · ⋯.
   &__row {
     display: grid;
-    grid-template-columns: minmax(7em, 10em) 1fr auto 3.5em;
+    grid-template-columns: minmax(0, 1fr) auto var(--tap-target);
     align-items: center;
-    gap: ui(0.75em);
-    padding: ui(0.4em) ui(0.5em);
-    border-bottom: var(--border-hairline) dashed var(--ink);
+    column-gap: var(--gap-between);
+    min-height: var(--tap-target);
+    box-sizing: border-box;
+    padding: 0 0 0 2px;
+    line-height: 1.4;
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
 
-    // Phones: category and amount, then the "…" that opens the actions; the note
-    // gets its own full-width line, and the drawer (when open) one more under it.
-    // The "…" column is fixed so amounts line up whether or not a row has one.
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-template-columns: minmax(0, 1fr) auto 2.25em;
-      row-gap: ui(0.3em);
+    &:last-child {
+      border-bottom: 0;
+    }
 
-      .EntryList__category {
-        min-width: 0;
-        overflow-wrap: anywhere;
+    // Wider: category · note · amount · actions in columns, actions on hover.
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 76px;
+      column-gap: 16px;
+      padding: 10px 12px;
+
+      @include hover(null) {
+        background: var(--sheet);
+        outline: var(--border-hairline) solid var(--ink);
+        outline-offset: calc(-1 * var(--border-hairline));
       }
+    }
 
-      .EntryList__note {
-        grid-column: 1 / -1;
-        grid-row: 2;
-      }
+    @media (min-width: constants.$breakpoint-xl) {
+      grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
     }
 
     // Lifted above the scrim (see &__scrim) with a little room above when scrolled to.
@@ -477,22 +611,42 @@
       display: block;
       position: relative;
       z-index: var(--z-selected);
-      padding: ui(0.5em) 0;
+      padding: var(--gap-between) 0;
       border-bottom: none;
       scroll-margin-top: 0.5em;
+
+      @include hover(null) {
+        background: none;
+        outline: none;
+      }
+    }
+  }
+
+  &__what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 6px 0;
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      display: contents;
     }
   }
 
   &__category {
-    font-weight: 700;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__note {
     min-width: 0;
     overflow-wrap: anywhere;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
 
-    small {
-      opacity: 0.7;
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-column: 2;
+      font-size: inherit;
     }
   }
 
@@ -500,44 +654,86 @@
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-  }
 
-  &__menu {
-    display: inline-flex;
-    justify-content: flex-end;
-    gap: ui(0.4em);
-
-    @media (max-width: constants.$breakpoint-sm) {
-      display: none;
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-column: 3;
     }
   }
 
-  // The phone's stand-in for &__menu: a box "…" that opens &__drawer.
-  &__more {
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    align-self: stretch;
+    gap: 2px;
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-column: 4;
+      align-self: center;
+    }
+  }
+
+  // Wider screens: pencil and bin, shown while the row is hovered or holds focus. A
+  // screen that can't hover always shows them.
+  &__icon {
     display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
 
-    @media (max-width: constants.$breakpoint-sm) {
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       display: inline-flex;
-      grid-column: 3;
-      grid-row: 1;
-      justify-self: end;
+    }
 
-      &[aria-expanded="true"] {
-        background: var(--inverse-surface);
-        color: var(--inverse-ink);
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      @media (hover: hover) {
+        opacity: 0;
+      }
+
+      @include hover(".EntryList__row:focus-within &", ".EntryList__row:hover &") {
+        opacity: 1;
+      }
+    }
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      outline: none;
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
       }
     }
   }
 
-  &__drawer {
-    display: none;
+  // Phones: one 44px ⋯ that opens edit and delete as a menu.
+  .MenuAnchor {
+    display: flex;
 
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-column: 1 / -1;
-      display: flex;
-      justify-content: flex-end;
-      gap: ui(0.5em);
-      padding-top: ui(0.2em);
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      display: none;
+    }
+  }
+
+  &__more {
+    width: var(--tap-target);
+    min-height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-heading);
+    line-height: 1;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
     }
   }
 }
@@ -1020,7 +1216,7 @@
   }
 }
 
-// Always-on stats: a one-line strip (totals + category bar) that expands into a panel.
+// The stats view (S3 restyles it).
 .LedgerStats {
   // "share <month>" under the stats.
   &__share {
@@ -1029,85 +1225,6 @@
   }
 
   border: var(--border-rule) solid var(--ink);
-
-  &__strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: ui(0.4em) ui(1em);
-    width: 100%;
-    @include surfaces.strip(0.5em 0.75em);
-    box-sizing: border-box;
-
-    // Totals + category bar: the link to the stats page.
-    &__link {
-      display: flex;
-      flex: 1;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: ui(0.4em) ui(1em);
-      min-width: 0;
-      color: inherit;
-      text-decoration: none;
-    }
-
-    &__totals {
-      font-weight: 700;
-    }
-
-    &__budget {
-      font: inherit;
-      font-size: type-floor(0.8em);
-      white-space: nowrap;
-      color: inherit;
-      background: none;
-      border: none;
-      padding: 0;
-      cursor: pointer;
-
-      @include hover("&:focus-visible") {
-        text-decoration: underline dashed;
-        text-underline-offset: 0.2em;
-      }
-
-      // Over budget: inverted within the strip.
-      &--over {
-        padding: 0 ui(0.4em);
-        color: var(--ink);
-        background: var(--paper);
-        font-weight: 700;
-      }
-    }
-
-    // No budget yet: a wallet and a caps label, unframed, quieter than the totals.
-    &__cta {
-      display: inline-flex;
-      align-items: center;
-      gap: ui(0.35em);
-      font: inherit;
-      font-size: type-floor(0.75em);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-      color: inherit;
-      background: none;
-      border: none;
-      padding: 0;
-      cursor: pointer;
-
-      @include hover("&:focus-visible") {
-        text-decoration: underline dashed;
-        text-underline-offset: 0.2em;
-      }
-    }
-
-    &__toggle {
-      margin-left: auto;
-      font-size: type-floor(0.8em);
-      color: inherit;
-      text-decoration: none;
-    }
-  }
 
   // Stacked category bar in the strip: chart colours, or 1-bit fills in mono.
   &__bar {
@@ -1324,7 +1441,7 @@
 }
 
 // Day subtotals sit at the right end of the day header.
-.EntryList__day__header .Totals {
+.EntryList__day .SectionLabel__aside .Totals {
   align-items: flex-end;
   text-align: right;
 }
@@ -1335,4 +1452,258 @@
 .GripDots {
   letter-spacing: -0.2em;
   margin-right: 0.2em;
+}
+
+// The top of the entries view (LedgerSummary): the month stepper, the total in display
+// numerals, the budget meter, and the breakdown behind [+].
+// Phones: stepper / total · buddy / meter / breakdown. Medium: stepper · total, then the
+// meter. Wide: stepper · total · meter in one row.
+.LedgerSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "nav"
+    "total"
+    "meter"
+    "breakdown";
+  align-items: center;
+  gap: var(--gap-between) 12px;
+
+  &--buddy {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "nav nav"
+      "total buddy"
+      "meter meter"
+      "breakdown breakdown";
+  }
+
+  @media (min-width: calc(constants.$breakpoint-md + 1px)) {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "nav total"
+      "meter meter";
+    justify-content: space-between;
+    row-gap: 6px;
+    column-gap: 28px;
+  }
+
+  @media (min-width: constants.$breakpoint-xl) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas: "nav total meter";
+    justify-content: stretch;
+  }
+
+  &__nav {
+    grid-area: nav;
+    min-width: 0;
+  }
+
+  &__total {
+    grid-area: total;
+    min-width: 0;
+
+    // Beside the stepper: a rule between them.
+    @media (min-width: calc(constants.$breakpoint-md + 1px)) {
+      padding-left: 28px;
+      border-left: var(--border-hairline) solid var(--ink);
+    }
+  }
+
+  // The month's total: the one display numeral on the screen. 28px, as it shares its row.
+  &__amount {
+    display: inline-block;
+    max-width: 100%;
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--ink);
+    text-decoration: none;
+
+    @media (min-width: calc(constants.$breakpoint-md + 1px)) {
+      font-size: 1.5rem;
+    }
+
+    @include hover("&:focus-visible") {
+      text-decoration: underline;
+      text-decoration-thickness: var(--border-hairline);
+      text-underline-offset: 0.15em;
+    }
+
+    // More than one currency: a column of smaller totals.
+    .Totals--multi {
+      font-size: var(--phone-body);
+      line-height: 1.4;
+    }
+  }
+
+  &__nothing {
+    font-size: var(--phone-body);
+    color: var(--ink-muted);
+  }
+
+  // The buddy with "share today" under it, so the total keeps the row's width.
+  &__buddy {
+    grid-area: buddy;
+    justify-self: end;
+
+    // Far enough apart that the button's 44px hit area stays clear of the face.
+    > .Ledger__buddy {
+      flex-direction: column;
+      gap: 24px;
+    }
+  }
+
+  &__meter {
+    grid-area: meter;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+
+    // The caption above says the percentage.
+    .Meter__pct {
+      display: none;
+    }
+  }
+
+  // "62% of ¥ 78,000 budget" · "4 days left". The budget part opens the budgets.
+  &__caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 var(--gap-between);
+    font-size: var(--phone-small);
+  }
+
+  &__budget {
+    position: relative;
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+
+    @include hover("&:focus-visible") {
+      text-decoration: underline dashed;
+      text-underline-offset: 0.2em;
+    }
+
+    // Over budget: inverted, the one state on this screen that asks for attention.
+    &--over {
+      padding: 0 0.3em;
+      font-weight: 700;
+      color: var(--inverse-ink);
+      background: var(--inverse-surface);
+    }
+  }
+
+  &__days {
+    color: var(--ink-muted);
+  }
+
+  // Without a budget: the category bar (solid: it's a split, not a target), then a way
+  // to set one.
+  &__bar {
+    display: flex;
+
+    .LedgerStats__bar {
+      height: 10px;
+      border-color: var(--ink);
+    }
+  }
+
+  &__cta {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: var(--gap-inside);
+    min-height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-caption);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    @include hover("&:focus-visible") {
+      text-decoration: underline dashed;
+      text-underline-offset: 0.2em;
+    }
+  }
+
+  &__breakdown {
+    grid-area: breakdown;
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+// The meter's key: swatch · name · share, behind [+] (open by default in the aside).
+.Breakdown {
+  font-size: var(--phone-small);
+
+  // In the aside it's a section of its own: bold, on a rule.
+  .Ledger__aside & .Disclosure__toggle {
+    min-height: 40px;
+    font-weight: 700;
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  .Ledger__aside & .Disclosure__note {
+    font-weight: 400;
+  }
+
+  .Ledger__aside & .Disclosure__content {
+    padding: 0;
+    border-left: 0;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__line {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+
+    & + & {
+      border-top: var(--border-hairline) dashed var(--ink-faint);
+    }
+  }
+
+  &__swatch {
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border: var(--border-hairline) solid var(--ink);
+  }
+
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__share {
+    font-variant-numeric: tabular-nums;
+  }
 }

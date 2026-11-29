@@ -4,14 +4,9 @@ import { LedgerCategory } from "@/types/ledger";
 import { LedgerView } from "@/utils/ledger";
 import { isActiveSublog } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
-import {
-  ledgerPeriodPath,
-  Period,
-  PERIOD_KINDS,
-  periodOf,
-  PeriodKind,
-  periodMonths,
-} from "@/utils/ledgerPeriods";
+import cx from "classnames";
+import { Period } from "@/utils/ledgerPeriods";
+import { ledgerNavLinks } from "./ledgerNavLinks";
 import { track } from "@/utils/analytics";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 
@@ -28,20 +23,13 @@ type LedgerSidebarProps = {
 
 const NO_CATEGORIES: ReadonlyArray<LedgerCategory> = [];
 
-const VIEW_LABELS: Record<LedgerView, string> = { entries: "entries", stats: "stats" };
-const PERIOD_LABELS: Record<PeriodKind, string> = {
-  month: "monthly",
-  quarter: "quarterly",
-  year: "yearly",
-};
-
 /**
- * The financial log's left column: which view (entries or stats) and, for stats, how much
- * time to look at (a month, a quarter or a year). Quarters and years are stats-only, so on
- * the entries view picking one moves to stats. A parent log then lists its sublogs, each
- * opening the sublog when you're in it; a log that could have sublogs but has none gets a
- * "+ sublog" item instead, so the idea is findable. Below the md breakpoint it's a strip that
- * scrolls sideways, like the social log's member list.
+ * The financial log's left column on medium and wide screens (2026-11 audit): the views,
+ * the stats periods and the sublogs as joined stacks with no headings, 18px apart. Views
+ * are the page's main choice (2px), periods and sublogs a sub-choice (1px). A parent log
+ * lists its sublogs, each opening the sublog when you're in it; a log that could have
+ * sublogs but has none gets a dashed "+ sublog" instead, so the idea is findable. Phones
+ * use the entries | stats toggle under the title bar instead.
  */
 export const LedgerSidebar = ({
   ledgerId,
@@ -54,83 +42,74 @@ export const LedgerSidebar = ({
   const { tip } = useLedgerTour();
   const sublogs = categories.filter(isActiveSublog);
   const sublogIds = useSublogLinks(categories);
-  // Switching period keeps your place: the quarter or year around the month you're on.
-  const anchor = periodMonths(period).includes(currentMonth)
-    ? currentMonth
-    : periodMonths(period)[0];
+  const { views, periods, activePeriod } = ledgerNavLinks({
+    ledgerId,
+    view,
+    period,
+    currentMonth,
+  });
 
-  const item = (active: boolean, extra = "") =>
-    `LogsMenu__item LedgerSidebar__item${active ? " LogsMenu__item--active" : ""}${extra}`;
+  const item = (active: boolean, extra?: string) =>
+    cx("LedgerSidebar__item", { "LedgerSidebar__item--active": active }, extra);
 
   return (
-    <nav className="LogsMenu LedgerSidebar" aria-label="Log views">
-      <div className="LedgerSidebar__group" role="group" aria-label="View">
-        {(["entries", "stats"] as const).map((v) => (
+    <nav className="LedgerSidebar" aria-label="Log views">
+      <div
+        className="LedgerSidebar__stack LedgerSidebar__stack--views"
+        role="group"
+        aria-label="View"
+      >
+        {views.map((v) => (
           <Link
-            key={v}
-            className={item(view === v)}
-            to={ledgerPeriodPath(ledgerId, v, period, currentMonth)}
-            aria-current={view === v ? "page" : undefined}
+            key={v.id}
+            className={item(view === v.id)}
+            to={v.to}
+            aria-current={view === v.id ? "page" : undefined}
           >
-            <span className="LogsMenu__item__content LogsMenu__item__title">{VIEW_LABELS[v]}</span>
-            {v === "stats" && tip("stats")}
+            {v.label}
+            {v.id === "stats" && tip("stats")}
           </Link>
         ))}
       </div>
-      <div className="LedgerSidebar__group" role="group" aria-label="Period">
-        {PERIOD_KINDS.map((kind) => {
-          const active = view === "stats" ? period.kind === kind : kind === "month";
-          const to =
-            view === "entries" && kind === "month"
-              ? ledgerPeriodPath(ledgerId, "entries", period, currentMonth)
-              : ledgerPeriodPath(ledgerId, "stats", periodOf(anchor, kind), currentMonth);
+      <div className="LedgerSidebar__stack" role="group" aria-label="Period">
+        {periods.map((p) => {
+          const active = p.id === activePeriod;
           return (
             <Link
-              key={kind}
-              className={item(active, " LedgerSidebar__item--period")}
-              to={to}
+              key={p.id}
+              className={item(active)}
+              to={p.to}
               aria-current={active ? "true" : undefined}
               onClick={() => {
-                if (!active) track("stats_period", { period: kind });
+                if (!active) track("stats_period", { period: p.id });
               }}
             >
-              <span className="LogsMenu__item__content LogsMenu__item__title">
-                {PERIOD_LABELS[kind]}
-              </span>
+              {p.label}
             </Link>
           );
         })}
       </div>
       {sublogs.length > 0 && (
-        <div
-          className="LedgerSidebar__group LedgerSidebar__group--sublogs"
-          role="group"
-          aria-label="Sublogs"
-        >
-          <span className="LedgerSidebar__heading">sublogs</span>
+        <div className="LedgerSidebar__stack" role="group" aria-label="Sublogs">
           {sublogs.map((c) => {
             const childId = sublogIds.get(c.id);
             const label = (
-              <span className="LogsMenu__item__content LogsMenu__item__title keep-case">
+              <>
                 <span className="LedgerSidebar__glyph" aria-hidden="true">
                   ↳
                 </span>{" "}
-                {c.name}
-              </span>
+                <span className="LedgerSidebar__name keep-case">{c.name}</span>
+              </>
             );
             return childId ? (
-              <Link
-                key={c.id}
-                className={item(false, " LedgerSidebar__item--sublog")}
-                to={`/l/${childId}`}
-              >
+              <Link key={c.id} className={item(false)} to={`/l/${childId}`} title={c.name}>
                 {label}
               </Link>
             ) : (
               // A sublog you're not in: its line counts here, but there's nothing to open.
               <span
                 key={c.id}
-                className={item(false, " LedgerSidebar__item--sublog LedgerSidebar__item--closed")}
+                className={item(false, "LedgerSidebar__item--closed")}
                 title="A sublog you're not a member of"
               >
                 {label}
@@ -140,17 +119,13 @@ export const LedgerSidebar = ({
         </div>
       )}
       {sublogs.length === 0 && onAddSublog && (
-        <div
-          className="LedgerSidebar__group LedgerSidebar__group--sublogs"
-          role="group"
-          aria-label="Sublogs"
-        >
+        <div className="LedgerSidebar__stack" role="group" aria-label="Sublogs">
           <button
             type="button"
-            className={item(false, " LedgerSidebar__item--add")}
+            className={item(false, "LedgerSidebar__item--add")}
             onClick={onAddSublog}
           >
-            <span className="LogsMenu__item__content LogsMenu__item__title">+ sublog</span>
+            + sublog
           </button>
         </div>
       )}

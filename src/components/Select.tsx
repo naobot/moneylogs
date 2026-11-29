@@ -2,7 +2,7 @@ import cx from "classnames";
 import { ReactNode, SelectHTMLAttributes } from "react";
 import { FieldFrame } from "./Field";
 
-export type SelectOption = { value: string; label: string };
+export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 type SelectProps = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
@@ -58,7 +58,7 @@ const Select = ({
             </option>
           )}
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </option>
           ))}

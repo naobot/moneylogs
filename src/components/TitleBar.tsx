@@ -43,6 +43,7 @@ type TitleBarActionProps = {
   to?: string;
   "aria-expanded"?: boolean;
   "aria-haspopup"?: "menu" | "dialog";
+  "aria-controls"?: string;
   className?: string;
 };
 

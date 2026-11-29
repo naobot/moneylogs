@@ -59,23 +59,42 @@
 // edit menu, after the day's own entries.
 .SublogRow {
   display: grid;
-  grid-template-columns: minmax(7em, 10em) 1fr auto 3.5em;
+  grid-template-columns: minmax(0, 1fr) auto 28px;
   align-items: center;
-  gap: ui(0.75em);
-  margin: ui(0.25em) 0;
-  padding: ui(0.4em) ui(0.5em);
+  column-gap: var(--gap-between);
+  min-height: var(--tap-target);
+  box-sizing: border-box;
+  margin: 6px 0 2px;
+  padding: 6px 0 6px 10px;
+  line-height: 1.4;
   border: var(--border-hairline) solid var(--ink);
   background: var(--sheet);
   color: var(--ink);
   text-decoration: none;
 
+  // Phones: the count goes under the name.
   @media (max-width: constants.$breakpoint-sm) {
-    grid-template-columns: 1fr auto auto;
-
     .SublogRow__count {
-      grid-column: 1 / -1;
+      grid-column: 1;
       grid-row: 2;
     }
+
+    .SublogRow__amount,
+    .SublogRow__open {
+      grid-row: 1 / span 2;
+    }
+  }
+
+  // Wider: the same columns as the entry rows above it.
+  @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+    grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 76px;
+    column-gap: 16px;
+    margin-top: var(--gap-between);
+    padding: 10px 12px;
+  }
+
+  @media (min-width: constants.$breakpoint-xl) {
+    grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
   }
 
   &__name {
@@ -87,7 +106,7 @@
   }
 
   &__count {
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-small);
     color: var(--ink-muted);
   }
 
@@ -98,7 +117,12 @@
   }
 
   &__open {
-    text-align: right;
+    text-align: center;
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      text-align: right;
+      padding-right: 10px;
+    }
   }
 
   @at-root {

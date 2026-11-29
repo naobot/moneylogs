@@ -10,7 +10,7 @@ import { defaultEntryDate } from "@/utils/ledgerEntries";
 import EntryForm from "./EntryForm";
 import EntryList from "./EntryList";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
-import { LedgerStatsStrip } from "./LedgerStats";
+import LedgerSummary from "./LedgerSummary";
 import { sublogPaths } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import { NoSpendDay } from "@/features/ledger/noSpend/NoSpendDay";
@@ -34,6 +34,9 @@ const LedgerEntries = ({
   month,
   today,
   setMonth,
+  periodNav,
+  buddy,
+  aside,
   openBudgets,
   openCategories,
 }: LedgerProps & LedgerShellContext) => {
@@ -70,13 +73,16 @@ const LedgerEntries = ({
 
   return (
     <>
-      <LedgerStatsStrip
+      <LedgerSummary
         ledger={ledger}
         month={month}
         today={today}
         entries={entries}
         rollups={rollups}
         isLoading={isLoading}
+        periodNav={periodNav}
+        buddy={buddy}
+        aside={aside}
         onEditBudget={openBudgets}
       />
 
@@ -95,10 +101,9 @@ const LedgerEntries = ({
         onEditCategories={openCategories}
       />
 
-      {/* One row: where a sublog counts and where to log its sublogs' spending on the left,
-          the no-spend button on the right. Any can be absent; an empty row takes no space. */}
+      {/* One row: where to log its sublogs' spending on the left, the no-spend button on
+          the right. Either can be absent; an empty row takes no space. */}
       <div className="Ledger__dayBar">
-        <SublogCrumb ledger={ledger} />
         {openableSublogs.length > 0 && (
           <p className="SublogHint">
             For{" "}
@@ -136,12 +141,20 @@ const LedgerEntries = ({
           rollups={rollups}
           sublogs={sublogs}
           currentUid={user?.userId}
+          today={today}
           showAuthors={isShared}
           isSavingEdit={editEntry.isLoading}
           isDeleting={deleteEntry.isLoading}
           onEdit={(entryId, input) => editEntry.mutate({ ledgerId: ledger.id, entryId, input })}
           onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
         />
+      )}
+
+      {/* In a sublog, where its spending counts: a footer that stays at the bottom. */}
+      {ledger.parentLink && (
+        <div className="Ledger__crumb">
+          <SublogCrumb ledger={ledger} />
+        </div>
       )}
     </>
   );
