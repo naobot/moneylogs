@@ -1,78 +1,86 @@
-@use "@/ui-size" as *;
-@use "@/states" as *;
+@use "/src/constants.scss";
 
-// A feature introduction, one slide at a time (Slides.tsx). Two inks; the pictures
-// inside bring their own fills.
+// A feature introduction, one slide at a time (Slides.tsx; design-system Slides,
+// 2026-11 audit). The Modal gives the frame: a bottom sheet with a black header on
+// phones, a centred 450px box on wide screens. Two inks; the pictures inside bring
+// their own fills.
 .Slides {
-  width: min(32em, 94vw);
+  // Phones: a tall sheet, the same height on every slide so the footer doesn't jump.
+  @media (max-width: calc(constants.$breakpoint-md - 1px)) {
+    #modal-root &.Modal__content {
+      height: min(640px, 90%);
+    }
+  }
 
   &__body {
-    text-align: left;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 14px;
   }
 
   &__slide {
+    flex-grow: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    // Every slide takes the height of the tallest, near enough, so the buttons don't jump.
-    min-height: 26em;
+    gap: 14px;
+
+    // Wide: every slide takes the height of the tallest, near enough, so the buttons
+    // don't jump.
+    @media (min-width: constants.$breakpoint-md) {
+      min-height: 26em;
+    }
   }
 
   &__heading {
     margin: 0;
-    font-size: 1.1em;
+    font-size: 1rem; // heading-4, 16px
+    font-weight: 700;
   }
 
-  &__text,
+  &__text {
+    margin: 0;
+    font-size: var(--phone-body);
+  }
+
+  // The worked example: a plain 1px card on white (the 4px edge is only for fresh news).
   &__example {
     margin: 0;
-    font-size: type-floor(0.9em);
-  }
+    padding: 10px 12px;
+    font-size: var(--phone-small);
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
 
-  &__example {
-    padding-top: var(--space-3);
-    border-top: var(--border-hairline) dashed var(--ink);
-
-    b {
+    b,
+    strong {
       font-weight: 700;
     }
   }
 
-  &__foot {
+  // Dots at the left, then skip, back and next at their own widths (the Modal footer's
+  // usual stretch of the last button doesn't apply).
+  .Modal__footer.Slides__foot {
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-2);
+
+    > :last-child {
+      flex-grow: 0;
+    }
   }
 
   &__dots {
     display: flex;
-    gap: ui(0.4em);
+    gap: 5px;
     margin-right: auto;
   }
 
   &__dot {
-    width: 0.6em;
-    height: 0.6em;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
     border: var(--border-hairline) solid var(--ink);
 
     &--on {
       background: var(--ink);
-    }
-  }
-
-  &__skip {
-    font: inherit;
-    font-size: type-floor(0.8em);
-    color: var(--ink-muted);
-    background: none;
-    border: none;
-    padding: var(--space-1);
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-
-    @include hover("&:focus-visible") {
-      color: var(--ink);
     }
   }
 }

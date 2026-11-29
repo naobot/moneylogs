@@ -17,7 +17,7 @@ describe("Slides", () => {
   const onClose = vi.fn();
   const start = vi.fn();
 
-  const render = (isOpen = true) =>
+  const render = (isOpen = true, withAction = true) =>
     act(() =>
       root.render(
         <Slides
@@ -25,7 +25,7 @@ describe("Slides", () => {
           title="what's this?"
           slides={slides}
           onClose={onClose}
-          action={{ text: "Start", onClick: start }}
+          action={withAction ? { text: "Start", onClick: start } : undefined}
         />,
       ),
     );
@@ -51,7 +51,8 @@ describe("Slides", () => {
 
   it("steps forward and back, showing where you are", () => {
     expect(heading()).toBe("first");
-    expect(button("back").disabled).toBe(true);
+    // No back on the first slide.
+    expect(button("back")).toBeUndefined();
     click("next");
     expect(heading()).toBe("second");
     expect(document.querySelector(".Slides__example")?.textContent).toBe("for example");
@@ -63,6 +64,7 @@ describe("Slides", () => {
   });
 
   it("reports a skip before the end, and a finish at it", () => {
+    render(true, false);
     click("skip");
     expect(onClose).toHaveBeenLastCalledWith("skipped");
     click("next");
@@ -72,10 +74,13 @@ describe("Slides", () => {
     expect(onClose).toHaveBeenLastCalledWith("finished");
   });
 
-  it("offers the extra action on the last slide only", () => {
+  it("swaps next for the action on the last slide", () => {
     expect(button("start")).toBeUndefined();
     click("next");
     click("next");
+    expect(button("next")).toBeUndefined();
+    expect(button("done")).toBeUndefined();
+    expect(button("skip")).toBeUndefined();
     click("start");
     expect(onClose).toHaveBeenLastCalledWith("finished");
     expect(start).toHaveBeenCalled();
