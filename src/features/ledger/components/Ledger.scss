@@ -76,7 +76,7 @@
       }
 
       > .Ledger__body {
-        flex: 1 1 var(--main-width);
+        flex: 1 1 calc(var(--main-width) + var(--gap-between));
       }
     }
 
@@ -110,8 +110,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap-group);
-    width: 100%;
-    max-width: var(--main-width);
+    // A section label's action reaches 8px past the rule's end to keep its word flush
+    // with it; give it that room inside the scroller, or the column scrolls sideways.
+    // The room is padding inside a negative margin, so the content keeps its width.
+    width: calc(100% + var(--gap-between));
+    max-width: calc(var(--main-width) + var(--gap-between));
+    margin-right: calc(-1 * var(--gap-between));
+    padding-right: var(--gap-between);
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
