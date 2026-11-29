@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState } from "react";
+import { Fragment, useMemo, useEffect, useState } from "react";
 import {
   DndContext,
   DragEndEvent,
@@ -22,11 +22,12 @@ import { UserData } from "@/hooks/useGetUserInfo";
 import { FullUserData } from "@/hooks/useGetGroupUsers";
 
 import { applyMemberOrder } from "@/utils/memberOrder";
-import { memberHasUnreadPosts, postHasUnreadComments } from "@/utils/unread";
+import { memberHasUnreadPosts, postHasUnreadComments, unreadPostCount } from "@/utils/unread";
 import { shouldShowCommentBadge, shouldShowPostBell } from "./navBadges";
 import useDragReorderEnabled from "@/hooks/useDragReorderEnabled";
+import Avatar from "@/components/Avatar";
 import Icon from "@/components/Icon";
-import MemberAvatarLink from "@/features/profile/MemberAvatarLink";
+import SectionLabel from "@/components/SectionLabel";
 
 import cx from "classnames";
 import { storage } from "@/platform";
@@ -40,10 +41,16 @@ interface LogsMenuProps {
   displayUser?: UserData | null;
   logMembers: LogMember[];
   logPosts: Array<LogPost>;
+  /** A member's log, or with no member, everyone (the digest). */
   onChangeUser: (user?: unknown) => void;
-  onViewSummary: () => void;
   groupId: string;
-  isReadOnly: boolean;
+  /**
+   * strip (phones): "all" then each member as a 40px avatar button, names under them.
+   * list (medium and wide): a "members" section of rows in the sidebar, reorderable.
+   */
+  layout?: "strip" | "list";
+  /** The log's places, for the list's "4 of 6". */
+  maxMembers?: number;
   // How many member profiles are still streaming in (group member count minus the
   // profiles loaded so far). On a slow connection the list can render with just the
   // current user — this renders skeleton rows so it's clearly still loading.
@@ -55,6 +62,12 @@ const MEMBER_ORDER_KEY = (groupId: string) => `ML__${groupId}__memberOrder`;
 // Cap skeleton rows so a transiently large count can't blow out the layout.
 const MAX_MEMBER_SKELETONS = 8;
 
+/**
+ * Whose posts the social log shows (2026-11 audit, S4). Your own log first, then the
+ * order you dragged them into. A member with something new keeps the 4px fresh frame,
+ * the only heavy frame on screen, and a tag: the bell and how many posts, or a speech
+ * bubble for new comments.
+ */
 const LogsMenu = ({
   displaySummary = false,
   displayAll = false,
@@ -62,14 +75,14 @@ const LogsMenu = ({
   logMembers,
   logPosts,
   onChangeUser,
-  onViewSummary,
   groupId,
-  isReadOnly = false,
+  layout = "list",
+  maxMembers,
   loadingMemberCount = 0,
 }: LogsMenuProps) => {
   const { user } = useCurrentUser();
 
-  const dragEnabled = useDragReorderEnabled();
+  const dragEnabled = useDragReorderEnabled() && layout === "list";
 
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
 
@@ -122,76 +135,95 @@ const LogsMenu = ({
 
   const skeletonCount = Math.min(Math.max(0, loadingMemberCount), MAX_MEMBER_SKELETONS);
 
-  return (
+  const memberButton = (member: SerializedMember) => (
+    <LogsMenuMember
+      layout={layout}
+      displayAll={displayAll}
+      displaySummary={displaySummary}
+      logPosts={logPosts.filter((post) => post.author.id == member.id)}
+      member={member}
+      displayUser={displayUser}
+      user={user}
+      groupId={groupId}
+      onChangeUser={onChangeUser}
+      isSpectator={isSpectator}
+      showDragHandle={dragEnabled}
+    />
+  );
+
+  const skeletons = skeletonCount > 0 && (
     <>
-      <div className="LogsMenu" aria-busy={skeletonCount > 0}>
-        {isReadOnly && (
-          <div
-            className={cx("LogsMenu__item LogsMenu__item--zeroeth", {
-              "LogsMenu__item--active": displaySummary,
-            })}
-            onClick={() => onViewSummary()}
-          >
-            <div className="LogsMenu__item__content">
-              <div className="LogsMenu__item__title">Log Group Summary</div>
-            </div>
-          </div>
-        )}
-        {!isReadOnly && (
-          <div
-            className={cx("LogsMenu__item LogsMenu__item--zeroeth", {
-              "LogsMenu__item--active": displayAll,
-            })}
-            onClick={() => onChangeUser()}
-          >
-            <div className="LogsMenu__item__content">
-              <div className="LogsMenu__item__title">Daily Digest</div>
-            </div>
-          </div>
-        )}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext
-            items={orderedMembers.map((m) => m.id)}
-            strategy={verticalListSortingStrategy}
-          >
+      {Array.from({ length: skeletonCount }).map((_, i) => (
+        <div
+          key={`member-skeleton-${i}`}
+          className="LogsMenu__item LogsMenu__item--skeleton"
+          aria-hidden="true"
+        >
+          <span className="LogsMenu__face" />
+          <div className="LogsMenu__skeleton-bar" />
+        </div>
+      ))}
+      <span className="sr-only" role="status">
+        Loading members…
+      </span>
+    </>
+  );
+
+  if (layout === "strip") {
+    return (
+      <div
+        role="group"
+        aria-label="Show posts from"
+        className="LogsMenu LogsMenu--strip"
+        aria-busy={skeletonCount > 0}
+      >
+        <button
+          type="button"
+          className="LogsMenu__item LogsMenu__item--all"
+          aria-pressed={displayAll && !displaySummary}
+          onClick={() => onChangeUser()}
+        >
+          <span className="LogsMenu__face">all</span>
+          <span className="LogsMenu__item__name">
+            <span className="LogsMenu__item__title">everyone</span>
+          </span>
+        </button>
+        {orderedMembers.map((member) => (
+          <Fragment key={member.id}>{memberButton(member)}</Fragment>
+        ))}
+        {skeletons}
+      </div>
+    );
+  }
+
+  return (
+    <section className="LogsMenu LogsMenu--list" aria-label="Members" aria-busy={skeletonCount > 0}>
+      <SectionLabel
+        as="h2"
+        aside={
+          maxMembers
+            ? `${logMembers.length + Math.max(0, loadingMemberCount)} of ${maxMembers}`
+            : undefined
+        }
+      >
+        members
+      </SectionLabel>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext
+          items={orderedMembers.map((m) => m.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="LogsMenu__rows">
             {orderedMembers.map((member) => (
               <SortableMemberItem key={member.id} id={member.id} disabled={!dragEnabled}>
-                <LogsMenuItemWithComments
-                  displayAll={displayAll}
-                  displaySummary={displaySummary}
-                  logPosts={logPosts.filter((post) => post.author.id == member.id)}
-                  member={member}
-                  displayUser={displayUser}
-                  user={user}
-                  groupId={groupId}
-                  onChangeUser={onChangeUser}
-                  isSpectator={isSpectator}
-                  showDragHandle={dragEnabled}
-                />
+                {memberButton(member)}
               </SortableMemberItem>
             ))}
-          </SortableContext>
-        </DndContext>
-        {skeletonCount > 0 && (
-          <>
-            {Array.from({ length: skeletonCount }).map((_, i) => (
-              <div
-                key={`member-skeleton-${i}`}
-                className="LogsMenu__item LogsMenu__item--skeleton"
-                aria-hidden="true"
-              >
-                <div className="LogsMenu__item__content">
-                  <div className="LogsMenu__skeleton-bar" />
-                </div>
-              </div>
-            ))}
-            <span className="sr-only" role="status">
-              Loading members…
-            </span>
-          </>
-        )}
-      </div>
-    </>
+            {skeletons}
+          </div>
+        </SortableContext>
+      </DndContext>
+    </section>
   );
 };
 
@@ -216,15 +248,17 @@ const SortableMemberItem = ({
         "LogsMenu__sortable-item--static": disabled,
       })}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      {...attributes}
-      {...listeners}
+      // Only a drag source when reordering is on; otherwise the row is just its button
+      // (the sortable's own role="button" would wrap one button in another).
+      {...(disabled ? {} : { ...attributes, ...listeners })}
     >
       {children}
     </div>
   );
 };
 
-type LogsMenuItemProps = {
+type LogsMenuMemberProps = {
+  layout: "strip" | "list";
   displayAll: boolean;
   displaySummary: boolean;
   member: SerializedMember;
@@ -237,34 +271,34 @@ type LogsMenuItemProps = {
   showDragHandle: boolean;
 };
 
-// Separate component to handle individual member's comment checking
-const LogsMenuItemWithComments = ({
+/** One member: their avatar (framed 4px when there's something new), name and tag. */
+const LogsMenuMember = ({
+  layout,
   displayAll,
   displaySummary,
   member,
   logPosts,
   displayUser,
   user,
-  groupId: _groupId,
+  groupId,
   onChangeUser,
   isSpectator,
   showDragHandle,
-}: LogsMenuItemProps) => {
+}: LogsMenuMemberProps) => {
   const hasUnreadComments = useMemo(() => {
     if (isSpectator) return false;
 
     // Includes your own log: the author is auto-subscribed to their posts, so new
     // comments on your posts surface here too (the post bell, handled separately,
     // still never shows for your own log).
-    const memberPosts = logPosts || [];
-    return memberPosts.some((post) => postHasUnreadComments(post, user));
+    return (logPosts || []).some((post) => postHasUnreadComments(post, user));
   }, [isSpectator, logPosts, user, member.id]);
 
   const isOwnItem = member?.id === user?.id;
   // You're actively viewing this member's single log (not the digest or summary), so
-  // suppress its nav badges since you're already looking at it. In digest/summary mode
+  // suppress its badges since you're already looking at it. In digest/summary mode
   // displayUser may still point at you, so those must not count as "viewing" — otherwise
-  // your own item never shows its speech badge on the default Daily Digest view.
+  // your own item never shows its speech badge on the default digest view.
   const isViewingThisMember = !displaySummary && !displayAll && displayUser?.id === member?.id;
 
   const badgeInput = {
@@ -274,19 +308,29 @@ const LogsMenuItemWithComments = ({
     memberHasUnreadPosts: member.hasUnreadPosts,
   };
   // At most one: the post bell wins for other members (see navBadges).
-  const badge = shouldShowPostBell(badgeInput)
-    ? { icon: "notification" as const, label: "new posts" }
+  const showBell = shouldShowPostBell(badgeInput);
+  const newPosts = showBell
+    ? unreadPostCount({ member, posts: logPosts, viewTracking: user?.viewTracking, groupId })
+    : 0;
+  const badge = showBell
+    ? {
+        icon: "notification" as const,
+        count: newPosts,
+        label: `${newPosts} new post${newPosts === 1 ? "" : "s"}`,
+      }
     : shouldShowCommentBadge({ ...badgeInput, hasUnreadComments })
-      ? { icon: "speech" as const, label: "new comments" }
+      ? { icon: "speech" as const, count: 0, label: "new comments" }
       : null;
 
   return (
-    <div
-      className={cx("LogsMenu__item", {
+    <button
+      type="button"
+      className={cx("LogsMenu__item", `LogsMenu__item--${layout}`, {
         "LogsMenu__item--active": isViewingThisMember,
-        "LogsMenu__item--first": isOwnItem,
         "LogsMenu__item--fresh": badge,
       })}
+      aria-pressed={isViewingThisMember}
+      title={member?.displayName}
       onClick={() => onChangeUser(member)}
     >
       {showDragHandle && (
@@ -294,23 +338,22 @@ const LogsMenuItemWithComments = ({
           ⣿
         </span>
       )}
-      {/* New activity: a chip on the avatar's corner, plus the row's 4px frame. */}
-      <span className="LogsMenu__item__avatar">
-        <MemberAvatarLink userDocId={member?.id} name={member?.displayName} />
-        {badge && (
-          <span className="LogsMenu__item__badge" title={badge.label}>
-            <Icon type={badge.icon} size={12} fill="white" />
+      <span className="LogsMenu__face">
+        <Avatar avatar={member?.avatar ?? null} name={member?.displayName} />
+      </span>
+      <span className="LogsMenu__item__name">
+        <span className="LogsMenu__item__title keep-case">{member?.displayName}</span>
+        {badge ? (
+          <span className="LogsMenu__item__badge">
+            <Icon type={badge.icon} size={14} fill="white" />
+            {badge.count > 0 && <span aria-hidden="true">{badge.count}</span>}
             <span className="sr-only">{badge.label}</span>
           </span>
+        ) : (
+          isOwnItem && layout === "list" && <span className="LogsMenu__item__you">you</span>
         )}
       </span>
-      <div className="LogsMenu__item__content">
-        <div className="LogsMenu__item__title">{member?.displayName}</div>
-        {member?.displayLocation && (
-          <div className="LogsMenu__item__subtitle">({member?.displayLocation})</div>
-        )}
-      </div>
-    </div>
+    </button>
   );
 };
 

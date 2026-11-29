@@ -1,0 +1,812 @@
+@use "@/constants.scss";
+@use "@/ui-size" as *;
+@use "@/states" as *;
+@use "@/speech" as speech;
+
+// The social log (2026-11 audit, screen S4). Phones: the striped title bar with digest |
+// summary flush under it, then one column: where the log is, the members as avatar
+// buttons, "[+] new post", the days. Medium and wide: sidebar (views, members) · feed ·
+// the open post's comments.
+.Group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  width: 100%;
+  height: 100%;
+
+  // The title bar and the toggle under it: one unit, sharing the bar's bottom line.
+  &__head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  &__views {
+    position: relative;
+  }
+
+  // The toggle flush underneath grows its hit areas up into the bar's frame, and the
+  // bar's actions grow theirs down into it: in that 2px the actions win.
+  &__head .TitleBar__actions {
+    position: relative;
+    z-index: 1;
+  }
+
+  // The ⋯'s menu anchor spans the bar's height like the icons beside it.
+  .TitleBar__actions > .MenuAnchor {
+    display: flex;
+  }
+
+  // Invite keeps its word on wide screens, framed as the action that brings people in.
+  &__invite {
+    @media (min-width: constants.$breakpoint-xl) {
+      height: 32px;
+      padding: 0 12px 0 8px;
+      background: var(--sheet);
+      border: var(--border-hairline) solid var(--ink);
+    }
+  }
+
+  // Sidebar · feed · comments. The side columns are fixed; the feed takes the rest, up
+  // to the content width. Below md it's one column.
+  &__layout {
+    display: flex;
+    gap: 24px;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+
+    @media (max-width: constants.$breakpoint-md) {
+      flex-direction: column;
+    }
+
+    @media (min-width: constants.$breakpoint-md) {
+      justify-content: center;
+
+      > .GroupSidebar {
+        flex: 0 0 180px;
+      }
+
+      > .Group__main {
+        flex: 1 1 var(--main-width);
+      }
+
+      > .Group__aside {
+        flex: 0 0 240px;
+      }
+    }
+
+    @media (min-width: constants.$breakpoint-xl) {
+      gap: 32px;
+
+      > .GroupSidebar {
+        flex-basis: 260px;
+      }
+
+      > .Group__aside {
+        flex-basis: 340px;
+      }
+    }
+  }
+
+  // The feed's column scrolls (the paging sentinel and "scroll the open post to the top"
+  // both look for it by this class).
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+    width: 100%;
+    max-width: var(--main-width);
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: var(--gap-section);
+
+    // The column scrolls; its parts keep their height (the members strip scrolls
+    // sideways, which would otherwise let it shrink to nothing).
+    > * {
+      flex-shrink: 0;
+    }
+
+    // The column scrolls, so a control at its top would have its grown hit area cut
+    // off: leave the 4px a 36px control grows by (taken from the gap above).
+    @media (max-width: constants.$breakpoint-md) {
+      align-self: center;
+      flex: 1;
+      margin-top: -4px;
+      padding-top: 4px;
+    }
+  }
+
+  // Where the log is in its days, and everyone's spending so far.
+  &__status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--gap-inside) var(--gap-between);
+    font-size: var(--phone-caption);
+
+    &__when {
+      color: var(--ink-muted);
+    }
+
+    &__total {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  // "[+] new post": dashed (you write here), on sheet, today and where you are at the right.
+  &__new {
+    position: relative;
+
+    &__bar {
+      box-sizing: border-box;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--gap-between);
+      width: 100%;
+      min-height: 48px;
+      padding: 0 14px;
+      font: inherit;
+      font-size: var(--phone-body);
+      color: var(--ink);
+      text-align: left;
+      background: var(--sheet);
+      border: var(--border-hairline) dashed var(--ink);
+      cursor: pointer;
+
+      @include hover("&:focus-visible, &:active") {
+        border-style: solid;
+        background: var(--inverse-surface);
+        color: var(--inverse-ink);
+        outline: none;
+
+        .Group__new__where {
+          color: inherit;
+        }
+      }
+    }
+
+    &__where {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+    }
+  }
+
+  // The open post's comments, beside the feed.
+  &__aside {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: var(--gap-section);
+  }
+
+  // The feed and the summary sit in the column, which does the scrolling.
+  &__main > .LogPosts,
+  &__main > .LogsSummary {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    overflow: visible;
+    flex-shrink: 0;
+  }
+}
+
+// The left column on medium and wide screens: digest | summary as one joined stack, then
+// the members, 18px apart. Phones use the toggle under the title bar and the avatar strip.
+.GroupSidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  min-height: 0;
+  overflow-y: auto;
+
+  &__stack {
+    display: flex;
+    flex-direction: column;
+    border: var(--border-rule) solid var(--ink);
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    padding: 0 14px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+
+    & + & {
+      border-top: var(--border-rule) solid var(--ink);
+    }
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
+
+    &--active {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      cursor: default;
+    }
+
+    &:disabled {
+      cursor: default;
+      color: var(--ink-muted);
+
+      @include hover(null) {
+        background: none;
+        color: var(--ink-muted);
+      }
+    }
+  }
+}
+
+// Whose posts: phones get a strip of 40px avatar buttons with names under them ("all"
+// first), the sidebar a list of rows. Something new: the avatar's 4px fresh frame, the
+// only heavy frame on screen, and a tag with the bell and a count (or a speech bubble).
+.LogsMenu {
+  &--strip {
+    display: flex;
+    gap: var(--gap-between);
+    overflow-x: auto;
+    // The tags and frames stay inside; the strip scrolls sideways when members overflow.
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  &--list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  // The avatar's box: 40px, framed 1px; inverted for the one you're looking at.
+  &__face {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    font-size: var(--phone-small);
+    font-weight: 700;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+  }
+
+  &__item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+
+    // The name and its tag, on one line.
+    &__name {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    &__title {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    // New activity: a small inverted tag, the bell or speech bubble and a count.
+    &__badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+      padding: 1px 3px;
+      font-size: var(--phone-micro);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--inverse-ink);
+      background: var(--inverse-surface);
+    }
+
+    &__you {
+      margin-left: auto;
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+    }
+
+    &--fresh .LogsMenu__face {
+      border-width: var(--border-fresh);
+    }
+
+    // Placeholder members still streaming in. Non-interactive.
+    &--skeleton {
+      pointer-events: none;
+    }
+
+    // Drag to reorder (the sidebar, with a mouse): the grip shows while hovered.
+    &__dragHandle {
+      position: absolute;
+      top: 50%;
+      left: -12px;
+      transform: translateY(-50%);
+      cursor: grab;
+      opacity: 0;
+      font-size: var(--phone-caption);
+      user-select: none;
+    }
+
+    @include hover(null, "&:hover &__dragHandle") {
+      opacity: 0.7; // muted text floor
+    }
+  }
+
+  // Phones: the avatar on top, the name under it (11px), 44px wide at least.
+  &--strip &__item,
+  &__item--strip {
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 2px;
+    min-width: var(--tap-target);
+    max-width: 76px;
+    font-size: var(--phone-micro);
+
+    .LogsMenu__item__badge {
+      padding: 0 2px;
+    }
+
+    &[aria-pressed="true"] .LogsMenu__face {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      border-color: var(--inverse-surface);
+    }
+
+    @include hover("&:active .LogsMenu__face", "&:hover .LogsMenu__face") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  // The strip's name row holds the name and its tag together.
+  &__item--strip:has(.LogsMenu__item__badge) .LogsMenu__item__title {
+    font-weight: 700;
+  }
+
+  // The sidebar: one row per member, 52px, dashed separators (itemised).
+  &__item--list {
+    width: 100%;
+    min-height: 52px;
+    padding: 6px 0;
+    font-weight: 700;
+
+    .LogsMenu__item__name {
+      flex: 1;
+      gap: var(--gap-between);
+    }
+
+    .LogsMenu__item__title {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .LogsMenu__item__badge {
+      margin-left: auto;
+      padding: 2px 6px;
+      font-size: var(--phone-caption);
+    }
+
+    &.LogsMenu__item--active {
+      cursor: default;
+
+      .LogsMenu__face {
+        background: var(--inverse-surface);
+        color: var(--inverse-ink);
+      }
+
+      .LogsMenu__item__title {
+        text-decoration: none;
+      }
+    }
+
+    @include hover("&:focus-visible", "&:hover") {
+      outline: none;
+
+      .LogsMenu__item__title {
+        text-decoration-thickness: 2px;
+      }
+    }
+  }
+
+  &__rows > * + * {
+    border-top: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  &__skeleton-bar {
+    width: 100%;
+    height: 1em;
+    background-color: var(--ink-ghost);
+    animation: LogsMenu__memberPulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes LogsMenu__memberPulse {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.LogsMenu__sortable-item {
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  // When drag-to-reorder is off (touchscreens) the row is a plain button.
+  &--static {
+    cursor: pointer;
+    touch-action: auto;
+
+    &:active {
+      cursor: pointer;
+    }
+  }
+
+  &--dragging {
+    opacity: var(--opacity-dragging);
+    z-index: 10;
+
+    .LogsMenu__item {
+      cursor: grabbing;
+    }
+  }
+}
+
+// The feed: day labels (today keeps the black bar) and post cards, 8px apart.
+.Group__main .LogPosts__posts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+  text-align: left;
+}
+
+.LogPosts__day:not(:first-child) {
+  margin-top: var(--gap-between);
+}
+
+// A post (2026-11 audit, S4): a card, sheet + 1px. The top and right padding are small so
+// the 44px pin and ⋯ sit in the corner without making the card tall.
+.Post {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 4px 4px 12px;
+  background: var(--sheet);
+  border: var(--border-hairline) solid var(--ink);
+  outline: none;
+
+  // Its comments are open beside it: the one 2px container in view.
+  &--selected {
+    border-width: var(--border-rule);
+    padding: 3px 3px 3px 11px;
+  }
+
+  // Arrived at from a link: framed for a moment.
+  &--focused {
+    outline: var(--border-rule) solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--gap-between);
+  }
+
+  &__who {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+    min-width: 0;
+    padding-top: 6px;
+  }
+
+  &__byline {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  &__author {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__when {
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  // Pinned, as others see it: the pin alone in a small inverted square.
+  &__pinned {
+    display: inline-flex;
+    margin: 12px 0;
+    padding: 2px;
+    background: var(--inverse-surface);
+  }
+
+  &__pin,
+  &__more,
+  &__comments {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
+    }
+  }
+
+  // Your pinned post: the pin stays pressed, a 28px inverted square in its 44px tap area
+  // (one pin, not two).
+  &__pinMark {
+    display: inline-flex;
+    padding: 6px;
+    background: var(--inverse-surface);
+  }
+
+  &__more {
+    font-size: var(--phone-heading);
+  }
+
+  &__body {
+    padding-right: 8px;
+    font-size: var(--phone-body);
+    overflow-wrap: anywhere;
+  }
+
+  &__content {
+    .wmde-markdown {
+      font-size: inherit;
+      background: none;
+    }
+
+    img {
+      max-height: 70vh;
+      box-sizing: border-box;
+      border: var(--border-hairline) solid var(--ink);
+      outline: 5px solid var(--sheet);
+      outline-offset: -6px;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--gap-between);
+  }
+
+  &__amount {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__social {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap-inside);
+    min-width: 0;
+  }
+
+  &__comments {
+    gap: 4px;
+    padding: 0 8px;
+    font-size: var(--phone-small);
+    font-variant-numeric: tabular-nums;
+
+    &[aria-pressed="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
+    }
+  }
+}
+
+// Medium and wide: the open post's thread fills the right-hand column, no heading.
+.CommentsPane {
+  display: flex;
+  flex-direction: column;
+}
+
+// Phones: the thread opens as a bottom sheet (Modal), "comments · 2" in its black bar.
+.CommentsSheet__body {
+  text-align: left;
+}
+
+// A post's comments: speech bubbles in one column, each spoken by its commenter's avatar
+// through the bubble's square tail; the reply box and Send last.
+.LogPostComments {
+  &__wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-left: 2px;
+    text-align: left;
+  }
+
+  &__item {
+    --comment-fill: var(--sheet);
+    --comment-line: var(--ink);
+
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+
+    // The post's author answering: inverted, tail and all.
+    &--highlight {
+      --comment-fill: var(--inverse-surface);
+      --comment-line: var(--inverse-surface);
+
+      .LogPostComments__bubble {
+        color: var(--inverse-ink);
+      }
+
+      .LogPostComments__time {
+        color: inherit;
+      }
+
+      .wmde-markdown {
+        --link-ink: var(--accent-inverse);
+        color: var(--inverse-ink);
+      }
+    }
+  }
+
+  &__speaker {
+    display: flex;
+    padding-top: 1px;
+  }
+
+  &__bubble {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px;
+    background: var(--comment-fill);
+    border: var(--border-hairline) solid var(--comment-line);
+    border-radius: var(--radius-bubble); // sanctioned: speech balloon
+
+    @include speech.tail-square-left(12px, var(--comment-line), var(--comment-fill));
+  }
+
+  &__meta {
+    font-size: var(--phone-caption);
+  }
+
+  &__time {
+    color: var(--ink-muted);
+  }
+
+  &__item__body {
+    min-width: 0;
+    font-size: var(--phone-body);
+    overflow-wrap: anywhere;
+
+    .wmde-markdown {
+      font-size: inherit;
+      background: none;
+      color: inherit;
+
+      p {
+        margin: 0;
+      }
+
+      p + p {
+        margin-top: var(--gap-inside);
+      }
+    }
+  }
+
+  &__notice {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  // The reply box (dashed: you type here) and Send beside it; stacked in the narrow
+  // column on wide screens, Send at the right.
+  &__compose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--gap-between);
+    align-items: end;
+    margin-top: var(--gap-inside);
+
+    @media (min-width: constants.$breakpoint-md) {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: end;
+
+      > :first-child {
+        justify-self: stretch;
+      }
+    }
+  }
+
+  // The placeholder says what it is; the label is there for screen readers.
+  &__field .Field__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}

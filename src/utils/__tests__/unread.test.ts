@@ -4,6 +4,7 @@ import {
   commentsAreUnseen,
   isSubscribedToComments,
   postHasUnreadComments,
+  unreadPostCount,
 } from "@/utils/unread";
 
 const GROUP = "group1";
@@ -167,5 +168,37 @@ describe("postHasUnreadComments", () => {
     const ownPost = { id: "p1", latestCommentAt: ts(200), commentSubscribers: [{ id: "me" }] };
     const user = { id: "me", commentSubscriptions: { p1: { lastViewedAt: ts(100) } } };
     expect(postHasUnreadComments(ownPost, user)).toBe(true);
+  });
+});
+
+describe("unreadPostCount", () => {
+  const ts = (seconds: number) => ({ seconds });
+  const member = { id: "m1", lastUpdated: { g1: ts(300) } };
+  const post = (author: string, created: number | null) => ({
+    author: { id: author },
+    createdAt: created === null ? null : ts(created),
+  });
+  const posts = [post("m1", 100), post("m1", 250), post("m1", 290), post("m2", 280)];
+
+  it("counts the member's posts written since you last looked", () => {
+    const viewTracking = { g1: { m1: { lastViewedAt: ts(200) } } };
+    expect(unreadPostCount({ member, posts, viewTracking, groupId: "g1" })).toBe(2);
+  });
+
+  it("counts all of them when you've never looked", () => {
+    expect(unreadPostCount({ member, posts, viewTracking: {}, groupId: "g1" })).toBe(3);
+  });
+
+  it("is zero when you're caught up, and at least one when the new post isn't loaded", () => {
+    const caughtUp = { g1: { m1: { lastViewedAt: ts(400) } } };
+    expect(unreadPostCount({ member, posts, viewTracking: caughtUp, groupId: "g1" })).toBe(0);
+    const viewTracking = { g1: { m1: { lastViewedAt: ts(295) } } };
+    expect(unreadPostCount({ member, posts, viewTracking, groupId: "g1" })).toBe(1);
+  });
+
+  it("counts a post still waiting for its server timestamp", () => {
+    const viewTracking = { g1: { m1: { lastViewedAt: ts(295) } } };
+    const withPending = [...posts, post("m1", null), post("m1", null)];
+    expect(unreadPostCount({ member, posts: withPending, viewTracking, groupId: "g1" })).toBe(2);
   });
 });

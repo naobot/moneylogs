@@ -1,0 +1,38 @@
+/** The nearest ancestor that scrolls vertically: the social log's column, or a window. */
+export const scrollParent = (el: HTMLElement): HTMLElement | null => {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return p;
+  }
+  return null;
+};
+
+/**
+ * Bring a post to the top of the column it scrolls in: the post whose comments just
+ * opened lines up with them in the column beside it (S4), and a linked post comes into
+ * view. After a beat, so a post that just grew (selected) has its final size.
+ */
+export const scrollPostToTop = (post: HTMLElement | null) => {
+  setTimeout(() => {
+    if (!post) return;
+    const column = scrollParent(post);
+    if (!column) return;
+    const top =
+      column.scrollTop + post.getBoundingClientRect().top - column.getBoundingClientRect().top;
+    column.scrollTo({ top, behavior: "smooth" });
+  }, 100);
+};
+
+/**
+ * Bring an element into view inside the pane it scrolls in (a comments sheet's body, the
+ * comments column), and nothing else: scrollIntoView would scroll every ancestor, the
+ * page included. `end` lines its bottom up with the pane's (the reply box, last).
+ */
+export const scrollWithinPane = (el: HTMLElement, block: "center" | "end") => {
+  const pane = scrollParent(el);
+  if (!pane) return;
+  const offset = el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+  const room = pane.clientHeight - el.offsetHeight;
+  const top = pane.scrollTop + offset - (block === "end" ? room : room / 2);
+  pane.scrollTo({ top: Math.max(0, top), behavior: block === "center" ? "smooth" : "auto" });
+};

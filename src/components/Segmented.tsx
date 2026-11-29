@@ -10,6 +10,10 @@ export type SegmentedOption<Id extends string> = {
   to?: string;
   /** When the label alone doesn't say it (S M L). */
   ariaLabel?: string;
+  /** Not open yet: shown, but can't be chosen. Say why in `title`. */
+  disabled?: boolean;
+  /** A tooltip, e.g. why it's disabled. */
+  title?: string;
 };
 
 type SegmentedProps<Id extends string> = {
@@ -53,6 +57,7 @@ const Segmented = <Id extends string>({
       const shared = {
         className: cx("Segmented__option", { "Segmented__option--selected": selected }),
         "aria-label": option.ariaLabel,
+        title: option.title,
       };
       // The label in its own box, so cutting a long one short doesn't clip the option's
       // grown hit area.
@@ -74,6 +79,7 @@ const Segmented = <Id extends string>({
           key={option.id}
           type="button"
           aria-pressed={selected}
+          disabled={option.disabled}
           onClick={() => {
             if (!selected) onChange?.(option.id);
           }}

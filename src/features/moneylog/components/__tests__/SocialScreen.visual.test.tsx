@@ -1,0 +1,376 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
+import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
+
+import type { Group as GroupType } from "@/types/user";
+
+// The real social log screen (S4), with its data and its backend-bound parts mocked:
+// Firebase never starts, and the windows that open from it stay closed.
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+
+const NOW = new Date("2026-11-26T19:00:00+09:00");
+const DAY = 86_400_000;
+const stamp = (date: Date) => ({
+  toDate: () => date,
+  seconds: Math.floor(date.getTime() / 1000),
+  nanoseconds: 0,
+});
+const at = (iso: string) => stamp(new Date(iso));
+
+const fixtures = vi.hoisted(() => ({
+  posts: [] as Array<Record<string, unknown>>,
+  users: [] as Array<Record<string, unknown>>,
+  viewer: {} as Record<string, unknown>,
+}));
+
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({ user: fixtures.viewer }),
+}));
+vi.mock("@/contexts/TutorialContext", () => ({
+  useTutorial: () => ({
+    showNewEntryTip: false,
+    dismissNewEntryTip: () => {},
+    onNewEntryClicked: () => {},
+  }),
+}));
+vi.mock("@/hooks/useUserQuery", () => ({
+  useUserQuery: () => ({
+    updateViewTrackingFn: async () => {},
+    markCommentsAsViewedFn: async () => {},
+    updatePinnedPost: { mutate: async () => {}, isLoading: false },
+  }),
+}));
+vi.mock("@/hooks/useLogPostQuery", () => ({
+  useLogPostQuery: () => ({
+    deleteLogPost: { mutate: async () => {}, isLoading: false },
+    addComment: { mutate: async () => {}, isLoading: false },
+    toggleReactionFn: async () => {},
+  }),
+}));
+vi.mock("@/hooks/useToastContext", () => ({
+  useToastContext: () => ({ showToast: () => {} }),
+}));
+vi.mock("@/hooks/useGetLogPosts", () => ({
+  useGetLogPosts: () => ({
+    posts: fixtures.posts,
+    isLoading: false,
+    isSuccess: true,
+    isError: false,
+    hasMore: false,
+    isLoadingMore: false,
+    loadMore: () => {},
+  }),
+}));
+vi.mock("@/hooks/useGetGroupUsers", () => ({
+  useGetGroupUsers: () => ({
+    users: fixtures.users,
+    isLoading: false,
+    userIdToDocRefMap: new Map(),
+    error: null,
+  }),
+}));
+vi.mock("@/hooks/useGetLogPostComments", () => ({
+  useGetComments: ({ logPostId }: { logPostId: string | null }) => ({
+    data: logPostId === "p-mika" ? COMMENTS : [],
+    isLoading: false,
+    isSuccess: !!logPostId,
+    refreshComments: async () => {},
+  }),
+}));
+// The summary computes analytics through a callable; here it's a placeholder.
+vi.mock("@/features/moneylog/components/LogsSummary/LogsSummary", () => ({
+  default: () => <div className="LogsSummary">summary</div>,
+}));
+vi.mock("@/features/logActions/LogActionsModal", () => ({ default: () => null }));
+vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
+
+import { Group } from "../Group";
+import { PHONE, useVisualHarness } from "@/test/visual";
+
+const MEDIUM = { width: 1024, height: 900 };
+const WIDE = { width: 1440, height: 900 };
+const TZ = "Asia/Tokyo";
+
+const member = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  userId: `auth-${id}`,
+  displayName: name,
+  timezone: TZ,
+  displayLocation: "osaka",
+  avatar: null,
+  ...extra,
+});
+
+const ME = member("nao", "nao", {
+  // Ken's two new posts since the viewer last looked.
+  viewTracking: { g1: { ken: { lastViewedAt: at("2026-11-26T12:00:00+09:00") } } },
+  commentSubscriptions: {},
+  pinnedPosts: { g1: { pinnedPost: "p-nao-pinned" } },
+});
+const MEMBERS = [
+  ME,
+  member("mika", "mika", { displayLocation: "shinsekai" }),
+  member("ken", "ken", {
+    displayLocation: "dotonbori",
+    lastUpdated: { g1: at("2026-11-26T15:12:00+09:00") },
+  }),
+  member("sora", "sora"),
+];
+
+const post = (
+  id: string,
+  author: string,
+  when: string,
+  amount: number,
+  content: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  id,
+  author: { id: author },
+  groupId: "g1",
+  content,
+  amount,
+  currency: "JPY",
+  postDate: at(when),
+  createdAt: at(when),
+  timezone: TZ,
+  commentCount: 0,
+  ...extra,
+});
+
+const POSTS = [
+  post("p-mika", "mika", "2026-11-26T19:40:00+09:00", 4800, "Kushikatsu, split four ways.", {
+    commentCount: 2,
+    reactions: { mika: ["🔥"] },
+  }),
+  post(
+    "p-ken-2",
+    "ken",
+    "2026-11-26T15:12:00+09:00",
+    1200,
+    "Takoyaki stand with the giant octopus sign.",
+  ),
+  post("p-ken-1", "ken", "2026-11-26T13:05:00+09:00", 2200, "Okonomiyaki for lunch."),
+  post("p-nao", "nao", "2026-11-26T09:30:00+09:00", 700, "Coffee and a melon pan."),
+  post("p-nao-2", "nao", "2026-11-25T20:10:00+09:00", 3800, "Train to Osaka, then a long dinner."),
+  post("p-nao-pinned", "nao", "2026-11-24T10:00:00+09:00", 0, "**Plan:** street food every night."),
+];
+
+const COMMENTS = [
+  {
+    id: "c1",
+    authorId: { id: "nao" },
+    authorName: "nao",
+    content: "the beef one was the best one",
+    createdAt: at("2026-11-26T19:52:00+09:00"),
+  },
+  {
+    id: "c2",
+    authorId: { id: "mika" },
+    authorName: "mika",
+    content: "someone double dipped. it was ken.",
+    createdAt: at("2026-11-26T20:05:00+09:00"),
+  },
+];
+
+// Running: day 3 of 6, ends sun 29 nov.
+const RUNNING = {
+  id: "g1",
+  title: "trip to osaka",
+  start: stamp(new Date(NOW.getTime() - 2 * DAY - 10 * 3_600_000)),
+  end: stamp(new Date("2026-11-29T22:00:00+09:00")),
+  startWallClock: "2026-11-24T09:00",
+  endWallClock: "2026-11-29T22:00",
+  members: MEMBERS.map((m) => ({ id: m.id })),
+  max_participants: 6,
+} as unknown as GroupType;
+
+const ENDED = {
+  ...RUNNING,
+  startWallClock: "2026-11-17T09:00",
+  endWallClock: "2026-11-23T22:00",
+  start: stamp(new Date("2026-11-17T09:00:00+09:00")),
+  end: stamp(new Date("2026-11-23T22:00:00+09:00")),
+} as unknown as GroupType;
+
+const screen = (group = RUNNING) => (
+  <MemoryRouter initialEntries={["/g/g1"]}>
+    <Group group={group} groupId="g1" />
+  </MemoryRouter>
+);
+
+const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim();
+
+describe("social log screen (visual)", () => {
+  const v = useVisualHarness();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    fixtures.viewer = ME;
+    fixtures.users = MEMBERS;
+    fixtures.posts = POSTS;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("on a phone: title bar on digest | summary, where it is, members, new post, the days", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+
+    // One unit: the toggle sits flush under the title bar; summary waits for the end.
+    const bar = c.querySelector(".TitleBar")!.getBoundingClientRect();
+    expect(c.querySelector(".Segmented")!.getBoundingClientRect().top).toBe(bar.bottom);
+    const summary = c.querySelector<HTMLButtonElement>(".Segmented__option:last-child")!;
+    expect(summary.disabled).toBe(true);
+    expect(summary.title).toBe("the summary opens when the log ends");
+
+    expect(text(c.querySelector(".Group__status__when"))).toBe("day 3 of 6 · ends sun 29 nov");
+    expect(text(c.querySelector(".Group__status__total"))).toBe("12,700 JPY so far");
+    // Members: everyone first; ken's two new posts on a fresh frame.
+    const strip = [...c.querySelectorAll(".LogsMenu--strip > button")];
+    expect(strip.map((b) => text(b.querySelector(".LogsMenu__item__title")))).toEqual([
+      "everyone",
+      "nao",
+      "mika",
+      "ken",
+      "sora",
+    ]);
+    const ken = strip[3];
+    expect(ken.classList).toContain("LogsMenu__item--fresh");
+    expect(text(ken.querySelector(".LogsMenu__item__badge"))).toBe("22 new posts");
+    // Your own log by default: "[+] new post", today's date and where you are.
+    expect(strip[1].getAttribute("aria-pressed")).toBe("true");
+    expect(text(c.querySelector(".Group__new__bar strong"))).toBe("[+] new post");
+    expect(text(c.querySelector(".Group__new__where"))).toBe("thu 26 nov · osaka");
+    // Your pinned post leads with its pin pressed; then today's black bar, once.
+    const posts = [...c.querySelectorAll(".Post")];
+    expect(posts[0].querySelector(".Post__pin")!.getAttribute("aria-pressed")).toBe("true");
+    expect(c.querySelectorAll(".SectionLabel--today")).toHaveLength(1);
+    expect(text(c.querySelector(".SectionLabel--today .SectionLabel__name"))).toBe(
+      "today · Thu 26 Nov",
+    );
+    expect(text(c.querySelector(".SectionLabel--today .SectionLabel__aside"))).toBe("700 JPY");
+    // The card: who and when at the top, the amount at the bottom, 44px actions.
+    const card = posts[1];
+    expect(text(card.querySelector(".Post__when"))).toBe("09:30 · osaka");
+    expect(text(card.querySelector(".Post__amount"))).toBe("700 JPY");
+    for (const action of card.querySelectorAll(".Post__more, .Post__comments")) {
+      expect(action.getBoundingClientRect().height).toBe(44);
+    }
+    await v.sizes("social log phone");
+  });
+
+  it("on a phone, everyone's day: the stepper, today's bar, everyone's posts", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".LogsMenu__item--all"));
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".LogsMenu__item--all")!.getAttribute("aria-pressed")).toBe("true");
+    expect(text(c.querySelector(".PeriodNav__label"))).toBe("Thu 26 Nov");
+    expect(c.querySelector<HTMLButtonElement>('[aria-label="Next day"]')!.disabled).toBe(true);
+    expect(text(c.querySelector(".SectionLabel--today .SectionLabel__aside"))).toBe("8,900 JPY");
+    // Pinned posts belong to their author's own log, not the day.
+    expect([...c.querySelectorAll(".Post__author")].map(text)).toEqual([
+      "mika",
+      "ken",
+      "ken",
+      "nao",
+    ]);
+    // Others' posts have no ⋯.
+    expect(c.querySelectorAll(".Post__more")).toHaveLength(1);
+    await v.sizes("social log phone · everyone");
+  });
+
+  it("on a phone, comments open as a sheet: bubbles, then the reply box", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".LogsMenu__item--all"));
+    click(v.container.querySelector(".Post__comments"));
+    await v.settled();
+    const sheet = document.querySelector(".CommentsSheet")!;
+    expect(text(sheet.querySelector(".Modal__title"))).toBe("comments · 2");
+    expect([...sheet.querySelectorAll(".LogPostComments__meta")].map(text)).toEqual([
+      "nao · 19:52",
+      "mika · 20:05",
+    ]);
+    // The post's author answering inverts; the box says what it is.
+    expect(sheet.querySelectorAll(".LogPostComments__item--highlight")).toHaveLength(1);
+    expect(sheet.querySelector("textarea")!.placeholder).toBe("add a comment");
+    expect(text(sheet.querySelector(".LogPostComments__send"))).toBe("Send");
+    await v.snapshot("social log phone · comments");
+  });
+
+  it("at medium width: sidebar, feed, and the comments column", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen());
+    click(v.container.querySelector(".GroupSidebar__item"));
+    click(v.container.querySelector(".Post__comments"));
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".Segmented")).toBeNull();
+    expect(c.querySelector(".LogsMenu--list")).not.toBeNull();
+    expect(text(c.querySelector(".LogsMenu--list .SectionLabel__name"))).toBe("members");
+    expect(text(c.querySelector(".LogsMenu--list .SectionLabel__aside"))).toBe("4 of 6");
+    // The thread sits in the right-hand column, no sheet, no heading.
+    expect(document.querySelector(".CommentsSheet")).toBeNull();
+    expect(c.querySelectorAll(".Group__aside .LogPostComments__item")).toHaveLength(2);
+    expect(c.querySelector(".Post--selected")).not.toBeNull();
+    await v.snapshot("social log medium");
+  });
+
+  it("wide: the views stack and members in the sidebar, the open post's thread beside it", async () => {
+    await v.viewport(WIDE);
+    // The app's layout gives the page a fixed height, so the feed's column scrolls.
+    v.render(<div style={{ height: WIDE.height - 40 }}>{screen()}</div>);
+    click(v.container.querySelector(".GroupSidebar__item"));
+    click(v.container.querySelector(".Post__comments"));
+    await v.settled();
+    const c = v.container;
+    // Invite keeps its word; the views are a joined stack.
+    expect(text(c.querySelector(".Group__invite"))).toContain("invite");
+    expect([...c.querySelectorAll(".GroupSidebar__item")].map(text)).toEqual(["digest", "summary"]);
+    // The open post scrolls to the top of its column, lined up with its thread.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const postTop = c.querySelector(".Post--selected")!.getBoundingClientRect().top;
+    const threadTop = c
+      .querySelector(".Group__aside .LogPostComments__item")!
+      .getBoundingClientRect().top;
+    expect(Math.abs(postTop - threadTop)).toBeLessThan(2);
+    await v.snapshot("social log wide");
+  });
+
+  it("themes in night shift", async () => {
+    await v.viewport(WIDE);
+    v.night();
+    v.render(screen());
+    await v.snapshot("social log wide · night");
+  });
+
+  it("once ended: the summary first, digest back on the toggle, the total in all", async () => {
+    await v.viewport(PHONE);
+    v.render(screen(ENDED));
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".Segmented__option--selected")!.textContent?.toLowerCase()).toBe(
+      "summary",
+    );
+    expect(c.querySelector<HTMLButtonElement>(".Segmented__option")!.disabled).toBe(false);
+    expect(text(c.querySelector(".Group__status__when"))).toBe("ended mon 23 nov");
+    expect(text(c.querySelector(".Group__status__total"))).toBe("12,700 JPY in all");
+    expect(c.querySelector(".Group__new")).toBeNull();
+    await v.snapshot("social log phone · ended");
+  });
+});

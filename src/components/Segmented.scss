@@ -61,6 +61,20 @@
       outline-offset: -4px;
     }
 
+    // Not open yet (a social log's summary before it ends): shown, not pressable.
+    &:disabled {
+      cursor: default;
+
+      .Segmented__label {
+        opacity: var(--opacity-disabled);
+      }
+
+      @include hover(null) {
+        background: var(--paper);
+        color: var(--ink);
+      }
+    }
+
     // Chosen: inverted, and no longer something to press.
     &--selected {
       font-weight: 700;
