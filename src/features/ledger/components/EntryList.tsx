@@ -260,7 +260,7 @@ const SublogRow = ({ row, to }: { row: SublogDayRow; to?: string }) => {
         <SublogName name={row.name} />
       </span>
       <span className="SublogRow__count">
-        {row.count} {row.count === 1 ? "entry" : "entries"}
+        {row.count} {row.count === 1 ? "entry" : "entries"} · logged in its own log
       </span>
       <span className="SublogRow__amount">
         <Totals totals={row.amounts} />

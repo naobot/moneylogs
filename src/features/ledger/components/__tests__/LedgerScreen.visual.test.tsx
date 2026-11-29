@@ -28,7 +28,9 @@ vi.mock("@/hooks/useUserQuery", () => ({
   recordLedgerTour: async () => {},
   updateUserFields: async () => {},
 }));
-vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => ({ ledgers: [] }) }));
+// The viewer's logs: household (the coffee fund's parent) when a test needs to find it.
+const myLogs = vi.hoisted(() => ({ ledgers: [] as unknown[] }));
+vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => myLogs }));
 vi.mock("@/hooks/useGetLedgerEntries", () => ({
   useGetLedgerEntries: ({ ledgerId }: { ledgerId: string }) => ({
     entries: ledgerId === "l1" ? ENTRIES : [],
@@ -224,6 +226,13 @@ describe("financial log screen (visual)", () => {
     expect(c.querySelector(".Breakdown__list")).toBeNull();
     // One black bar: today's.
     expect(c.querySelectorAll(".SectionLabel--today")).toHaveLength(1);
+    // The folded breakdown says how many lines it holds; phones leave out "spent".
+    expect(c.querySelector(".Breakdown .Disclosure__note")!.textContent).toBe("5 lines");
+    expect(getComputedStyle(c.querySelector(".LedgerSummary__spent")!).display).toBe("none");
+    // A sublog's day row says where its entries are.
+    expect(c.querySelector(".SublogRow__count")!.textContent).toBe(
+      "1 entry · logged in its own log",
+    );
     await v.sizes("financial log phone");
   });
 
@@ -409,6 +418,9 @@ describe("financial log screen (visual)", () => {
     // The spec's medium row: the total with its share of the budget; the meter goes below
     // on its own, with the budget and the days left under it.
     expect(c.querySelector(".LedgerSummary__total")!.textContent).toContain("55% of budget");
+    // "spent" over the total beside the stepper; the aside's breakdown names the month.
+    expect(getComputedStyle(c.querySelector(".LedgerSummary__spent")!).display).toBe("block");
+    expect(c.querySelector(".Ledger__aside .Disclosure__note")!.textContent).toBe("november");
     expect(meter.top).toBeGreaterThan(total.bottom);
     expect(caption.top).toBeGreaterThanOrEqual(meter.bottom);
     // The percentage is already beside the total, so the caption leaves it out.
@@ -441,6 +453,32 @@ describe("financial log screen (visual)", () => {
     v.night();
     v.render(screen());
     await v.snapshot("financial log wide · night");
+  });
+
+  it("inside a sublog with no budget: where its budget is set, no meter", async () => {
+    myLogs.ledgers = [LEDGER];
+    try {
+      await v.viewport(PHONE);
+      v.render(
+        screen("entries", {
+          ...LEDGER,
+          id: "l3",
+          title: "coffee fund",
+          parentLink: { linkId: "k1", categoryId: "coffee", since: "2026-01", linkedBy: "u1" },
+          categories: [{ id: "coffee", name: "coffee", order: 0 }],
+          monthlyBudget: undefined,
+        } as unknown as LedgerType),
+      );
+      const c = v.container;
+      expect(c.querySelector(".LedgerSummary__compare")!.textContent).toBe(
+        "no budget here · household sets it",
+      );
+      expect(c.querySelector(".LedgerSummary__cta")).toBeNull();
+      expect(c.querySelector(".Meter")).toBeNull();
+      await v.snapshot("financial log phone · sublog without a budget");
+    } finally {
+      myLogs.ledgers = [];
+    }
   });
 
   it("an empty month: nothing spent yet, a way to set a budget", async () => {

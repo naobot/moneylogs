@@ -1708,6 +1708,18 @@
     }
   }
 
+  // "spent" over the total, beside the stepper (medium and wide; a phone's total has
+  // the screen to itself).
+  &__spent {
+    display: none;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+
+    @media (min-width: calc(constants.$breakpoint-md + 1px)) {
+      display: block;
+    }
+  }
+
   // Stats: last month's total under this one.
   &__compare {
     display: block;

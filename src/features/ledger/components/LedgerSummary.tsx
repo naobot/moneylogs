@@ -18,7 +18,8 @@ import {
   categoryBudgetRows,
   categoryShares,
 } from "@/utils/ledgerStats";
-import { hasSpending, mergeMonth } from "@/utils/sublogs";
+import { hasSpending, mergeMonth, parentInMyLogs } from "@/utils/sublogs";
+import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import { CategoryBar } from "./CategoryBar";
 import { useStatsCurrency } from "./useStatsCurrency";
@@ -110,6 +111,7 @@ export const LedgerSummary = ({
     !isLoading && (
       <Breakdown
         id={open ? "ledger-breakdown-aside" : "ledger-breakdown"}
+        note={open ? "month" : "count"}
         defaultOpen={open}
         month={month}
         shares={shares}
@@ -128,6 +130,11 @@ export const LedgerSummary = ({
 
   // Stats has its own budget section, so without a budget there's nothing to show here.
   const showMeter = !isLoading && (stats ? !!budget : budget || hasEntries || noBudget);
+  // A sublog with no budget of its own: its budget lives in the parent, so no meter and
+  // no "set budget", just where it's set.
+  const sublogNoBudget = !stats && !!ledger.parentLink && noBudget;
+  const { ledgers: myLedgers } = useGetMyLedgers({ enabled: sublogNoBudget });
+  const parentTitle = sublogNoBudget ? parentInMyLogs(ledger, myLedgers)?.parent.title : undefined;
 
   return (
     <section
@@ -140,6 +147,8 @@ export const LedgerSummary = ({
       <div className="LedgerSummary__nav">{periodNav}</div>
 
       <div className="LedgerSummary__total">
+        {/* Medium and wide: a caption over the total, beside the stepper. */}
+        <span className="LedgerSummary__spent">spent</span>
         {stats ? (
           <strong className="LedgerSummary__amount">{amount}</strong>
         ) : (
@@ -152,6 +161,17 @@ export const LedgerSummary = ({
           </Link>
         )}
         {compare && !isLoading && <span className="LedgerSummary__compare">{compare}</span>}
+        {sublogNoBudget && !isLoading && (
+          <span className="LedgerSummary__compare">
+            no budget here
+            {parentTitle && (
+              <>
+                {" · "}
+                <span className="keep-case">{parentTitle}</span> sets it
+              </>
+            )}
+          </span>
+        )}
         {/* Medium screens: how much of the budget, beside the total (the rest goes under
             the meter). */}
         {!isLoading && budget && (
@@ -217,7 +237,7 @@ export const LedgerSummary = ({
                   />
                 </Link>
               )}
-              {noBudget && (
+              {noBudget && !sublogNoBudget && (
                 <button type="button" className="LedgerSummary__cta" onClick={onEditBudget}>
                   <Icon type="wallet" size={20} />
                   set budget

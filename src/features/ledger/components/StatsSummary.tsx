@@ -25,6 +25,7 @@ export const StatsSummary = ({ label, periodNav, amount, compare, buddy }: Stats
   >
     <div className="LedgerSummary__nav">{periodNav}</div>
     <div className="LedgerSummary__total">
+      <span className="LedgerSummary__spent">spent</span>
       <strong className="LedgerSummary__amount">{amount}</strong>
       {compare && <span className="LedgerSummary__compare">{compare}</span>}
     </div>

@@ -17,6 +17,8 @@ type BreakdownProps = {
   categories: ReadonlyArray<LedgerCategory>;
   /** Linked categories (sublogs) get the box-in-box mark instead of a swatch. */
   sublogs?: ReadonlyMap<string, unknown>;
+  /** The muted note at the right: how many lines (folded, on phones) or the month. */
+  note?: "count" | "month";
 };
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
@@ -34,6 +36,7 @@ export const Breakdown = ({
   shares,
   categories,
   sublogs,
+  note = "month",
 }: BreakdownProps) => {
   const { top, rest } = categoryBarSegments(shares, categories);
   const lines = [
@@ -45,7 +48,7 @@ export const Breakdown = ({
       id={id}
       defaultOpen={defaultOpen}
       title="breakdown"
-      note={monthName(month)}
+      note={note === "count" ? `${lines.length} lines` : monthName(month)}
       className="Breakdown"
     >
       <ul className="Breakdown__list">
