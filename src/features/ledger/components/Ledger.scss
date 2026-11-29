@@ -1478,20 +1478,51 @@
       "breakdown breakdown";
   }
 
-  @media (min-width: calc(constants.$breakpoint-md + 1px)) {
+  // Medium: stepper · total (with "62% of budget") in one row, the meter alone below and
+  // "¥ 78,000 budget · 4 days left" under it (the medium board). The meter block's parts
+  // join this grid so the caption can go under the meter.
+  @media (min-width: calc(constants.$breakpoint-md + 1px)) and (max-width: calc(constants.$breakpoint-xl - 1px)) {
     grid-template-columns: auto auto;
     grid-template-areas:
       "nav total"
-      "meter meter";
+      "meter meter"
+      "caption caption";
     justify-content: space-between;
     row-gap: 6px;
     column-gap: 28px;
+
+    .LedgerSummary__meter {
+      display: contents;
+    }
+
+    .Meter,
+    .LedgerSummary__bar {
+      grid-area: meter;
+    }
+
+    .LedgerSummary__caption,
+    .LedgerSummary__cta {
+      grid-area: caption;
+    }
+
+    .LedgerSummary__caption {
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+    }
+
+    .LedgerSummary__budget:not(.LedgerSummary__budget--over) {
+      color: inherit;
+    }
+
+    .LedgerSummary__used {
+      display: none;
+    }
   }
 
   @media (min-width: constants.$breakpoint-xl) {
     grid-template-columns: auto auto minmax(0, 1fr);
     grid-template-areas: "nav total meter";
-    justify-content: stretch;
+    column-gap: 28px;
   }
 
   &__nav {
@@ -1536,6 +1567,19 @@
     .Totals--multi {
       font-size: var(--phone-body);
       line-height: 1.4;
+    }
+  }
+
+  // "62% of budget" beside the total: medium screens only.
+  &__share {
+    display: none;
+    margin-left: 12px;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+    white-space: nowrap;
+
+    @media (min-width: calc(constants.$breakpoint-md + 1px)) and (max-width: calc(constants.$breakpoint-xl - 1px)) {
+      display: inline;
     }
   }
 

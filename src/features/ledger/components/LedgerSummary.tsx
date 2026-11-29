@@ -118,6 +118,13 @@ export const LedgerSummary = ({
             <span className="LedgerSummary__nothing">Nothing spent yet</span>
           )}
         </Link>
+        {/* Medium screens: how much of the budget, beside the total (the rest goes under
+            the meter). */}
+        {!isLoading && budget && (
+          <span className="LedgerSummary__share">
+            {budget.over ? "over budget" : `${pct(budget.used)} of budget`}
+          </span>
+        )}
       </div>
 
       {buddy && <div className="LedgerSummary__buddy">{buddy}</div>}
@@ -139,7 +146,10 @@ export const LedgerSummary = ({
                     `over budget by ${format(-budget.remaining)}`
                   ) : (
                     <>
-                      <strong>{pct(budget.used)}</strong> of {format(budget.budget)} budget
+                      <span className="LedgerSummary__used">
+                        <strong>{pct(budget.used)}</strong> of{" "}
+                      </span>
+                      {format(budget.budget)} budget
                     </>
                   )}
                 </button>

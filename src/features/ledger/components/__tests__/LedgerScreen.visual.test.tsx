@@ -211,7 +211,7 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log phone · stats");
   });
 
-  it("at medium width: three columns, total beside the stepper, meter below", async () => {
+  it("at medium width: three columns, total and its share beside the stepper, meter below", async () => {
     await v.viewport(MEDIUM);
     v.render(screen());
     const c = v.container;
@@ -222,9 +222,16 @@ describe("financial log screen (visual)", () => {
     expect(c.querySelector(".Ledger__aside .Breakdown__list")).not.toBeNull();
     const nav = c.querySelector(".LedgerSummary__nav")!.getBoundingClientRect();
     const total = c.querySelector(".LedgerSummary__total")!.getBoundingClientRect();
-    const meter = c.querySelector(".LedgerSummary__meter")!.getBoundingClientRect();
+    const meter = c.querySelector(".Meter")!.getBoundingClientRect();
+    const caption = c.querySelector(".LedgerSummary__caption")!.getBoundingClientRect();
     expect(Math.abs(nav.top + nav.height / 2 - (total.top + total.height / 2))).toBeLessThan(2);
+    // The spec's medium row: the total with its share of the budget; the meter goes below
+    // on its own, with the budget and the days left under it.
+    expect(c.querySelector(".LedgerSummary__total")!.textContent).toContain("52% of budget");
     expect(meter.top).toBeGreaterThan(total.bottom);
+    expect(caption.top).toBeGreaterThanOrEqual(meter.bottom);
+    // The percentage is already beside the total, so the caption leaves it out.
+    expect(getComputedStyle(c.querySelector(".LedgerSummary__used")!).display).toBe("none");
     await v.snapshot("financial log medium");
   });
 

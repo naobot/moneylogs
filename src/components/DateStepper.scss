@@ -91,6 +91,8 @@
     border: 0;
     opacity: 0;
     cursor: pointer;
+    // Invisible, but iOS still zooms the page into a focused field under 16px.
+    font-size: 16px;
 
     &::-webkit-calendar-picker-indicator {
       position: absolute;
