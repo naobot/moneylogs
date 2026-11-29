@@ -61,14 +61,15 @@ describe("DateStepper", () => {
   });
 
   it("keeps the last whole date when the input reports an empty one mid-edit", () => {
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
+    const set = (value: string) => descriptor.set?.call(native(), value);
     act(() => {
-      set.call(native(), "");
+      set("");
       native().dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(onChange).not.toHaveBeenCalled();
     act(() => {
-      set.call(native(), "2026-12-24");
+      set("2026-12-24");
       native().dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(onChange).toHaveBeenLastCalledWith("2026-12-24");
