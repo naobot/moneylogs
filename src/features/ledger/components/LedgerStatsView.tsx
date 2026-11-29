@@ -49,7 +49,10 @@ const MonthStats = ({
   const isLoading = entriesQuery.isLoading || rollupsQuery.isLoading;
   const isError = entriesQuery.isError || rollupsQuery.isError;
   const [sharing, setSharing] = useState(false);
-  const hasMine = entries.some((e) => e.authorUid === user?.userId);
+  // Mine here, or in a sublog that rolls up into this month: the card counts both.
+  const hasMine =
+    entries.some((e) => e.authorUid === user?.userId) ||
+    rollupsQuery.rollups.some((r) => !!user && !!r.byMember?.[user.userId]);
   if (isError) {
     return <p className="error-message">Couldn't load stats for {formatMonth(month)}.</p>;
   }

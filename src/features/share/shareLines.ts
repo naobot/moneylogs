@@ -1,6 +1,6 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
-import { CurrencyAmounts, LedgerCategory, LedgerEntry } from "@/types/ledger";
+import { CurrencyAmounts, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { resolveCategory, shiftMonth } from "@/utils/ledger";
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import {
@@ -246,6 +246,45 @@ export const shareLines = ({
     : [];
 };
 
+/**
+ * An entry a card reads. Entries from a sublog are filed under the parent's linked line,
+ * so they carry whether they were a fixed cost in the sublog itself (the linked line is
+ * never fixed).
+ */
+export type ShareEntry = LedgerEntry & { fixed?: boolean };
+
+/**
+ * My entries in one sublog, as the parent counts them: from the link's first month on,
+ * under the parent's linked category, each marked fixed or not by the sublog's own
+ * categories. Ids are prefixed so they can't clash with the parent's.
+ */
+export const sublogShareEntries = ({
+  entries,
+  myUid,
+  categoryId,
+  since,
+  sublogCategories,
+}: {
+  entries: ReadonlyArray<LedgerEntry>;
+  myUid: string;
+  /** The parent's line for this sublog. */
+  categoryId: string;
+  /** "YYYY-MM": the first month that rolls up. */
+  since: string;
+  sublogCategories: ReadonlyArray<LedgerCategory>;
+}): ShareEntry[] =>
+  entries
+    .filter((e) => e.authorUid === myUid && e.month >= since)
+    .map((e) => ({
+      ...e,
+      id: `${categoryId}:${e.id}`,
+      categoryId,
+      fixed: isFixedCategory(resolveCategory(e.categoryId, sublogCategories)),
+    }));
+
+const isFixedEntry = (e: ShareEntry, categories: ReadonlyArray<LedgerCategory>) =>
+  e.fixed ?? isFixedCategory(resolveCategory(e.categoryId, categories));
+
 /** A pie slice: its share, and the amount behind it (shown only when the sharer opts in). */
 export type BreakdownSlice = { id: string; name: string; share: number; amount: number };
 
@@ -258,7 +297,8 @@ export type BreakdownPeriod = { day: string } | { month: string };
 /**
  * My spending in one day or month by category, as shares only (biggest first), with
  * anything past MAX_BREAKDOWN_SLICES folded into "other". A day leaves out fixed costs
- * (rent on the 1st would swallow the pie); a month keeps them.
+ * (rent on the 1st would swallow the pie), a sublog's included; a month keeps them.
+ * A month also takes in my part of its sublog roll-ups, under their linked lines.
  */
 export const breakdownSlices = ({
   entries,
@@ -266,21 +306,33 @@ export const breakdownSlices = ({
   period,
   currency,
   categories,
+  rollups = [],
 }: {
-  entries: ReadonlyArray<LedgerEntry>;
+  entries: ReadonlyArray<ShareEntry>;
   myUid: string;
   period: BreakdownPeriod;
   currency: Currency;
   categories: ReadonlyArray<LedgerCategory>;
+  /** The month's roll-ups (month cards only; a day uses sublog entries instead). */
+  rollups?: ReadonlyArray<Pick<LedgerRollup, "month" | "categoryId" | "byMember">>;
 }): BreakdownSlice[] => {
   const mine = entries.filter(
     (e) =>
       e.authorUid === myUid &&
       ("day" in period
-        ? e.date === period.day && !isFixedCategory(resolveCategory(e.categoryId, categories))
+        ? e.date === period.day && !isFixedEntry(e, categories)
         : e.month === period.month),
   );
-  const shares = categoryShares(aggregateEntries(mine), currency, categories);
+  const agg = aggregateEntries(mine);
+  if ("month" in period) {
+    for (const r of rollups) {
+      const amount = r.month === period.month ? (r.byMember?.[myUid]?.[currency] ?? 0) : 0;
+      if (amount <= 0) continue;
+      const line = (agg.byCategory[r.categoryId] ??= {});
+      line[currency] = Math.round(((line[currency] ?? 0) + amount) * 100) / 100;
+    }
+  }
+  const shares = categoryShares(agg, currency, categories);
   const shown = shares.length > MAX_BREAKDOWN_SLICES + 1 ? MAX_BREAKDOWN_SLICES : shares.length;
   const slices = shares
     .slice(0, shown)
