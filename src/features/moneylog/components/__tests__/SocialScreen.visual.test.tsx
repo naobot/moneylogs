@@ -144,8 +144,17 @@ const post = (
   ...extra,
 });
 
+// Long enough to need more room than the space above the comments panel.
+const LONG_POST = [
+  "Kushikatsu, split four ways.",
+  ...Array.from(
+    { length: 14 },
+    (_, i) => `Skewer ${i + 1}: crisp, hot, dipped once and only once, as the sign insists.`,
+  ),
+].join("\n\n");
+
 const POSTS = [
-  post("p-mika", "mika", "2026-11-26T19:40:00+09:00", 4800, "Kushikatsu, split four ways.", {
+  post("p-mika", "mika", "2026-11-26T19:40:00+09:00", 4800, LONG_POST, {
     commentCount: 2,
     reactions: { mika: ["🔥"] },
   }),
@@ -334,8 +343,21 @@ describe("social log screen (visual)", () => {
     expect(v.container.querySelector(".TitleBar")!.getBoundingClientRect().bottom).toBeLessThan(
       pageTop,
     );
-    const postTop = v.container.querySelector(".Post--selected")!.getBoundingClientRect().top;
+    const open = v.container.querySelector<HTMLElement>(".Post--selected")!;
+    const postTop = open.getBoundingClientRect().top;
     expect(Math.abs(postTop - pageTop)).toBeLessThan(2);
+    // A long post fits above the panel and scrolls its text inside the card, its author
+    // and amount still in view.
+    // (In the app the post starts at the screen's top; here, below the scene's padding.)
+    const sheetTop = sheet.getBoundingClientRect().top;
+    const room = sheetTop - 8; // the space above the panel, less the gap between
+    expect(open.getBoundingClientRect().height).toBeLessThanOrEqual(room + 0.5);
+    const body = open.querySelector<HTMLElement>(".Post__body")!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    const amount = open.querySelector(".Post__amount")!.getBoundingClientRect();
+    expect(amount.bottom - postTop).toBeLessThanOrEqual(room);
+    // The panel is short: the comments get about the old strip's 180px.
+    expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(300);
     expect(text(sheet.querySelector(".CommentsSheet__title"))).toBe("comments · 2");
     expect([...sheet.querySelectorAll(".LogPostComments__meta")].map(text)).toEqual([
       "nao · 19:52",

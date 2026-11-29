@@ -17,6 +17,9 @@ type TextAreaProps = Omit<
    * the limit (comments, where the count would be noise).
    */
   counter?: "always" | "near-limit";
+  /** How many lines it starts at and grows to before scrolling (3 and 8). */
+  minRows?: number;
+  maxRows?: number;
   className?: string;
 };
 
@@ -37,12 +40,14 @@ const TextArea = ({
   counter = "always",
   maxLength,
   disabled,
+  minRows = MIN_ROWS,
+  maxRows = MAX_ROWS,
   className,
   ...textarea
 }: TextAreaProps) => {
   const ref = useRef<HTMLTextAreaElement>(null);
 
-  // Grow with the text: measure from the shortest height, then clamp to 3–8 lines.
+  // Grow with the text: measure from the shortest height, then clamp to min–max lines.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -51,11 +56,11 @@ const TextArea = ({
     const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
     el.style.height = "auto";
     const wanted = el.scrollHeight;
-    const min = MIN_ROWS * line + padding;
-    const max = MAX_ROWS * line + padding;
+    const min = minRows * line + padding;
+    const max = maxRows * line + padding;
     el.style.height = `${Math.min(Math.max(wanted, min), max)}px`;
     el.style.overflowY = wanted > max ? "auto" : "hidden";
-  }, [value]);
+  }, [value, minRows, maxRows]);
 
   const showCount =
     maxLength !== undefined && (counter === "always" || value.length >= maxLength * 0.8);
@@ -69,7 +74,7 @@ const TextArea = ({
             ref={ref}
             id={inputId}
             className={cx("Field__input", "Field__textarea")}
-            rows={MIN_ROWS}
+            rows={minRows}
             value={value}
             maxLength={maxLength}
             disabled={disabled}

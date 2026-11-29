@@ -8,6 +8,9 @@
 // buttons, "[+] new post", the days. Medium and wide: sidebar (views, members) · feed ·
 // the open post's comments.
 .Group {
+  // Phones: how tall the comments panel is; the open post fits in the space above it.
+  --comments-sheet-height: min(300px, 42dvh);
+
   display: flex;
   flex-direction: column;
   gap: var(--gap-group);
@@ -523,9 +526,23 @@
     padding: 3px 3px 3px 11px;
 
     // Phones: lifted between the comments panel's scrim and the panel, so the post you're
-    // reading the comments of isn't dimmed with the rest of the feed.
+    // reading the comments of isn't dimmed with the rest of the feed. It fits in the
+    // space above the panel (the header has slid away); a long one scrolls its text
+    // inside the card, its author and amount staying in view.
     @media (max-width: constants.$breakpoint-md) {
       z-index: var(--z-selected);
+      box-sizing: border-box;
+      max-height: calc(
+        var(--viewport-height) - var(--keyboard-inset) - var(--safe-top) -
+          var(--comments-sheet-height) - var(--gap-between)
+      );
+
+      .Post__body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
     }
   }
 
@@ -705,8 +722,7 @@
 // Phones: the thread slides up from the bottom, "comments · 2" in its black bar, over a
 // scrim that dims the feed. Scrim, open post, panel: in that order, so the post stays lit.
 .CommentsSheet {
-  --comments-sheet-height: min(420px, 55dvh);
-
+  box-sizing: border-box;
   position: fixed;
   left: 0;
   right: 0;

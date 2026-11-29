@@ -18,6 +18,7 @@ import { reportError } from "@/utils/reportError";
 import { useDateFormat } from "@/utils/dateFormat";
 import { inZone } from "@/utils/timezone";
 import { scrollWithinPane } from "./scrollPostToTop";
+import { useCommentsAside } from "./commentsAside";
 
 /** Comments are short: the box says so near the limit. */
 const COMMENT_MAX_LENGTH = 400;
@@ -63,6 +64,9 @@ const LogPostComments = ({
   const threadRef = useRef<HTMLDivElement>(null);
 
   const { addComment } = useLogPostQuery();
+  // Phones (no comments column): the thread is in the short slide-up panel, so the
+  // reply box starts at one line and leaves the room to the comments.
+  const inPanel = !useCommentsAside();
 
   const handleAddComment = async () => {
     const userId = user?.userId;
@@ -162,7 +166,9 @@ const LogPostComments = ({
               onChange={(e) => newCommentContentSet(e.target.value)}
               maxLength={COMMENT_MAX_LENGTH}
               counter="near-limit"
-              markdown
+              markdown={!inPanel}
+              minRows={inPanel ? 1 : undefined}
+              maxRows={inPanel ? 3 : undefined}
             />
           )}
           <Button
