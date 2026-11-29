@@ -146,6 +146,16 @@ export const stolenTaps = (root: Element): string[] => {
     for (const victim of others) {
       if (victim === taker || victim.contains(taker) || taker.contains(victim)) continue;
       const box = victim.getBoundingClientRect();
+      // A victim nobody can tap anyway (off the screen, or under an open sheet or modal at
+      // its centre, the taker's own box included) has nothing to lose.
+      const vx = box.left + box.width / 2;
+      const vy = box.top + box.height / 2;
+      if (vx < 0 || vy < 0 || vx >= window.innerWidth || vy >= window.innerHeight) continue;
+      const atVictim = document.elementFromPoint(vx, vy);
+      const underTaker = vx >= own.left && vx <= own.right && vy >= own.top && vy <= own.bottom;
+      if (atVictim && !victim.contains(atVictim) && (underTaker || !taker.contains(atVictim))) {
+        continue;
+      }
       const left = Math.max(area.left, box.left);
       const right = Math.min(area.right, box.right);
       const top = Math.max(area.top, box.top);
@@ -188,7 +198,9 @@ export const clippedTapAreas = (root: Element): string[] => {
     const h = parseFloat(after.height) || 0;
     const cx = box.left + box.width / 2;
     const cy = box.top + box.height / 2;
-    // Under an open modal or sheet: not reachable at all, so nothing to clip.
+    // Scrolled off the screen (a header slid away), or under an open modal or sheet:
+    // not reachable at all, so nothing to clip.
+    if (cx < 0 || cy < 0 || cx >= window.innerWidth || cy >= window.innerHeight) continue;
     const atCentre = document.elementFromPoint(cx, cy);
     if (atCentre && !control.contains(atCentre)) continue;
     // Sample halfway into the margin the area adds past each edge. A margin under a

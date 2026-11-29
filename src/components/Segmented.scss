@@ -61,6 +61,21 @@
       outline-offset: -4px;
     }
 
+    // Not open yet (a social log's summary before it ends): greyed, and it explains
+    // itself (HintButton) instead of inverting when pressed.
+    &[aria-disabled="true"] {
+      cursor: help;
+
+      .Segmented__label {
+        opacity: var(--opacity-disabled);
+      }
+
+      @include hover("&:active") {
+        background: var(--paper);
+        color: var(--ink);
+      }
+    }
+
     // Chosen: inverted, and no longer something to press.
     &--selected {
       font-weight: 700;

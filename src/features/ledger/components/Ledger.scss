@@ -146,66 +146,6 @@
   }
 }
 
-// ‹ period ›: framed 44px steppers at either end, the period bold between them. From
-// medium up it's a compact group (36px steppers) at the start of its row.
-.PeriodNav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-between);
-
-  @media (min-width: constants.$breakpoint-md) {
-    justify-content: flex-start;
-  }
-
-  &__step {
-    flex-shrink: 0;
-    width: var(--tap-target);
-    height: var(--tap-target);
-    padding: 0;
-    font: inherit;
-    font-size: var(--phone-heading);
-    line-height: 1;
-    color: var(--ink);
-    background: var(--paper);
-    border: var(--border-hairline) solid var(--ink);
-    border-radius: var(--radius-none);
-    cursor: pointer;
-
-    @include hover("&:focus-visible, &:active") {
-      background: var(--inverse-surface);
-      color: var(--inverse-ink);
-      outline: none;
-    }
-
-    // Wider screens have a pointer: a smaller box, still easy to hit.
-    @media (min-width: constants.$breakpoint-md) {
-      width: 36px;
-      height: 36px;
-    }
-  }
-
-  &__middle {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    column-gap: var(--gap-between);
-    min-width: 0;
-    text-align: center;
-
-    @media (min-width: constants.$breakpoint-md) {
-      min-width: 13ch;
-    }
-  }
-
-  &__label {
-    white-space: nowrap;
-    text-transform: lowercase;
-  }
-}
-
 // The left column: joined stacks, the views 2px, the periods and sublogs 1px. The
 // selected item inverts; the stacks sit 18px apart with no headings.
 .LedgerSidebar {

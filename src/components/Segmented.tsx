@@ -1,6 +1,7 @@
 import cx from "classnames";
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import HintButton from "./HintButton";
 import "./Segmented.scss";
 
 export type SegmentedOption<Id extends string> = {
@@ -10,6 +11,12 @@ export type SegmentedOption<Id extends string> = {
   to?: string;
   /** When the label alone doesn't say it (S M L). */
   ariaLabel?: string;
+  /**
+   * Not open yet: shown greyed, and hovering, focusing or tapping it opens `hint`
+   * (why, and when it opens) instead of choosing it.
+   */
+  disabled?: boolean;
+  hint?: ReactNode;
 };
 
 type SegmentedProps<Id extends string> = {
@@ -67,6 +74,13 @@ const Segmented = <Id extends string>({
           <Link key={option.id} to={option.to} onClick={() => onChange?.(option.id)} {...shared}>
             {label}
           </Link>
+        );
+      }
+      if (option.disabled) {
+        return (
+          <HintButton key={option.id} className={shared.className} hint={option.hint}>
+            {label}
+          </HintButton>
         );
       }
       return (
