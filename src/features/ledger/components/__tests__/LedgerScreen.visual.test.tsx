@@ -314,6 +314,14 @@ describe("financial log screen (visual)", () => {
     expect(insights).toContain("dining out is 4,400 JPY under its budget with 5 days left.");
     expect(insights).toMatch(/Weekends took \d+% of the month\./);
     act(() => toggle.click());
+    // A section action's hit area reaches past the rule's end: the scrolling column
+    // makes room for it instead of scrolling sideways.
+    const body = c.querySelector(".Ledger__body")!;
+    expect(c.querySelector(".SectionLabel__action")).not.toBeNull();
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    expect(body.querySelector(".SectionLabel")!.getBoundingClientRect().right).toBe(
+      c.querySelector(".TitleBar")!.getBoundingClientRect().right,
+    );
     await v.sizes("financial log stats phone");
   });
 
