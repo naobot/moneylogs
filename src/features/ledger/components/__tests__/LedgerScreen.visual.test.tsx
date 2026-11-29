@@ -292,6 +292,11 @@ describe("financial log screen (visual)", () => {
     expect(c.querySelector(".LedgerStats__shares__note--long")!.textContent).toBe(
       "a sublog: its entries live in coffee fund",
     );
+    // The budget's lines are bulleted flush with its heading.
+    const budgetSection = c.querySelector('[aria-label="Budget"]')!;
+    expect(
+      budgetSection.querySelector(".LedgerStats__lines li")!.getBoundingClientRect().left,
+    ).toBe(budgetSection.querySelector(".SectionLabel")!.getBoundingClientRect().left);
     // By person: no swatch column, so names and bars start flush with the heading.
     const people = c.querySelector('[aria-label="By person"]')!;
     const heading = people.querySelector(".SectionLabel")!.getBoundingClientRect().left;
