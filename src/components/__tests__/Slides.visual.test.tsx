@@ -1,49 +1,85 @@
-import { describe, it, expect } from "vite-plus/test";
+import { describe, it, expect, vi } from "vite-plus/test";
 import { act } from "react";
-import Slides, { Slide } from "@/components/Slides/Slides";
-import { useVisualHarness } from "@/test/visual";
 
-const slides: Slide[] = [
-  {
-    id: "one",
-    heading: "one log can feed another",
-    art: <div className="Window">groceries · 4,210</div>,
-    text: "A sublog's spending shows up as one category in the log it rolls up into.",
-    example: "Your business log can count towards the household budget.",
-  },
-  {
-    id: "two",
-    heading: "only shared members count",
-    text: "Spending by people outside the parent log stays in the sublog.",
-  },
-];
+// The real sublog intro, with a signed-in user who has already seen it (nothing to save).
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({ user: { id: "u1", tutorials: { sublogIntro: true } } }),
+}));
+vi.mock("@/hooks/useUserQuery", () => ({ updateUserFields: async () => {} }));
+
+import SublogIntro from "@/features/ledger/sublogs/SublogIntro";
+import { PHONE, useVisualHarness } from "@/test/visual";
+
+const footerButtons = () =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>(".Slides__foot button")).map((b) =>
+    b.textContent?.trim().toLowerCase(),
+  );
+const click = (text: string) =>
+  act(() =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>(".Slides__foot button"))
+      .find((b) => b.textContent?.trim().toLowerCase() === text)!
+      .click(),
+  );
 
 describe("Slides (visual)", () => {
   const v = useVisualHarness();
 
-  it("renders the first slide, with skip and next", async () => {
-    v.render(<Slides isOpen title="what's a sublog?" slides={slides} onClose={() => {}} />);
+  it("opens on the first slide: skip and next, no back", async () => {
+    v.render(<SublogIntro isOpen from="help" onClose={() => {}} onStart={() => {}} />);
 
-    expect(document.querySelector(".Slides__skip")).not.toBeNull();
-    await v.snapshot("first slide");
+    expect(footerButtons()).toEqual(["skip", "next"]);
+    // The example is a plain 1px card on white, not the 4px fresh edge.
+    const example = getComputedStyle(document.querySelector(".Slides__example")!);
+    expect(example.borderLeftWidth).toBe("1px");
+    await v.sizes("first slide");
   });
 
-  it("renders the last slide, with done and an action", async () => {
-    v.render(
-      <Slides
-        isOpen
-        title="what's a sublog?"
-        slides={slides}
-        onClose={() => {}}
-        action={{ text: "Link a log", onClick: () => {} }}
-      />,
-    );
-    const next = [...document.querySelectorAll<HTMLButtonElement>(".Slides__foot button")].find(
-      (b) => b.textContent?.toLowerCase() === "next",
-    )!;
-    act(() => next.click());
+  it("adds back after the first slide", async () => {
+    v.render(<SublogIntro isOpen from="help" onClose={() => {}} onStart={() => {}} />);
+    click("next");
 
-    expect(document.querySelector(".Slides__skip")).toBeNull();
+    expect(footerButtons()).toEqual(["skip", "back", "next"]);
+    await v.sizes("middle slide");
+  });
+
+  it("swaps next for the action on the last slide", async () => {
+    v.render(<SublogIntro isOpen from="help" onClose={() => {}} onStart={() => {}} />);
+    for (let i = 0; i < 6; i++) click("next");
+
+    expect(footerButtons()).toEqual(["back", "start a sublog"]);
     await v.sizes("last slide with action");
+  });
+
+  it("is a tall sheet on phones, the same height on every slide", async () => {
+    await v.viewport(PHONE);
+    v.render(<SublogIntro isOpen from="help" onClose={() => {}} />);
+    await v.settled();
+    const sheet = () => document.querySelector<HTMLElement>(".Modal__content.Slides")!;
+    const first = sheet().getBoundingClientRect();
+    expect(first.width).toBe(PHONE.width);
+    expect(Math.round(first.bottom)).toBe(PHONE.height);
+    expect(first.height).toBe(Math.min(640, Math.floor(PHONE.height * 0.9)));
+
+    for (let i = 0; i < 6; i++) click("next");
+    await v.settled();
+    expect(sheet().getBoundingClientRect().height).toBe(first.height);
+    // No action here: the last slide ends with done.
+    expect(footerButtons()).toEqual(["back", "done"]);
+    await v.snapshot("last slide without action");
+  });
+
+  it("is a centred box on wide screens", async () => {
+    await v.viewport({ width: 1440, height: 900 });
+    v.render(<SublogIntro isOpen from="home" onClose={() => {}} onStart={() => {}} />);
+    await v.settled();
+    expect(document.querySelector<HTMLElement>(".Slides")!.getBoundingClientRect().width).toBe(450);
+    await v.snapshot("wide");
+  });
+
+  it("themes in night shift", async () => {
+    v.night();
+    v.render(<SublogIntro isOpen from="help" onClose={() => {}} onStart={() => {}} />);
+    click("next");
+    await v.snapshot("night");
   });
 });
