@@ -1504,6 +1504,22 @@
       }
     }
 
+    // No swatches (people): the swatch column goes, so the names sit under the heading.
+    &--plain li {
+      grid-template-columns: minmax(0, 1fr) 8.5em 3em;
+      grid-template-areas:
+        "name amount pct"
+        "track budget budget";
+
+      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+        grid-template-columns: minmax(0, 1.2fr) minmax(90px, auto) 50px minmax(0, 1fr) minmax(
+            90px,
+            auto
+          );
+        grid-template-areas: "name amount pct track budget";
+      }
+    }
+
     // Over its budget: the share inverts (state, not structure).
     &--over {
       .LedgerStats__shares__pct {

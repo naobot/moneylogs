@@ -330,7 +330,11 @@ export const ShareRows = ({
   /** Some categories have budgets: the others say "no budget" where the bar would be. */
   markUnbudgeted?: boolean;
 }) => (
-  <ul className="LedgerStats__shares" aria-label={label}>
+  // Without category fills (people), there's no swatch column: names start flush left.
+  <ul
+    className={cx("LedgerStats__shares", { "LedgerStats__shares--plain": !segmentOf })}
+    aria-label={label}
+  >
     {rows.map((row) => {
       const budgeted = row.budget !== undefined;
       const ratio = budgeted ? row.amount / row.budget! : row.share;
@@ -354,7 +358,9 @@ export const ShareRows = ({
           ) : isSublog ? (
             <SublogMark className="LedgerStats__swatch" />
           ) : (
-            <span className="LedgerStats__swatch LedgerStats__swatch--none" aria-hidden="true" />
+            segmentOf && (
+              <span className="LedgerStats__swatch LedgerStats__swatch--none" aria-hidden="true" />
+            )
           )}
           <span className="LedgerStats__shares__name keep-case" title={row.name}>
             {isSublog ? (

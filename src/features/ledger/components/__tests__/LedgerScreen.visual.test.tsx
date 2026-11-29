@@ -280,9 +280,9 @@ describe("financial log screen (visual)", () => {
       "none",
     );
     // Every category's bar is the same length, whatever its amount.
-    const tracks = [...c.querySelectorAll(".LedgerStats__shares__track")].map(
-      (t) => t.getBoundingClientRect().width,
-    );
+    const tracks = [
+      ...c.querySelectorAll('[aria-label="Categories"] .LedgerStats__shares__track'),
+    ].map((t) => t.getBoundingClientRect().width);
     expect(new Set(tracks).size).toBe(1);
     // Categories: "manage" opens the window; the sort sits under the label.
     expect(c.querySelector('[aria-label="Categories"] .SectionLabel__action')!.textContent).toBe(
@@ -291,6 +291,15 @@ describe("financial log screen (visual)", () => {
     // A sublog's row has a note instead of a bar.
     expect(c.querySelector(".LedgerStats__shares__note--long")!.textContent).toBe(
       "a sublog: its entries live in coffee fund",
+    );
+    // By person: no swatch column, so names and bars start flush with the heading.
+    const people = c.querySelector('[aria-label="By person"]')!;
+    const heading = people.querySelector(".SectionLabel")!.getBoundingClientRect().left;
+    expect(people.querySelector(".LedgerStats__shares__name")!.getBoundingClientRect().left).toBe(
+      heading,
+    );
+    expect(people.querySelector(".LedgerStats__shares__track")!.getBoundingClientRect().left).toBe(
+      heading,
     );
     // Insights fold away on phones; the new ones are there when opened.
     const toggle = c.querySelector<HTMLButtonElement>(".StatsInsights .Disclosure__toggle")!;
