@@ -1207,12 +1207,14 @@
       align-items: center;
       gap: ui(0.4em) ui(1em);
       font-size: type-floor(0.9em);
-    }
 
-    &__track {
-      flex: 1;
-      min-width: 8em;
-      height: 1em;
+      // A quarter or year's single-fill track (PeriodStats); the month's budget is a
+      // BudgetMeter (src/components/Meter) above this line.
+      > .LedgerStats__budget__track {
+        flex: 1;
+        min-width: 8em;
+        height: 1em;
+      }
     }
 
     // The budget amount: a button that opens the month's total, marked by a dotted underline.

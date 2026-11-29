@@ -315,6 +315,33 @@ export const sortCategoryRows = (
 export const monthElapsedShare = (month: string, today: string): number =>
   elapsedDays(month, today) / dayjs(`${month}-01`).daysInMonth();
 
+/** A budget meter's part: a category's (or the grouped others') spending, in its fill. */
+export type BudgetMeterSegment = { id: string; label: string; amount: number; slot: BarSegment };
+
+/**
+ * The budget meter's segments: what counted against the budget, by category, in the same
+ * fills as the category bar and share rows (`segmentOf`). Against a monthly total all
+ * spending counts; otherwise only categories with a budget do (`rows` says which). The
+ * categories outside the bar's top few are grouped as one "other categories" part.
+ */
+export const budgetMeterSegments = (
+  rows: ReadonlyArray<BudgetRow>,
+  segmentOf: ReadonlyMap<string, BarSegment>,
+  isTotal: boolean,
+): BudgetMeterSegment[] => {
+  const counted = rows.filter((r) => r.amount > 0 && (isTotal || r.budget !== undefined));
+  const own = counted
+    .filter((r) => segmentOf.get(r.id) !== "rest" && segmentOf.has(r.id))
+    .sort((a, b) => (segmentOf.get(a.id) as number) - (segmentOf.get(b.id) as number))
+    .map((r) => ({ id: r.id, label: r.name, amount: r.amount, slot: segmentOf.get(r.id)! }));
+  const rest = counted
+    .filter((r) => !own.some((o) => o.id === r.id))
+    .reduce((sum, r) => sum + r.amount, 0);
+  return rest > 0
+    ? [...own, { id: "__rest", label: "other categories", amount: rest, slot: "rest" }]
+    : own;
+};
+
 export type BudgetSummary = {
   /** The monthly total, else the sum of category budgets, in this currency. */
   budget: number;
