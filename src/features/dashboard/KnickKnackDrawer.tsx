@@ -7,14 +7,14 @@ import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
 import { useFriendships } from "@/hooks/useFriendships";
 import { DELETED_USER, profileName, useProfiles } from "@/hooks/useProfiles";
-import { KNICK_KNACKS, KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
+import { KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
 import { drawerContents } from "@/features/ledger/buddy/knickknacks/drawer";
 import { giftableByItem } from "@/features/ledger/buddy/knickknacks/gifts";
 import {
   FOREST_SPIRIT_ID,
   giverName as nameOfGiver,
 } from "@/features/ledger/buddy/knickknacks/provenance";
-import KnickKnack from "@/features/ledger/buddy/knickknacks/KnickKnack";
+import KnickKnackTile from "@/features/ledger/buddy/knickknacks/KnickKnackTile";
 import {
   KnickKnackFind,
   useKnickKnackFinds,
@@ -135,18 +135,15 @@ export const KnickKnackDrawer = () => {
           <ul className="KnickKnackDrawer__items">
             {kept.map(({ item, count }) => (
               <li key={item}>
-                <button
-                  type="button"
+                <KnickKnackTile
+                  item={item}
+                  count={count}
                   className="KnickKnackDrawer__item"
-                  aria-haspopup="dialog"
+                  // Giving to someone: what can't be given stays put, and says why.
+                  state={givingTo && !giftable.has(item) ? "disabled" : undefined}
+                  reason="Knick-knacks that come with an achievement stay with whoever earned them."
                   onClick={() => setViewing({ item, count })}
-                >
-                  <KnickKnack id={item} size={64} />
-                  <span className="KnickKnackDrawer__name">
-                    {KNICK_KNACKS[item].name}
-                    {count > 1 && <span className="KnickKnackDrawer__count"> ×{count}</span>}
-                  </span>
-                </button>
+                />
               </li>
             ))}
           </ul>

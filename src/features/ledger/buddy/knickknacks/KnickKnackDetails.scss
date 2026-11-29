@@ -41,21 +41,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // Everyday and common items get a plain frame; rarer ones are inverted.
-  &__rarity {
-    padding: var(--space-1) var(--space-4);
-    border: var(--border-hairline) solid var(--ink);
-    font-size: type-floor(0.85em);
-    font-weight: 700;
-
-    &--rare,
-    &--milestone,
-    &--special {
-      background: var(--inverse-surface);
-      color: var(--inverse-ink);
-    }
-  }
-
   &__found {
     max-width: 32ch;
     margin: 0;

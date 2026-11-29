@@ -69,53 +69,9 @@
     display: flex;
   }
 
-  // The slot itself is the button that opens a closer look.
+  // Each slot is a KnickKnackTile (a gift still on its way is a wrapped one).
   &__button {
-    display: flex;
     flex: 1;
-    flex-direction: column;
-    align-items: center;
-    gap: ui(0.3em);
-    padding: var(--space-2);
-    border: var(--border-hairline) dashed transparent;
-    background: none;
-    color: var(--ink);
-    font: inherit;
-    text-align: center;
-    cursor: pointer;
-
-    @include hover("&:focus-visible") {
-      border-color: var(--ink);
-      outline: none;
-    }
-  }
-
-  &__name {
-    font-size: type-floor(0.8em);
-    font-weight: 700;
-    text-transform: lowercase;
-  }
-
-  &__provenance {
-    font-size: type-floor(0.75em);
-    color: var(--ink-muted);
-  }
-
-  // A gift the viewer sent that's still wrapped: dimmed art, dashed frame (not yet kept).
-  &__item--transit {
-    border: var(--border-hairline) dashed var(--ink);
-  }
-
-  &__item--transit &__button {
-    border: none;
-  }
-
-  @include hover("&__item--transit:focus-within", "&__item--transit:hover") {
-    border-style: solid;
-  }
-
-  &__item--transit &__art {
-    opacity: var(--opacity-dragging);
   }
 }
 

@@ -35,7 +35,7 @@ describe("KnickKnackDetails", () => {
     expect(modal().querySelector("svg")!.getAttribute("width")).toBe("128");
     const rarity = modal().querySelector(".KnickKnackDetails__rarity")!;
     expect(rarity.textContent).toBe("rarity: rare");
-    expect(rarity.classList.contains("KnickKnackDetails__rarity--rare")).toBe(true);
+    expect(rarity).toHaveClass("Rarity", "Rarity--rare");
     expect(modal().querySelector(".KnickKnackDetails__found")!.textContent).toBe(
       `“${KNICK_KNACKS.apple.found}”`,
     );

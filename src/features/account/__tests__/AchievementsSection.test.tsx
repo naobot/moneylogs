@@ -48,7 +48,7 @@ describe("AchievementsSection", () => {
     const tile = container.querySelector(".AchievementsList__item--milestone")!;
     expect(tile.tagName).toBe("DIV");
     expect(tile.textContent).toContain("A Whole Month");
-    const art = tile.querySelector("svg.KnickKnack")!;
+    const art = tile.querySelector("svg.KnickKnack__art")!;
     expect(art.getAttribute("aria-label")).toBe("gold coin");
     expect(art.getAttribute("width")).toBe("64");
 

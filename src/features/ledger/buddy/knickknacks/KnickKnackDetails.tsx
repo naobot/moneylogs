@@ -1,7 +1,8 @@
 import { useId } from "react";
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
-import { KNICK_KNACKS, KnickKnackId, RARITY_LABELS } from "./catalog";
+import { KNICK_KNACKS, KnickKnackId } from "./catalog";
+import { Rarity } from "./KnickKnackTile";
 import KnickKnack from "./KnickKnack";
 
 import "./KnickKnackDetails.scss";
@@ -42,10 +43,7 @@ export const KnickKnackDetails = ({
             <span className="KnickKnackDetails__count"> ×{count}</span>
           )}
         </h2>
-        <span className={`KnickKnackDetails__rarity KnickKnackDetails__rarity--${rarity}`}>
-          <span className="sr-only">rarity: </span>
-          {RARITY_LABELS[rarity]}
-        </span>
+        <Rarity rarity={rarity} className="KnickKnackDetails__rarity" />
         <p className="KnickKnackDetails__found keep-case">“{found}”</p>
         {onGive && <Button text="Give one" icon="gift" variant="primary" onClick={onGive} />}
       </div>
