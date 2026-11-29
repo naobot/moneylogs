@@ -85,7 +85,7 @@ const Segmented = <T extends string>({
 }: SegmentedProps<T>) => (
   <div className="DisplaySection__row">
     <span className="DisplaySection__label">{label}</span>
-    <div className="Segmented" role="group" aria-label={label}>
+    <div className="ToggleGroup" role="group" aria-label={label}>
       {options.map((option) => (
         <Button
           key={option}
@@ -152,7 +152,7 @@ export const ThemeRow = () => {
   return (
     <div className="DisplaySection__row">
       <span className="DisplaySection__label">Theme</span>
-      <div className="Segmented" role="group" aria-label="Theme">
+      <div className="ToggleGroup" role="group" aria-label="Theme">
         <Button
           text={THEME_LABELS.paper}
           icon="sun"

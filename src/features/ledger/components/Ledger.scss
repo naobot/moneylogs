@@ -139,24 +139,6 @@
     align-items: center;
     gap: var(--gap-between);
   }
-
-  // The stats view's period row: the stepper, and on phones the buddy on a row of its
-  // own under it, at the right.
-  &__month {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-between);
-
-    > .PeriodNav {
-      flex: 1 1 100%;
-      min-width: 0;
-    }
-
-    > .Ledger__buddy {
-      margin-left: auto;
-    }
-  }
 }
 
 // ‹ period ›: framed 44px steppers at either end, the period bold between them. From
@@ -1216,15 +1198,32 @@
   }
 }
 
-// The stats view (S3 restyles it).
+// The stats view (S3, 2026-11 audit): the summary as on entries, then sections on the
+// ground, each under a section label, a section's spacing apart. No panel, no strip.
 .LedgerStats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+  min-width: 0;
+
+  // Two or more currencies this month: a sub-choice under the summary.
+  &__currency {
+    align-self: flex-start;
+    min-width: 12em;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    min-width: 0;
+  }
+
   // "share <month>" under the stats.
   &__share {
     display: flex;
     justify-content: flex-end;
   }
-
-  border: var(--border-rule) solid var(--ink);
 
   // Stacked category bar in the strip: chart colours, or 1-bit fills in mono.
   &__bar {
@@ -1257,80 +1256,85 @@
     }
   }
 
-  // Key swatch beside a category's share row: the same fill as its segment in the
-  // stacked bar, drawn as a tiny framed piece of that bar.
+  // A category's key swatch: the same fill as its part of the meter, framed.
   &__swatch {
     display: inline-block;
     flex-shrink: 0;
-    width: 0.9em;
-    height: 0.9em;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
     border: var(--border-hairline) solid var(--ink);
 
     &--sublog {
       @include mark.nested-frame;
     }
+
+    // A row with no fill of its own (people): keeps the column.
+    &--none {
+      border-color: transparent;
+    }
   }
 
-  &__panel {
-    display: flex;
-    flex-direction: column;
-    gap: ui(0.75em);
-    padding: ui(0.75em);
-    background: var(--sheet);
-  }
-
-  // Month headline at the top of the stats page: totals + category bar.
-  &__summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: ui(0.4em) ui(1em);
-    @include surfaces.strip(0.5em 0.75em);
-    margin: ui(-0.75em) ui(-0.75em) 0;
-  }
-
-  &__heading {
-    margin: ui(0.5em) 0 0;
-    font-size: type-floor(0.85em);
-  }
-
-  &__chartHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: ui(0.5em);
-  }
-
-  &__note {
-    margin: 0;
-    font-size: type-floor(0.75em);
-    opacity: 0.7;
-  }
-
+  // No budget yet: the wallet says what's missing; the ways to set one follow.
   &__noBudget {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-between);
     margin: 0;
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-small);
+
+    .Icon {
+      flex-shrink: 0;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-between);
+  }
+
+  // The caption under it says the percentage.
+  &__budgetMeter .Meter__pct {
+    display: none;
+  }
+
+  // "62% of 78,000 JPY" · "4 days left" under the meter.
+  &__budgetCaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--gap-between);
+    font-size: var(--phone-small);
+  }
+
+  &__days {
+    color: var(--ink-muted);
+  }
+
+  // Wide screens show the meter and its caption in the summary row: one meter a layout.
+  // (Through the section, so it outweighs .Meter's own display.)
+  &__budget &__budgetMeter,
+  &__budget &__budgetCaption {
+    @media (min-width: constants.$breakpoint-xl) {
+      display: none;
+    }
   }
 
   &__budget {
-    display: flex;
-    flex-direction: column;
-    gap: ui(0.4em);
-
+    // A quarter or year: one ink fill (each month judged by its own budgets), its numbers
+    // beside it.
     &__meter {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: ui(0.4em) ui(1em);
-      font-size: type-floor(0.9em);
+      gap: var(--gap-inside) var(--gap-group);
+      font-size: var(--phone-small);
 
-      // A quarter or year's single-fill track (PeriodStats); the month's budget is a
-      // BudgetMeter (src/components/Meter) above this line.
       > .LedgerStats__budget__track {
         flex: 1;
         min-width: 8em;
-        height: 1em;
+        height: 12px;
       }
     }
 
@@ -1352,59 +1356,77 @@
     }
   }
 
-  &__insights {
+  &__lines {
     margin: 0;
-    padding-left: ui(1.2em);
-    font-size: type-floor(0.9em);
+    padding-left: 1.2em;
+    font-size: var(--phone-small);
 
     li + li {
-      margin-top: ui(0.2em);
+      margin-top: var(--gap-inside);
     }
   }
 
+  &__note {
+    margin: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  // Category (and person) rows. Phones: swatch · name · amount · share, then the bar on
+  // its own line with "of <budget>" at its end. Wider: one table row each.
   &__shares {
     list-style: none;
     margin: 0;
     padding: 0;
-    font-size: type-floor(0.85em);
 
     li {
       display: grid;
-      grid-template-columns: minmax(6em, 9em) 1fr auto 3em;
+      // Fixed amount and share columns, so every row's bar is the same length.
+      grid-template-columns: 14px minmax(0, 1fr) 8.5em 3em;
+      grid-template-areas:
+        "swatch name amount pct"
+        ". track budget budget";
       align-items: center;
-      gap: ui(0.5em);
-      padding: ui(0.2em) 0;
-    }
+      gap: var(--gap-inside) 10px;
+      min-height: var(--tap-target);
+      box-sizing: border-box;
+      padding: 6px 0;
+      line-height: 1.4;
 
-    &__name {
-      display: flex;
-      align-items: center;
-      gap: ui(0.4em);
-      min-width: 0;
-      font-weight: 700;
-    }
+      & + li {
+        border-top: var(--border-hairline) dashed var(--ink-faint);
+      }
 
-    &__label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    &__track {
-      height: 0.7em;
-    }
-
-    &--over {
-      .LedgerStats__shares__pct {
-        font-weight: 700;
-        color: var(--paper);
-        background: var(--ink);
-        padding: 0 ui(0.2em);
+      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+        grid-template-columns:
+          14px minmax(0, 1.2fr) minmax(90px, auto) 50px minmax(0, 1fr)
+          minmax(90px, auto);
+        grid-template-areas: "swatch name amount pct track budget";
+        column-gap: 14px;
       }
     }
 
-    &__amount small {
-      opacity: 0.7;
+    .LedgerStats__swatch {
+      grid-area: swatch;
+    }
+
+    &__name {
+      grid-area: name;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-weight: 700;
+    }
+
+    &__amount {
+      grid-area: amount;
+      font-weight: 700;
+    }
+
+    &__pct {
+      grid-area: pct;
+      font-size: var(--phone-small);
     }
 
     &__amount,
@@ -1414,15 +1436,63 @@
       font-variant-numeric: tabular-nums;
     }
 
-    @media (max-width: constants.$breakpoint-sm) {
-      li {
-        grid-template-columns: 1fr auto 2.5em;
-      }
+    &__track {
+      grid-area: track;
+      height: 8px;
+    }
 
-      &__track {
-        grid-column: 1 / -1;
-        grid-row: 2;
+    &__budget {
+      grid-area: budget;
+      justify-self: end;
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    // Over its budget: the share inverts (state, not structure).
+    &--over {
+      .LedgerStats__shares__pct {
+        font-weight: 700;
+        color: var(--inverse-ink);
+        background: var(--inverse-surface);
+        padding: 0 0.3em;
       }
+    }
+  }
+}
+
+// The stats summary: the meter joins the row on wide screens only (narrower, the budget
+// section has it). After the summary's own medium rule, so it wins there.
+.LedgerSummary.LedgerSummary--stats {
+  .LedgerSummary__meter,
+  .LedgerSummary__share {
+    @media (max-width: calc(constants.$breakpoint-xl - 1px)) {
+      display: none;
+    }
+  }
+}
+
+// What stands out, behind [+] on phones; open in the aside wider up, as a section.
+.StatsInsights {
+  font-size: var(--phone-small);
+
+  .Ledger__aside & .Disclosure__toggle {
+    min-height: 40px;
+    font-weight: 700;
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  .Ledger__aside & .Disclosure__content {
+    padding: var(--gap-between) 0 0;
+    border-left: 0;
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: 1.2em;
+
+    li + li {
+      margin-top: var(--gap-between);
     }
   }
 }
@@ -1581,6 +1651,14 @@
     @media (min-width: calc(constants.$breakpoint-md + 1px)) and (max-width: calc(constants.$breakpoint-xl - 1px)) {
       display: inline;
     }
+  }
+
+  // Stats: last month's total under this one.
+  &__compare {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
   }
 
   &__nothing {

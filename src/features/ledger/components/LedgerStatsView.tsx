@@ -29,6 +29,9 @@ export const LedgerStatsView = ({ ledger }: LedgerStatsViewProps) => (
           period={ctx.period}
           today={ctx.today}
           onEditBudget={ctx.openBudgets}
+          periodNav={ctx.periodNav}
+          buddy={ctx.buddy}
+          aside={ctx.aside}
         />
       )
     }
@@ -41,6 +44,9 @@ const MonthStats = ({
   today,
   openBudgets,
   openTotal,
+  periodNav,
+  buddy,
+  aside,
 }: LedgerStatsViewProps & LedgerShellContext) => {
   const { user } = useCurrentUser();
   const entriesQuery = useGetLedgerEntries({ ledgerId: ledger.id, month });
@@ -51,12 +57,22 @@ const MonthStats = ({
   const [sharing, setSharing] = useState(false);
   const hasMine = entries.some((e) => e.authorUid === user?.userId);
   if (isError) {
-    return <p className="error-message">Couldn't load stats for {formatMonth(month)}.</p>;
+    return (
+      <>
+        {periodNav}
+        <p className="error-message">Couldn't load stats for {formatMonth(month)}.</p>
+      </>
+    );
   }
   return (
     <>
-      <MonthReviewCard ledger={ledger} month={month} today={today} onEditBudget={openBudgets} />
       <LedgerStatsPanel
+        periodNav={periodNav}
+        buddy={buddy}
+        aside={aside}
+        review={
+          <MonthReviewCard ledger={ledger} month={month} today={today} onEditBudget={openBudgets} />
+        }
         ledger={ledger}
         month={month}
         today={today}

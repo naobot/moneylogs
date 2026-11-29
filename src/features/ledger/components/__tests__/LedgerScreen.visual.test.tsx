@@ -51,8 +51,33 @@ vi.mock("@/hooks/useLedgerCategoryQuery", () => ({
     isCategoryUsed: { mutate: async () => false },
   }),
 }));
+// Earlier months' summaries, for the trend, "vs last month" and quarters.
+const monthDoc = (month: string, total: number) => ({
+  month,
+  entryCount: 20,
+  totals: { JPY: total },
+  byCategory: {
+    groceries: { JPY: Math.round(total * 0.4) },
+    dining: { JPY: Math.round(total * 0.3) },
+    transit: { JPY: total - Math.round(total * 0.4) - Math.round(total * 0.3) },
+  },
+  byMember: { u1: { JPY: total } },
+  byDay: { "01": { JPY: total } },
+});
 vi.mock("@/hooks/useLedgerMonths", () => ({
-  useLedgerMonths: () => ({ byMonth: {}, isLoading: false }),
+  useLedgerMonths: () => ({
+    byMonth: Object.fromEntries(
+      [
+        ["2026-06", 61000],
+        ["2026-07", 69000],
+        ["2026-08", 57000],
+        ["2026-09", 74000],
+        ["2026-10", 52900],
+        ["2026-11", 40890],
+      ].map(([m, t]) => [m, monthDoc(m as string, t as number)]),
+    ),
+    isLoading: false,
+  }),
 }));
 vi.mock("@/hooks/useBudgetSnapshots", () => ({
   useBudgetSnapshots: () => ({ snapshots: [], isLoading: false }),
@@ -78,6 +103,8 @@ vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
 import { Ledger } from "../Ledger";
 import { LedgerStatsView } from "../LedgerStatsView";
 import { PHONE, useVisualHarness } from "@/test/visual";
+// The charts' styles load with the app (the social summary's stylesheet), not with them.
+import "@/features/moneylog/components/LogsSummary/styles.scss";
 
 const MEDIUM = { width: 1024, height: 900 };
 const WIDE = { width: 1440, height: 900 };
@@ -201,14 +228,76 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log phone · log actions");
   });
 
-  it("on a phone's stats view, the period is a sub-choice", async () => {
+  it("on a phone's stats view: period sub-choice, the summary, then labelled sections", async () => {
     await v.viewport(PHONE);
     v.render(screen("stats"));
-    const groups = [...v.container.querySelectorAll(".Segmented")].map((s) =>
-      s.getAttribute("aria-label"),
-    );
+    const c = v.container;
+    const groups = [...c.querySelectorAll(".Segmented")].map((s) => s.getAttribute("aria-label"));
     expect(groups.slice(0, 2)).toEqual(["View", "Period"]);
-    await v.snapshot("financial log phone · stats");
+    // The same summary as entries: stepper, total, last month under it, the buddy beside.
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("40,890");
+    expect(c.querySelector(".LedgerSummary__compare")!.textContent).toBe("52,900 JPY in october");
+    expect(c.querySelector(".LedgerSummary__buddy .BudgetBuddy")).not.toBeNull();
+    // No strip, no panel frame: sections under labels, the budget meter in its own.
+    const labels = [...c.querySelectorAll(".LedgerStats .SectionLabel__name")].map(
+      (h) => h.textContent?.split(" · ")[0],
+    );
+    expect(labels).toEqual(["budget", "categories", "day by day", "by person", "last 6 months"]);
+    expect(getComputedStyle(c.querySelector(".LedgerStats__budget .Meter")!).display).not.toBe(
+      "none",
+    );
+    // Every category's bar is the same length, whatever its amount.
+    const tracks = [...c.querySelectorAll(".LedgerStats__shares__track")].map(
+      (t) => t.getBoundingClientRect().width,
+    );
+    expect(new Set(tracks).size).toBe(1);
+    // Insights fold away on phones.
+    expect(c.querySelector(".StatsInsights .Disclosure__toggle")!.textContent).toContain(
+      "[+] insights",
+    );
+    await v.sizes("financial log stats phone");
+  });
+
+  it("stats at medium width: insights open in the aside", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen("stats"));
+    expect(v.container.querySelector(".Ledger__aside .StatsInsights__list")).not.toBeNull();
+    await v.snapshot("financial log stats medium");
+  });
+
+  it("stats wide: the meter in the summary row, once", async () => {
+    await v.viewport(WIDE);
+    v.render(screen("stats"));
+    const c = v.container;
+    const meters = [...c.querySelectorAll(".Meter")].filter(
+      (m) => getComputedStyle(m).display !== "none" && m.getBoundingClientRect().width > 0,
+    );
+    expect(meters).toHaveLength(1);
+    expect(meters[0].closest(".LedgerSummary")).not.toBeNull();
+    // Category rows are table rows: one line each.
+    const row = c.querySelector(".LedgerStats__shares li")!.getBoundingClientRect();
+    expect(row.height).toBeLessThan(50);
+    await v.snapshot("financial log stats wide");
+  });
+
+  it("a quarter: the same summary and sections, month by month", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter initialEntries={["/l/l1/stats?quarter=2026-Q4"]}>
+        <LedgerStatsView ledger={LEDGER} />
+      </MemoryRouter>,
+    );
+    const c = v.container;
+    expect(c.querySelector(".PeriodNav__label")!.textContent?.toLowerCase()).toContain("q4");
+    // The joined toggle keeps its full width (a legacy .Segmented rule once squashed it).
+    expect(c.querySelector(".Ledger__views .Segmented")!.getBoundingClientRect().width).toBe(
+      c.querySelector(".TitleBar")!.getBoundingClientRect().width,
+    );
+    const labels = [...c.querySelectorAll(".LedgerStats .SectionLabel__name")].map(
+      (h) => h.textContent?.split(" · ")[0],
+    );
+    expect(labels).toEqual(["budget", "month by month", "categories"]);
+    await v.snapshot("financial log stats phone · quarter");
   });
 
   it("at medium width: three columns, total and its share beside the stepper, meter below", async () => {

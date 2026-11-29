@@ -110,8 +110,10 @@
   }
 }
 
-// Segmented control (tabs, graph-mode toggle, currency chips) built from Buttons.
-.Segmented {
+// A row of toggle Buttons (graph mode, currency chips, display settings). Not the
+// Segmented component: that's one joined control (src/components/Segmented), and the two
+// used to share this class name, so whichever stylesheet loaded last won.
+.ToggleGroup {
   display: inline-flex;
   flex-wrap: wrap;
   gap: ui(0.4em);

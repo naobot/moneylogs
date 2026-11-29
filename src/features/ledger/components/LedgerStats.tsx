@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useStatsCurrency } from "./useStatsCurrency";
 import BudgetMeter from "@/components/Meter";
@@ -11,7 +11,6 @@ import { useBudgetSnapshots } from "@/hooks/useBudgetSnapshots";
 import { categoriesForMonth, totalsForMonth } from "@/utils/budgetHistory";
 import { formatMonth, monthKeyOf, shiftMonth, trailingMonths } from "@/utils/ledger";
 import { formatAmount } from "@/utils/ledgerEntries";
-import Totals from "./Totals";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
 import { canEditTotal } from "@/utils/monthlyBudget";
 import {
@@ -38,11 +37,16 @@ import { hasSpending, memberNames, mergeMonth, sublogPaths, SublogPaths } from "
 import { track } from "@/utils/analytics";
 import { storage } from "@/platform";
 
-import Button from "@/components/Button";
+import Icon from "@/components/Icon";
+import Segmented from "@/components/Segmented";
+import SectionLabel from "@/components/SectionLabel";
 import RowButton from "@/components/RowButton";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
+import { monthName } from "@/features/ledger/buddy/monthReview";
+import LedgerSummary from "./LedgerSummary";
+import StatsInsights from "./StatsInsights";
 
 const TREND_MONTHS = 6;
 const NO_ROLLUPS: ReadonlyArray<LedgerRollup> = [];
@@ -59,6 +63,13 @@ type LedgerStatsProps = {
   onEditBudget: () => void;
   /** Opens the month's total budget on one currency (stats page only). */
   onEditTotal?: (currency: Currency) => void;
+  /** The period stepper and the buddy (phones), from the shell, for the summary. */
+  periodNav: ReactNode;
+  buddy: ReactNode;
+  /** The aside on medium and wide screens: insights go there, open. */
+  aside: HTMLElement | null;
+  /** The month review card, under the summary when it's due (S14 restyles it). */
+  review?: ReactNode;
 };
 
 /**
@@ -75,6 +86,10 @@ export const LedgerStatsPanel = ({
   isLoading,
   onEditBudget,
   onEditTotal,
+  periodNav,
+  buddy,
+  aside,
+  review,
 }: LedgerStatsProps) => {
   const [chartMode, setChartMode] = useState<"bars" | "cumulative">("bars");
   const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
@@ -117,151 +132,155 @@ export const LedgerStatsPanel = ({
   for (const m of trend) totalsByMonth[m] = m === month ? agg.totals : byMonth[m]?.totals;
 
   const hasEntries = hasSpending(agg);
-
+  const segmentOf = categoryBarSegments(catShares, categories).segmentOf;
   // The trend and "vs last month" need the month summaries: before they're in, earlier
   // months would draw as nothing spent.
-  if (isLoading || monthsLoading || snapshotsLoading)
-    return (
-      <p className="Ledger__empty">
-        <LoadingDots />
-      </p>
-    );
+  const restLoading = isLoading || monthsLoading || snapshotsLoading;
+  const previousMonth = shiftMonth(month, -1);
+  const previousTotal = byMonth[previousMonth]?.totals?.[currency];
 
   return (
-    <section
-      className="LedgerStats LedgerStats__panel"
-      aria-label={`${formatMonth(month)} stats${isLoading ? ", loading" : ""}`}
-    >
-      <div className="LedgerStats__summary">
-        <strong className="LedgerStats__summary__totals">
-          {hasEntries ? <Totals totals={agg.totals} /> : "Nothing spent yet"}
-        </strong>
-        {hasEntries && (
-          <CategoryBar
-            shares={catShares}
-            currency={currency}
-            categories={categories}
-            sublogs={sublogs}
-          />
-        )}
-      </div>
+    <section className="LedgerStats" aria-label={`${formatMonth(month)} stats`}>
+      <LedgerSummary
+        variant="stats"
+        ledger={ledger}
+        month={month}
+        today={today}
+        entries={entries}
+        rollups={rollups}
+        isLoading={isLoading || snapshotsLoading}
+        periodNav={periodNav}
+        buddy={buddy}
+        aside={null}
+        onEditBudget={onEditBudget}
+        currency={currency}
+        categories={categories}
+        totals={totals}
+        compare={
+          !monthsLoading && previousTotal
+            ? `${formatAmount(previousTotal, currency)} in ${monthName(previousMonth)}`
+            : undefined
+        }
+      />
+
+      {review}
 
       {currencies.length > 1 && (
-        <div className="Segmented" role="group" aria-label="Currency">
-          {currencies.map((c) => (
-            <Button
-              key={c}
-              text={c}
-              size="sm"
-              variant="toggle"
-              isSelected={c === currency}
-              onClick={() => setPicked(c)}
-            />
-          ))}
-        </div>
-      )}
-
-      {budget ? (
-        <BudgetSection
-          budget={budget}
-          currency={currency}
-          segments={budgetMeterSegments(
-            catRows,
-            categoryBarSegments(catShares, categories).segmentOf,
-            budget.isTotal,
-          )}
-          onEdit={onEditBudget}
-          onEditTotal={editTotal}
+        <Segmented
+          weight="sub"
+          aria-label="Currency"
+          value={currency}
+          options={currencies.map((c) => ({ id: c, label: c }))}
+          onChange={setPicked}
+          className="LedgerStats__currency"
         />
-      ) : (
-        <p className="LedgerStats__noBudget">
-          {hasAnyBudget(categories, totals)
-            ? `No ${currency} budget set.`
-            : "No monthly budget yet. Set a total for the month, or budgets per category, to see how much is left and where the month is heading."}{" "}
-          {editTotal && <RowButton onClick={editTotal}>set a total</RowButton>}{" "}
-          <RowButton onClick={onEditBudget}>
-            {hasAnyBudget(categories) ? "edit budgets" : "category budgets"}
-          </RowButton>
+      )}
+
+      {restLoading ? (
+        <p className="Ledger__empty">
+          <LoadingDots />
         </p>
-      )}
-
-      {!hasEntries ? (
-        <p className="Ledger__empty">No entries in {formatMonth(month)} yet.</p>
       ) : (
         <>
-          <Insights insights={insights} currency={currency} />
-        </>
-      )}
-
-      {(hasEntries || catRows.length > 0) && (
-        <>
-          <CategorySection
-            rows={catRows}
-            currency={currency}
-            categories={categories}
-            segmentOf={categoryBarSegments(catShares, categories).segmentOf}
-            sublogs={sublogs}
-            elapsedShare={monthElapsedShare(month, today)}
-            note={
-              budget &&
-              "Categories with a budget show progress toward it; the rest show their share of spending."
-            }
-          />
-        </>
-      )}
-
-      {hasEntries && (
-        <>
-          <div className="LedgerStats__chartHeader">
-            <h4 className="LedgerStats__heading">
-              Day by day · <span className="keep-case">{currency}</span>
-            </h4>
-            <div className="Segmented" role="group" aria-label="Graph type">
-              <Button
-                text="daily"
-                size="sm"
-                variant="toggle"
-                isSelected={chartMode === "bars"}
-                onClick={() => setChartMode("bars")}
-              />
-              <Button
-                text="running total"
-                size="sm"
-                variant="toggle"
-                isSelected={chartMode === "cumulative"}
-                onClick={() => setChartMode("cumulative")}
-              />
-            </div>
-          </div>
-          <SpendingChart
-            series={dailySeries(month, agg.byDay, currency, today)}
-            mode={chartMode}
-            currency={currency}
-            barRadius={0}
-            weekdays
-          />
-
-          {isShared && people.length > 0 && (
-            <>
-              <h4 className="LedgerStats__heading">
-                By person · <span className="keep-case">{currency}</span>
-              </h4>
-              <ShareRows rows={people} currency={currency} label="Spending by person" />
-            </>
+          {budget ? (
+            <BudgetSection
+              budget={budget}
+              currency={currency}
+              segments={budgetMeterSegments(catRows, segmentOf, budget.isTotal)}
+              onEdit={onEditBudget}
+              onEditTotal={editTotal}
+            />
+          ) : (
+            <section className="LedgerStats__section" aria-label="Budget">
+              <SectionLabel>budget</SectionLabel>
+              <p className="LedgerStats__noBudget">
+                <Icon type="wallet" size={20} />
+                <span>
+                  {hasAnyBudget(categories, totals)
+                    ? `No ${currency} budget set.`
+                    : "No monthly budget yet. Set a total for the month, or budgets per category, to see how much is left and where the month is heading."}
+                </span>
+              </p>
+              <div className="LedgerStats__actions">
+                {editTotal && <RowButton onClick={editTotal}>set a total</RowButton>}
+                <RowButton onClick={onEditBudget}>
+                  {hasAnyBudget(categories) ? "edit budgets" : "category budgets"}
+                </RowButton>
+              </div>
+            </section>
           )}
+
+          {!hasEntries && <p className="Ledger__empty">No entries in {formatMonth(month)} yet.</p>}
+
+          <StatsInsights items={hasEntries ? insightLines(insights, currency) : []} aside={aside} />
+
+          {(hasEntries || catRows.length > 0) && (
+            <CategorySection
+              rows={catRows}
+              currency={currency}
+              categories={categories}
+              segmentOf={segmentOf}
+              sublogs={sublogs}
+              elapsedShare={monthElapsedShare(month, today)}
+              note={
+                budget &&
+                "Categories with a budget show progress toward it; the rest show their share of spending."
+              }
+            />
+          )}
+
+          {hasEntries && (
+            <section className="LedgerStats__section" aria-label="Day by day">
+              <SectionLabel
+                count={<span className="keep-case">{currency}</span>}
+                aside={
+                  <Segmented
+                    weight="sub"
+                    aria-label="Graph type"
+                    value={chartMode}
+                    options={[
+                      { id: "bars", label: "daily" },
+                      { id: "cumulative", label: "running total" },
+                    ]}
+                    onChange={setChartMode}
+                  />
+                }
+              >
+                day by day
+              </SectionLabel>
+              <SpendingChart
+                series={dailySeries(month, agg.byDay, currency, today)}
+                mode={chartMode}
+                currency={currency}
+                barRadius={0}
+                weekdays
+              />
+            </section>
+          )}
+
+          {hasEntries && isShared && people.length > 0 && (
+            <section className="LedgerStats__section" aria-label="By person">
+              <SectionLabel count={<span className="keep-case">{currency}</span>}>
+                by person
+              </SectionLabel>
+              <ShareRows rows={people} currency={currency} label="Spending by person" />
+            </section>
+          )}
+
+          <section className="LedgerStats__section" aria-label={`Last ${TREND_MONTHS} months`}>
+            <SectionLabel count={<span className="keep-case">{currency}</span>}>
+              last {TREND_MONTHS} months
+            </SectionLabel>
+            <SpendingChart
+              series={monthlySeries(trend, totalsByMonth, currency)}
+              mode="bars"
+              currency={currency}
+              barRadius={0}
+              axisFormat="month"
+            />
+          </section>
         </>
       )}
-
-      <h4 className="LedgerStats__heading">
-        Last {TREND_MONTHS} months · {currency}
-      </h4>
-      <SpendingChart
-        series={monthlySeries(trend, totalsByMonth, currency)}
-        mode="bars"
-        currency={currency}
-        barRadius={0}
-        axisFormat="month"
-      />
     </section>
   );
 };
@@ -298,39 +317,26 @@ export const ShareRows = ({
       const isSublog = !!sublogs?.has(row.id);
       return (
         <li key={row.id} className={cx({ "LedgerStats__shares--over": row.over })}>
-          <span className="LedgerStats__shares__name">
-            {segmentOf?.has(row.id) ? (
-              <span
-                className={cx(
-                  `LedgerStats__swatch LedgerStats__bar__seg--${segmentOf.get(row.id)}`,
-                  { "LedgerStats__swatch--sublog": isSublog },
-                )}
-                aria-hidden="true"
-              />
+          {segmentOf?.has(row.id) ? (
+            <span
+              className={cx(`LedgerStats__swatch LedgerStats__bar__seg--${segmentOf.get(row.id)}`, {
+                "LedgerStats__swatch--sublog": isSublog,
+              })}
+              aria-hidden="true"
+            />
+          ) : isSublog ? (
+            <SublogMark className="LedgerStats__swatch" />
+          ) : (
+            <span className="LedgerStats__swatch LedgerStats__swatch--none" aria-hidden="true" />
+          )}
+          <span className="LedgerStats__shares__name keep-case" title={row.name}>
+            {isSublog ? (
+              <SublogName name={row.name} to={sublogs!.get(row.id) ?? undefined} />
             ) : (
-              isSublog && <SublogMark />
+              row.name
             )}
-            <span className="LedgerStats__shares__label">
-              {isSublog ? (
-                <SublogName name={row.name} to={sublogs!.get(row.id) ?? undefined} />
-              ) : (
-                row.name
-              )}
-            </span>
           </span>
-          <span
-            className={cx("Meter__track LedgerStats__shares__track", {
-              "Meter__track--budget": budgeted,
-              "Meter__track--over": row.over,
-            })}
-            aria-hidden="true"
-          >
-            <span className="Meter__fill" style={{ width: pct(Math.min(ratio, 1)) }} />
-          </span>
-          <span className="LedgerStats__shares__amount">
-            {formatAmount(row.amount, currency)}
-            {budgeted && <small> / {formatAmount(row.budget!, currency)}</small>}
-          </span>
+          <span className="LedgerStats__shares__amount">{formatAmount(row.amount, currency)}</span>
           {pace !== undefined ? (
             <span
               className="LedgerStats__shares__pct"
@@ -346,6 +352,18 @@ export const ShareRows = ({
               {pct(ratio)}
             </span>
           )}
+          <span
+            className={cx("Meter__track LedgerStats__shares__track", {
+              "Meter__track--budget": budgeted,
+              "Meter__track--over": row.over,
+            })}
+            aria-hidden="true"
+          >
+            <span className="Meter__fill" style={{ width: pct(Math.min(ratio, 1)) }} />
+          </span>
+          <span className="LedgerStats__shares__budget">
+            {budgeted && `of ${formatAmount(row.budget!, currency)}`}
+          </span>
         </li>
       );
     })}
@@ -403,26 +421,23 @@ export const CategorySection = ({
   const sort = picked === "pace" && !canPace ? "order" : picked;
   const sorted = sortCategoryRows(rows, sort, { categories, elapsedShare });
   return (
-    <>
-      <div className="LedgerStats__chartHeader">
-        <h4 className="LedgerStats__heading">
-          By category · <span className="keep-case">{currency}</span>
-        </h4>
-        {rows.length > 1 && (
-          <div className="Segmented" role="group" aria-label="sort categories by">
-            {options.map((o) => (
-              <Button
-                key={o.sort}
-                text={o.label}
-                size="sm"
-                variant="toggle"
-                isSelected={o.sort === sort}
-                onClick={() => setSort(o.sort)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+    <section className="LedgerStats__section" aria-label="Categories">
+      <SectionLabel
+        count={<span className="keep-case">{currency}</span>}
+        aside={
+          rows.length > 1 && (
+            <Segmented
+              weight="sub"
+              aria-label="sort categories by"
+              value={sort}
+              options={options.map((o) => ({ id: o.sort, label: o.label }))}
+              onChange={setSort}
+            />
+          )
+        }
+      >
+        categories
+      </SectionLabel>
       {note && <p className="LedgerStats__note">{note}</p>}
       {sort === "pace" && (
         <p className="LedgerStats__note">
@@ -438,7 +453,7 @@ export const CategorySection = ({
         sublogs={sublogs}
         showPace={sort === "pace"}
       />
-    </>
+    </section>
   );
 };
 
@@ -480,40 +495,52 @@ const BudgetSection = ({
       }`,
     );
   }
+  const total = formatAmount(budget.budget, currency);
   return (
-    <div className={cx("LedgerStats__budget", { "LedgerStats__budget--over": budget.over })}>
-      <div className="LedgerStats__chartHeader">
-        <h4 className="LedgerStats__heading">
-          Budget · <span className="keep-case">{currency}</span>
-        </h4>
-        <RowButton onClick={onEdit}>edit</RowButton>
-      </div>
+    <section
+      className={cx("LedgerStats__section LedgerStats__budget", {
+        "LedgerStats__budget--over": budget.over,
+      })}
+      aria-label="Budget"
+    >
+      <SectionLabel
+        count={<span className="keep-case">{currency}</span>}
+        aside={<SectionLabel.Action onClick={onEdit}>edit</SectionLabel.Action>}
+      >
+        budget
+      </SectionLabel>
+      {/* On wide screens the summary row above carries the meter and this line. */}
       <BudgetMeter
         budget={budget.budget}
         spent={budget.spent}
         segments={segments}
         format={(n) => formatAmount(n, currency)}
         label={`${currency} budget used`}
-        className="LedgerStats__budget__track"
+        className="LedgerStats__budgetMeter"
       />
-      <div className="LedgerStats__budget__meter">
-        <strong>
-          {formatAmount(budget.spent, currency)} /{" "}
+      <div className="LedgerStats__budgetCaption">
+        <span>
+          <strong>{pct(budget.used)}</strong> of{" "}
           {onEditTotal ? (
             <button
               type="button"
               className="LedgerStats__budget__total"
-              aria-label={`edit the monthly total (${formatAmount(budget.budget, currency)})`}
+              aria-label={`edit the monthly total (${total})`}
               onClick={onEditTotal}
             >
-              {formatAmount(budget.budget, currency)}
+              {total}
             </button>
           ) : (
-            formatAmount(budget.budget, currency)
+            total
           )}
-        </strong>
+        </span>
+        {budget.daysLeft !== null && (
+          <span className="LedgerStats__days">
+            {budget.daysLeft} day{budget.daysLeft === 1 ? "" : "s"} left
+          </span>
+        )}
       </div>
-      <ul className="LedgerStats__insights">
+      <ul className="LedgerStats__lines">
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
@@ -524,58 +551,12 @@ const BudgetSection = ({
           : `Counts spending in categories that have a ${currency} budget.`}
         {onEditTotal && " Tap the budget to change the month's total."}
       </p>
-    </div>
+    </section>
   );
 };
 
-/**
- * A monochrome stacked bar: largest categories as distinct fills (drawn in the order set
- * in the Categories panel), the rest grouped at the end.
- */
-export const CategoryBar = ({
-  shares,
-  currency,
-  categories,
-  sublogs,
-}: {
-  shares: Share[];
-  currency: Currency;
-  categories: ReadonlyArray<LedgerCategory>;
-  /** Linked categories get the box-in-box mark on their segment. */
-  sublogs?: ReadonlyMap<string, unknown>;
-}) => {
-  const { top, rest } = categoryBarSegments(shares, categories);
-  const segments =
-    rest > 0 ? [...top, { id: "__rest", name: "Other", share: rest, amount: 0 }] : top;
-  const summary = top.map((s) => `${s.name} ${pct(s.share)}`).join(", ");
-  return (
-    <span
-      className="LedgerStats__bar"
-      role="img"
-      aria-label={`${currency} by category: ${summary}${rest > 0 ? `, others ${pct(rest)}` : ""}`}
-    >
-      {segments.map((s, i) => (
-        <span
-          key={s.id}
-          className={cx(
-            `LedgerStats__bar__seg LedgerStats__bar__seg--${s.id === "__rest" ? "rest" : i}`,
-            { "LedgerStats__bar__seg--sublog": sublogs?.has(s.id) },
-          )}
-          style={{ width: pct(s.share) }}
-          title={`${s.name} ${pct(s.share)}`}
-        />
-      ))}
-    </span>
-  );
-};
-
-const Insights = ({
-  insights,
-  currency,
-}: {
-  insights: ReturnType<typeof buildInsights>;
-  currency: Currency;
-}) => {
+/** What stands out in the month, one sentence each (for StatsInsights). */
+const insightLines = (insights: ReturnType<typeof buildInsights>, currency: Currency): string[] => {
   const { topCategory, vsLastMonth, noSpendDays, elapsed } = insights;
   const items: string[] = [];
   if (topCategory) {
@@ -596,14 +577,7 @@ const Insights = ({
         : `${noSpendDays} of ${elapsed} day${elapsed === 1 ? "" : "s"} with nothing logged.`,
     );
   }
-  if (items.length === 0) return null;
-  return (
-    <ul className="LedgerStats__insights">
-      {items.map((t) => (
-        <li key={t}>{t}</li>
-      ))}
-    </ul>
-  );
+  return items;
 };
 
 export default LedgerStatsPanel;

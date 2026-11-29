@@ -295,13 +295,6 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
                 onChange={(kind) => track("stats_period", { period: kind })}
               />
             )}
-            {/* The entries view puts the stepper in its summary, beside the total. */}
-            {view === "stats" && (
-              <div className="Ledger__month">
-                {periodNav}
-                {!wide && buddy}
-              </div>
-            )}
 
             {children({
               month,

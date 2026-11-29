@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useLocation } from "react-router-dom";
 import cx from "classnames";
@@ -28,11 +28,14 @@ import {
   vsPreviousPeriod,
 } from "@/utils/periodStats";
 
-import Button from "@/components/Button";
+import Icon from "@/components/Icon";
 import RowButton from "@/components/RowButton";
+import SectionLabel from "@/components/SectionLabel";
+import Segmented from "@/components/Segmented";
+import StatsInsights from "./StatsInsights";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import Totals from "./Totals";
-import { CategoryBar, CategorySection } from "./LedgerStats";
+import { CategorySection } from "./LedgerStats";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
@@ -42,6 +45,11 @@ type PeriodStatsProps = {
   period: Period;
   today: string;
   onEditBudget: () => void;
+  /** The period stepper and the buddy (phones), from the shell, for the summary. */
+  periodNav: ReactNode;
+  buddy: ReactNode;
+  /** The aside on medium and wide screens: insights go there, open. */
+  aside: HTMLElement | null;
 };
 
 /**
@@ -51,7 +59,15 @@ type PeriodStatsProps = {
  * 24 small month docs (this period and the last). Keyed by period by its parent, so a
  * currency picked in one period doesn't carry over.
  */
-export const PeriodStats = ({ ledger, period, today, onEditBudget }: PeriodStatsProps) => {
+export const PeriodStats = ({
+  ledger,
+  period,
+  today,
+  onEditBudget,
+  periodNav,
+  buddy,
+  aside,
+}: PeriodStatsProps) => {
   const months = periodMonths(period);
   const previousMonths = periodMonths(shiftPeriod(period, -1));
   const currentMonth = monthKeyOf(today);
@@ -79,11 +95,25 @@ export const PeriodStats = ({ ledger, period, today, onEditBudget }: PeriodStats
   const currency: Currency =
     picked && currencies.includes(picked) ? picked : (currencies[0] ?? ledger.defaultCurrency);
 
+  // The stepper stays put while the period's months load.
+  const summary = (amount: ReactNode) => (
+    <section
+      className={cx("LedgerSummary LedgerSummary--stats", { "LedgerSummary--buddy": !!buddy })}
+      aria-label={`${label} total`}
+    >
+      <div className="LedgerSummary__nav">{periodNav}</div>
+      <div className="LedgerSummary__total">
+        <strong className="LedgerSummary__amount">{amount}</strong>
+      </div>
+      {buddy && <div className="LedgerSummary__buddy">{buddy}</div>}
+    </section>
+  );
+
   if (monthsLoading || snapshotsLoading)
     return (
-      <p className="Ledger__empty">
-        <LoadingDots />
-      </p>
+      <section className="LedgerStats" aria-label={`${label} stats`}>
+        {summary(<LoadingDots />)}
+      </section>
     );
 
   const agg = aggregatePeriod(months, byMonth);
@@ -133,34 +163,24 @@ export const PeriodStats = ({ ledger, period, today, onEditBudget }: PeriodStats
   }
 
   return (
-    <section className="LedgerStats LedgerStats__panel" aria-label={`${label} stats`}>
-      <div className="LedgerStats__summary">
-        <strong className="LedgerStats__summary__totals">
-          {hasEntries ? <Totals totals={agg.totals} /> : "Nothing spent yet"}
-        </strong>
-        {hasEntries && (
-          <CategoryBar
-            shares={catShares}
-            currency={currency}
-            categories={categories}
-            sublogs={sublogs}
-          />
-        )}
-      </div>
+    <section className="LedgerStats" aria-label={`${label} stats`}>
+      {summary(
+        hasEntries ? (
+          <Totals totals={agg.totals} />
+        ) : (
+          <span className="LedgerSummary__nothing">Nothing spent yet</span>
+        ),
+      )}
 
       {currencies.length > 1 && (
-        <div className="Segmented" role="group" aria-label="Currency">
-          {currencies.map((c) => (
-            <Button
-              key={c}
-              text={c}
-              size="sm"
-              variant="toggle"
-              isSelected={c === currency}
-              onClick={() => setPicked(c)}
-            />
-          ))}
-        </div>
+        <Segmented
+          weight="sub"
+          aria-label="Currency"
+          value={currency}
+          options={currencies.map((c) => ({ id: c, label: c }))}
+          onChange={setPicked}
+          className="LedgerStats__currency"
+        />
       )}
 
       {!hasEntries ? (
@@ -170,34 +190,38 @@ export const PeriodStats = ({ ledger, period, today, onEditBudget }: PeriodStats
           {budget ? (
             <PeriodBudgetSection budget={budget} currency={currency} onEdit={onEditBudget} />
           ) : (
-            <p className="LedgerStats__noBudget">
-              {hasAnyBudget(standing, ledger.monthlyBudget)
-                ? `No ${currency} budget in ${label}.`
-                : "No monthly budget yet. Set one to see how each month measures up."}{" "}
-              <RowButton onClick={onEditBudget}>
-                {hasAnyBudget(standing, ledger.monthlyBudget) ? "edit budgets" : "set a budget"}
-              </RowButton>
-            </p>
+            <section className="LedgerStats__section" aria-label="Budget">
+              <SectionLabel>budget</SectionLabel>
+              <p className="LedgerStats__noBudget">
+                <Icon type="wallet" size={20} />
+                <span>
+                  {hasAnyBudget(standing, ledger.monthlyBudget)
+                    ? `No ${currency} budget in ${label}.`
+                    : "No monthly budget yet. Set one to see how each month measures up."}
+                </span>
+              </p>
+              <div className="LedgerStats__actions">
+                <RowButton onClick={onEditBudget}>
+                  {hasAnyBudget(standing, ledger.monthlyBudget) ? "edit budgets" : "set a budget"}
+                </RowButton>
+              </div>
+            </section>
           )}
 
-          {insights.length > 0 && (
-            <ul className="LedgerStats__insights">
-              {insights.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          )}
+          <StatsInsights items={insights} aside={aside} />
 
-          <h4 className="LedgerStats__heading">
-            Month by month · <span className="keep-case">{currency}</span>
-          </h4>
-          <SpendingChart
-            series={monthlySeries(months, totalsByMonth, currency)}
-            mode="bars"
-            currency={currency}
-            barRadius={0}
-            axisFormat="month"
-          />
+          <section className="LedgerStats__section" aria-label="Month by month">
+            <SectionLabel count={<span className="keep-case">{currency}</span>}>
+              month by month
+            </SectionLabel>
+            <SpendingChart
+              series={monthlySeries(months, totalsByMonth, currency)}
+              mode="bars"
+              currency={currency}
+              barRadius={0}
+              axisFormat="month"
+            />
+          </section>
 
           <CategorySection
             rows={catRows}
@@ -242,13 +266,18 @@ const PeriodBudgetSection = ({
     lines.push(`Over in ${overMonths.join(", ")}.`);
   }
   return (
-    <div className={cx("LedgerStats__budget", { "LedgerStats__budget--over": budget.over })}>
-      <div className="LedgerStats__chartHeader">
-        <h4 className="LedgerStats__heading">
-          Budget · <span className="keep-case">{currency}</span>
-        </h4>
-        <RowButton onClick={onEdit}>edit</RowButton>
-      </div>
+    <section
+      className={cx("LedgerStats__section LedgerStats__budget", {
+        "LedgerStats__budget--over": budget.over,
+      })}
+      aria-label="Budget"
+    >
+      <SectionLabel
+        count={<span className="keep-case">{currency}</span>}
+        aside={<SectionLabel.Action onClick={onEdit}>edit</SectionLabel.Action>}
+      >
+        budget
+      </SectionLabel>
       <div className="LedgerStats__budget__meter">
         <span
           className={cx("Meter__track Meter__track--budget LedgerStats__budget__track", {
@@ -267,7 +296,7 @@ const PeriodBudgetSection = ({
           {pct(budget.used)})
         </strong>
       </div>
-      <ul className="LedgerStats__insights">
+      <ul className="LedgerStats__lines">
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
@@ -275,7 +304,7 @@ const PeriodBudgetSection = ({
       <p className="LedgerStats__note">
         Each month counts against the {currency} budgets it had, for the months so far.
       </p>
-    </div>
+    </section>
   );
 };
 
