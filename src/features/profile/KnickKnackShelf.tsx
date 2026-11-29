@@ -2,8 +2,8 @@ import { ReactNode, useState } from "react";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
 import { profileName, useProfiles } from "@/hooks/useProfiles";
-import { KNICK_KNACKS, KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
-import KnickKnack from "@/features/ledger/buddy/knickknacks/KnickKnack";
+import { KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
+import KnickKnackTile from "@/features/ledger/buddy/knickknacks/KnickKnackTile";
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
 import { giverIds, provenanceLabel } from "@/features/ledger/buddy/knickknacks/provenance";
 import { useCurrentUser } from "@/contexts";
@@ -19,7 +19,7 @@ import { useGiftsInTransit } from "./useGiftsInTransit";
  * only: no totals, no comparing with anyone. Each item opens a closer look: its rarity
  * and the buddy's line.
  *
- * Gifts the viewer sent that are still wrapped show after it, dimmed: only the viewer's
+ * Gifts the viewer sent that are still wrapped show after it, dotted: only the viewer's
  * own, never anyone else's (firestore.rules).
  */
 export const KnickKnackShelf = ({ userDocId }: { userDocId: string }) => {
@@ -44,17 +44,14 @@ export const KnickKnackShelf = ({ userDocId }: { userDocId: string }) => {
     return <p className="ProfilePage__muted">nothing on the shelf yet.</p>;
   }
 
-  const slot = (item: KnickKnackId, note: ReactNode, art: ReactNode = null) => (
-    <button
-      type="button"
+  const slot = (item: KnickKnackId, note: ReactNode, wrapped = false) => (
+    <KnickKnackTile
+      item={item}
+      note={note}
+      state={wrapped ? "wrapped" : undefined}
       className="KnickKnackShelf__button"
-      aria-haspopup="dialog"
       onClick={() => setViewing(item)}
-    >
-      {art ?? <KnickKnack id={item} size={64} />}
-      <span className="KnickKnackShelf__name">{KNICK_KNACKS[item].name}</span>
-      <span className="KnickKnackShelf__provenance keep-case">{note}</span>
-    </button>
+    />
   );
 
   return (
@@ -70,9 +67,7 @@ export const KnickKnackShelf = ({ userDocId }: { userDocId: string }) => {
             {slot(
               item,
               <>your gift · not opened yet{sentAtMs != null && <> · sent {day(sentAtMs)}</>}</>,
-              <span className="KnickKnackShelf__art">
-                <KnickKnack id={item} size={64} />
-              </span>,
+              true,
             )}
           </li>
         ))}

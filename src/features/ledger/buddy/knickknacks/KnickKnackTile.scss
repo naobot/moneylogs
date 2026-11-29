@@ -1,0 +1,95 @@
+@use "@/states" as *;
+
+// KnickKnack tile (design-system KnickKnack, 2026-11 audit): sheet in a 1px frame, the
+// art, the name, ×n top right. Disabled (giving mode) is dotted and faded; wrapped (a
+// gift not opened yet) is dotted at full strength.
+.KnickKnack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 4px 8px;
+  font: inherit;
+  font-size: var(--phone-caption);
+  text-align: center;
+  color: var(--ink);
+  background: var(--sheet);
+  border: var(--border-hairline) solid var(--ink);
+  border-radius: var(--radius-none);
+  cursor: pointer;
+
+  // A box you press: the frame steps up (the art stays readable, so no inversion).
+  @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {
+    border-width: var(--border-rule);
+    padding: 9px 3px 7px;
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  &__art {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  &__count {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: var(--phone-micro);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__name {
+    text-transform: lowercase;
+  }
+
+  &__note {
+    font-size: var(--phone-micro);
+    color: var(--ink-muted);
+  }
+
+  &--disabled {
+    border-style: dotted;
+    opacity: var(--opacity-disabled);
+    cursor: default;
+  }
+
+  &--wrapped {
+    border-style: dotted;
+  }
+}
+
+// Rarity: climbs by line weight, never inversion.
+.Rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  font-size: var(--phone-micro);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--border-hairline) solid var(--ink);
+
+  &--super_common {
+    border-style: dotted;
+  }
+
+  &--rare {
+    border-width: var(--border-rule);
+  }
+
+  &--milestone,
+  &--special {
+    border-width: var(--border-rule);
+    box-shadow: var(--shadow-float);
+  }
+}

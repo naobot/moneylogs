@@ -352,45 +352,6 @@
     list-style: none;
   }
 
-  // Every slot gets the same box, giftable (a button) or not, so they line up.
-  &__item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: ui(0.3em);
-    box-sizing: border-box;
-    width: 100%;
-    padding: var(--space-2) 0;
-    border: var(--border-hairline) dashed transparent;
-    background: none;
-    color: var(--ink);
-    font: inherit;
-    text-align: center;
-    // The slot itself is the button that opens a closer look.
-    cursor: pointer;
-
-    @include hover("&:focus-visible") {
-      border-color: var(--ink);
-      outline: none;
-    }
-
-    .KnickKnack {
-      flex: none;
-    }
-  }
-
-  &__name {
-    font-size: type-floor(0.8em);
-    text-transform: lowercase;
-  }
-
-  &__count {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  // Finds your buddy hasn't shown you yet, and gifts still wrapped: centred buttons
-  // that open the reveal pop-up without saying what's inside.
   // Fresh news (FreshNotice rows), stacked: what the buddies found, gifts from friends.
   &__alerts {
     display: flex;

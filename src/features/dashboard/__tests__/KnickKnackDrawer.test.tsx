@@ -254,6 +254,21 @@ describe("KnickKnackDrawer", () => {
     expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give acorn to mina");
   });
 
+  it("while giving, keeps achievement knick-knacks put, dotted, saying why", () => {
+    state.friends = ["mina"];
+    state.finds = [
+      find("f1", "acorn", true),
+      { ...find("f2", "copper_coin", true), source: "milestone" },
+    ];
+    render("/?giftTo=mina#knickknacks");
+    expect(item("acorn")).not.toHaveAttribute("aria-disabled");
+    const coin = item("copper coin");
+    expect(coin).toHaveAttribute("aria-disabled", "true");
+    expect(coin.title).toMatch(/stay with whoever earned them/);
+    act(() => coin.click());
+    expect(details()).toBeNull();
+  });
+
   it("ignores a giftTo that isn't a friend", () => {
     state.friends = ["mina"];
     state.finds = [find("f1", "acorn", true)];
