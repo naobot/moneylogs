@@ -275,7 +275,7 @@ export type CardStyle = {
   rule: number;
   /** --chart-1…8 for the pie's slices, or null when Display → Charts is mono. */
   chart: string[] | null;
-  /** --chart-rest (the ink-faint wash) for the "other" slice. */
+  /** --chart-rest (the theme's near-grey) for the "other" slice. */
   chartRest: string;
 };
 
@@ -312,8 +312,7 @@ const toStyle = (value: (name: string) => string | undefined, mono = false): Car
     hairline: px(TOKEN_NAMES.hairline),
     rule: px(TOKEN_NAMES.rule),
     chart: mono ? null : CHART_TOKENS.map(get),
-    // --chart-rest is var(--ink-faint): read that directly, so the source fallback is a colour.
-    chartRest: get("ink-faint"),
+    chartRest: get("chart-rest"),
   };
 };
 
@@ -818,7 +817,7 @@ const shiftDown = (o: DrawOp, by: number): DrawOp =>
 
 /**
  * Fills in slice order: the chart colours, or in mono the 1-bit SLICE_FILLS. "other" takes
- * the neutral rest wash, and so does a ninth category kept by name (a breakdown is the top
+ * --chart-rest, and so does a ninth category kept by name (a breakdown is the top
  * eight plus one more slice, so it never meets "other"): colours never repeat.
  */
 export const sliceFills = (

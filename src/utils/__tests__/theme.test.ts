@@ -119,12 +119,26 @@ describe("chart palettes", () => {
     blocks
       .get(id)
       ?.match(/chart-palette\(([^)]*)\)/)?.[1]
-      .match(/#[0-9a-f]{6}/gi);
+      .match(/#[0-9a-f]{6}/gi)
+      ?.slice(0, 8);
+  // The ninth colour passed: "other" (--chart-rest).
+  const restColour = (id: string) =>
+    blocks
+      .get(id)
+      ?.match(/chart-palette\(([^)]*)\)/)?.[1]
+      .match(/#[0-9a-f]{6}/gi)?.[8];
 
   it("gives every theme eight chart colours", () => {
     for (const id of Object.keys(THEMES)) {
       expect(chartColours(id), id).toHaveLength(8);
     }
+  });
+
+  it("gives every theme its own colour for other", () => {
+    for (const id of Object.keys(THEMES)) {
+      expect(restColour(id), id).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(TOKENS_SCSS).toContain(`--chart-rest: ${restColour("paper")};`);
   });
 
   it("sets Paper's chart colours on :root too, for the page without a data-theme", () => {

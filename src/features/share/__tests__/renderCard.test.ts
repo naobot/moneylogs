@@ -458,12 +458,12 @@ describe("card style", () => {
       hairline: 1,
       rule: 2,
       chart: expect.arrayContaining([expect.stringMatching(/^#[0-9a-f]{6}$/)]),
-      chartRest: "rgba(36, 36, 36, 0.3)",
+      chartRest: "#7e7a71",
     });
     expect(TOKEN_CARD_STYLE.chart).toHaveLength(8);
   });
 
-  it("fills slices with chart colours in order, other in the rest wash", () => {
+  it("fills slices with chart colours in order, other in the rest colour", () => {
     const style = { chart: ["#1", "#2", "#3", "#4", "#5", "#6"], chartRest: "rest" };
     expect(sliceFills([{ id: "a" }, { id: "b" }, { id: "other" }], style)).toEqual([
       { colour: "#1" },
@@ -472,7 +472,7 @@ describe("card style", () => {
     ]);
   });
 
-  it("gives a ninth category kept by name the rest wash, so no colour repeats", () => {
+  it("gives a ninth category kept by name the rest colour, so no colour repeats", () => {
     const chart = ["#1", "#2", "#3", "#4", "#5", "#6", "#7", "#8"];
     const arcs = "abcdefghi".split("").map((id) => ({ id }));
     expect(sliceFills(arcs, { chart, chartRest: "rest" })).toEqual([
