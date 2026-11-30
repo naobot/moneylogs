@@ -117,9 +117,20 @@ vi.mock("@/features/ledger/buddy/BudgetBuddy", () => ({
   BudgetBuddy: () => <button className="BudgetBuddy BudgetBuddy--happy">ฅ^•ω•^ฅ</button>,
 }));
 // Today's no-spend check reads the person's no-spend days: hidden unless a test says so.
-const noSpend = vi.hoisted(() => ({ status: "hidden" as "hidden" | "ask" | "confirmed" }));
-vi.mock("@/features/ledger/noSpend/useNoSpendToday", () => ({
-  useNoSpendToday: () => ({ status: noSpend.status, saving: false, confirm: async () => {} }),
+// The month's no-spend checks: none unless a scene sets some (day → status).
+const noSpend = vi.hoisted(() => ({
+  days: {} as Record<string, "hidden" | "ask" | "confirmed">,
+  today: "",
+}));
+vi.mock("@/features/ledger/noSpend/useNoSpendMonth", () => ({
+  useNoSpendMonth: () =>
+    Object.entries(noSpend.days).map(([day, status]) => ({
+      day,
+      isToday: day === noSpend.today,
+      status,
+      saving: false,
+      confirm: async () => {},
+    })),
 }));
 vi.mock("@/features/logActions/LogActionsModal", () => ({ default: () => null }));
 vi.mock("@/features/ledger/import/ImportModal", () => ({ default: () => null }));
@@ -243,7 +254,8 @@ describe("financial log screen (visual)", () => {
     it(`on a phone in the evening, nothing logged today: the no-spend check (${status})`, async () => {
       // 27 Nov, 19:00 in Tokyo: today has nothing in it yet.
       vi.setSystemTime(new Date("2026-11-27T10:00:00Z"));
-      noSpend.status = status;
+      noSpend.today = "2026-11-27";
+      noSpend.days = { "2026-11-27": status };
       try {
         await v.viewport(PHONE);
         v.render(screen());
@@ -252,7 +264,7 @@ describe("financial log screen (visual)", () => {
         expect(today.querySelector(".SectionLabel--today")!.textContent).toBe(
           "today · Fri 27 Nov0 JPY",
         );
-        const check = today.querySelector(".EntryList__todayNote .NoSpendDay")!;
+        const check = today.querySelector(".EntryList__dayNote .NoSpendDay")!;
         expect(check.textContent).toBe(
           status === "ask" ? "[ ]nothing spent today" : "✓no-spend day",
         );
@@ -260,10 +272,55 @@ describe("financial log screen (visual)", () => {
         expect(getComputedStyle(check).borderTopStyle).toBe(status === "ask" ? "solid" : "dotted");
         await v.sizes(`financial log phone · no-spend ${status}`);
       } finally {
-        noSpend.status = "hidden";
+        noSpend.days = {};
       }
     });
   }
+
+  it("on a phone, earlier empty days this month: their own checks, at 0", async () => {
+    // 27 Nov, 19:00 in Tokyo. The 23rd and 22nd are still open; the 21st was confirmed.
+    vi.setSystemTime(new Date("2026-11-27T10:00:00Z"));
+    noSpend.today = "2026-11-27";
+    noSpend.days = {
+      "2026-11-27": "ask",
+      "2026-11-23": "ask",
+      "2026-11-22": "ask",
+      "2026-11-21": "confirmed",
+    };
+    try {
+      await v.viewport(PHONE);
+      v.render(screen());
+      const c = v.container;
+      const day = (label: string) =>
+        [...c.querySelectorAll(".EntryList__day")].find(
+          (d) => d.getAttribute("aria-label") === label,
+        )!;
+      expect(day("Mon 23 Nov").querySelector(".SectionLabel")!.textContent).toBe("Mon 23 Nov0 JPY");
+      expect(day("Mon 23 Nov").querySelector(".NoSpendDay")!.textContent).toBe(
+        "[ ]nothing spent on mon 23",
+      );
+      expect(day("Sat 21 Nov").querySelector(".NoSpendDay")!.textContent).toBe("✓no-spend day");
+      // Earlier empty days only show up when the hook offers them, in date order.
+      expect(
+        [...c.querySelectorAll(".EntryList__day")].map((d) => d.getAttribute("aria-label")),
+      ).toEqual([
+        "Fri 27 Nov",
+        "Thu 26 Nov",
+        "Wed 25 Nov",
+        "Tue 24 Nov",
+        "Mon 23 Nov",
+        "Sun 22 Nov",
+        "Sat 21 Nov",
+        "Fri 20 Nov",
+        "Sat 14 Nov",
+        "Sun 8 Nov",
+        "Tue 3 Nov",
+      ]);
+      await v.sizes("financial log phone · no-spend earlier days");
+    } finally {
+      noSpend.days = {};
+    }
+  });
 
   it("on a phone with the form, the breakdown and a row's menu open", async () => {
     await v.viewport(PHONE);

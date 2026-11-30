@@ -30,10 +30,10 @@ type EntryListProps = {
   /** Today (YYYY-MM-DD): its day header is the list's one black bar. */
   today?: string;
   /**
-   * Something for under today's header (the no-spend check). Today gets its place in the
-   * list for it even with nothing logged, at 0 in `currency`.
+   * Something for under a day's header, by day (the no-spend checks). Each of those days
+   * gets its place in the list even with nothing logged, at 0 in `currency`.
    */
-  todayNote?: { node: ReactNode; currency: Currency };
+  dayNotes?: { notes: ReadonlyMap<string, ReactNode>; currency: Currency };
   showAuthors: boolean;
   isSavingEdit: boolean;
   isDeleting: boolean;
@@ -48,7 +48,7 @@ export const EntryList = ({
   sublogs,
   currentUid,
   today,
-  todayNote,
+  dayNotes,
   showAuthors,
   isSavingEdit,
   isDeleting,
@@ -71,13 +71,14 @@ export const EntryList = ({
   }, [editingId]);
 
   const days = withSublogDays(groupEntriesByDay([...entries]), rollups, categories);
-  if (todayNote && today && !days.some((d) => d.date === today)) {
-    const at = days.findIndex((d) => d.date < today);
+  for (const date of dayNotes?.notes.keys() ?? []) {
+    if (days.some((d) => d.date === date)) continue;
+    const at = days.findIndex((d) => d.date < date);
     days.splice(at === -1 ? days.length : at, 0, {
-      date: today,
-      label: formatDate(dayjs(today), { year: false }),
+      date,
+      label: formatDate(dayjs(date), { year: false }),
       entries: [],
-      subtotals: { [todayNote.currency]: 0 },
+      subtotals: { [dayNotes!.currency]: 0 },
       sublogs: [],
     });
   }
@@ -106,6 +107,7 @@ export const EntryList = ({
       <div className="EntryList">
         {days.map((day) => {
           const isToday = day.date === today;
+          const note = dayNotes?.notes.get(day.date);
           return (
             <section key={day.date} className="EntryList__day" aria-label={day.label}>
               {/* Today keeps the black bar, once per list; earlier days are section labels. */}
@@ -116,7 +118,7 @@ export const EntryList = ({
               >
                 {isToday ? `today · ${day.label}` : day.label}
               </SectionLabel>
-              {isToday && todayNote && <div className="EntryList__todayNote">{todayNote.node}</div>}
+              {note && <div className="EntryList__dayNote">{note}</div>}
               <ul>
                 {day.entries.map((entry) => {
                   const isMine = !!currentUid && entry.authorUid === currentUid;

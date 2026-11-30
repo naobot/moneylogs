@@ -141,7 +141,7 @@ describe("EntryList day headers", () => {
     act(() => root.unmount());
   });
 
-  it("gives today a place for its note before anything's logged, at 0", () => {
+  it("gives each noted day a place before anything's logged there, at 0", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     const list = (today: string) => (
@@ -149,7 +149,23 @@ describe("EntryList day headers", () => {
         entries={ENTRIES}
         categories={CATEGORIES}
         today={today}
-        todayNote={{ node: <p className="note">nothing spent today</p>, currency: "JPY" }}
+        dayNotes={{
+          notes: new Map([
+            [
+              today,
+              <p key="today" className="note">
+                nothing spent today
+              </p>,
+            ],
+            [
+              "2026-11-01",
+              <p key="sun" className="note">
+                nothing spent on sun 1
+              </p>,
+            ],
+          ]),
+          currency: "JPY",
+        }}
         showAuthors={false}
         isSavingEdit={false}
         isDeleting={false}
@@ -162,13 +178,17 @@ describe("EntryList day headers", () => {
     expect(days.map((d) => d.querySelector(".SectionLabel")!.textContent)).toEqual([
       "today · Wed 4 Nov0 JPY",
       "Tue 3 Nov1,200 JPY",
+      "Sun 1 Nov0 JPY",
     ]);
-    expect(days[0]!.querySelector(".EntryList__todayNote .note")).not.toBeNull();
+    expect(days[0]!.querySelector(".EntryList__dayNote .note")).not.toBeNull();
+    expect(days[2]!.querySelector(".EntryList__dayNote")!.textContent).toBe(
+      "nothing spent on sun 1",
+    );
     // Today with entries: the note sits under its header, above the rows.
     act(() => root.render(list("2026-11-03")));
     const today = container.querySelector(".EntryList__day")!;
-    expect(container.querySelectorAll(".EntryList__day")).toHaveLength(1);
-    expect(today.children[1]!.className).toBe("EntryList__todayNote");
+    expect(container.querySelectorAll(".EntryList__day")).toHaveLength(2);
+    expect(today.children[1]!.className).toBe("EntryList__dayNote");
     act(() => root.unmount());
   });
 });

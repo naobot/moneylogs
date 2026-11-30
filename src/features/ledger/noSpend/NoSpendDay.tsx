@@ -1,10 +1,12 @@
-import type { NoSpendOffer } from "./useNoSpendToday";
+import { noSpendDayLabel } from "./noSpendDays";
+import type { NoSpendOffer } from "./useNoSpendMonth";
 
 import "./NoSpendDay.scss";
 
 /**
- * Under today's header in the entry list (S14): an unticked "[ ] nothing spent today"
- * (solid: you choose), settling into a dotted "✓ no-spend day" once confirmed.
+ * Under a day's header in the entry list (S14): an unticked "[ ] nothing spent today" (or
+ * "on thu 26" for an earlier day this month; solid: you choose), settling into a dotted
+ * "✓ no-spend day" once confirmed.
  */
 export const NoSpendDay = ({ offer }: { offer: NoSpendOffer }) => {
   if (offer.status === "confirmed") {
@@ -28,7 +30,9 @@ export const NoSpendDay = ({ offer }: { offer: NoSpendOffer }) => {
       <span className="NoSpendDay__mark" aria-hidden="true">
         [ ]
       </span>
-      <span className="NoSpendDay__label">nothing spent today</span>
+      <span className="NoSpendDay__label">
+        nothing spent {offer.isToday ? "today" : `on ${noSpendDayLabel(offer.day)}`}
+      </span>
     </button>
   );
 };
