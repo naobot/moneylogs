@@ -10,7 +10,6 @@ import {
 
 import { useCurrentUser } from "@/contexts";
 
-import CopyTextArea from "@/features/layout/components/CopyTextArea";
 import LogsMenu from "@/features/moneylog/components/LogsMenu";
 import { ActiveLog } from "@/features/moneylog/components/ActiveLog";
 import { useGetGroupUsers } from "@/hooks/useGetGroupUsers";
@@ -44,8 +43,7 @@ import type { PostFocus } from "./LogPosts/LogPosts";
 import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
 import { storage } from "@/platform";
-import ShareLinkButton from "@/features/layout/components/ShareLinkButton";
-import InviteFriends from "@/features/invites/FriendPicker";
+import InviteSheet from "@/features/invites/InviteSheet";
 import { parseReferenceArray } from "@/utils/helpers";
 
 import "./Group.scss";
@@ -598,32 +596,24 @@ export const Group = ({
             creatorUid={creatorUid(group, "social")}
           />
         )}
-        <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)}>
-          <Modal.Header title={"Invite"}>Invite</Modal.Header>
-          <Modal.Body>
-            {groupId && showInviteModal && (
-              <InviteFriends
-                logId={groupId}
-                logKind="social"
-                memberIds={parseReferenceArray(group.members ?? []).map((ref) => ref.id)}
-                spotsLeft={(group.max_participants ?? 0) - (group.members?.length ?? 0)}
-              />
-            )}
-            <h4>or share a link</h4>
-            <p>
-              Send the following URL to those you want to invite to participate in this log group.
-            </p>
-            <p>Do not share the group URL with anyone you do not want participating!</p>
-            <CopyTextArea value={shareUrl(`/g/${groupId}/invite`)} shareContent="log_invite" />
-            <ShareLinkButton
-              title={`Join ${group.title} on moneylogs`}
-              url={shareUrl(`/g/${groupId}/invite`)}
-            />
-          </Modal.Body>
-          <Modal.Actions>
-            <Modal.CancelButton text="Close" />
-          </Modal.Actions>
-        </Modal>
+        {groupId && showInviteModal && (
+          <InviteSheet
+            isOpen
+            onClose={() => setShowInviteModal(false)}
+            logId={groupId}
+            logKind="social"
+            logTitle={group.title}
+            memberIds={parseReferenceArray(group.members ?? []).map((ref) => ref.id)}
+            spotsLeft={(group.max_participants ?? 0) - (group.members?.length ?? 0)}
+            url={shareUrl(`/g/${groupId}/invite`)}
+            linkNotes={
+              <>
+                <p>Send it to those you want to invite to post in this log group.</p>
+                <p>Don't share it with anyone you don't want posting!</p>
+              </>
+            }
+          />
+        )}
         {!isPostingClosed && endingSoon && (showEndWarningModal || neverViewedWarningModal) && (
           <Modal isOpen={showEndWarningModal} onClose={() => setShowEndWarningModal(false)}>
             <Modal.Header title={"Warning"}>Warning</Modal.Header>

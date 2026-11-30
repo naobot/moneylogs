@@ -1,38 +1,66 @@
 @use "@/ui-size" as *;
-// Friend picker for log invites (FriendPicker.tsx). Name left, checkbox right, like the
-// /me friends list.
+
+// Friend picker for log invites (FriendPicker.tsx, 2026-11 audit): avatar, name, then
+// `[x]` / `[ ]`; 48px rows on faint dashes.
 .FriendPicker {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 16em;
-  overflow-y: auto;
   text-align: left;
 
+  > li + li {
+    border-top: var(--border-hairline) dashed var(--ink-faint);
+  }
+
   &__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    cursor: pointer;
+
+    &:has(.Check__input:focus-visible) {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    // Invited already, or no spots left for it: can't be picked.
+    &--off {
+      cursor: default;
+
+      .Check__mark {
+        opacity: var(--opacity-disabled);
+      }
+    }
+  }
+
+  // The avatar in a 32px framed box.
+  &__face {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    cursor: pointer;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+    overflow: hidden;
   }
 
   &__who {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
+    display: flex;
+    flex-direction: column;
     min-width: 0;
-  }
-
-  input[type="checkbox"] {
-    accent-color: var(--ink);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
   }
 
   &__status {
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-caption);
     color: var(--ink-muted);
   }
 
@@ -42,19 +70,34 @@
   }
 }
 
-// Centred like the rest of the invite modal; the list itself reads left to right.
-.InviteFriends {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-
-  h4 {
-    margin: 0;
+// The invite sheet: friends, then "or share a link".
+.InviteSheet {
+  .Modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    text-align: left;
   }
 
-  .FriendPicker {
-    align-self: stretch;
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  &__aside {
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  &__notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+    font-size: var(--phone-small);
+
+    p {
+      margin: 0;
+    }
   }
 }

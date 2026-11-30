@@ -11,7 +11,6 @@ import { useCurrentUser } from "@/contexts";
 import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
 import { Ledger } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import ShareLinkButton from "@/features/layout/components/ShareLinkButton";
 import { hourInTz, LedgerView, monthKeyOf, spotsLeft, todayInTz } from "@/utils/ledger";
 import {
   currentPeriodLabel,
@@ -25,8 +24,6 @@ import {
   ledgerPeriodPath,
   shiftPeriod,
 } from "@/utils/ledgerPeriods";
-import CopyTextArea from "@/features/layout/components/CopyTextArea";
-import Modal from "@/components/Modal";
 import CategoryManager from "./CategoryManager";
 import ScheduledPayments from "./ScheduledPayments";
 import { useLedgerSchedules } from "@/hooks/useLedgerSchedules";
@@ -43,7 +40,7 @@ import LedgerSidebar from "./LedgerSidebar";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { creatorUid } from "@/utils/logOwnership";
 import { shareUrl } from "@/utils/shareUrl";
-import InviteFriends from "@/features/invites/FriendPicker";
+import InviteSheet from "@/features/invites/InviteSheet";
 import { BudgetBuddy } from "@/features/ledger/buddy/BudgetBuddy";
 import { LedgerTourProvider, useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import { track } from "@/utils/analytics";
@@ -394,30 +391,24 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         onEditCategories={() => setShowBudgets(true)}
       />
       <ImportModal isOpen={showImport} ledger={ledger} onClose={() => setShowImport(false)} />
-      <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)}>
-        <Modal.Header title={"Invite"}>Invite</Modal.Header>
-        <Modal.Body>
-          {showInviteModal && (
-            <InviteFriends
-              logId={ledger.id}
-              logKind="ledger"
-              memberIds={ledger.members.map((ref) => ref.id)}
-              spotsLeft={spots}
-            />
-          )}
-          <h4>or share a link</h4>
-          <p>Send the following URL to anyone you want to share this financial log with.</p>
-          <p>Members can see every entry in this log, and add their own.</p>
-          <CopyTextArea value={shareUrl(`/l/${ledger.id}/invite`)} shareContent="log_invite" />
-          <ShareLinkButton
-            title={`Join ${ledger.title} on moneylogs`}
-            url={shareUrl(`/l/${ledger.id}/invite`)}
-          />
-        </Modal.Body>
-        <Modal.Actions>
-          <Modal.CancelButton text="Close" />
-        </Modal.Actions>
-      </Modal>
+      {showInviteModal && (
+        <InviteSheet
+          isOpen
+          onClose={() => setShowInviteModal(false)}
+          logId={ledger.id}
+          logKind="ledger"
+          logTitle={ledger.title}
+          memberIds={ledger.members.map((ref) => ref.id)}
+          spotsLeft={spots}
+          url={shareUrl(`/l/${ledger.id}/invite`)}
+          linkNotes={
+            <>
+              <p>Send it to anyone you want to share this financial log with.</p>
+              <p>Members can see every entry in this log, and add their own.</p>
+            </>
+          }
+        />
+      )}
     </>
   );
 };

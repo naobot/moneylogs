@@ -264,3 +264,31 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+// CopyField: the read-only field and its copy button, side by side, both 44px.
+.CopyField {
+  display: flex;
+  align-items: stretch;
+  gap: var(--gap-between);
+
+  &__field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__input {
+    font-size: var(--phone-small);
+    text-overflow: ellipsis;
+
+    // iOS zooms into any field under 16px when it's focused.
+    @supports (-webkit-touch-callout: none) {
+      font-size: 16px;
+    }
+  }
+
+  &__copy {
+    justify-content: center;
+    min-width: 72px;
+    min-height: var(--tap-target);
+  }
+}

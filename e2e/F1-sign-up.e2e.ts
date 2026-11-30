@@ -82,7 +82,7 @@ describe.each(VARIANTS)("F1 sign up ($id)", (variant) => {
       await page.getByText("where are you based?").waitFor();
       expect(await currentWizardStep(page)).toMatch(/location/i);
       await w.step("location-after-reload");
-      await button(page, "Back").click();
+      await button(page, "back").click();
 
       await completeWelcome(w, { currency: "AUD", finish: "Finish" });
       await waitForPath(page, /^\/notifications/);

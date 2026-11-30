@@ -7,23 +7,18 @@
 .Wizard {
   display: flex;
   flex-direction: column;
-  grid-gap: ui(1em);
-  // Direct child of .Content with no scroll pane of its own (see .CreateNewLog).
-  // flex-start keeps short steps from stretching the frame to full height, but it also
-  // unbinds the height: cap it at .Content (less the .Window margin) so tall steps
-  // scroll inside the frame instead of being clipped by .Content's overflow: hidden.
+  gap: 18px;
+  width: 100%;
+  max-width: var(--main-width);
+  // Direct child of .Content with no scroll pane of its own: it scrolls inside, so the
+  // actions bar can stay pinned to the bottom.
   min-height: 0;
+  max-height: 100%;
   overflow-y: auto;
-  // border-box (for the height cap below) would count the frame's padding and border
-  // against the width too; add them back so the content stays --main-width wide.
-  max-width: calc(var(--main-width) + 2 * var(--window-padding) + 2 * var(--border-rule));
-  align-self: flex-start;
+  // Fills the page's height, so the actions bar sits at the bottom of the screen even
+  // on a short step.
+  align-self: stretch;
   box-sizing: border-box;
-  max-height: calc(100% - 1em);
-
-  @media (max-width: constants.$breakpoint-sm) {
-    padding: ui(1em);
-  }
 
   // Progress is Steps (numbered squares); the wizard only places it.
   &__progress {
@@ -81,56 +76,28 @@
     }
   }
 
-  // Pick-one answers as cards (role="radio"); the picked one is inverted.
-  &__choices {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: ui(1em);
-
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  &__choice {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: ui(0.4em);
-    padding: ui(1em);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    background: var(--paper);
-    color: var(--ink);
-    border: var(--border-rule) solid var(--ink);
-
-    strong {
-      font-size: 1.1em;
-    }
-
-    span {
-      font-size: type-floor(0.85em);
-    }
-
-    @include hover("&:focus-visible, &--selected, &:active") {
-      background: var(--ink);
-      color: var(--paper);
-    }
-
-    // A choice that can't be picked says why in its own text.
-    &:disabled {
-      opacity: var(--opacity-disabled);
-      cursor: default;
-      background: var(--paper);
-      color: var(--ink);
-    }
-  }
-
+  // Back / next, pinned to the bottom of the screen like a sheet's footer: back (1px) at
+  // the left, the main action (2px) filling the rest, both 44px.
   &__actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
     display: flex;
-    justify-content: space-between;
-    gap: ui(1em);
+    gap: 10px;
     width: 100%;
+    margin-top: auto;
+    padding: 12px 0 16px;
+    border-top: var(--border-hairline) solid var(--ink);
+    background: var(--paper);
+
+    .Button {
+      justify-content: center;
+      min-height: var(--tap-target);
+      padding: 0 16px;
+    }
+
+    .Button--primary {
+      flex: 1;
+    }
   }
 }
