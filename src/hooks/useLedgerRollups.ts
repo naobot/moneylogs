@@ -13,7 +13,13 @@ const NONE: LedgerRollup[] = [];
  * functions in sublogs.ts). Only logs that have, or had, sublogs run the query; for any
  * other log this returns an empty list straight away.
  */
-export const useLedgerRollups = ({ ledger, month }: { ledger: Ledger; month: string }) => {
+export const useLedgerRollups = ({
+  ledger,
+  month,
+}: {
+  ledger: Pick<Ledger, "id" | "hasRollups" | "categories">;
+  month: string;
+}) => {
   const enabled = hasRollups(ledger);
   const result = useFirebaseCollection<LedgerRollup>({
     queryBuilder: () =>

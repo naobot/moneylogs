@@ -9,10 +9,11 @@ import Segmented from "@/components/Segmented";
 import TextButton from "@/components/TextButton";
 import { useCurrentUser } from "@/contexts";
 import { useGetLedgerEntries } from "@/hooks/useGetLedgerEntries";
+import { useLedgerRollups } from "@/hooks/useLedgerRollups";
 import { useNoSpendDays } from "@/hooks/useNoSpendDays";
 import { useToastContext } from "@/hooks/useToastContext";
 import { canShareImages, downloadBlob, shareImage } from "@/platform";
-import { Ledger, LedgerEntry } from "@/types/ledger";
+import { Ledger, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { ShareCardResult, track } from "@/utils/analytics";
 import { initialAvatarGrid, normaliseAvatar } from "@/utils/avatar";
@@ -28,6 +29,7 @@ import { useKnickKnackFinds } from "@/features/ledger/buddy/knickknacks/useUnsee
 
 import { CardFormat, CardSpec, MAX_CARD_PHOTOS, renderCard } from "./renderCard";
 import { SharePhoto, useSharePhotos } from "./sharePhotos";
+import { useSublogShareEntries } from "./useSublogShareEntries";
 import {
   breakdownSlices,
   pickShareKnickKnack,
@@ -42,22 +44,37 @@ import "./ShareCardModal.scss";
 export type ShareCardKind = "daily" | "breakdown";
 
 type ShareCardModalProps = {
-  ledger: Pick<Ledger, "id" | "categories" | "monthlyBudget" | "defaultCurrency" | "memberUids">;
+  ledger: Pick<
+    Ledger,
+    "id" | "categories" | "monthlyBudget" | "defaultCurrency" | "memberUids" | "hasRollups"
+  >;
   today: string;
   onClose: () => void;
 } & ({ card: "daily" } | { card: "breakdown"; month: string });
 
 /**
  * Make an image card to post elsewhere (stories, timelines): today's brags or a month's
- * spending by category. Never an amount, only the sharer's own entries in this log. Render
+ * spending by category. Never an amount (unless asked for), only the sharer's own entries
+ * in this log and its sublogs (what the parent counts as theirs). Render
  * it only while open, so each opening rolls a fresh knick-knack.
  */
 export const ShareCardModal = (props: ShareCardModalProps) =>
   props.card === "daily" ? <DailyShare {...props} /> : <BreakdownShare {...props} />;
 
-/** The currency I use most here, else the log's default. */
-const myCurrency = (mine: ReadonlyArray<LedgerEntry>, fallback: Currency): Currency =>
-  currenciesByUse(mine)[0] ?? fallback;
+/** The currency I use most here, else the one my sublog spending is in, else the log's default. */
+const myCurrency = (
+  mine: ReadonlyArray<LedgerEntry>,
+  fallback: Currency,
+  myRollups: ReadonlyArray<Pick<LedgerRollup, "byMember">> = [],
+  myUid = "",
+): Currency =>
+  currenciesByUse(mine)[0] ??
+  myRollups
+    .flatMap((r) =>
+      Object.entries(r.byMember?.[myUid] ?? {}).flatMap(([c, n]) => ((n ?? 0) > 0 ? [c] : [])),
+    )
+    .map((c) => c as Currency)[0] ??
+  fallback;
 
 /** The sharer's ID (avatar, name, place) and a random kept knick-knack, with a re-roll. */
 const useKeepsakes = (ledger: ShareCardModalProps["ledger"]) => {
@@ -99,7 +116,8 @@ const DailyShare = ({
   const [dayWord, setDayWord] = useState<ShareDayWord>(early.word);
   const today = dayWord === "yesterday" ? early.day : calendarToday;
   // A fixed three months (hooks can't loop): this one and the two before.
-  const [m0, m1, m2] = shareMonths(today);
+  const months = useMemo(() => shareMonths(today), [today]);
+  const [m0, m1, m2] = months;
   const q0 = useGetLedgerEntries({ ledgerId: ledger.id, month: m0 });
   const q1 = useGetLedgerEntries({ ledgerId: ledger.id, month: m1 });
   const q2 = useGetLedgerEntries({ ledgerId: ledger.id, month: m2 });
@@ -112,9 +130,11 @@ const DailyShare = ({
   const photos = useSharePhotos();
 
   const myUid = user?.userId ?? "";
+  // My spending in this log's sublogs counts here too, under their linked lines.
+  const sublogs = useSublogShareEntries({ ledger, months, myUid });
   const entries = useMemo(
-    () => [...q0.entries, ...q1.entries, ...q2.entries],
-    [q0.entries, q1.entries, q2.entries],
+    () => [...q0.entries, ...q1.entries, ...q2.entries, ...sublogs.entries],
+    [q0.entries, q1.entries, q2.entries, sublogs.entries],
   );
   const mine = useMemo(() => entries.filter((e) => e.authorUid === myUid), [entries, myUid]);
   const currency = myCurrency(mine, ledger.defaultCurrency);
@@ -140,8 +160,13 @@ const DailyShare = ({
   const pieShown = showPie && todaySlices.length > 0;
   const amountsShown = pieShown && showAmounts;
   const isLoading =
-    q0.isLoading || q1.isLoading || q2.isLoading || !noSpend.isSuccess || keepsakes.isLoading;
-  const isError = q0.isError || q1.isError || q2.isError || noSpend.isError;
+    q0.isLoading ||
+    q1.isLoading ||
+    q2.isLoading ||
+    sublogs.isLoading ||
+    !noSpend.isSuccess ||
+    keepsakes.isLoading;
+  const isError = q0.isError || q1.isError || q2.isError || sublogs.isError || noSpend.isError;
 
   const spec: CardSpec | null = lines.length
     ? {
@@ -232,19 +257,25 @@ const BreakdownShare = ({
   onClose,
 }: Omit<ShareCardModalProps, "card"> & { card: "breakdown"; month: string }) => {
   const { user } = useCurrentUser();
-  const { entries, isLoading, isError } = useGetLedgerEntries({ ledgerId: ledger.id, month });
+  const entriesQuery = useGetLedgerEntries({ ledgerId: ledger.id, month });
+  // My part of the month's sublog roll-ups (frozen ones too), as the stats page counts it.
+  const rollupsQuery = useLedgerRollups({ ledger, month });
+  const { entries } = entriesQuery;
+  const isLoading = entriesQuery.isLoading || rollupsQuery.isLoading;
+  const isError = entriesQuery.isError || rollupsQuery.isError;
   const keepsakes = useKeepsakes(ledger);
   const [showNames, setShowNames] = useState(true);
 
   const myUid = user?.userId ?? "";
   const mine = useMemo(() => entries.filter((e) => e.authorUid === myUid), [entries, myUid]);
-  const currency = myCurrency(mine, ledger.defaultCurrency);
+  const currency = myCurrency(mine, ledger.defaultCurrency, rollupsQuery.rollups, myUid);
   const slices = breakdownSlices({
     entries,
     myUid,
     period: { month },
     currency,
     categories: ledger.categories ?? [],
+    rollups: rollupsQuery.rollups,
   });
   const name = monthName(month);
 

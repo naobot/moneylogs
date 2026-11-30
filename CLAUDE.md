@@ -153,7 +153,8 @@ Emulator data is wiped each session. Local `.env` values are not committed.
 | `vp build`                        | Production build, then stamps `version.json`                                                    |
 | `vp check`                        | Oxlint + TypeScript + React rules                                                               |
 | `vp test`                         | Vitest (run once)                                                                               |
-| `npm run seed-emulator`           | Seed local Firestore                                                                            |
+| `npm run seed-emulator`           | Seed local Firestore (needs the Functions emulator running its triggers)                        |
+| `npm run reseed`                  | Clear Firestore + Auth in a running session, then seed                                          |
 | `npm run e2e`                     | Playwright walkthroughs of docs/user-states.md flows (emulators up)                             |
 | `npm run visual-gallery`          | Visual tests, then `.vitest/gallery/index.html`: each `v.sizes()` scene at every text × UI size |
 | `npm run check-rules`             | Allow/deny cases for the social-log Firestore rules (emulators up)                              |
