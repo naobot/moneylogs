@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   isSuccess: true,
   confirm: vi.fn(async () => ({ data: { ok: true } })),
   showToast: vi.fn(),
-  elsewhere: null as string | null,
+  elsewhere: new Map<string, string>(),
   elsewhereLoading: false,
   now: "2026-11-18T18:00:00Z",
 }));
@@ -23,9 +23,9 @@ vi.mock("@/contexts", () => ({
 vi.mock("@/hooks/useNoSpendDays", () => ({
   useNoSpendDays: () => ({ days: state.days, isSuccess: state.isSuccess }),
 }));
-vi.mock("@/hooks/useLoggedOnDayElsewhere", () => ({
-  useLoggedOnDayElsewhere: () => ({
-    elsewhere: state.elsewhere,
+vi.mock("@/hooks/useLoggedDaysElsewhere", () => ({
+  useLoggedDaysElsewhere: () => ({
+    days: state.elsewhere,
     isLoading: state.elsewhereLoading,
   }),
 }));
@@ -39,10 +39,17 @@ vi.mock("../noSpendDays", async (importOriginal) => ({
 }));
 
 import { NoSpendDay } from "../NoSpendDay";
-import { useNoSpendToday } from "../useNoSpendToday";
+import { daysFromTo, useNoSpendMonth } from "../useNoSpendMonth";
 
-const Harness = (props: Parameters<typeof useNoSpendToday>[0]) => (
-  <NoSpendDay offer={useNoSpendToday(props)} />
+// Each day's check, as the log puts them under their day headers.
+const Harness = (props: Parameters<typeof useNoSpendMonth>[0]) => (
+  <>
+    {useNoSpendMonth(props).map((offer) => (
+      <div key={offer.day} data-day={offer.day}>
+        <NoSpendDay offer={offer} />
+      </div>
+    ))}
+  </>
 );
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,7 +64,7 @@ describe("NoSpendDay", () => {
     vi.clearAllMocks();
     state.days = new Set();
     state.isSuccess = true;
-    state.elsewhere = null;
+    state.elsewhere = new Map();
     state.elsewhereLoading = false;
     state.now = "2026-11-18T18:00:00Z";
     container = document.createElement("div");
@@ -70,8 +77,18 @@ describe("NoSpendDay", () => {
     container.remove();
   });
 
-  const render = (loggedToday = false) =>
-    act(() => root.render(<Harness ledgerId="here" today={TODAY} loggedToday={loggedToday} />));
+  // Today alone (a log made today), unless the test says otherwise.
+  const render = (loggedToday = false, firstDay = TODAY, loggedDays: string[] = []) =>
+    act(() =>
+      root.render(
+        <Harness
+          ledgerId="here"
+          today={TODAY}
+          firstDay={firstDay}
+          loggedDays={new Set(loggedToday ? [TODAY, ...loggedDays] : loggedDays)}
+        />,
+      ),
+    );
   const button = () => container.querySelector("button");
 
   it("offers to confirm a day with nothing logged", async () => {
@@ -105,6 +122,12 @@ describe("NoSpendDay", () => {
     expect(container.textContent).toBe("✓no-spend day");
   });
 
+  it("asks about today without a day, so the server's clock decides it", async () => {
+    render();
+    await act(async () => button()!.click());
+    expect(state.confirm).toHaveBeenCalledWith(undefined);
+  });
+
   it("stays out of the way once something's logged today, or while loading", () => {
     render(true);
     expect(container.textContent).toBe("");
@@ -118,7 +141,7 @@ describe("NoSpendDay", () => {
     render();
     expect(button()).toBeNull();
     state.elsewhereLoading = false;
-    state.elsewhere = "main";
+    state.elsewhere = new Map([[TODAY, "main"]]);
     render();
     expect(button()).toBeNull();
   });
@@ -142,5 +165,53 @@ describe("NoSpendDay", () => {
     render();
     await act(async () => button()!.click());
     expect(state.showToast).toHaveBeenCalledWith("You've logged something today already.", "error");
+  });
+
+  describe("earlier days this month", () => {
+    const day = (d: string) => container.querySelector(`[data-day="${d}"]`)!;
+    const MONTH_START = "2026-11-01";
+
+    it("offers each earlier day this month, by name, at any hour", async () => {
+      state.now = "2026-11-18T09:00:00Z";
+      render(false, MONTH_START);
+      // Today waits for the evening; the 17 days before it don't.
+      const days = [...container.querySelectorAll("[data-day]")].map((d) =>
+        d.getAttribute("data-day"),
+      );
+      expect(days).toEqual(daysFromTo(MONTH_START, TODAY));
+      expect(day(TODAY).textContent).toBe("");
+      expect(day("2026-11-12").textContent).toBe("[ ]nothing spent on thu 12");
+      expect(day(MONTH_START).textContent).toBe("[ ]nothing spent on sun 1");
+      await act(async () => day("2026-11-12").querySelector("button")!.click());
+      expect(state.confirm).toHaveBeenCalledWith("2026-11-12");
+    });
+
+    it("starts at the day the log was made", () => {
+      render(false, "2026-11-16");
+      expect(container.querySelectorAll("[data-day]")).toHaveLength(3);
+    });
+
+    it("leaves out days logged here or in another log, and shows confirmed ones", () => {
+      state.days = new Set(["2026-11-14"]);
+      state.elsewhere = new Map([["2026-11-16", "main"]]);
+      render(false, "2026-11-14", ["2026-11-15"]);
+      expect(day("2026-11-14").textContent).toBe("✓no-spend day");
+      expect(day("2026-11-15").textContent).toBe("");
+      expect(day("2026-11-16").textContent).toBe("");
+      expect(day("2026-11-17").textContent).toBe("[ ]nothing spent on tue 17");
+    });
+
+    it("names the day when the server refuses it", async () => {
+      state.confirm.mockRejectedValueOnce({
+        code: "functions/failed-precondition",
+        details: { ledgerTitle: "main" },
+      });
+      render(false, "2026-11-17");
+      await act(async () => day("2026-11-17").querySelector("button")!.click());
+      expect(state.showToast).toHaveBeenCalledWith(
+        "You logged something in main on tue 17, so it can't be a no-spend day.",
+        "error",
+      );
+    });
   });
 });

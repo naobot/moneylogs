@@ -11,15 +11,18 @@ import { callerUserRef } from "./checkIn";
 import { dayIn } from "./knickknacks";
 import { refreshLuckTier } from "./knickknackFind";
 import { applyNoSpend, LuckState, NO_SPEND_WINDOW_DAYS, undoNoSpend } from "./luck";
+import { noSpendDayToConfirm } from "./noSpendPlan";
 import { withSentryCall } from "./sentry";
 
 /**
  * No-spend days. A day with nothing logged could be a day someone forgot, so a day only
- * counts when the person says so ("nothing spent today" on a financial log). Confirmed days
+ * counts when the person says so ("nothing spent today" on a financial log, or "nothing
+ * spent on thu 26" for an earlier day of the current month). Confirmed days
  * live at users/{id}/noSpendDays/{YYYY-MM-DD}, which the owner can read and only the server
  * writes. A confirmed day gives luck a small hidden lift (luck.ts applyNoSpend), smaller the
  * more days they've confirmed lately; logging an entry dated that day later takes the day
- * back, lift and all.
+ * back, lift and all. Only today's confirmation lifts luck: luck follows how the person is
+ * doing now, and ticking off a month of quiet days at once shouldn't add up to a windfall.
  */
 
 export const ALREADY_LOGGED = "You've logged something today already.";
@@ -54,30 +57,38 @@ const daysBefore = (day: string, n: number): string => {
 };
 
 /**
- * Confirm today, in the caller's timezone, as a no-spend day. Refused if they've logged
- * anything dated today; confirming twice is harmless.
+ * Confirm a no-spend day: today in the caller's timezone, or `day`, an earlier day of the
+ * current month. Refused if they've logged anything dated that day; confirming twice is
+ * harmless.
  */
 export const confirmNoSpendDayFor = async ({
   db,
   uid,
+  day: requested,
   now = Date.now(),
 }: {
   db: Firestore;
   uid: string;
+  /** "YYYY-MM-DD"; today when absent. */
+  day?: unknown;
   now?: number;
 }): Promise<{ ok: true }> => {
   const userRef = await callerUserRef(db, uid);
   if (!userRef) throw new HttpsError("failed-precondition", "No user profile.");
   const user = await userRef.get();
   const today = dayIn(now, user.get("timezone") as string | undefined);
-  const loggedIn = await loggedOn(db, uid, today);
+  const which = noSpendDayToConfirm(today, requested);
+  if ("refused" in which) throw new HttpsError("invalid-argument", which.refused);
+  const { day, isToday } = which;
+  const loggedIn = await loggedOn(db, uid, day);
   if (loggedIn !== null) {
     // Which log, so a person confirming from a different log can see why.
-    throw new HttpsError("failed-precondition", ALREADY_LOGGED, { ledgerTitle: loggedIn });
+    const message = isToday ? ALREADY_LOGGED : "You've logged something that day already.";
+    throw new HttpsError("failed-precondition", message, { ledgerTitle: loggedIn });
   }
 
   const days = userRef.collection("noSpendDays");
-  const dayRef = days.doc(today);
+  const dayRef = days.doc(day);
   const luckRef = userRef.collection("buddy").doc("luck");
   // Other days confirmed lately, to weigh this one by how rare it is. A plain id range:
   // voided days are deleted, so they don't count.
@@ -91,11 +102,13 @@ export const confirmNoSpendDayFor = async ({
       tx.get(recent),
     ]);
     if (daySnap.exists) return { created: false, momentum: null };
-    const { next, rewarded, gain } = applyNoSpend({
-      state: luckSnap.data() as LuckState | undefined,
-      today,
-      recentDays: recentSnap.size,
-    });
+    const { next, rewarded, gain } = isToday
+      ? applyNoSpend({
+          state: luckSnap.data() as LuckState | undefined,
+          today,
+          recentDays: recentSnap.size,
+        })
+      : { next: null, rewarded: false, gain: 0 };
     tx.create(dayRef, { confirmedAt: FieldValue.serverTimestamp(), rewarded, gain });
     if (next) tx.set(luckRef, next);
     return { created: true, momentum: next?.momentum ?? null };
@@ -109,7 +122,8 @@ export const confirmNoSpendDay = onCall(
   withSentryCall("confirmNoSpendDay", async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-    return confirmNoSpendDayFor({ db: getFirestore(), uid });
+    const day = (request.data as { day?: unknown } | null | undefined)?.day;
+    return confirmNoSpendDayFor({ db: getFirestore(), uid, day });
   }),
 );
 

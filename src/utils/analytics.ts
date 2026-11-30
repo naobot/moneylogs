@@ -47,7 +47,8 @@ export type AnalyticsEvents = {
   // Financial logs (ledgers)
   add_entry: { shared_log: boolean; has_note: boolean };
   import_entries: { source: string; created: number };
-  no_spend_day: Record<string, never>;
+  /** past_day: confirmed for an earlier day of the month, not today. */
+  no_spend_day: { past_day: boolean };
   delete_category: Record<string, never>;
   /** A scheduled payment on a fixed category: set up, paused or resumed, removed. */
   schedule_payment: { action: "create" | "pause" | "resume" | "delete"; repeat: "month" | "year" };
