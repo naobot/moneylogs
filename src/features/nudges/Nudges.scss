@@ -17,24 +17,28 @@
 }
 
 // The "!" (NudgeBadge) over a friend's avatar, bouncing until it's read.
-.NudgeBubble__anchor {
-  display: inline-flex;
-}
 
-// What they said: a Bubble, its tail aimed at the "!", with a × to put it away.
+// What they said: a Bubble under the friend's face, its tail aimed at it, with a × to put
+// it away.
 .NudgeBubble {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  max-width: min(18em, calc(100vw - 32px));
+  gap: 6px;
+  width: min(260px, calc(100vw - 32px));
+  box-sizing: border-box;
 
   &__text {
+    flex-grow: 1;
     margin: 0;
+    padding-top: 2px;
+    font-size: var(--phone-small);
   }
 
   &__close {
     flex-shrink: 0;
-    padding: 0 ui(0.2em);
+    width: 32px;
+    height: 32px;
+    padding: 0;
     font: inherit;
     line-height: 1.2;
     color: var(--ink);

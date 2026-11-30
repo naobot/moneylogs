@@ -15,6 +15,7 @@ import NudgeActions from "@/features/nudges/NudgeActions";
 import NudgeBubble from "@/features/nudges/NudgeBubble";
 import { Nudge, nudgedFirst } from "@/features/nudges/nudges";
 import { useNudges } from "@/features/nudges/useNudges";
+import { useNudgeReader } from "@/features/nudges/useNudgeReader";
 
 import { useFriendsByActivity } from "./useFriendsByActivity";
 
@@ -23,9 +24,10 @@ export const DASHBOARD_FRIENDS = 12;
 
 /**
  * Your friends on the dashboard (2026-11 audit, S5): one row of avatars, each name under
- * its framed face, ending on a dashed "add". Tapping one opens a little menu to
- * poke them, cheer them on or visit their profile; anything they've sent you shows as
- * a bouncing "!" over their avatar. They're ordered by who was around most recently,
+ * its framed face, ending on a dashed "add". Tapping one opens a little menu (S14): the
+ * poke · cheer pair, as on their profile, and "profile ›". Anything they've sent you
+ * shows as a bouncing "!" over their face; until it's read, the face and the "!" both
+ * open it in a bubble under them, and the face opens the menu after that. They're ordered by who was around most recently,
  * which the page deliberately doesn't spell out (anyone with something waiting for you
  * comes first, so it's never cut off).
  */
@@ -102,7 +104,7 @@ export const DashboardFriends = () => {
   );
 };
 
-/** One friend: avatar and name opening the poke / cheer / profile menu. */
+/** One friend: avatar and name opening what they sent, or else the poke / cheer / profile menu. */
 const DashboardFriend = ({
   userDocId,
   uid,
@@ -115,17 +117,21 @@ const DashboardFriend = ({
   const profile = useMemberProfile(userDocId);
   const name = profile?.displayName ?? "someone";
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [friendEl, setFriendEl] = useState<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const reader = useNudgeReader(nudge);
+  // Something unread from them comes first: the face opens it, like the "!".
+  const opensNudge = !!nudge || !!reader.shown;
 
   return (
-    <div className="DashboardFriends__friend">
+    <div ref={setFriendEl} className="DashboardFriends__friend">
       <button
         ref={setAnchor}
         type="button"
         className="DashboardFriends__tile"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-haspopup={opensNudge ? "dialog" : "menu"}
+        aria-expanded={opensNudge ? !!reader.shown : open}
+        onClick={() => (opensNudge ? reader.toggle() : setOpen((o) => !o))}
       >
         <span className="DashboardFriends__face">
           <Avatar avatar={profile?.avatar} name={name} size={30} />
@@ -134,7 +140,7 @@ const DashboardFriend = ({
       </button>
       {nudge && (
         <span className="DashboardFriends__nudge">
-          <NudgeBubble nudge={nudge} name={name} />
+          <NudgeBubble name={name} reader={reader} anchor={friendEl} />
         </span>
       )}
       <Popover
@@ -145,7 +151,7 @@ const DashboardFriend = ({
         align="start"
         role="menu"
         aria-label={name}
-        className="DashboardFriends__menu"
+        className="Menu DashboardFriends__menu"
       >
         <NudgeActions
           userDocId={userDocId}
@@ -155,7 +161,7 @@ const DashboardFriend = ({
           onCheered={() => setOpen(false)}
         />
         <Link to={`/u/${userDocId}`} className="DashboardFriends__profile" role="menuitem">
-          profile →
+          profile<span aria-hidden="true">›</span>
         </Link>
       </Popover>
     </div>

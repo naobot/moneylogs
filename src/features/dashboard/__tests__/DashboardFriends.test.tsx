@@ -149,4 +149,33 @@ describe("DashboardFriends", () => {
     expect(dismissNudge).toHaveBeenCalledWith(nudge);
     expect(document.querySelector(".NudgeBubble")).toBeNull();
   });
+
+  const press = (el: Element) =>
+    act(() => {
+      el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      (el as HTMLElement).click();
+    });
+
+  it("opens what they sent from their face too, then the menu once it's read", () => {
+    state.friends = ["b"];
+    const nudge = { id: "b__me", from: "b", to: "me", pokes: 1, at: Timestamp.fromMillis(1) };
+    state.nudges = new Map([["b", nudge]]);
+    render();
+    const face = container.querySelector<HTMLButtonElement>(".DashboardFriends__tile")!;
+    expect(face.getAttribute("aria-haspopup")).toBe("dialog");
+    press(face);
+    expect(document.querySelector(".NudgeBubble")).not.toBeNull();
+    expect(document.querySelector(".DashboardFriends__menu")).toBeNull();
+    // The "!" closes it again: a press on it isn't a press outside, so it doesn't reopen.
+    press(container.querySelector(".NudgeBubble__alert")!);
+    expect(document.querySelector(".NudgeBubble")).toBeNull();
+    expect(dismissNudge).toHaveBeenCalledTimes(1);
+
+    // Read: the face opens the menu.
+    state.nudges = new Map();
+    render();
+    expect(face.getAttribute("aria-haspopup")).toBe("menu");
+    press(face);
+    expect(document.querySelector(".DashboardFriends__menu")).not.toBeNull();
+  });
 });
