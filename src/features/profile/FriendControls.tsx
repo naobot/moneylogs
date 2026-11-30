@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { removeFriend, requestFriend, respondFriend, useFriendships } from "@/hooks/useFriendships";
 import Button from "@/components/Button";
+import { FreshCard } from "@/components/FreshNotice";
+import Icon from "@/components/Icon";
 import Modal from "@/components/Modal";
 import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
@@ -23,19 +25,21 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
   if (isLoading) return null;
 
   return (
-    <div className="FriendControls">
+    <div className={`FriendControls FriendControls--${state}`}>
       {state === "none" && (
         <Button
           text="Add friend"
-          size="sm"
+          icon="social"
           variant="primary"
           loading={pending === "request"}
           onClick={() => void run("request", () => requestFriend(userDocId), "Friend request sent")}
         />
       )}
 
+      {/* Waiting on them: a dotted row (dotted = not settled yet). */}
       {state === "outgoing" && (
-        <>
+        <div className="FriendControls__waiting">
+          <Icon type="clock" size={16} />
           <span className="FriendControls__status">request sent</span>
           <RowButton
             disabled={!!pending}
@@ -43,29 +47,33 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
           >
             cancel
           </RowButton>
-        </>
+        </div>
       )}
 
+      {/* Waiting on you: fresh news, so the 4px edge. */}
       {state === "incoming" && (
-        <>
-          <span className="FriendControls__status keep-case">{name} wants to be friends</span>
-          <Button
-            text="Accept"
-            size="sm"
-            variant="primary"
-            loading={pending === "accept"}
-            disabled={!!pending}
-            onClick={() =>
-              void run("accept", () => respondFriend(userDocId, true), "You're friends now")
-            }
-          />
-          <RowButton
-            disabled={!!pending}
-            onClick={() => void run("decline", () => respondFriend(userDocId, false))}
-          >
-            decline
-          </RowButton>
-        </>
+        <FreshCard
+          className="FriendControls__request"
+          title={<span className="keep-case">{name} wants to be friends</span>}
+        >
+          <div className="FriendControls__answers">
+            <Button
+              text="Accept"
+              variant="primary"
+              loading={pending === "accept"}
+              disabled={!!pending}
+              onClick={() =>
+                void run("accept", () => respondFriend(userDocId, true), "You're friends now")
+              }
+            />
+            <Button
+              text="Decline"
+              variant="secondary"
+              disabled={!!pending}
+              onClick={() => void run("decline", () => respondFriend(userDocId, false))}
+            />
+          </div>
+        </FreshCard>
       )}
 
       {state === "friends" && (
@@ -86,10 +94,10 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
               unfriend
             </MenuItem>
           </Menu>
+          {/* The one main action; poke · cheer, light and repeatable, as a pair under it. */}
           <Button
             text="Send a gift"
-            size="sm"
-            variant="secondary"
+            variant="primary"
             icon="gift"
             to={`/?giftTo=${userDocId}#knickknacks`}
           />
@@ -99,7 +107,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
 
       {confirmingUnfriend && (
         <Modal isOpen onClose={() => setConfirmingUnfriend(false)} disabled={!!pending}>
-          <Modal.Header title="Unfriend" />
+          <Modal.Header title="Unfriend" showCloseButton />
           <Modal.Body>
             <p>
               Stop being friends with <strong className="keep-case">{name}</strong>? They won't be
@@ -110,7 +118,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
             <Modal.CancelButton />
             <Button
               text="Unfriend"
-              variant="primary"
+              variant="danger"
               loading={pending === "unfriend"}
               onClick={() =>
                 void run("unfriend", async () => {

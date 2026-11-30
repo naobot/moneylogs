@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import Button from "@/components/Button";
 import Menu, { MenuItem } from "@/components/Menu";
 import Modal from "@/components/Modal";
-import { SizeRows, ThemeRow } from "@/features/account/DisplaySection";
+import { SettingRow, SizeRows, ThemeRow } from "@/features/account/DisplaySection";
 import { useSignOut } from "@/features/auth/hooks/useSignOut";
 import { track } from "@/utils/analytics";
 import { setTheme, THEME_LABELS } from "@/utils/theme";
@@ -26,20 +26,23 @@ export const QuickDisplay = ({
   <Modal isOpen={isOpen} onClose={onClose} className="QuickDisplay">
     <Modal.Header title="display" showCloseButton />
     <Modal.Body>
-      <ThemeRow />
-      <SizeRows from="nav" />
-      <p className="DisplaySection__hint">
-        Saved on this device only.
-        {isLoggedIn && (
-          <>
-            {" "}
-            <Link to="/me#display" onClick={onClose}>
-              all display settings
-            </Link>
-          </>
-        )}
-      </p>
+      <SettingRow label="theme">
+        <ThemeRow short />
+      </SettingRow>
+      <h3 className="QuickDisplay__group">sizes</h3>
+      <SizeRows from="nav" weight="primary" />
     </Modal.Body>
+    <p className="QuickDisplay__hint">
+      Saved on this device only.
+      {isLoggedIn && (
+        <>
+          {" "}
+          <Link to="/me#display" onClick={onClose}>
+            all display settings ›
+          </Link>
+        </>
+      )}
+    </p>
   </Modal>
 );
 
@@ -93,6 +96,9 @@ export const NavMenu = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
       >
         <MenuItem icon="eye" onSelect={openDisplay}>
           display
+          <span className="NavMenu__aside" aria-hidden="true">
+            ›
+          </span>
         </MenuItem>
         {/* Phones only (see App.scss): it stays open, so the next tap cycles on. */}
         <MenuItem
@@ -103,6 +109,11 @@ export const NavMenu = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
           onSelect={() => setTheme(themeToggle.next)}
         >
           {`theme · ${THEME_LABELS[themeToggle.theme].toLowerCase()}`}
+          {themeToggle.step && (
+            <span className="NavMenu__aside NavMenu__step" aria-hidden="true">
+              {themeToggle.step}
+            </span>
+          )}
         </MenuItem>
         {isLoggedIn && (
           // Stays open while it works, so the dots show it hasn't stuck.

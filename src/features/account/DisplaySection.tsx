@@ -65,7 +65,7 @@ const SAMPLE_MOMENT = dayjs("2026-11-24T19:40:00");
 const SAMPLE_ENTRY = "tofu, rice, eggs, and a bag of mandarins that won't last the week.";
 
 /** A setting with its label on the left and its control on the right. */
-const SettingRow = ({ label, children }: { label: string; children: ReactNode }) => (
+export const SettingRow = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="SettingRow">
     <span className="SettingRow__label" aria-hidden="true">
       {label}
@@ -82,8 +82,10 @@ const Choice = <T extends string>({
   labelFor,
   ariaLabelFor,
   onChange,
+  weight = "sub",
 }: {
   label: string;
+  weight?: "primary" | "sub";
   options: readonly T[];
   value: T;
   labelFor: (option: T) => string;
@@ -93,7 +95,7 @@ const Choice = <T extends string>({
   <SettingRow label={label}>
     <Segmented
       aria-label={label}
-      weight="sub"
+      weight={weight}
       value={value}
       onChange={onChange}
       options={options.map((id) => ({
@@ -118,8 +120,9 @@ const themeLabel = (icon: IconType, text: string) => (
 /**
  * Paper, colour or night shift: one segmented control. Colour goes back to the last colour
  * theme (the first one, the first time); /me shows the swatches to pick another.
+ * `short` says "night" for night shift, where the row is narrow (the quick display).
  */
-export const ThemeRow = () => {
+export const ThemeRow = ({ short = false }: { short?: boolean }) => {
   const theme = useTheme();
   const lastColour = useLastColourTheme();
   const value: ThemeChoice = isColourTheme(theme)
@@ -138,7 +141,11 @@ export const ThemeRow = () => {
       options={[
         { id: "paper", label: themeLabel("sun", "paper"), ariaLabel: "paper" },
         { id: "colour", label: themeLabel("star", "colour"), ariaLabel: "colour" },
-        { id: "night", label: themeLabel("moon", "night shift"), ariaLabel: "night shift" },
+        {
+          id: "night",
+          label: themeLabel("moon", short ? "night" : "night shift"),
+          ariaLabel: "night shift",
+        },
       ]}
     />
   );
@@ -184,11 +191,19 @@ const ColourSwatches = ({ value }: { value: ColourTheme | null }) => (
  * Text size, UI size and entry text size: the rows that change how big things are. Shared
  * by /me Display and the nav menu's quick display settings (`from` tells them apart).
  */
-export const SizeRows = ({ from }: { from: DisplayFrom }) => {
+export const SizeRows = ({
+  from,
+  weight,
+}: {
+  from: DisplayFrom;
+  /** The quick display's rows are its main choices (2px); /me's are sub-choices. */
+  weight?: "primary" | "sub";
+}) => {
   const prefs = useDisplayPrefs();
   return (
     <>
       <Choice
+        weight={weight}
         label="text"
         options={TEXT_SIZES}
         value={prefs.textSize}
@@ -200,6 +215,7 @@ export const SizeRows = ({ from }: { from: DisplayFrom }) => {
         }}
       />
       <Choice
+        weight={weight}
         label="UI"
         options={UI_SIZES}
         value={prefs.uiSize}
@@ -211,6 +227,7 @@ export const SizeRows = ({ from }: { from: DisplayFrom }) => {
         }}
       />
       <Choice
+        weight={weight}
         label="entries"
         options={ENTRY_SIZES}
         value={prefs.entrySize}

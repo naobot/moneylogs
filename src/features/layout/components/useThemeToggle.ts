@@ -20,10 +20,12 @@ export const themeIcon = (theme: Theme): IconType =>
 export const useThemeToggle = (isLoggedIn: boolean) => {
   const theme = useTheme();
   const lastColour = useLastColourTheme();
-  const next = nextToggleTheme(theme, {
-    includeStar: isLoggedIn && isColourTheme(lastColour),
-    lastColour,
-  });
+  const includeStar = isLoggedIn && isColourTheme(lastColour);
+  const next = nextToggleTheme(theme, { includeStar, lastColour });
   const action = `Switch to ${THEME_LABELS[next]}`;
-  return { theme, next, action, label: `Theme: ${THEME_LABELS[theme]}. ${action}` };
+  // Where this theme sits in the cycle ("2/3"); none for a colour theme that isn't in it.
+  const cycle = includeStar ? ["paper", "colour", "night"] : ["paper", "night"];
+  const at = cycle.indexOf(isColourTheme(theme) ? "colour" : theme);
+  const step = at < 0 ? null : `${at + 1}/${cycle.length}`;
+  return { theme, next, action, step, label: `Theme: ${THEME_LABELS[theme]}. ${action}` };
 };

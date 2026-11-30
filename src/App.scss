@@ -240,7 +240,7 @@ html {
       }
     }
 
-    .MainNav__iconPair > .Button {
+    .MainNav__theme {
       display: none;
     }
 
@@ -277,21 +277,44 @@ html {
   font-weight: 700;
 }
 
-// Adjacent icon-only buttons in the nav (theme toggle + the menu): no gap between them
-// and slimmer side padding, so the two icons sit close and share a centre line.
-.MainNav__iconPair {
+// Wide screens: the theme toggle, then the wordmark behind a 1px rule, then the caret.
+// (Phones hide the toggle, and the rule with it.)
+.MainNav__theme {
   display: inline-flex;
-  align-items: center;
 
-  > .Button,
-  .NavMenu__trigger {
-    padding-left: ui(0.1em);
-    padding-right: ui(0.1em);
+  @media (min-width: constants.$breakpoint-sm + 1) {
+    + .MainNav__wordmark {
+      padding-left: ui(0.5em);
+      border-left: var(--border-hairline) solid var(--ink);
+    }
   }
 }
 
 .NavMenu {
   display: inline-flex;
+}
+
+// The caret menu's rows: what's at their right end (display's ›, the theme's step).
+.NavMenu__panel {
+  min-width: 210px;
+}
+
+.NavMenu__aside {
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+.NavMenu__step {
+  font-size: var(--phone-micro);
+  color: var(--ink-muted);
+
+  // On an inverted row it inverts with it.
+  @include hover(
+    ".Menu__item:is(:active, :focus-visible) &",
+    ".Menu__item:hover:not(:disabled) &"
+  ) {
+    color: inherit;
+  }
 }
 
 // Wide screens have the theme toggle in the nav itself; phones keep it in the caret menu.
