@@ -2,7 +2,7 @@ import { describe, it, expect } from "vite-plus/test";
 import { useVisualHarness } from "@/test/visual";
 import { ART } from "@/features/ledger/buddy/knickknacks/art";
 import { PRESET_AVATARS } from "@/features/account/avatar/presets";
-import { CardFormat, CardSpec, renderCard } from "../renderCard";
+import { CardFormat, CardSpec, CardStyle, renderCard, TOKEN_CARD_STYLE } from "../renderCard";
 
 const daily: CardSpec = {
   heading: "today",
@@ -27,10 +27,21 @@ const breakdown: CardSpec = {
   heading: "november",
   date: "nov 2026",
   lines: [],
-  slices: ["Groceries", "Eating out", "Transit", "Gifts", "Books", "other"].map((name, i) => ({
+  // The most a breakdown shows: the top eight, then other.
+  slices: [
+    "Groceries",
+    "Eating out",
+    "Transit",
+    "Gifts",
+    "Books",
+    "Coffee",
+    "Clothes",
+    "Phone",
+    "other",
+  ].map((name, i) => ({
     id: name,
     name,
-    share: [0.3, 0.25, 0.15, 0.12, 0.1, 0.08][i],
+    share: [0.24, 0.18, 0.14, 0.11, 0.09, 0.08, 0.06, 0.05, 0.05][i],
   })),
 };
 
@@ -75,11 +86,12 @@ const withPhotos: CardSpec = {
 const showCards = async (
   v: ReturnType<typeof useVisualHarness>,
   cards: ReadonlyArray<[CardSpec, CardFormat]>,
+  style?: CardStyle,
 ) => {
   const urls = await Promise.all(
     cards.map(async ([spec, format]) =>
       URL.createObjectURL(
-        await renderCard(spec, format, undefined, spec.photos?.length ? photoSources : []),
+        await renderCard(spec, format, style, spec.photos?.length ? photoSources : []),
       ),
     ),
   );
@@ -122,6 +134,18 @@ describe("share cards (visual)", () => {
     ]);
     expect(imgs).toHaveLength(3);
     await v.snapshot("share cards with photos and amounts", { phoneRules: false });
+  });
+
+  it("tells nine slices apart in 1-bit fills when charts are mono", async () => {
+    await showCards(
+      v,
+      [
+        [breakdown, "story"],
+        [breakdown, "square"],
+      ],
+      { ...TOKEN_CARD_STYLE, chart: null },
+    );
+    await v.snapshot("share cards mono", { phoneRules: false });
   });
 
   it("follows night shift", async () => {

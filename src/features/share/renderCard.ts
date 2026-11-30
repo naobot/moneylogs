@@ -78,6 +78,9 @@ export const SLICE_FILLS: readonly SliceFill[] = [
   "hatch",
   "dots",
   "stripe",
+  "backhatch",
+  "grid",
+  "columns",
 ];
 
 export type DrawOp =
@@ -270,7 +273,7 @@ export type CardStyle = {
   hairline: number;
   /** --border-rule: containers (the card's frame). */
   rule: number;
-  /** --chart-1…6 for the pie's slices, or null when Display → Charts is mono. */
+  /** --chart-1…8 for the pie's slices, or null when Display → Charts is mono. */
   chart: string[] | null;
   /** --chart-rest (the ink-faint wash) for the "other" slice. */
   chartRest: string;
@@ -291,7 +294,7 @@ const TOKEN_NAMES = {
   rule: "border-rule",
 } as const satisfies Record<Exclude<keyof CardStyle, "chart" | "chartRest">, string>;
 
-const CHART_TOKENS = [1, 2, 3, 4, 5, 6].map((n) => `chart-${n}`);
+const CHART_TOKENS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `chart-${n}`);
 
 /** A token's light-theme value as written in src/tokens.scss (its first definition). */
 export const tokenFromSource = (source: string, name: string): string | undefined =>
@@ -814,8 +817,9 @@ const shiftDown = (o: DrawOp, by: number): DrawOp =>
   !by ? o : o.op === "pie" ? { ...o, cy: o.cy + by } : "y" in o ? { ...o, y: o.y + by } : o;
 
 /**
- * Fills in slice order: the chart colours ("other" in the neutral rest wash), or in mono
- * the 1-bit SLICE_FILLS. A breakdown has at most six slices, so colours never repeat.
+ * Fills in slice order: the chart colours, or in mono the 1-bit SLICE_FILLS. "other" takes
+ * the neutral rest wash, and so does a ninth category kept by name (a breakdown is the top
+ * eight plus one more slice, so it never meets "other"): colours never repeat.
  */
 export const sliceFills = (
   arcs: ReadonlyArray<{ id: string }>,
@@ -824,7 +828,7 @@ export const sliceFills = (
   const { chart } = style;
   if (!chart) return arcs.map((_, i) => SLICE_FILLS[i % SLICE_FILLS.length]);
   return arcs.map(({ id }, i) => ({
-    colour: id === "other" ? style.chartRest : chart[i % chart.length],
+    colour: id === "other" || i >= chart.length ? style.chartRest : chart[i],
   }));
 };
 

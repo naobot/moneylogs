@@ -32,7 +32,8 @@ export const slicePath = ({ start, end }: Arc, c: number, r: number): string =>
     : `M${c} ${c}L${fmt(rimPoint(start, c, r))}A${r} ${r} 0 ${end - start > Math.PI ? 1 : 0} 1 ${fmt(rimPoint(end, c, r))}Z`;
 
 /**
- * The same pixel tiles as src/texture.scss: which cells of a size×size tile are ink.
+ * Which cells of a size×size tile are ink: the pixel tiles of src/texture.scss, plus a few
+ * more so a share card's pie has a 1-bit fill for each of its nine slices in mono.
  * "solid" and "paper" need no tile.
  */
 export const PIXEL_TILES = {
@@ -62,6 +63,37 @@ export const PIXEL_TILES = {
     cells: [
       [0, 0],
       [1, 0],
+    ],
+  },
+  // hatch's mirror: lines leaning the other way
+  backhatch: {
+    size: 4,
+    cells: [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ],
+  },
+  // graph paper, a line every 4 px
+  grid: {
+    size: 4,
+    cells: [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 0],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+    ],
+  },
+  // vertical 1-on-1-off: stripe turned on its side
+  columns: {
+    size: 2,
+    cells: [
+      [0, 0],
+      [0, 1],
     ],
   },
 } as const satisfies Record<

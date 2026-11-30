@@ -121,15 +121,15 @@ describe("chart palettes", () => {
       ?.match(/chart-palette\(([^)]*)\)/)?.[1]
       .match(/#[0-9a-f]{6}/gi);
 
-  it("gives every theme six chart colours", () => {
+  it("gives every theme eight chart colours", () => {
     for (const id of Object.keys(THEMES)) {
-      expect(chartColours(id), id).toHaveLength(6);
+      expect(chartColours(id), id).toHaveLength(8);
     }
   });
 
   it("sets Paper's chart colours on :root too, for the page without a data-theme", () => {
     const paper = chartColours("paper")!;
-    expect(paper).toHaveLength(6);
+    expect(paper).toHaveLength(8);
     for (const [i, hex] of paper.entries()) {
       expect(TOKENS_SCSS).toContain(`--chart-${i + 1}: ${hex};`);
     }
