@@ -1,5 +1,13 @@
 @use "/src/constants.scss";
 @use "@/ui-size" as *;
+@use "@/states" as *;
+
+// The page: the striped title bar, then the sections. No Window frame (2026-11 audit, S6):
+// phones get the full width.
+.UserSettings {
+  width: 100%;
+  gap: var(--gap-group);
+}
 
 // Section nav on the left, the chosen section on the right. Phones get one column: the
 // list at /me, or a single section (with a way back) at /me#section.
@@ -8,8 +16,8 @@
   grid-template-columns: minmax(0, 1fr);
 
   @media (min-width: constants.$breakpoint-md) {
-    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
-    gap: var(--space-6);
+    grid-template-columns: minmax(12rem, 260px) minmax(0, 1fr);
+    gap: 36px;
   }
 
   &__nav {
@@ -19,11 +27,17 @@
       margin: 0;
       padding: 0;
       list-style: none;
-      border-bottom: var(--border-rule) solid var(--ink);
+      border-top: var(--border-hairline) solid var(--ink);
+      border-bottom: var(--border-hairline) solid var(--ink);
+
+      // Wider: one 2px stack.
+      @media (min-width: constants.$breakpoint-md) {
+        border: var(--border-rule) solid var(--ink);
+      }
     }
 
-    li {
-      border-top: var(--border-rule) solid var(--ink);
+    li + li {
+      border-top: var(--border-hairline) solid var(--ink);
     }
 
     // Stays in view while a long section scrolls.
@@ -34,30 +48,42 @@
     }
   }
 
-  // Ruled bars, like the old drawer bars: title over a muted one-line hint.
+  // A section: title over a 12px hint, › at the end on phones.
   &__navItem {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: ui(0.6em) ui(0.5em);
-    color: inherit;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    padding: var(--gap-inside) 4px;
+    color: var(--ink);
+    font-weight: 400;
     text-decoration: none;
 
-    &:hover,
-    &:focus-visible,
-    &--active {
+    @include hover("&:focus-visible, &:active") {
       background-color: var(--inverse-surface);
       color: var(--inverse-ink);
       outline: none;
     }
 
-    // On phones the list is the page, so nothing reads as already chosen.
-    @media (max-width: calc(constants.$breakpoint-md - 1px)) {
-      &--active:not(:hover, :focus-visible) {
-        background-color: transparent;
-        color: inherit;
+    @media (min-width: constants.$breakpoint-md) {
+      min-height: 54px;
+      padding: var(--gap-inside) 12px;
+
+      // The open section: inverted (state, so allowed).
+      &--active {
+        background-color: var(--inverse-surface);
+        color: var(--inverse-ink);
       }
     }
+  }
+
+  &__navText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
   }
 
   &__navTitle {
@@ -66,40 +92,80 @@
 
   &__navHint {
     min-width: 0;
-    font-size: 0.85em;
-    opacity: 0.7; // muted text floor (5.5:1)
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    .SettingsLayout__navItem:active &,
+    .SettingsLayout__navItem:focus-visible & {
+      color: inherit;
+    }
+
+    @media (min-width: constants.$breakpoint-md) {
+      .SettingsLayout__navItem--active & {
+        color: inherit;
+      }
+    }
+
+    @media (hover: hover) {
+      .SettingsLayout__navItem:hover & {
+        color: inherit;
+      }
+    }
+  }
+
+  &__navMore {
+    @media (min-width: constants.$breakpoint-md) {
+      display: none;
+    }
+  }
+
+  &__navFooter {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    font-size: var(--phone-caption);
   }
 
   &__paneHead {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-rule) solid var(--ink);
+    align-items: flex-start;
+    gap: var(--gap-inside);
     // scrollIntoView lands the heading a little below the scroller's edge.
     scroll-margin-top: var(--space-5);
-
-    h3 {
-      margin: 0;
-    }
   }
 
+  // Phones: back to the list.
   &__back {
-    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    font-size: var(--phone-small);
+    font-weight: 400;
+    color: var(--ink);
 
     @media (min-width: constants.$breakpoint-md) {
       display: none;
     }
   }
 
+  &__title {
+    margin: 0;
+    font-size: var(--phone-heading);
+
+    @media (min-width: constants.$breakpoint-md) {
+      font-size: 1.25rem;
+    }
+  }
+
   &__body {
     display: flex;
     flex-direction: column;
-    gap: ui(1em);
-    padding: ui(1em) 0 ui(1.5em);
+    gap: var(--gap-group);
+    padding: var(--gap-group) 0 var(--gap-section);
 
     &[hidden] {
       display: none;
@@ -153,8 +219,10 @@
   flex-direction: column;
   gap: var(--space-4);
 
-  h4 {
-    margin: 0 0 var(--space-2);
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
   }
 
   &__list {
@@ -203,14 +271,6 @@
   &__empty {
     margin: 0;
     color: var(--ink-muted);
-  }
-
-  &__switch {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-1) 0;
-    cursor: pointer;
   }
 }
 

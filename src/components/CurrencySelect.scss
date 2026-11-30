@@ -1,0 +1,5 @@
+// A three-letter code doesn't need the whole column on wide screens; on phones this is
+// still about the full width.
+.CurrencySelect {
+  max-width: 360px;
+}

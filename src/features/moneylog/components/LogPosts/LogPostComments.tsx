@@ -1,7 +1,6 @@
 import cx from "classnames";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import MDEditor from "@uiw/react-md-editor";
 import Markdown from "@/components/Markdown";
 
 import { useCurrentUser } from "@/contexts";
@@ -11,12 +10,18 @@ import { useLogPostQuery } from "@/hooks/useLogPostQuery";
 import { track } from "@/utils/analytics";
 
 import Button from "@/components/Button";
+import TextArea from "@/components/TextArea";
 import { markdownColorMode, useTheme } from "@/utils/theme";
 import MemberAvatarLink from "@/features/profile/MemberAvatarLink";
+import { useMemberProfile } from "./memberNames";
 import { reportError } from "@/utils/reportError";
+import { useDateFormat } from "@/utils/dateFormat";
+import { inZone } from "@/utils/timezone";
+import { scrollWithinPane, slideTo } from "./scrollPostToTop";
+import { useCommentsAside } from "./commentsAside";
 
-/** The speaking avatar: mini by default, full 30px on the widest screens (App.scss). */
-const SPEAKER_SIZES = [15, 30] as const;
+/** Comments are short: the box says so near the limit. */
+const COMMENT_MAX_LENGTH = 400;
 
 type LogPostCommentsProps = {
   currentLogAuthorId: string;
@@ -32,6 +37,14 @@ type LogPostCommentsProps = {
   focusCommentId?: string;
 };
 
+/**
+ * A post's comments (2026-11 audit, S4): speech bubbles, each spoken by its commenter's
+ * avatar through the bubble's square tail, with the name and time on top. In the
+ * comments column (medium, wide) they stack; in the phone panel they run sideways, each
+ * one as tall as the panel allows, opening on the latest. The reply box (dashed: you
+ * type here) and Send come last. The post's author's own comments invert, so their
+ * replies stand out in the thread.
+ */
 const LogPostComments = ({
   currentLogAuthorId,
   postId,
@@ -44,16 +57,20 @@ const LogPostComments = ({
   focusCommentId,
 }: LogPostCommentsProps) => {
   const theme = useTheme();
-  const [newCommentContent, newCommentContentSet] = useState<string | null>();
+  const [newCommentContent, newCommentContentSet] = useState("");
   const { user } = useCurrentUser();
 
-  const commentRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const commentRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const threadRef = useRef<HTMLDivElement>(null);
 
   const { addComment } = useLogPostQuery();
+  // Phones (no comments column): the thread is in the short slide-up panel, so the
+  // reply box starts at one line and leaves the room to the comments.
+  const inPanel = !useCommentsAside();
 
   const handleAddComment = async () => {
     const userId = user?.userId;
-    if (!refreshComments || !newCommentContent?.trim() || !userId) return;
+    if (!refreshComments || !newCommentContent.trim() || !userId) return;
 
     try {
       await addComment.mutate({
@@ -77,156 +94,142 @@ const LogPostComments = ({
   }, [postId]);
 
   // A linked comment is scrolled to once, the first time it has rendered. After that
-  // (or with no link) the panel goes to the reply box as usual.
+  // (or with no link) the thread goes to the reply box, so the newest comments show.
   const pendingFocus = useRef(focusCommentId);
   useEffect(() => {
     pendingFocus.current = focusCommentId;
   }, [focusCommentId]);
 
   useLayoutEffect(() => {
-    const delay = setTimeout(() => {
-      const linked = pendingFocus.current
-        ? commentRefs.current?.get(pendingFocus.current)
-        : undefined;
-      if (linked) {
-        pendingFocus.current = undefined;
-        linked.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!isSuccessComments) return;
+    const linked = pendingFocus.current ? commentRefs.current.get(pendingFocus.current) : undefined;
+    if (linked) pendingFocus.current = undefined;
+    // Phones: the thread runs sideways in the panel, so go to the linked comment or the
+    // latest one along it. Wider: it's a column; bring the comment or the reply box up.
+    const thread = threadRef.current;
+    if (thread && getComputedStyle(thread).flexDirection === "row") {
+      const left = linked ? linked.offsetLeft - thread.offsetLeft : thread.scrollWidth;
+      // Slide there where you can see it, once the panel has risen: the strip moving from
+      // the first comment to the latest says there are more to swipe back through.
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        thread.scrollTo?.({ left });
         return;
       }
-      commentRefs.current?.get("newComment")?.scrollIntoView({ behavior: "smooth" });
-    }, 1000);
-    return () => clearTimeout(delay);
-  }, [postId, comments]);
-
-  useLayoutEffect(() => {
-    if (commentRefs) {
-      const delay = setTimeout(() => {
-        commentRefs.current.forEach((ref) => {
-          if (ref) {
-            const commentBoxHeight = ref.offsetHeight;
-            const itemBodyContainer = ref.firstChild as HTMLElement;
-            const heightDiff = itemBodyContainer?.offsetHeight - commentBoxHeight;
-
-            if (heightDiff > 0) {
-              if (heightDiff > 40) {
-                ref?.classList?.add("LogPostComments__item--grow-xl");
-              } else {
-                ref?.classList?.add("LogPostComments__item--grow");
-              }
-            }
-
-            ref?.classList?.remove("LogPostComments__item--hidden");
-          }
-        });
-      }, 500);
-      return () => clearTimeout(delay);
+      let cancel: (() => void) | undefined;
+      const wait = setTimeout(() => (cancel = slideTo(thread, left)), 350);
+      return () => {
+        clearTimeout(wait);
+        cancel?.();
+      };
     }
-  }, [postId, comments]);
+    if (linked) {
+      scrollWithinPane(linked, "center");
+      return;
+    }
+    const reply = commentRefs.current.get("newComment");
+    if (reply) scrollWithinPane(reply, "end");
+  }, [postId, comments, isSuccessComments]);
+
+  const setRef = (id: string) => (el: HTMLElement | null) => {
+    if (el) commentRefs.current.set(id, el);
+    else commentRefs.current.delete(id);
+  };
 
   return (
-    <>
-      <div className="LogPostComments__wrapper">
+    <div className="LogPostComments__wrapper">
+      <div className="LogPostComments__thread" ref={threadRef}>
         {isLoadingComments && <LoadingDots />}
         {!isLoadingComments &&
           isSuccessComments &&
-          comments?.map((comment) => {
-            return (
-              <div
-                ref={(el) => {
-                  if (el) {
-                    commentRefs.current.set(comment.id, el);
-                  } else {
-                    commentRefs.current.delete(comment.id);
-                  }
-                }}
-                key={comment.id}
-                className={cx("LogPostComments__item LogPostComments__item--hidden", {
-                  "LogPostComments__item--highlight": comment?.authorId?.id === currentLogAuthorId,
-                })}
-              >
-                {/* Wide screens: the commenter "speaks" the bubble from its top left.
-                    Small screens show the avatar beside the name instead (footer). */}
-                <div className="LogPostComments__speaker">
-                  <MemberAvatarLink
-                    userDocId={comment.authorId?.id}
-                    name={comment.authorName}
-                    size={SPEAKER_SIZES}
-                  />
-                </div>
-                <div className="LogPostComments__item__container">
-                  <div
-                    className="LogPostComments__item__body"
-                    data-color-mode={markdownColorMode(
-                      theme,
-                      comment?.authorId?.id === currentLogAuthorId,
-                    )}
-                  >
-                    <Markdown source={comment.content} />
-                  </div>
-                  <div className="LogPostComments__item__footer">
-                    <div className="LogPostComments__item__footer__right">
-                      <MemberAvatarLink
-                        userDocId={comment.authorId?.id}
-                        name={comment.authorName}
-                        size={15}
-                        withName
-                        className="LogPostComments__author"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        {!isReadOnly && isSpectator && (
-          <div className="LogPostComments__item LogPostComments__item--notice">
-            <div className="LogPostComments__item__body">
-              Only logged in participants can comment.
-            </div>
-          </div>
-        )}
-        {!isReadOnly && !isSpectator && (
-          <div
-            className="LogPostComments__item LogPostComments__item--hidden"
-            ref={(elm) => {
-              if (elm) {
-                commentRefs.current.set("newComment", elm);
-              }
-            }}
-          >
-            <div className="LogPostComments__item__container">
-              <div
-                className="LogPostComments__item__body container"
-                data-color-mode={markdownColorMode(theme)}
-              >
-                {!addComment?.isLoading && (
-                  <MDEditor
-                    value={newCommentContent ?? ""}
-                    onChange={newCommentContentSet}
-                    preview="edit"
-                    hideToolbar
-                    height={110}
-                    textareaProps={{
-                      maxLength: 400,
-                    }}
-                  />
-                )}
-                {addComment?.isLoading && <LoadingDots />}
-              </div>
-            </div>
-            <div className="LogPostComments__item__footer">
-              <Button
-                size="sm"
-                variant="secondary"
-                text="Comment"
-                onClick={handleAddComment}
-                disabled={!newCommentContent || addComment?.isLoading}
-              />
-            </div>
-          </div>
-        )}
+          comments?.map((comment) => (
+            <CommentBubble
+              key={comment.id}
+              elRef={setRef(comment.id)}
+              comment={comment}
+              isAuthors={comment?.authorId?.id === currentLogAuthorId}
+              colorMode={markdownColorMode(theme, comment?.authorId?.id === currentLogAuthorId)}
+            />
+          ))}
       </div>
-    </>
+      {!isReadOnly && isSpectator && (
+        <p className="LogPostComments__notice LogPostComments__item--notice">
+          Only logged in participants can comment.
+        </p>
+      )}
+      {!isReadOnly && !isSpectator && (
+        <form
+          className="LogPostComments__compose"
+          ref={setRef("newComment")}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleAddComment();
+          }}
+        >
+          {addComment?.isLoading ? (
+            <LoadingDots />
+          ) : (
+            <TextArea
+              className="LogPostComments__field"
+              label="add a comment"
+              placeholder="add a comment"
+              value={newCommentContent}
+              onChange={(e) => newCommentContentSet(e.target.value)}
+              maxLength={COMMENT_MAX_LENGTH}
+              counter="near-limit"
+              markdown={!inPanel}
+              minRows={inPanel ? 1 : undefined}
+              maxRows={inPanel ? 3 : undefined}
+            />
+          )}
+          <Button
+            className="LogPostComments__send"
+            text="Send"
+            onClick={() => void handleAddComment()}
+            disabled={!newCommentContent.trim() || addComment?.isLoading}
+          />
+        </form>
+      )}
+    </div>
+  );
+};
+
+type CommentBubbleProps = {
+  comment: Comment;
+  /** Written by the post's author: the bubble inverts. */
+  isAuthors: boolean;
+  colorMode: "light" | "dark";
+  elRef?: (el: HTMLElement | null) => void;
+};
+
+/** One comment: the commenter's avatar speaking a bubble with their name and time. */
+const CommentBubble = ({ comment, isAuthors, colorMode, elRef }: CommentBubbleProps) => {
+  const { user } = useCurrentUser();
+  const { formatTime } = useDateFormat();
+  const profile = useMemberProfile(comment.authorId?.id);
+  const name = comment.authorName ?? profile?.displayName;
+  const at = comment.createdAt?.seconds
+    ? formatTime(inZone(comment.createdAt.seconds * 1000, user?.timezone))
+    : null;
+
+  return (
+    <article
+      ref={elRef}
+      className={cx("LogPostComments__item", { "LogPostComments__item--highlight": isAuthors })}
+      aria-label={name ? `${name}'s comment` : "comment"}
+    >
+      <div className="LogPostComments__speaker">
+        <MemberAvatarLink userDocId={comment.authorId?.id} name={comment.authorName} />
+      </div>
+      <div className="LogPostComments__bubble">
+        <div className="LogPostComments__meta">
+          <strong className="keep-case">{name}</strong>
+          {at && <span className="LogPostComments__time"> · {at}</span>}
+        </div>
+        <div className="LogPostComments__item__body" data-color-mode={colorMode}>
+          <Markdown source={comment.content} />
+        </div>
+      </div>
+    </article>
   );
 };
 

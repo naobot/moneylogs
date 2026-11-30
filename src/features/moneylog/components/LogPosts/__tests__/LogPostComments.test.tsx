@@ -49,7 +49,7 @@ describe("LogPostComments — commenting affordance", () => {
     );
     expect(container.querySelector(".LogPostComments__item--notice")).not.toBeNull();
     expect(container.textContent).toContain("Only logged in participants can comment");
-    expect(buttonLabels()).not.toContain("Comment");
+    expect(buttonLabels()).not.toContain("Send");
   });
 
   it("shows the add-comment box for a participant on an ongoing log", () => {
@@ -57,12 +57,12 @@ describe("LogPostComments — commenting affordance", () => {
       root.render(<LogPostComments {...baseProps} isReadOnly={false} isSpectator={false} />),
     );
     expect(container.querySelector(".LogPostComments__item--notice")).toBeNull();
-    expect(buttonLabels()).toContain("Comment");
+    expect(buttonLabels()).toContain("Send");
   });
 
   it("shows neither the box nor the notice on a completed (read-only) log", () => {
     act(() => root.render(<LogPostComments {...baseProps} isReadOnly={true} isSpectator={true} />));
     expect(container.querySelector(".LogPostComments__item--notice")).toBeNull();
-    expect(buttonLabels()).not.toContain("Comment");
+    expect(buttonLabels()).not.toContain("Send");
   });
 });

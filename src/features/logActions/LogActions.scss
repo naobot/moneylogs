@@ -1,47 +1,57 @@
 @use "@/ui-size" as *;
 
+// Manage a log (2026-11 audit, S8): left-aligned sections, each under a label on a
+// hairline rule; the danger zone last, under a 3px rule.
 .LogActions {
-  max-width: min(32em, 92vw);
-
   &__section {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: ui(0.5em);
+    gap: 10px;
     text-align: left;
 
-    h4,
-    p {
+    // The section's label (here and in the sections other features add): a bold 13px
+    // name on a 1px rule, as SectionLabel draws it.
+    > h4 {
+      align-self: stretch;
       margin: 0;
+      padding-bottom: var(--gap-inside);
+      font-size: var(--phone-small);
+      font-weight: 700;
+      line-height: 1.4;
+      border-bottom: var(--border-hairline) solid var(--ink);
     }
 
     p {
-      font-size: 0.9em;
+      margin: 0;
+      font-size: var(--phone-small);
     }
 
     ul {
       margin: 0;
-      padding-left: ui(1.2em);
-      font-size: 0.9em;
+      padding-left: 1.2em;
+      font-size: var(--phone-small);
     }
 
     & + & {
-      margin-top: ui(1.25em);
-      padding-top: ui(1em);
-      border-top: var(--border-hairline) dashed var(--ink);
+      margin-top: 22px;
     }
   }
 
   &__rename {
     display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
+    align-items: stretch;
+    gap: var(--gap-between);
     width: 100%;
+  }
 
-    .LineInput {
-      flex: 1;
-      min-width: 0;
-    }
+  &__nameField {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__confirm {
+    width: 100%;
   }
 }
 
@@ -102,26 +112,13 @@
   }
 }
 
-// Danger zone: heavier rule above, inverted heading. Monochrome only.
+// Danger zone (DangerZone): a 3px rule above and a "!" heading, no second black block.
 .LogActions__danger {
-  border-top: var(--border-heavy) solid var(--ink) !important;
+  padding-top: 12px;
+  border-top: var(--border-heavy) solid var(--ink);
 
-  h4 {
-    padding: ui(0.1em) ui(0.4em);
-    color: var(--paper);
-    background: var(--ink);
+  > h4 {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
-}
-
-// A section's main button sits centred under its explanation.
-.LogActions__action {
-  align-self: center;
-}
-
-.LogActions__confirm {
-  display: flex;
-  flex-direction: column;
-  gap: ui(0.3em);
-  width: 100%;
-  font-size: 0.9em;
 }

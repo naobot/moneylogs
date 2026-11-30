@@ -99,7 +99,7 @@ const SpendingPanel = ({
       ) : (
         <>
           <div className="SpendingPanel__controls">
-            <div className="Segmented" role="group" aria-label="Graph type">
+            <div className="ToggleGroup" role="group" aria-label="Graph type">
               <Button
                 text="bars"
                 size="sm"
@@ -117,7 +117,7 @@ const SpendingPanel = ({
             </div>
 
             {currencies.length > 1 && (
-              <div className="Segmented" role="group" aria-label="Currency">
+              <div className="ToggleGroup" role="group" aria-label="Currency">
                 {currencies.map((c) => (
                   <Button
                     key={c}

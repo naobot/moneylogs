@@ -18,7 +18,7 @@ vi.mock("@/utils/unread", () => ({
 }));
 vi.mock("@/hooks/useDragReorderEnabled", () => ({ default: () => state.dragEnabled }));
 vi.mock("@/platform", () => ({ storage: { getJSON: () => null, setJSON: () => {} } }));
-vi.mock("@/features/profile/MemberAvatarLink", () => ({
+vi.mock("@/components/Avatar", () => ({
   default: ({ name }: { name?: string }) => <span className="mock-avatar">{name}</span>,
 }));
 
@@ -55,18 +55,18 @@ describe("LogsMenu member rows", () => {
     container.remove();
   });
 
-  const render = () =>
+  const render = (layout: "strip" | "list" = "list") =>
     act(() =>
       root.render(
         <LogsMenu
+          layout={layout}
           displaySummary={false}
           displayAll
           logMembers={members}
           logPosts={posts}
           onChangeUser={() => {}}
-          onViewSummary={() => {}}
           groupId="g1"
-          isReadOnly={false}
+          maxMembers={6}
         />,
       ),
     );
@@ -76,12 +76,13 @@ describe("LogsMenu member rows", () => {
     )!;
   const badge = (name: string) => row(name).querySelector(".LogsMenu__item__badge");
 
-  it("shows new activity as a chip on the avatar and the fresh frame, nothing beside it", () => {
+  it("tags new posts with the bell (no count), new comments with a bubble, and frames both", () => {
     state.unreadPostsFor = new Set(["mina"]);
     state.unreadCommentsOn = new Set(["p-sam"]);
     render();
 
-    expect(row("Mina").querySelector(".LogsMenu__item__avatar .LogsMenu__item__badge")).not.toBe(
+    // The tag sits with the name: an icon, its words for screen readers.
+    expect(row("Mina").querySelector(".LogsMenu__item__name .LogsMenu__item__badge")).not.toBe(
       null,
     );
     expect(badge("Mina")!.textContent).toBe("new posts");
@@ -92,6 +93,27 @@ describe("LogsMenu member rows", () => {
 
     // No loose icons left in the row itself.
     expect(row("Mina").querySelectorAll(":scope > .Icon")).toHaveLength(0);
+  });
+
+  it("lists members under a label with how many of the places are taken, you marked", () => {
+    render();
+    expect(container.querySelector(".SectionLabel")!.textContent).toBe("members3 of 6");
+    expect(row("Me").textContent).toContain("you");
+  });
+
+  it("on phones: everyone first, then each member, as pressable avatar buttons", () => {
+    render("strip");
+    const buttons = Array.from(container.querySelectorAll("button"));
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "alleveryone",
+      "MeMe",
+      "MinaMina",
+      "SamSam",
+    ]);
+    expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+    // No drag grip on the strip, and no "you": the strip is short on room.
+    expect(container.querySelector(".LogsMenu__item__dragHandle")).toBeNull();
+    expect(container.textContent).not.toContain("you");
   });
 
   it("shows one chip when a member has both new posts and new comments", () => {

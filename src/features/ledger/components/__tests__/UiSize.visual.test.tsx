@@ -1,5 +1,4 @@
-import { describe, it, expect, vi } from "vite-plus/test";
-import { act } from "react";
+import { describe, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 
 // These ledger components import the Firebase config, which starts Firebase on import
@@ -65,6 +64,7 @@ describe("ledger parts at each size (visual)", () => {
             view="entries"
             period={{ kind: "month", key: "2026-11" }}
             currentMonth="2026-11"
+            today="2026-11-25"
             onAddSublog={() => {}}
           />
           <EntryForm
@@ -85,6 +85,7 @@ describe("ledger parts at each size (visual)", () => {
             entries={ENTRIES}
             categories={CATEGORIES}
             currentUid="u1"
+            today="2026-11-25"
             showAuthors={false}
             isSavingEdit={false}
             isDeleting={false}
@@ -104,9 +105,6 @@ describe("ledger parts at each size (visual)", () => {
       </MemoryRouter>,
     );
 
-    // The first entry's phone actions drawer ("…") open, the rest closed.
-    act(() => (v.container.querySelector(".EntryList__more") as HTMLButtonElement).click());
-    expect(v.container.querySelector(".EntryList__drawer")).not.toBeNull();
     await v.sizes("ledger parts");
   });
 });

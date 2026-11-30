@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
-import cx from "classnames";
 import { httpsCallable } from "firebase/functions";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db, functions } from "@/config/firebase-config";
@@ -8,7 +7,6 @@ import { useCurrentUser } from "@/contexts";
 import { Group, LogPost } from "@/types/user";
 
 import { useGetComments } from "@/hooks/useGetLogPostComments";
-import { useDisableScroll } from "@/hooks/useDisableScroll";
 import { FullUserData } from "@/hooks/useGetGroupUsers";
 import { useGroupAnalytics } from "./hooks/useGroupAnalytics";
 import {
@@ -23,6 +21,7 @@ import SpendingPanel from "./SpendingPanel";
 import HotPosts from "./HotPosts";
 import AchievementsBanner from "./AchievementsBanner";
 import LogPostComments from "@/features/moneylog/components/LogPosts/LogPostComments";
+import CommentsPane from "@/features/moneylog/components/LogPosts/CommentsPane";
 
 import "./styles.scss";
 import CustomDropdown, { DropdownOption } from "@/components/CustomDropdown";
@@ -99,7 +98,6 @@ const LogsSummary = ({
   const otherUser = otherLogs?.[0] ? memberIdToMembers.get(otherLogs[0].author.id) : undefined;
 
   const [selectedPost, setSelectedPost] = useState<LogPost | null>(null);
-  useDisableScroll(!!selectedPost);
 
   const {
     data: comments,
@@ -202,8 +200,9 @@ const LogsSummary = ({
     };
   }, [isArchivedGroup, loggedInUser?.id, group.id, group.title, logPosts]);
 
+  // The open post's comments button closes them again (wide screens).
   const handleOpenComments = (post: LogPost, _hasUnreadComments: boolean) => {
-    setSelectedPost(post);
+    setSelectedPost((open) => (open?.id === post.id ? null : post));
   };
 
   // Show loading state while processing
@@ -221,7 +220,7 @@ const LogsSummary = ({
           <div style={{ padding: "2rem", textAlign: "center" }}>
             <p style={{ marginBottom: "1rem", fontSize: "1.1em" }}>{processingState.step}</p>
             <Loader progress={processingState.percentage} />
-            <p style={{ marginTop: "1rem", color: "#666", fontSize: "0.9em" }}>
+            <p style={{ marginTop: "1rem", color: "var(--ink-muted)", fontSize: "0.9em" }}>
               This only happens once when the group is first archived
             </p>
           </div>
@@ -263,7 +262,7 @@ const LogsSummary = ({
   // Normal rendering (either with cached analytics or real-time calculation)
   return (
     <>
-      <div className={cx("LogsSummary", { "disable-scroll": !!selectedPost })}>
+      <div className="LogsSummary">
         <AchievementsBanner
           achievements={groupAchievements}
           hasNewlyUnlocked={newAchievements.length > 0}
@@ -348,7 +347,7 @@ const LogsSummary = ({
         />
       </div>
 
-      <div className="LogsSummaryRight LogPostComments">
+      <CommentsPane post={selectedPost} onClose={() => setSelectedPost(null)}>
         {selectedPost && (
           <LogPostComments
             currentLogAuthorId={selectedPost.author?.id}
@@ -359,13 +358,7 @@ const LogsSummary = ({
             isReadOnly={true}
           />
         )}
-      </div>
-      {selectedPost && (
-        <div
-          className="LogPostComments__handler handler"
-          onClick={() => setSelectedPost(null)}
-        ></div>
-      )}
+      </CommentsPane>
     </>
   );
 };

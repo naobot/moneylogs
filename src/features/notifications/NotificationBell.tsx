@@ -3,6 +3,7 @@ import { LoadingDots } from "@/components/LoadingDots";
 import { Link, useLocation } from "react-router-dom";
 
 import Button from "@/components/Button";
+import Icon from "@/components/Icon";
 import Popover from "@/components/Popover";
 import { useCurrentUser } from "@/contexts";
 import { isMousePointer, useHoverIntent } from "@/hooks/useHoverIntent";
@@ -19,8 +20,10 @@ import { reportError } from "@/utils/reportError";
 export const POPUP_LIMIT = 6;
 
 /**
- * The nav's bell. Clicking goes to /notifications. Hovering with a mouse shows the
- * latest few after a short delay. Touch has no hover, so a tap simply navigates.
+ * The nav's bell, its unread count an 11px inverted tab. Clicking goes to /notifications.
+ * Hovering with a mouse shows the latest few after a short delay, in an overlay with a
+ * black header bar ("notifications", bell · 3) and a "see all" footer. Touch has no
+ * hover, so a tap simply navigates.
  */
 export const NotificationBell = () => {
   const { user, isUserDocSaved, isLoading: userLoading } = useCurrentUser();
@@ -98,7 +101,16 @@ export const NotificationBell = () => {
         onPointerEnter={(e) => isMousePointer(e) && cancelClose()}
         onPointerLeave={(e) => isMousePointer(e) && release()}
       >
-        <div className="NotificationPopup__title">notifications</div>
+        <div className="NotificationPopup__head">
+          <strong className="NotificationPopup__title">notifications</strong>
+          {badge && (
+            <span className="NotificationPopup__count" title={`${badge} new`}>
+              <Icon type="bell" size={16} />
+              {badge}
+              <span className="sr-only"> new</span>
+            </span>
+          )}
+        </div>
         {items.length ? (
           <ul className="NotificationPopup__list">
             {items.slice(0, POPUP_LIMIT).map((n) => (
@@ -116,8 +128,15 @@ export const NotificationBell = () => {
         ) : (
           <p className="NotificationPopup__empty">{isLoading ? <LoadingDots /> : "nothing yet"}</p>
         )}
-        <Link to="/notifications" className="NotificationPopup__all">
-          see all
+        <Link
+          to="/notifications"
+          className="NotificationPopup__all"
+          aria-label="see all notifications"
+          title="see all notifications"
+        >
+          <Icon type="bell" size={16} />
+          all
+          <Icon type="caret" size={14} />
         </Link>
       </Popover>
     </>

@@ -1,0 +1,31 @@
+// The welcome wizard (S10, 2026-11 audit): the Wizard pattern from S9. The location
+// step is two sections on section labels: where you're based (the place listbox) and,
+// optional, how your location shows.
+.WelcomeWizard {
+  // The boards space every block of a step 18px apart.
+  .Wizard__body {
+    gap: var(--gap-group);
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    min-width: 0;
+  }
+
+  // The section label names the field, so its own label is for screen readers only.
+  &__section .Field {
+    gap: 0;
+  }
+
+  &__section .Field__hint,
+  &__section .Field__error {
+    margin-top: var(--gap-inside);
+  }
+
+  .SectionLabel__aside {
+    color: var(--ink-muted);
+    font-size: var(--phone-caption);
+  }
+}

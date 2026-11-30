@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
+import SectionLabel from "@/components/SectionLabel";
+import Switch from "@/components/Switch";
 import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
 import { useToastContext } from "@/hooks/useToastContext";
@@ -70,10 +72,10 @@ export const PushSection = ({ onChange }: { onChange?: (state: PushState) => voi
 
   return (
     <section className="PushSection NotificationsSection__group">
-      <h3>push notifications</h3>
-      <div className="DisplaySection__row">
-        <span className="DisplaySection__label">on this phone</span>
-        <span>{state ? PUSH_LABELS[state] : <LoadingDots />}</span>
+      <SectionLabel as="h3">push notifications</SectionLabel>
+      <div className="PushSection__row">
+        <span className="PushSection__label">on this phone</span>
+        <span className="PushSection__state">{state ? PUSH_LABELS[state] : <LoadingDots />}</span>
         {state && state !== "blocked" && (
           <RowButton onClick={() => void toggle()} disabled={pending}>
             {state === "on" ? "turn off" : "turn on"}
@@ -86,20 +88,12 @@ export const PushSection = ({ onChange }: { onChange?: (state: PushState) => voi
           : "Pops up on this phone the moment something reaches your inbox. The types below choose what does."}
       </p>
       {state === "on" && (
-        <>
-          <label className="NotificationsSection__digest">
-            <input
-              type="checkbox"
-              checked={reminderOn}
-              onChange={(e) => void setReminder(e.target.checked)}
-            />
-            <span>evening reminder</span>
-          </label>
-          <p className="NotificationsSection__hint">
-            If you haven&apos;t opened moneylogs by 8pm, a nudge to add what you spent or mark the
-            day as no-spend. Push only, never emailed.
-          </p>
-        </>
+        <Switch
+          label="evening reminder"
+          checked={reminderOn}
+          onChange={(on) => void setReminder(on)}
+          hint="If you haven't opened moneylogs by 8pm, a nudge to add what you spent or mark the day as no-spend. Push only, never emailed."
+        />
       )}
     </section>
   );

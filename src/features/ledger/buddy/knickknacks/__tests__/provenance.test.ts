@@ -51,9 +51,9 @@ describe("provenance", () => {
   });
 
   it("labels them", () => {
-    expect(provenanceLabel({ kind: "found", atMs: 5 }, names, day)).toBe("found day5");
+    expect(provenanceLabel({ kind: "found", atMs: 5 }, names, day)).toBe("found · day5");
     expect(provenanceLabel({ kind: "found", atMs: null }, names, day)).toBe("found");
-    expect(provenanceLabel({ kind: "earned", atMs: 7 }, names, day)).toBe("earned day7");
+    expect(provenanceLabel({ kind: "earned", atMs: 7 }, names, day)).toBe("earned · day7");
     expect(provenanceLabel({ kind: "gift", atMs: 9, fromId: "mina" }, names, day)).toBe(
       "gift from Mina · day9",
     );

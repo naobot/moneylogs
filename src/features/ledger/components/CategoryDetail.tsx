@@ -1,6 +1,9 @@
-import { FormEvent, ReactNode, useId, useState } from "react";
+import { FormEvent, ReactNode, useState } from "react";
 
 import Button from "@/components/Button";
+import Field from "@/components/Field";
+import SectionLabel from "@/components/SectionLabel";
+import Switch from "@/components/Switch";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/utils/ledger";
@@ -11,7 +14,6 @@ import {
   isFixedCategory,
 } from "@/utils/ledgerCategories";
 import CategoryBudget from "./CategoryBudget";
-import { Link } from "react-router-dom";
 import { isActiveSublog } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 
@@ -60,8 +62,6 @@ export const CategoryDetail = ({
 }: CategoryDetailProps) => {
   const { id, name, archived } = category;
   const [renaming, setRenaming] = useState<string | null>(null);
-  const nameId = useId();
-  const fixedId = useId();
 
   const renameError = renaming !== null ? categoryNameError(renaming, all, id) : undefined;
   const commitRename = () => {
@@ -85,12 +85,9 @@ export const CategoryDetail = ({
             commitRename();
           }}
         >
-          <label className="CategoryDetail__label" htmlFor={nameId}>
-            name
-          </label>
-          <input
-            id={nameId}
-            className="LineInput keep-case CategoryDetail__name"
+          <Field
+            label="name"
+            className="CategoryDetail__nameField"
             aria-label={`Rename ${name}`}
             value={renaming ?? name}
             maxLength={MAX_CATEGORY_NAME_LENGTH + 5}
@@ -108,21 +105,38 @@ export const CategoryDetail = ({
         </form>
       </Section>
 
+      {/* A sublog says so first, with the way into its log (PR #298 review). */}
+      {linked && (
+        <Section help="To stop counting it here, unlink it in that log's actions; past months keep their totals.">
+          <SectionLabel
+            as="h3"
+            aside={
+              sublogId && (
+                <SectionLabel.Action to={`/l/${sublogId}`} aria-label={`Open the ${name} log`}>
+                  open ›
+                </SectionLabel.Action>
+              )
+            }
+          >
+            sublog
+          </SectionLabel>
+          <p className="CategoryDetail__sublog">
+            This line is the <strong className="keep-case">{name}</strong> log&apos;s spending:
+            entries by people who are in both logs. You log them there, and this line shows their
+            total.
+          </p>
+        </Section>
+      )}
+
       {!archived && (
-        <Section help={FIXED_HELP}>
-          <div className="CategoryDetail__field">
-            <label className="CategoryDetail__label" htmlFor={fixedId}>
-              fixed cost
-            </label>
-            <input
-              id={fixedId}
-              type="checkbox"
-              className="CategoryDetail__check"
-              aria-label={`${name} is a fixed cost`}
-              checked={fixed}
-              onChange={(e) => save({ type: "setFixed", id, fixed: e.target.checked })}
-            />
-          </div>
+        <Section>
+          <SectionLabel as="h3">spending</SectionLabel>
+          <Switch
+            label="fixed cost"
+            hint={FIXED_HELP}
+            checked={fixed}
+            onChange={(on) => save({ type: "setFixed", id, fixed: on })}
+          />
         </Section>
       )}
 
@@ -139,23 +153,7 @@ export const CategoryDetail = ({
         />
       )}
 
-      {linked ? (
-        <Section>
-          <p className="CategoryDetail__help">
-            Spending here comes from the{" "}
-            {sublogId ? (
-              <Link to={`/l/${sublogId}`} className="keep-case">
-                {name} ›
-              </Link>
-            ) : (
-              <strong className="keep-case">{name}</strong>
-            )}{" "}
-            log: entries by people who are in both logs. You log it there, and this line shows its
-            total. To stop counting it here, unlink it in that log&apos;s actions; past months keep
-            their totals.
-          </p>
-        </Section>
-      ) : (
+      {!linked && (
         <Section
           help={
             lastActive
@@ -168,7 +166,7 @@ export const CategoryDetail = ({
           <div className="CategoryDetail__buttons">
             {archived ? (
               <Button
-                text="Restore"
+                text="restore"
                 size="sm"
                 variant="secondary"
                 aria-label={`Restore ${name}`}
@@ -176,7 +174,7 @@ export const CategoryDetail = ({
               />
             ) : (
               <Button
-                text="Archive"
+                text="archive"
                 size="sm"
                 variant="secondary"
                 className="CategoryDetail__archive"
@@ -186,10 +184,9 @@ export const CategoryDetail = ({
               />
             )}
             <Button
-              text="Delete"
+              text="delete…"
               size="sm"
-              variant="secondary"
-              className="CategoryDetail__delete"
+              variant="danger"
               aria-label={`Delete ${name}`}
               disabled={lastActive || !!category.sublog}
               onClick={onDelete}

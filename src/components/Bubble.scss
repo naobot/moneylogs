@@ -1,0 +1,128 @@
+@use "@/speech" as speech;
+
+// Bubble (design-system Bubble, 2026-11 audit): someone talking. Sheet in a 1px frame,
+// radius-bubble (the sanctioned exception: it imitates a speech balloon), and always a
+// tail aimed at the speaker. No shadow: the tail does the lifting.
+.Bubble {
+  --bubble-fill: var(--sheet);
+  --bubble-line: var(--ink);
+
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-size: var(--phone-small);
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--bubble-fill);
+  border: var(--border-hairline) solid var(--bubble-line);
+  border-radius: var(--radius-bubble);
+
+  // Under the speaker (the buddy, an avatar). Floating, Popover says where the speaker
+  // is (--popover-arrow-x); placed in the page, the tip sits 47px in from the right.
+  &--up {
+    @include speech.tail-up(
+      var(--popover-arrow-x, calc(100% - 47px)),
+      var(--bubble-line),
+      var(--bubble-fill)
+    );
+  }
+
+  // Flipped above the speaker when there's no room below.
+  &--up.Popover--top {
+    @include speech.tail-down(
+      var(--popover-arrow-x, calc(100% - 47px)),
+      var(--bubble-line),
+      var(--bubble-fill)
+    );
+  }
+
+  // Beside a face, 16px off it.
+  &--left {
+    margin-left: 16px;
+
+    @include speech.tail-left(12px, var(--bubble-line), var(--bubble-fill));
+  }
+
+  // Saying something that's waiting for you (the buddy's find): inverted, as emphasis is.
+  &--inverse {
+    --bubble-fill: var(--inverse-surface);
+    --bubble-line: var(--inverse-surface);
+
+    color: var(--inverse-ink);
+  }
+
+  // A face and the bubble it's saying.
+  &__speaker {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  &__face {
+    flex-shrink: 0;
+    padding-top: 6px;
+    font-size: var(--phone-small);
+    white-space: nowrap;
+  }
+}
+
+// In the page, the tails hang off it. (Floating, Popover keeps it fixed.)
+.Bubble:not(.Popover) {
+  position: relative;
+}
+
+// Floating (a Popover): the bubble's own frame and fill, not the panel's.
+.Popover.Bubble {
+  background: var(--bubble-fill);
+  border: var(--border-hairline) solid var(--bubble-line);
+  border-radius: var(--radius-bubble);
+  overflow: visible;
+}
+
+// NudgeBadge: a bold ! on a filled ink square, on an avatar's corner or beside the buddy
+// when something is waiting. It bounces gently until it's opened.
+.NudgeBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0;
+  font: inherit;
+  font-size: var(--phone-small);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--inverse-ink);
+  background: var(--inverse-surface);
+  border: var(--border-hairline) solid var(--inverse-surface);
+  border-radius: var(--radius-none);
+  cursor: pointer;
+  animation: NudgeBadge-bounce 0.9s ease-out infinite;
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  // Open: what it was waiting to say is showing, so it settles.
+  &[aria-expanded="true"] {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes NudgeBadge-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-4px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}

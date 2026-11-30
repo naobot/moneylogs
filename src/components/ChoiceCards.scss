@@ -1,0 +1,52 @@
+@use "@/states" as *;
+
+// ChoiceCards (2026-11 audit): stacked 1px cards, the chosen one inverted.
+.ChoiceCards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ChoiceCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-inside);
+  padding: 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--border-hairline) solid var(--ink);
+  cursor: pointer;
+
+  @include hover("&:active, &--chosen") {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: var(--opacity-disabled);
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  &__title {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  &__mark {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__line {
+    font-size: var(--phone-small);
+  }
+}

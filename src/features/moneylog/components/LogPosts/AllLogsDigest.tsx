@@ -1,18 +1,21 @@
 import cx from "classnames";
-import { Dispatch, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Dispatch, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useCurrentUser } from "@/contexts";
 import { LogPost } from "@/types/user";
 
 import { track } from "@/utils/analytics";
 import { useUserQuery } from "@/hooks/useUserQuery";
-import { useDisableScroll } from "@/hooks/useDisableScroll";
 import { useGetComments } from "@/hooks/useGetLogPostComments";
 import LogPostEditor from "./LogPostEditor";
 import { postAmounts } from "@/utils/postAmounts";
 import { pulledIdsIn } from "@/utils/pullLines";
 import { LogPostItem } from "./LogPosts";
 import LogPostComments from "./LogPostComments";
+import CommentsPane from "./CommentsPane";
+import SectionLabel from "@/components/SectionLabel";
+import PeriodNav from "@/features/ledger/components/PeriodNav";
+import { formatTotals } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { inZone } from "@/utils/timezone";
 import { FullUserData } from "@/hooks/useGetGroupUsers";
@@ -119,8 +122,6 @@ const AllLogsDigest = ({
   const selectedPostRef = useRef(selectedPost);
   selectedPostRef.current = selectedPost;
 
-  useDisableScroll(!!selectedPost);
-
   // Single instance of the comment hook
   const {
     data: comments,
@@ -144,11 +145,12 @@ const AllLogsDigest = ({
       // Always set shouldForceFresh based on whether we're opening a different post
       // or if the same post has unread comments
       const isNewPost = selectedPostRef.current?.id !== post.id;
+      // The open post's comments button closes them again (wide screens).
+      if (!isNewPost && !hasUnreadComments) {
+        setSelectedPost(null);
+        return;
+      }
       const shouldRefresh = (isNewPost || hasUnreadComments) && !isReadOnly;
-
-      console.log(
-        `👆 opening comments for post ${post.id} (new: ${isNewPost}, unread: ${hasUnreadComments}, refresh: ${shouldRefresh})`,
-      );
 
       if (isNewPost) track("open_comments", { has_comments: !!post.commentCount });
       setShouldForceFresh(shouldRefresh);
@@ -185,102 +187,96 @@ const AllLogsDigest = ({
     }
   }, [selectedPost?.id, loggedInUser?.userId]);
 
+  const dayTotal = useMemo(() => {
+    const total: Record<string, number> = {};
+    for (const post of visibleLogs) {
+      for (const [currency, amount] of Object.entries(postAmounts(post))) {
+        total[currency] = (total[currency] ?? 0) + amount;
+      }
+    }
+    return total;
+  }, [visibleLogs]);
+  const dayLabel = formatDate(dayjs(currentDay), { year: false });
+  const isToday = currentDay === today;
+
   return (
     <>
-      <div className="LogPosts">
-        <div
-          className={cx("LogPosts__posts", {
-            "disable-scroll": selectedPost,
-          })}
-        >
-          <div
-            className={cx(
-              "LogPosts__posts__banner LogPosts__posts__item__header LogPosts__posts__banner--week",
-            )}
+      <div className="LogPosts LogPosts--digest">
+        <div className="LogPosts__posts">
+          {/* One day at a time: the stepper, then the day's header with its total (today
+              keeps the black bar). */}
+          <PeriodNav
+            label={dayLabel}
+            kind="day"
+            onPrevious={currentDay > minDay ? () => goToDay(-1) : undefined}
+            onNext={currentDay < maxDay ? () => goToDay(1) : undefined}
+          />
+          <SectionLabel
+            as="h3"
+            variant={isToday ? "today" : "default"}
+            className="LogPosts__day"
+            aside={formatTotals(dayTotal)}
           >
-            <div className="LogPosts__posts__banner__left"></div>
-            <div className="LogPosts__posts__banner__center">
-              <div className="DigestNav">
-                <button
-                  className="DigestNav__arrow"
-                  onClick={() => goToDay(-1)}
-                  disabled={currentDay <= minDay}
-                  aria-label="Previous day"
-                >
-                  ←
-                </button>
-                <span>Posts from {formatDate(dayjs(currentDay))}</span>
-                <button
-                  className="DigestNav__arrow"
-                  onClick={() => goToDay(1)}
-                  disabled={currentDay >= maxDay}
-                  aria-label="Next day"
-                >
-                  →
-                </button>
-              </div>
-            </div>
-            <div></div>
-          </div>
-          {visibleLogs?.map((item: LogPost, i) => {
+            {isToday ? `today · ${dayLabel}` : dayLabel}
+          </SectionLabel>
+          {visibleLogs.map((item: LogPost, i) => {
             const isMyPost = item.author.id == loggedInUser?.id;
             const authorData = memberMap.get(item.author.id);
 
-            if (currentlyEditingPostId === (item as LogPost).id) {
+            if (currentlyEditingPostId === item.id) {
               return (
                 <LogPostEditor
-                  key={(item as LogPost).id}
+                  key={item.id}
                   type={"edit"}
-                  postId={(item as LogPost).id}
+                  postId={item.id}
                   groupId={groupId}
                   userId={loggedInUser?.userId ?? ""}
                   isCreateNewEntrySet={isCreateNewEntrySet}
                   setCurrentlyEditingPostId={setCurrentlyEditingPostId}
-                  content={(item as LogPost).content}
-                  amounts={postAmounts(item as LogPost)}
-                  pulledEntryIds={(item as LogPost).pulledEntryIds}
+                  content={item.content}
+                  amounts={postAmounts(item)}
+                  pulledEntryIds={item.pulledEntryIds}
                   alreadyPulled={alreadyPulled}
-                  primaryCurrency={(item as LogPost).currency}
-                  date={(item as LogPost).postDate?.seconds * 1000}
-                  timezone={(item as LogPost).timezone ?? undefined}
-                  timezonePlace={(item as LogPost).timezonePlace ?? null}
+                  primaryCurrency={item.currency}
+                  date={item.postDate?.seconds * 1000}
+                  timezone={item.timezone ?? undefined}
+                  timezonePlace={item.timezonePlace ?? null}
                 />
               );
             }
 
             return (
-              <Fragment key={(item as LogPost).id}>
-                <LogPostItem
-                  user={(isMyPost && loggedInUser ? loggedInUser : authorData) as UserData}
-                  groupId={groupId}
-                  post={item as LogPost}
-                  isDigestMode={true}
-                  isMyLog={isMyPost}
-                  isReadOnly={isReadOnly}
-                  isPostingClosed={isPostingClosed}
-                  isSpectator={isSpectator}
-                  isFirst={i === 0}
-                  selectedPostId={selectedPost?.id ?? null}
-                  setSelectedPost={setSelectedPost}
-                  setCurrentlyEditingPostId={setCurrentlyEditingPostId}
-                  onOpenComments={handleOpenComments}
-                />
-                {i == visibleLogs.length - 1 && (
-                  <div
-                    className={cx("LogPosts__posts__filler", {
-                      "LogPosts__posts__filler--active": selectedPost?.id,
-                    })}
-                  ></div>
-                )}
-              </Fragment>
+              <LogPostItem
+                key={item.id}
+                user={(isMyPost && loggedInUser ? loggedInUser : authorData) as UserData}
+                groupId={groupId}
+                post={item}
+                isDigestMode={true}
+                isMyLog={isMyPost}
+                isReadOnly={isReadOnly}
+                isPostingClosed={isPostingClosed}
+                isSpectator={isSpectator}
+                isFirst={i === 0}
+                selectedPostId={selectedPost?.id ?? null}
+                setSelectedPost={setSelectedPost}
+                setCurrentlyEditingPostId={setCurrentlyEditingPostId}
+                onOpenComments={handleOpenComments}
+              />
             );
           })}
-          {visibleLogs?.length == 0 && (
+          {visibleLogs.length > 0 && (
+            <div
+              className={cx("LogPosts__posts__filler", {
+                "LogPosts__posts__filler--active": selectedPost?.id,
+              })}
+            ></div>
+          )}
+          {visibleLogs.length == 0 && (
             <div className="LogPosts__error">No log entries to display!</div>
           )}
         </div>
       </div>
-      <div className="LogPostComments">
+      <CommentsPane post={selectedPost} onClose={() => setSelectedPost(null)}>
         {selectedPost && (
           <LogPostComments
             currentLogAuthorId={selectedPost.author?.id}
@@ -293,13 +289,7 @@ const AllLogsDigest = ({
             isSpectator={isSpectator}
           />
         )}
-      </div>
-      {selectedPost && (
-        <div
-          className="LogPostComments__handler handler"
-          onClick={() => setSelectedPost(null)}
-        ></div>
-      )}
+      </CommentsPane>
     </>
   );
 };

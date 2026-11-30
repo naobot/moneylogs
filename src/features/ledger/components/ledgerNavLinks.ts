@@ -1,0 +1,57 @@
+import { LedgerView } from "@/utils/ledger";
+import {
+  ledgerPeriodPath,
+  Period,
+  PERIOD_KINDS,
+  PeriodKind,
+  switchPeriod,
+} from "@/utils/ledgerPeriods";
+
+export const VIEW_LABELS: Record<LedgerView, string> = { entries: "entries", stats: "stats" };
+export const PERIOD_LABELS: Record<PeriodKind, string> = {
+  week: "week",
+  month: "month",
+  quarter: "quarter",
+  year: "year",
+};
+
+export type LedgerNavLink<Id extends string> = { id: Id; label: string; to: string };
+
+/**
+ * Where the financial log's view and period choices lead: entries | stats, and the stats
+ * period (a week, a month or a year). Weeks and years are stats-only, so from the entries
+ * view picking one moves to stats. Switching period keeps your place: the week or year
+ * around today while you're in it, else around where you are. Shared by the sidebar and
+ * the phone's toggles.
+ */
+export const ledgerNavLinks = ({
+  ledgerId,
+  view,
+  period,
+  currentMonth,
+  today,
+}: {
+  ledgerId: string;
+  view: LedgerView;
+  period: Period;
+  currentMonth: string;
+  /** YYYY-MM-DD, to find this week. */
+  today: string;
+}) => {
+  const views: LedgerNavLink<LedgerView>[] = (["entries", "stats"] as const).map((v) => ({
+    id: v,
+    label: VIEW_LABELS[v],
+    to: ledgerPeriodPath(ledgerId, v, period, currentMonth),
+  }));
+  const periods: LedgerNavLink<PeriodKind>[] = PERIOD_KINDS.map((kind) => ({
+    id: kind,
+    label: PERIOD_LABELS[kind],
+    to:
+      view === "entries" && kind === "month"
+        ? ledgerPeriodPath(ledgerId, "entries", period, currentMonth)
+        : ledgerPeriodPath(ledgerId, "stats", switchPeriod(period, kind, today), currentMonth),
+  }));
+  // On the entries view it's always a month.
+  const activePeriod: PeriodKind = view === "stats" ? period.kind : "month";
+  return { views, periods, activePeriod };
+};

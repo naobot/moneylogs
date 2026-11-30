@@ -1,32 +1,74 @@
+@use "/src/constants.scss";
+@use "@/texture" as *;
+@use "@/states" as *;
+
+// The share card sheet (S13, 2026-11 audit). The sheet's header is black like every
+// other; the card keeps its own striped header, since that's the image people post.
+// Phones: the shape, the card on a faint hatch, then the options. Wide: a 640px box
+// (the one exception to 450), the card on the left and the options beside it.
+.Modal__content.ShareCardModal {
+  --modal-width: 640px;
+}
+
 .ShareCardModal {
   &__body {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
+    gap: 12px;
+
+    @media (min-width: constants.$breakpoint-md) {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 12px 22px;
+      padding: 20px;
+
+      // The day pick, loading and empty lines span both columns.
+      > :not(.ShareCardModal__look, .ShareCardModal__choices) {
+        grid-column: 1 / -1;
+      }
+    }
   }
 
-  &__formats {
-    display: inline-flex;
-    gap: var(--space-2);
-  }
-
-  // The preview with its re-roll button tucked under its right edge.
-  &__card {
+  &__look {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    gap: var(--space-2);
-    max-width: 100%;
+    gap: 10px;
+    min-width: 0;
   }
 
-  // The card at a glance: scaled down, framed like a print.
+  &__choices {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  // The card on a faint 45° hatch in a 1px frame, re-roll under it.
+  &__stage {
+    @include texture(hatch);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px 0 6px;
+    border: var(--border-hairline) solid var(--ink);
+
+    &::before {
+      opacity: 0.12;
+    }
+  }
+
+  // The card at a glance: scaled down, framed like a print and lifted off the hatch.
   &__preview {
     display: flex;
     align-items: center;
     justify-content: center;
+    max-width: 100%;
+    box-sizing: border-box;
     border: var(--border-hairline) solid var(--ink);
     background: var(--sheet);
+    box-shadow: var(--shadow-float);
 
     img {
       display: block;
@@ -36,53 +78,48 @@
     }
 
     // Both shapes set a width and let the height follow. Safari (and so the iOS app)
-    // doesn't size the shrink-wrapped __card from a height + aspect-ratio box: it takes
-    // the full-size card image's width instead, and the preview ends up pushed to the
-    // right. 29.25vh × 16/9 = 52vh tall, 270px × 16/9 = 480px.
+    // doesn't size a shrink-wrapped box from a height + aspect-ratio: it takes the
+    // full-size card image's width instead.
     &--story {
-      width: min(29.25vh, 270px);
-      max-width: 100%;
+      width: min(20vh, 190px);
       aspect-ratio: 9 / 16;
     }
 
-    // A fixed width (capped by the modal): a percentage would have nothing to resolve
-    // against inside the shrink-wrapped __card.
     &--square {
-      width: 320px;
-      max-width: 100%;
+      width: 250px;
       aspect-ratio: 1;
     }
+  }
+
+  // On the hatch, so it sits on paper (texture never goes under text).
+  &__reroll {
+    background: var(--paper);
   }
 
   &__options {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
-    align-self: stretch;
-    // Clear of the re-roll button above.
-    margin-top: var(--space-5);
+    font-size: var(--phone-small);
   }
 
-  &__option {
+  // Names and amounts under the pie: they start exactly under its words, with a 1px
+  // rule down their left (the mark is 3ch, then the Check's 10px gap).
+  &__nested {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
+    flex-direction: column;
+    margin-left: 1ch;
+    padding-left: calc(2ch + 10px - var(--border-hairline));
+    border-left: var(--border-hairline) solid var(--ink);
   }
 
-  // Picked photos: small framed thumbnails, each with its remove button over its top
-  // right corner, and "[+] photo" at the row's right end.
+  // Picked photos: 44px framed thumbnails, each with a black × on its corner, then
+  // "[+] photo" while there's room for another.
   &__photos {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
-    align-self: stretch;
-  }
-
-  &__addPhoto {
-    margin-left: auto;
+    gap: 10px;
+    padding-top: 6px;
   }
 
   &__thumb {
@@ -90,8 +127,9 @@
 
     img {
       display: block;
-      width: 3rem;
-      height: 3rem;
+      width: var(--tap-target);
+      height: var(--tap-target);
+      box-sizing: border-box;
       object-fit: cover;
       border: var(--border-hairline) solid var(--ink);
     }
@@ -99,13 +137,53 @@
 
   &__removePhoto {
     position: absolute;
-    top: 0;
-    right: 0;
+    top: -8px;
+    right: -8px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-small);
+    line-height: 1;
+    color: var(--inverse-ink);
+    background: var(--inverse-surface);
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+
+    // Easier to hit than it looks.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -12px;
+    }
+  }
+
+  &__addPhoto {
+    min-height: var(--tap-target);
+    padding: 0 12px;
+    font: inherit;
+    font-size: var(--phone-small);
+    color: var(--ink);
+    background: var(--paper);
+    border: var(--border-hairline) solid var(--ink);
+    border-radius: 0;
+    cursor: pointer;
+
+    @include hover("&:active:not(:disabled)", "&:hover:not(:disabled)") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
   }
 
   &__note {
     margin: 0;
-    font-size: 0.85em;
+    font-size: var(--phone-caption);
     color: var(--ink-muted);
   }
 }

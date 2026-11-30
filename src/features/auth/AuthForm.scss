@@ -1,0 +1,36 @@
+// The sign-in forms (S10, 2026-11 audit): log in, register, forgot password, save a
+// guest account, set a new password. Fields stack full width, the one main action under
+// them fills the row, and a quiet alternative (forgot password) sits centred below.
+.AuthForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+
+  .ForgotPassword__hint,
+  .AuthAction__hint {
+    color: var(--ink-muted);
+    font-size: var(--phone-small);
+  }
+
+  &__submit.Button {
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+  }
+
+  &__aside {
+    align-self: center;
+  }
+
+  .AuthError {
+    align-self: flex-start;
+    max-width: none;
+    text-align: left;
+  }
+}

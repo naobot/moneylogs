@@ -14,7 +14,10 @@ const sections: SettingsSection[] = [
     summary: "night shift · 12h",
     content: <p>Night shift, date format and currency settings live here.</p>,
   },
+  { id: "notifications", title: "notifications", summary: "digest on", content: "hidden" },
+  { id: "account", title: "account", summary: "alice@example.com", content: "hidden" },
   { id: "achievements", title: "achievements", summary: "3 unlocked", content: "hidden" },
+  { id: "logs", title: "my logs", summary: "4 ongoing · 9 ended", content: "hidden" },
 ];
 
 const PHONE = { width: 390, height: 844 };
@@ -32,7 +35,10 @@ describe("SettingsLayout (visual)", () => {
   const render = (at: string) =>
     v.render(
       <MemoryRouter initialEntries={[at]}>
-        <SettingsLayout sections={sections} />
+        <SettingsLayout
+          sections={sections}
+          navFooter={<button className="TextButton">sign out</button>}
+        />
       </MemoryRouter>,
     );
 
@@ -40,7 +46,15 @@ describe("SettingsLayout (visual)", () => {
     await page.viewport(DESKTOP.width, DESKTOP.height);
     render("/me#display");
 
-    expect(v.container.querySelector('[aria-current="page"]')?.textContent).toContain("display");
+    const open = v.container.querySelector<HTMLElement>('[aria-current="page"]')!;
+    expect(open.textContent).toContain("display");
+    // The open section is inverted; the stack is one 2px frame.
+    expect(getComputedStyle(open).backgroundColor).not.toBe(
+      getComputedStyle(v.container.querySelectorAll(".SettingsLayout__navItem")[0]).backgroundColor,
+    );
+    expect(
+      getComputedStyle(v.container.querySelector(".SettingsLayout__nav ul")!).borderTopWidth,
+    ).toBe("2px");
     await v.snapshot("settings nav and section");
   });
 
@@ -49,6 +63,12 @@ describe("SettingsLayout (visual)", () => {
     render("/me");
 
     expect(getComputedStyle(v.container.querySelector(".SettingsLayout__pane")!).display).toBe(
+      "none",
+    );
+    // 58px rows, title over the hint, › at the end.
+    const row = v.container.querySelector<HTMLElement>(".SettingsLayout__navItem")!;
+    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(58);
+    expect(getComputedStyle(row.querySelector(".SettingsLayout__navMore")!).display).not.toBe(
       "none",
     );
     await v.sizes("phone section list");

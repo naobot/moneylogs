@@ -2,11 +2,15 @@ import { ReactNode, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import RowButton from "@/components/RowButton";
+import Menu, { MenuItem } from "@/components/Menu";
+import Segmented from "@/components/Segmented";
+import TitleBar from "@/components/TitleBar";
+import PeriodNav from "./PeriodNav";
+import { ledgerNavLinks } from "./ledgerNavLinks";
 import { useCurrentUser } from "@/contexts";
 import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
 import { Ledger } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import ShareLinkButton from "@/features/layout/components/ShareLinkButton";
 import { hourInTz, LedgerView, monthKeyOf, spotsLeft, todayInTz } from "@/utils/ledger";
 import {
   currentPeriodLabel,
@@ -20,9 +24,6 @@ import {
   ledgerPeriodPath,
   shiftPeriod,
 } from "@/utils/ledgerPeriods";
-import CopyTextArea from "@/features/layout/components/CopyTextArea";
-import { IconText } from "@/components/Icon";
-import Modal from "@/components/Modal";
 import CategoryManager from "./CategoryManager";
 import ScheduledPayments from "./ScheduledPayments";
 import { useLedgerSchedules } from "@/hooks/useLedgerSchedules";
@@ -39,7 +40,7 @@ import LedgerSidebar from "./LedgerSidebar";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { creatorUid } from "@/utils/logOwnership";
 import { shareUrl } from "@/utils/shareUrl";
-import InviteFriends from "@/features/invites/FriendPicker";
+import InviteSheet from "@/features/invites/InviteSheet";
 import { BudgetBuddy } from "@/features/ledger/buddy/BudgetBuddy";
 import { LedgerTourProvider, useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import { track } from "@/utils/analytics";
@@ -61,8 +62,16 @@ export type LedgerShellContext = {
   period: Period;
   today: string;
   setMonth: (month: string) => void;
+  /** The period stepper, for a view that places it itself (entries, beside the total). */
+  periodNav: ReactNode;
+  /** The budget buddy where the view should show it (phones); null when the aside has it. */
+  buddy: ReactNode;
+  /** The aside on medium and wide screens, for the view to portal into; null on phones. */
+  aside: HTMLElement | null;
   /** Opens the categories window (from the entry form's picker). */
   openCategories: () => void;
+  /** Opens the categories window from stats ("manage" on its categories section). */
+  manageCategories: () => void;
   /** Opens the monthly budgets editor. */
   openBudgets: () => void;
   /** Opens the month's total budget, on one currency. */
@@ -119,7 +128,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   // A sublog can't have sublogs of its own, so only other logs offer to start one.
   const canHaveSublogs = !ledger.parentLink;
 
-  const openCategories = (from: "header" | "entry_picker") => {
+  const openCategories = (from: "header" | "entry_picker" | "stats") => {
     track("categories_opened", { from });
     setShowCategories(true);
   };
@@ -131,13 +140,13 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const currentMonth = monthKeyOf(today);
   const period = parsePeriod(searchParams, currentMonth, view);
   const month = monthWithin(period, currentMonth);
-  const currentPeriod = periodOf(currentMonth, period.kind);
+  const currentPeriod = periodOf(period.kind === "week" ? today : currentMonth, period.kind);
   const setPeriod = (next: Period) => setSearchParams(periodSearchParams(next, currentMonth));
   const setMonth = (next: string) => setPeriod({ kind: "month", key: next });
 
   // Always about this month, whichever period is being browsed.
   const buddy = (
-    <div className="Ledger__month__buddy">
+    <div className="Ledger__buddy">
       {tip("buddy")}
       <BudgetBuddy
         ledger={ledger}
@@ -147,117 +156,162 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           navigate(ledgerPeriodPath(ledger.id, "stats", { kind: "month", key: m }, currentMonth))
         }
       />
-      <RowButton className="Ledger__month__share" onClick={() => setShowShareToday(true)}>
+      <RowButton className="Ledger__share" onClick={() => setShowShareToday(true)}>
         share {shareDayOf(today, hourInTz(user?.timezone)).word}
       </RowButton>
     </div>
   );
 
+  const kind = isShared ? `financial · ${ledger.memberUids.length} members` : "financial";
+  const meta = spots > 0 ? `${kind} · ${spots} spot${spots > 1 ? "s" : ""} left` : kind;
+  const { views, periods, activePeriod } = ledgerNavLinks({
+    ledgerId: ledger.id,
+    view,
+    period,
+    currentMonth,
+    today,
+  });
+
+  const periodNav = (
+    <PeriodNav
+      label={formatPeriod(period)}
+      kind={period.kind}
+      onPrevious={() => setPeriod(shiftPeriod(period, -1))}
+      onNext={() => setPeriod(shiftPeriod(period, 1))}
+      current={
+        samePeriod(period, currentPeriod)
+          ? undefined
+          : { label: currentPeriodLabel(period.kind), onClick: () => setPeriod(currentPeriod) }
+      }
+      tip={tip("month", ".PeriodNav__label")}
+    />
+  );
+
+  const invite = spots > 0 && (
+    <TitleBar.Action
+      label="invite"
+      icon="plus"
+      className="Ledger__invite"
+      onClick={() => setShowInviteModal(true)}
+    />
+  );
+
   return (
     <>
-      <div className="Group Ledger">
-        <div className="Group__header">
-          <div className="Group__header__left">
-            <div className="Group__header__item Ledger__kind">
-              {isShared ? `financial · ${ledger.memberUids.length} members` : "financial"}
-            </div>
-          </div>
-          <div className="Group__header__center">
-            <div className="Group__header__item Group__header__title">{ledger.title}</div>
-          </div>
-          <div className="Group__header__right">
-            <div
-              className="handler Group__header__item Group__header__item--iconOnly"
-              title="Manage"
-              onClick={() => setShowManageModal(true)}
-            >
-              <IconText type={"gear"} fill={"white"} text="manage" />
-            </div>
-            <div
-              className="handler Group__header__item Group__header__item--iconOnly"
-              title="Categories"
-              onClick={() => openCategories("header")}
-            >
-              <IconText type={"pencil"} fill={"white"} text="categories" />
-              {tip("categories")}
-            </div>
-            {view === "entries" && (
-              <div
-                className="handler Group__header__item Group__header__item--iconOnly"
-                title="Import"
-                onClick={() => setShowImport(true)}
-              >
-                <IconText type={"document"} fill={"white"} text="import" />
-              </div>
-            )}
-            {spots > 0 && (
+      <div className="Ledger">
+        {/* The title bar with the view toggle flush under it on phones: one unit. */}
+        <div className="Ledger__head">
+          <TitleBar
+            title={<span className="keep-case">{ledger.title}</span>}
+            titleText={ledger.title}
+            meta={meta}
+          >
+            {wide ? (
               <>
-                <div
-                  className="handler Group__header__item"
-                  onClick={() => setShowInviteModal(true)}
+                <TitleBar.Action
+                  label="manage"
+                  icon="gear"
+                  onClick={() => setShowManageModal(true)}
+                />
+                <TitleBar.Action
+                  label="categories"
+                  icon="pencil"
+                  onClick={() => openCategories("header")}
+                />
+                {view === "entries" && (
+                  <TitleBar.Action
+                    label="import"
+                    icon="document"
+                    onClick={() => setShowImport(true)}
+                  />
+                )}
+                {invite}
+                {tip("categories", '[aria-label="categories"]')}
+              </>
+            ) : (
+              <>
+                {invite}
+                {/* Phones: the rarer tools behind one ⋯. */}
+                <Menu
+                  aria-label="Log actions"
+                  align="end"
+                  trigger={(trigger) => (
+                    <TitleBar.Action
+                      {...trigger}
+                      label="log actions"
+                      glyph="⋯"
+                      className={`${trigger.className} Ledger__more`}
+                    />
+                  )}
                 >
-                  <IconText type={"plus"} fill={"white"} text="invite" />
-                </div>
-                <div className="Group__header__item Ledger__spots">
-                  <small>
-                    ({spots}
-                    <span className="Ledger__spots__long"> spot{spots > 1 && "s"}</span> left)
-                  </small>
-                </div>
+                  <MenuItem icon="gear" onSelect={() => setShowManageModal(true)}>
+                    manage
+                  </MenuItem>
+                  <MenuItem icon="pencil" onSelect={() => openCategories("header")}>
+                    categories
+                  </MenuItem>
+                  {view === "entries" && (
+                    <MenuItem icon="document" onSelect={() => setShowImport(true)}>
+                      import
+                    </MenuItem>
+                  )}
+                </Menu>
+                {tip("categories", ".Ledger__more")}
               </>
             )}
-          </div>
+          </TitleBar>
+          {!wide && (
+            <div className="Ledger__views">
+              {tip("stats", ".Segmented__option:last-child")}
+              <Segmented
+                flush
+                aria-label="View"
+                value={view}
+                options={views.map((v) => ({ id: v.id, label: v.label, to: v.to }))}
+              />
+            </div>
+          )}
         </div>
 
         <div className="Ledger__layout">
-          <LedgerSidebar
-            ledgerId={ledger.id}
-            categories={ledger.categories ?? []}
-            view={view}
-            period={period}
-            currentMonth={currentMonth}
-            onAddSublog={canHaveSublogs ? () => setIntroAsked("sidebar") : undefined}
-          />
+          {wide && (
+            <LedgerSidebar
+              ledgerId={ledger.id}
+              categories={ledger.categories ?? []}
+              view={view}
+              period={period}
+              currentMonth={currentMonth}
+              today={today}
+              onAddSublog={canHaveSublogs ? () => setIntroAsked("sidebar") : undefined}
+            />
+          )}
           <div className="Ledger__body">
-            <nav className="Ledger__month" aria-label="Period">
-              <div className="Ledger__month__controls">
-                {tip("month", ".Ledger__month__label")}
-                <RowButton
-                  glyph
-                  aria-label={`Previous ${period.kind}`}
-                  onClick={() => setPeriod(shiftPeriod(period, -1))}
-                >
-                  ‹
-                </RowButton>
-                <strong className="Ledger__month__label">{formatPeriod(period)}</strong>
-                <RowButton
-                  glyph
-                  aria-label={`Next ${period.kind}`}
-                  onClick={() => setPeriod(shiftPeriod(period, 1))}
-                >
-                  ›
-                </RowButton>
-                {!samePeriod(period, currentPeriod) && (
-                  <RowButton onClick={() => setPeriod(currentPeriod)}>
-                    {currentPeriodLabel(period.kind)}
-                  </RowButton>
-                )}
-              </div>
-              {!wide && buddy}
-            </nav>
+            {/* Phones: the stats period is a sub-choice on the stats view. */}
+            {!wide && view === "stats" && (
+              <Segmented
+                weight="sub"
+                aria-label="Period"
+                value={activePeriod}
+                options={periods.map((p) => ({ id: p.id, label: p.label, to: p.to }))}
+                onChange={(kind) => track("stats_period", { period: kind })}
+              />
+            )}
 
             {children({
               month,
               period,
               today,
               setMonth,
+              periodNav,
+              buddy: wide ? null : buddy,
+              aside: wide ? aside : null,
               openCategories: () => openCategories("entry_picker"),
+              manageCategories: () => openCategories("stats"),
               openBudgets: () => setShowBudgets(true),
               openTotal: setTotalCurrency,
             })}
           </div>
-          {/* The right-hand column, like the social log's comments: it holds the buddy on
-              wide screens and keeps the main column centred against the sidebar. */}
+          {/* The right-hand column: the buddy and, on the entries view, the breakdown. */}
           <div ref={setAside} className="Ledger__aside">
             {wide && buddy}
           </div>
@@ -337,30 +391,24 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         onEditCategories={() => setShowBudgets(true)}
       />
       <ImportModal isOpen={showImport} ledger={ledger} onClose={() => setShowImport(false)} />
-      <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)}>
-        <Modal.Header title={"Invite"}>Invite</Modal.Header>
-        <Modal.Body>
-          {showInviteModal && (
-            <InviteFriends
-              logId={ledger.id}
-              logKind="ledger"
-              memberIds={ledger.members.map((ref) => ref.id)}
-              spotsLeft={spots}
-            />
-          )}
-          <h4>or share a link</h4>
-          <p>Send the following URL to anyone you want to share this financial log with.</p>
-          <p>Members can see every entry in this log, and add their own.</p>
-          <CopyTextArea value={shareUrl(`/l/${ledger.id}/invite`)} shareContent="log_invite" />
-          <ShareLinkButton
-            title={`Join ${ledger.title} on moneylogs`}
-            url={shareUrl(`/l/${ledger.id}/invite`)}
-          />
-        </Modal.Body>
-        <Modal.Actions>
-          <Modal.CancelButton text="Close" />
-        </Modal.Actions>
-      </Modal>
+      {showInviteModal && (
+        <InviteSheet
+          isOpen
+          onClose={() => setShowInviteModal(false)}
+          logId={ledger.id}
+          logKind="ledger"
+          logTitle={ledger.title}
+          memberIds={ledger.members.map((ref) => ref.id)}
+          spotsLeft={spots}
+          url={shareUrl(`/l/${ledger.id}/invite`)}
+          linkNotes={
+            <>
+              <p>Send it to anyone you want to share this financial log with.</p>
+              <p>Members can see every entry in this log, and add their own.</p>
+            </>
+          }
+        />
+      )}
     </>
   );
 };

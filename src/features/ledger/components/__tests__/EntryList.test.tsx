@@ -38,6 +38,7 @@ describe("EntryList editing", () => {
           entries={ENTRIES}
           categories={CATEGORIES}
           currentUid="u1"
+          today="2026-11-03"
           showAuthors={false}
           isSavingEdit={false}
           isDeleting={false}
@@ -55,7 +56,7 @@ describe("EntryList editing", () => {
 
   const scrim = () => container.querySelector(".EntryList__scrim") as HTMLElement | null;
   const startEditing = () =>
-    act(() => (container.querySelector(".EntryList__menu .handler") as HTMLElement).click());
+    act(() => (container.querySelector('[aria-label="Edit Food"]') as HTMLButtonElement).click());
 
   it("dims the screen and scrolls the entry to the top while editing", () => {
     expect(scrim()).toBeNull();
@@ -76,31 +77,118 @@ describe("EntryList editing", () => {
   });
 
   const more = () => container.querySelector(".EntryList__more") as HTMLButtonElement;
-  const drawerButton = (label: string) =>
-    [...container.querySelectorAll(".EntryList__drawer button")].find(
-      (b) => b.textContent === label,
-    ) as HTMLButtonElement;
+  const menuItem = (label: string) =>
+    [...document.querySelectorAll('[role="menuitem"]')].find(
+      (b) => b.textContent?.trim() === label,
+    ) as HTMLButtonElement | undefined;
 
-  it("opens and closes the phone's actions drawer from the … button", () => {
+  it("heads today with the black bar and its total", () => {
+    const header = container.querySelector(".EntryList__day .SectionLabel")!;
+    expect(header.classList.contains("SectionLabel--today")).toBe(true);
+    expect(header.textContent).toMatch(/^today · Tue 3 Nov/);
+  });
+
+  it("names each row's actions after its category", () => {
+    expect(more().getAttribute("aria-label")).toBe("Actions for Food");
+    expect(container.querySelector('[aria-label="Delete Food"]')).not.toBeNull();
+  });
+
+  it("opens the phone's ⋯ menu with edit and delete", () => {
     expect(more().getAttribute("aria-expanded")).toBe("false");
-    expect(container.querySelector(".EntryList__drawer")).toBeNull();
     act(() => more().click());
     expect(more().getAttribute("aria-expanded")).toBe("true");
-    expect(container.querySelector("#entry-actions-e1")).not.toBeNull();
-    act(() => more().click());
-    expect(container.querySelector(".EntryList__drawer")).toBeNull();
+    expect(menuItem("edit")).toBeDefined();
+    expect(menuItem("delete")).toBeDefined();
   });
 
-  it("starts editing from the drawer and closes it", () => {
+  it("starts editing from the menu and closes it", () => {
     act(() => more().click());
-    act(() => drawerButton("edit").click());
+    act(() => menuItem("edit")!.click());
     expect(container.querySelector(".EntryList__row--editing")).not.toBeNull();
-    expect(container.querySelector(".EntryList__drawer")).toBeNull();
+    expect(menuItem("edit")).toBeUndefined();
   });
 
-  it("asks before deleting from the drawer", () => {
+  it("asks before deleting from the menu", () => {
     act(() => more().click());
-    act(() => drawerButton("delete").click());
+    act(() => menuItem("delete")!.click());
     expect(document.body.textContent).toContain("Nevermind");
+  });
+});
+
+describe("EntryList day headers", () => {
+  it("uses section labels for earlier days, so the black bar is today's alone", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    act(() =>
+      root.render(
+        <EntryList
+          entries={ENTRIES}
+          categories={CATEGORIES}
+          today="2026-11-04"
+          showAuthors={false}
+          isSavingEdit={false}
+          isDeleting={false}
+          onEdit={async () => {}}
+          onDelete={async () => {}}
+        />,
+      ),
+    );
+    const header = container.querySelector(".EntryList__day .SectionLabel")!;
+    expect(header.classList.contains("SectionLabel--today")).toBe(false);
+    expect(header.textContent).toMatch(/^Tue 3 Nov/);
+    // Someone else's entry: no actions.
+    expect(container.querySelector(".EntryList__actions")!.childElementCount).toBe(0);
+    act(() => root.unmount());
+  });
+
+  it("gives each noted day a place before anything's logged there, at 0", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const list = (today: string) => (
+      <EntryList
+        entries={ENTRIES}
+        categories={CATEGORIES}
+        today={today}
+        dayNotes={{
+          notes: new Map([
+            [
+              today,
+              <p key="today" className="note">
+                nothing spent today
+              </p>,
+            ],
+            [
+              "2026-11-01",
+              <p key="sun" className="note">
+                nothing spent on sun 1
+              </p>,
+            ],
+          ]),
+          currency: "JPY",
+        }}
+        showAuthors={false}
+        isSavingEdit={false}
+        isDeleting={false}
+        onEdit={async () => {}}
+        onDelete={async () => {}}
+      />
+    );
+    act(() => root.render(list("2026-11-04")));
+    const days = [...container.querySelectorAll(".EntryList__day")];
+    expect(days.map((d) => d.querySelector(".SectionLabel")!.textContent)).toEqual([
+      "today · Wed 4 Nov0 JPY",
+      "Tue 3 Nov1,200 JPY",
+      "Sun 1 Nov0 JPY",
+    ]);
+    expect(days[0]!.querySelector(".EntryList__dayNote .note")).not.toBeNull();
+    expect(days[2]!.querySelector(".EntryList__dayNote")!.textContent).toBe(
+      "nothing spent on sun 1",
+    );
+    // Today with entries: the note sits under its header, above the rows.
+    act(() => root.render(list("2026-11-03")));
+    const today = container.querySelector(".EntryList__day")!;
+    expect(container.querySelectorAll(".EntryList__day")).toHaveLength(2);
+    expect(today.children[1]!.className).toBe("EntryList__dayNote");
+    act(() => root.unmount());
   });
 });

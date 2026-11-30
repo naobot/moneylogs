@@ -30,9 +30,13 @@ import { PushSection } from "@/features/account/PushSection";
 import { pushAvailable } from "@/features/push/devicePush";
 import { useIsAdmin } from "@/features/admin/useIsAdmin";
 import { Link } from "react-router-dom";
+import TitleBar from "@/components/TitleBar";
+import TextButton from "@/components/TextButton";
+import { useSignOut } from "@/features/auth/hooks/useSignOut";
 
 // Personal settings plus everything tied to the account, one section at a time beside a
-// section nav. Sections are linked to by hash, e.g. /me#logs from Home.
+// section nav (2026-11 audit, S6: no Window frame; the striped title bar heads the page).
+// Sections are linked to by hash, e.g. /me#logs from Home.
 export const UserSettings = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
   const theme = useTheme();
@@ -50,6 +54,7 @@ export const UserSettings = () => {
     </p>
   );
   const isAdmin = useIsAdmin();
+  const { signOut, isPending: signOutPending } = useSignOut();
 
   const { active: activeGroups, archived: archivedGroups } = partitionArchived(groups, user);
   const { active: ledgers, archived: archivedLedgers } = partitionArchived(allLedgers, user);
@@ -65,16 +70,29 @@ export const UserSettings = () => {
   const archivedCount = archivedGroups.length + archivedLedgers.length;
 
   return (
-    <div className="Window UserSettings ProfileFields">
-      <div className="Window__heading">
-        {user?.displayName && (
-          <h2>
-            hi <span className="keep-case">{user?.displayName}</span>
-          </h2>
-        )}
-      </div>
+    <div className="UserSettings ProfileFields">
+      <TitleBar
+        title={
+          user?.displayName ? (
+            <>
+              hi <span className="keep-case">{user.displayName}</span>
+            </>
+          ) : (
+            "settings"
+          )
+        }
+      />
 
       <SettingsLayout
+        navFooter={
+          <TextButton
+            className="SettingsLayout__signOut"
+            onClick={() => signOut()}
+            disabled={signOutPending}
+          >
+            sign out
+          </TextButton>
+        }
         sections={
           [
             {

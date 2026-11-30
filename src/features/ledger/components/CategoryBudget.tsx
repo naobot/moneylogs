@@ -1,3 +1,4 @@
+import SectionLabel from "@/components/SectionLabel";
 import { useId, useState } from "react";
 
 import RowButton from "@/components/RowButton";
@@ -62,16 +63,17 @@ export const CategoryBudget = ({
 
   return (
     <section className="CategoryDetail__section">
+      <SectionLabel as="h3">monthly budget</SectionLabel>
       {budgeted.length === 0 ? (
         <div className="CategoryDetail__field">
-          <span className="CategoryDetail__label">monthly budget</span>
+          <span className="CategoryDetail__label">amount</span>
           {newBudgetField(`Monthly budget for ${name}`)}
         </div>
       ) : (
         <ul className="CategoryDetail__budgets" aria-label={`${name} budgets`}>
-          {budgeted.map((currency, i) => (
+          {budgeted.map((currency) => (
             <li key={currency} className="CategoryDetail__field">
-              <span className="CategoryDetail__label">{i === 0 ? "monthly budget" : ""}</span>
+              <span className="CategoryDetail__label">{currency}</span>
               <span className="CategoryDetail__budget">
                 <BudgetField
                   category={category}

@@ -9,6 +9,12 @@ const state = vi.hoisted(() => ({
   friends: [] as string[],
   markFindSeen: vi.fn((..._args: unknown[]) => Promise.resolve()),
   luck: null as string | null,
+  // The side column (always open) unless a test says it's a phone.
+  wide: true,
+}));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  default: () => state.wide,
+  useMediaQuery: () => state.wide,
 }));
 vi.mock("@/features/ledger/buddy/knickknacks/luck", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/ledger/buddy/knickknacks/luck")>()),
@@ -64,6 +70,8 @@ describe("KnickKnackDrawer", () => {
     state.isLoading = false;
     state.friends = [];
     state.luck = null;
+    state.wide = true;
+    localStorage.clear();
     state.markFindSeen.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -86,25 +94,70 @@ describe("KnickKnackDrawer", () => {
     );
   const alerts = () =>
     Array.from(container.querySelectorAll<HTMLButtonElement>(".KnickKnackDrawer__alert"));
+  /** An alert's line, without its › and mark. */
+  const text = (alert: Element) => alert.querySelector(".FreshNotice__text")?.textContent;
   const reveal = () => document.querySelector(".KnickKnackReveal");
   const revealButton = () => reveal()!.querySelector<HTMLButtonElement>(".Modal__footer button")!;
 
-  it("is there even when empty, with a note and a help tip", () => {
+  it("starts open on phones, with how many are in it, and remembers it folded", () => {
+    state.wide = false;
+    state.finds = [find("f1", "acorn", true), find("f2", "pebble", true)];
     render();
-    expect(container.querySelector("h3")!.textContent).toBe("knick-knack drawer");
-    expect(container.querySelector(".KnickKnackDrawer__empty")).not.toBeNull();
-    act(() => container.querySelector<HTMLButtonElement>(".HelpTip")!.focus());
-    expect(document.querySelector('[role="tooltip"]')!.textContent).toBe(KNICK_KNACK_HELP);
+    const toggle = container.querySelector<HTMLButtonElement>(".Disclosure__toggle")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain("knick-knack drawer");
+    expect(toggle.textContent).toContain("2 found");
+    expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
+
+    act(() => toggle.click());
+    expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+    expect(localStorage.getItem("ML__disclosures")).toContain('"home-knickknack-drawer":false');
   });
 
-  it("shows your luck in words, once there is some", () => {
+  /** The person folded the drawer on this device earlier. */
+  const folded = () =>
+    localStorage.setItem("ML__disclosures", JSON.stringify({ "home-knickknack-drawer": false }));
+
+  it("keeps fresh news out of the fold on phones", () => {
+    state.wide = false;
+    state.finds = [find("f1", "acorn", false)];
+    folded();
+    render();
+    expect(alerts()).toHaveLength(1);
+    expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+  });
+
+  it("opens on phones when a link points at it", () => {
+    state.wide = false;
+    state.finds = [find("f1", "acorn", true)];
+    folded();
+    render("/#knickknacks");
+    expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
+  });
+
+  it("is there even when empty, with a note and a ? that says what it is in place", () => {
+    render();
+    expect(container.querySelector("#dashboard-drawer")!.textContent).toBe("knick-knack drawer");
+    expect(container.querySelector(".KnickKnackDrawer__empty")).not.toBeNull();
+    const help = container.querySelector<HTMLButtonElement>('[aria-label="About the drawer"]')!;
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    act(() => help.click());
+    expect(help).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(help.getAttribute("aria-controls")!)!.textContent).toBe(
+      KNICK_KNACK_HELP,
+    );
+    act(() => help.click());
+    expect(container.querySelector(".KnickKnackDrawer__help")).toBeNull();
+  });
+
+  it("shows your luck in words and on a five-step meter, once there is some", () => {
     render();
     expect(container.querySelector(".KnickKnackDrawer__luck")).toBeNull();
     state.luck = "pretty_lucky";
     render();
-    expect(container.querySelector(".KnickKnackDrawer__luck")!.textContent).toBe(
-      "luck: pretty lucky",
-    );
+    const luck = container.querySelector(".KnickKnackDrawer__luck")!;
+    expect(luck.querySelector("span:not([aria-hidden])")!.textContent).toBe("luck: pretty lucky");
+    expect(luck.querySelector(".KnickKnackDrawer__meter")!.textContent).toBe("■■■■□");
   });
 
   it("holds back the empty note while loading", () => {
@@ -126,15 +179,15 @@ describe("KnickKnackDrawer", () => {
     expect(container.querySelector(".KnickKnackDrawer__empty")).toBeNull();
   });
 
-  it("shows one centred alert for everything your buddy has to show, without revealing it", () => {
+  it("shows one fresh alert for everything your buddy has to show, without revealing it", () => {
     state.finds = [find("f1", "tulip", false, "l9")];
     render();
     expect(alerts()).toHaveLength(1);
-    expect(alerts()[0].textContent).toBe("your budget buddy has something to show you");
+    expect(text(alerts()[0])).toBe("your budget buddy has something to show you");
     expect(alerts()[0].closest(".KnickKnackDrawer__alerts")).not.toBeNull();
-    expect(alerts()[0].querySelector(".KnickKnackDrawer__alertMark")).not.toBeNull();
-    // The buddy's alert hops as a whole.
-    expect(alerts()[0].classList.contains("KnickKnackDrawer__alert--bounce")).toBe(true);
+    // A FreshNotice row: the bouncing "!" and a ›.
+    expect(alerts()[0]).toHaveClass("FreshNotice");
+    expect(alerts()[0].querySelector(".FreshNotice__mark")).not.toBeNull();
     expect(container.querySelector('svg[aria-label="tulip"]')).toBeNull();
   });
 
@@ -145,7 +198,7 @@ describe("KnickKnackDrawer", () => {
       { ...find("f2", "friendship_bracelet", false), ledgerId: null },
     ];
     render();
-    expect(alerts()[0].textContent).toBe("your budget buddy has 2 things to show you");
+    expect(text(alerts()[0])).toBe("your budget buddy has 2 things to show you");
 
     act(() => alerts()[0].click());
     expect(reveal()!.textContent).toContain("heart-shaped leaf");
@@ -166,8 +219,7 @@ describe("KnickKnackDrawer", () => {
       { ...find("f5", "holly", false), ledgerId: null, source: "gift", giftedBy: "mina" },
     ];
     render();
-    expect(alerts().map((a) => a.textContent)).toEqual(["Mina has sent you something!"]);
-    expect(alerts()[0].classList.contains("KnickKnackDrawer__alert--bounce")).toBe(false);
+    expect(alerts().map(text)).toEqual(["Mina has sent you something!"]);
     expect(container.querySelector('svg[aria-label="holly"]')).toBeNull();
     expect(container.querySelector(".KnickKnackDrawer__empty")).toBeNull();
 
@@ -229,28 +281,58 @@ describe("KnickKnackDrawer", () => {
 
     act(() => item("copper coin").click());
     expect(giveButton()).toBeUndefined();
+    expect(details()!.textContent).toContain("earned with an achievement, so it stays with you.");
     // A click away closes it.
     act(() => document.querySelector<HTMLElement>(".Modal__backdrop")!.click());
     expect(details()).toBeNull();
 
     act(() => item("holly").click());
     expect(giveButton()).toBeDefined();
+    expect(details()!.textContent).not.toContain("stays with you");
     act(() => item("acorn").click());
     act(() => giveButton()!.click());
     expect(details()).toBeNull();
     expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give acorn to anyone");
   });
 
-  it("preselects the friend from a profile's send-a-gift link", () => {
+  it("from a profile's send-a-gift link, goes straight to giving what you pick", () => {
     state.friends = ["mina"];
-    state.finds = [find("f1", "acorn", true)];
+    state.finds = [find("f1", "acorn", true), find("f2", "tulip", false)];
     render("/?giftTo=mina#knickknacks");
     expect(container.querySelector(".KnickKnackDrawer__givingTo")!.textContent).toContain(
       "pick something to give to Mina",
     );
+    // The alerts wait while giving, and the banner says what to do instead of the hint.
+    expect(alerts()).toHaveLength(0);
+    expect(container.querySelector(".KnickKnackDrawer__hint")).toBeNull();
     act(() => item("acorn").click());
-    act(() => giveButton()!.click());
+    expect(details()).toBeNull();
     expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give acorn to mina");
+  });
+
+  it("while giving, keeps achievement knick-knacks put, dotted, saying why", () => {
+    state.friends = ["mina"];
+    state.finds = [
+      find("f1", "acorn", true),
+      { ...find("f2", "copper_coin", true), source: "milestone" },
+    ];
+    render("/?giftTo=mina#knickknacks");
+    expect(item("acorn")).not.toHaveAttribute("aria-disabled");
+    const coin = item("copper coin");
+    expect(coin).toHaveAttribute("aria-disabled", "true");
+    expect(coin.title).toMatch(/stay with whoever earned them/);
+    act(() => coin.click());
+    expect(details()).toBeNull();
+  });
+
+  it("says what tapping does under the things, mentioning gifts once there's a friend", () => {
+    state.finds = [find("f1", "acorn", true)];
+    render();
+    const hint = () => container.querySelector(".KnickKnackDrawer__hint")?.textContent;
+    expect(hint()).toBe("tap a knick-knack to look closer");
+    state.friends = ["mina"];
+    render();
+    expect(hint()).toBe("tap a knick-knack to look closer, or to give one to a friend");
   });
 
   it("ignores a giftTo that isn't a friend", () => {

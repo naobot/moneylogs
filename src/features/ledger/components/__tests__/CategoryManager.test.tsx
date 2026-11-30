@@ -50,6 +50,9 @@ describe("CategoryManager", () => {
     document.body.innerHTML = "";
   });
 
+  /** The open category's "fixed cost" switch. */
+  const fixedSwitch = () =>
+    document.querySelector<HTMLButtonElement>('.CategoryDetail [role="switch"]');
   // The modal is portalled, so query the whole document.
   const byLabel = (label: string) =>
     document.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement | HTMLInputElement;
@@ -72,7 +75,7 @@ describe("CategoryManager", () => {
   const archive = (name: string) => {
     act(() => byLabel(`Archive ${name}`).click());
     expect(document.body.textContent).toContain("Past entries keep it");
-    act(() => button("Archive").click());
+    act(() => button("archive").click());
   };
   const type = (el: HTMLInputElement, value: string) => {
     const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
@@ -169,7 +172,7 @@ describe("CategoryManager", () => {
   it("guesses fixed from a new category's name", async () => {
     type(byLabel("New category name") as HTMLInputElement, "Rent");
     submit(byLabel("New category name"));
-    expect((byLabel("Rent is a fixed cost") as HTMLInputElement).checked).toBe(true);
+    expect(fixedSwitch()!.getAttribute("aria-checked")).toBe("true");
     await settle();
     expect(saved()).toEqual([[{ type: "add", id: "rent", name: "Rent", fixed: true }]]);
   });
@@ -181,8 +184,8 @@ describe("CategoryManager", () => {
     archive("Transport");
     back();
     open("Food");
-    act(() => (byLabel("Food is a fixed cost") as HTMLInputElement).click());
-    expect((byLabel("Food is a fixed cost") as HTMLInputElement).checked).toBe(true);
+    act(() => fixedSwitch()!.click());
+    expect(fixedSwitch()!.getAttribute("aria-checked")).toBe("true");
     await settle();
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain("saving...");
@@ -198,14 +201,14 @@ describe("CategoryManager", () => {
   it("explains and blocks duplicate names", () => {
     type(byLabel("New category name") as HTMLInputElement, "food");
     expect(document.body.textContent).toContain('"Food" already exists');
-    expect(button("Add").disabled).toBe(true);
+    expect(button("add").disabled).toBe(true);
   });
 
   it("archives (after confirming) and restores, but never the last active category", async () => {
     open("Transport");
     act(() => byLabel("Archive Transport").click());
     // Back changes nothing.
-    act(() => button("Back").click());
+    act(() => button("back").click());
     expect(onSave).not.toHaveBeenCalled();
     archive("Transport");
     // Still open, now as an archived category.
@@ -238,9 +241,9 @@ describe("CategoryManager", () => {
     expect(document.body.textContent).toContain("can't be undone");
     expect(onSave).not.toHaveBeenCalled();
 
-    act(() => button("Back").click());
+    act(() => button("back").click());
     await act(async () => byLabel("Delete Transport").click());
-    act(() => button("Delete").click());
+    act(() => button("delete").click());
     // Back to the list, without it.
     expect(activeNames()).toEqual(["Food"]);
 
@@ -253,9 +256,9 @@ describe("CategoryManager", () => {
     open("Transport");
     await act(async () => byLabel("Delete Transport").click());
     expect(document.body.textContent).toContain("Some entries use Transport");
-    expect(button("Delete")).toBeUndefined();
+    expect(button("delete")).toBeUndefined();
 
-    act(() => button("Archive instead").click());
+    act(() => button("archive instead").click());
     await settle();
     expect(saved()).toEqual([[{ type: "archive", id: "transport" }]]);
   });
@@ -266,7 +269,7 @@ describe("CategoryManager", () => {
     await act(async () => byLabel("Delete Old").click());
     expect(document.body.textContent).toContain("Couldn't check whether this category is in use");
     expect(onSave).not.toHaveBeenCalled();
-    await act(async () => button("Try again").click());
+    await act(async () => button("try again").click());
     expect(document.body.textContent).toContain("Delete Old?");
   });
 

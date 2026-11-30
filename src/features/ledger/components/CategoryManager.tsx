@@ -138,9 +138,7 @@ const CategoryManagerDialog = ({
       onClose={close}
       className={cx("CategoryManager", { "CategoryManager--wide": wide })}
     >
-      <Modal.Header striped title="Categories">
-        Categories
-      </Modal.Header>
+      <Modal.Header title="Categories">Categories</Modal.Header>
       <Modal.Body>
         <ListDetail
           wide={wide}
@@ -226,9 +224,7 @@ const ConfirmView = ({
 
   return (
     <Modal isOpen onClose={onBack} className="CategoryManager CategoryManager--confirm">
-      <Modal.Header striped title={`${confirming.kind} category`}>
-        {confirming.kind} category
-      </Modal.Header>
+      <Modal.Header title={`${confirming.kind} category`}>{confirming.kind} category</Modal.Header>
       <Modal.Body>
         {confirming.kind === "archive" && (
           <>
@@ -265,20 +261,21 @@ const ConfirmView = ({
         )}
       </Modal.Body>
       <Modal.Actions>
-        <Button text="Back" variant="secondary" onClick={onBack} />
-        {confirming.kind === "archive" && <Button text="Archive" onClick={onArchive} />}
+        <Button text="back" variant="secondary" onClick={onBack} />
+        {confirming.kind === "archive" && <Button text="archive" onClick={onArchive} />}
         {(status === "checking" || status === "ready") && (
           <Button
-            text="Delete"
+            text="delete"
+            variant="danger"
             loading={status === "checking"}
             disabled={status === "checking"}
             onClick={onDelete}
           />
         )}
         {status === "in-use" && !category.archived && (
-          <Button text="Archive instead" onClick={onArchive} />
+          <Button text="archive instead" onClick={onArchive} />
         )}
-        {status === "failed" && <Button text="Try again" onClick={onRetry} />}
+        {status === "failed" && <Button text="try again" onClick={onRetry} />}
       </Modal.Actions>
     </Modal>
   );

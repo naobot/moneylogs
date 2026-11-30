@@ -10,7 +10,6 @@ import {
 
 import { useCurrentUser } from "@/contexts";
 
-import CopyTextArea from "@/features/layout/components/CopyTextArea";
 import LogsMenu from "@/features/moneylog/components/LogsMenu";
 import { ActiveLog } from "@/features/moneylog/components/ActiveLog";
 import { useGetGroupUsers } from "@/hooks/useGetGroupUsers";
@@ -23,8 +22,16 @@ import { memberHasUnreadPosts } from "@/utils/unread";
 import { readPostLink, resolvePostLink, withoutPostLink } from "@/utils/postLink";
 import { useToastContext } from "@/hooks/useToastContext";
 
-import Icon, { IconText } from "@/components/Icon";
+import cx from "classnames";
 import LogsSummary from "./LogsSummary/LogsSummary";
+import TitleBar from "@/components/TitleBar";
+import Segmented from "@/components/Segmented";
+import HintButton from "@/components/HintButton";
+import Menu, { MenuItem } from "@/components/Menu";
+import useMediaQuery from "@/hooks/useMediaQuery";
+import { CommentsAsideContext } from "./LogPosts/commentsAside";
+import { socialLogPhase, socialLogStatus } from "@/utils/socialStatus";
+import { inZone } from "@/utils/timezone";
 import Modal from "@/components/Modal";
 import TutorialTooltip from "@/components/TutorialTooltip";
 import { useTutorial } from "@/contexts/TutorialContext";
@@ -36,9 +43,16 @@ import type { PostFocus } from "./LogPosts/LogPosts";
 import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
 import { storage } from "@/platform";
-import ShareLinkButton from "@/features/layout/components/ShareLinkButton";
-import InviteFriends from "@/features/invites/FriendPicker";
+import InviteSheet from "@/features/invites/InviteSheet";
 import { parseReferenceArray } from "@/utils/helpers";
+
+import "./Group.scss";
+
+/**
+ * When the sidebar and the comments column show (Group.scss stacks the page at max-width:
+ * md, 768px). One pixel past md so the two never disagree at exactly 768px.
+ */
+const COLUMNS_QUERY = "(min-width: 769px)";
 
 const agreeWarningKey = (groupId: string) => `ML__${groupId}__agreeWarning`;
 const agreedToEndWarning = (groupId: string) => storage.get(agreeWarningKey(groupId)) === "1";
@@ -55,7 +69,9 @@ export const Group = ({
   const { user: loggedInUser } = useCurrentUser();
   // const { pathname } = useLocation()
   const { updateViewTrackingFn } = useUserQuery();
-  const { formatShortDate, formatTime, formatDateTime } = useDateFormat();
+  const { formatDate, formatDateTime } = useDateFormat();
+  const wide = useMediaQuery(COLUMNS_QUERY);
+  const [aside, setAside] = useState<HTMLDivElement | null>(null);
   const { showNewEntryTip, dismissNewEntryTip, onNewEntryClicked } = useTutorial();
   const { showToast } = useToastContext();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -272,10 +288,11 @@ export const Group = ({
       setDisplaySummary(false);
     } else {
       setDisplayAll(true);
+      setDisplaySummary(false);
     }
 
     setTimeout(() => {
-      const logPostsContainer = document.querySelector(".LogPosts__posts");
+      const logPostsContainer = document.querySelector(".Group__main");
 
       if (logPostsContainer) {
         logPostsContainer.scrollTo({
@@ -292,7 +309,7 @@ export const Group = ({
     setDisplaySummary(true);
 
     setTimeout(() => {
-      const logPostsContainer = document.querySelector(".LogPosts__posts");
+      const logPostsContainer = document.querySelector(".Group__main");
 
       if (logPostsContainer) {
         logPostsContainer.scrollTo({
@@ -303,44 +320,194 @@ export const Group = ({
     }, 100);
   };
 
+  const memberCount = group.members?.length ?? 0;
+  const spotsLeft = (group.max_participants ?? 0) - memberCount;
+  const canInvite = !isPostingClosed && !isSpectator && spotsLeft > 0;
+  const kind = `log group · ${memberCount} member${memberCount === 1 ? "" : "s"}`;
+  const meta = canInvite ? `${kind} · ${spotsLeft} spot${spotsLeft > 1 ? "s" : ""} left` : kind;
+
+  const phase = socialLogPhase({ isFuture: isFutureGroup, isPostingClosed, isReadOnly });
+  const status = socialLogStatus({
+    phase,
+    start: displayStart,
+    end: displayEnd,
+    now: inZone(now.valueOf(), userTz),
+    readyIn: timeUntilReadOnly(group, now),
+    formatDay: (d) => formatDate(d, { year: false }),
+  });
+
+  // Digest | summary. The summary opens once the log has ended for everyone; until then
+  // the greyed option says when.
+  const summaryHint = isPostingClosed
+    ? `The summary is ready ${timeUntilReadOnly(group, now)}, once everyone's posting window has closed.`
+    : `The summary opens once the log has ended for everyone, in every timezone: ${formatDateTime(
+        inZone(absoluteEnd(group).valueOf(), userTz),
+      )}.`;
+  const view = displaySummary ? "summary" : "digest";
+  const views = [
+    { id: "digest" as const, label: "digest" },
+    {
+      id: "summary" as const,
+      label: "summary",
+      disabled: !isReadOnly,
+      hint: isReadOnly ? undefined : summaryHint,
+    },
+  ];
+  const changeView = (next: "digest" | "summary") =>
+    next === "summary" ? handleViewSummary() : handleUserChange();
+
+  const canPost =
+    !isPostingClosed &&
+    !displayAll &&
+    !displaySummary &&
+    isActiveLogMyLog &&
+    !isFutureGroup &&
+    !isSpectator;
+  const today = inZone(now.valueOf(), userTz);
+  const newPostWhere = [
+    formatDate(today, { year: false }).toLowerCase(),
+    loggedInUser?.displayLocation,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const endingSoonAction = !isPostingClosed && endingSoon && (
+    <TitleBar.Action
+      label="ending soon"
+      icon="warning"
+      className="Group__warning"
+      onClick={() => setShowEndWarningModal(true)}
+    />
+  );
+  const invite = canInvite && (
+    <TitleBar.Action
+      label="invite"
+      icon="plus"
+      className="Group__invite"
+      onClick={() => setShowInviteModal(true)}
+    />
+  );
+
+  const ready = logPostRes.isSuccess && !isLoadingMembers && !!groupId;
+  const memberPicker = (layout: "strip" | "list") =>
+    ready && (
+      <LogsMenu
+        layout={layout}
+        logMembers={members}
+        logPosts={logPostRes.posts}
+        displayAll={displayAll}
+        displaySummary={displaySummary}
+        displayUser={displayUser}
+        onChangeUser={handleUserChange}
+        groupId={groupId}
+        maxMembers={group.max_participants}
+        loadingMemberCount={Math.max(0, memberCount - members.length)}
+      />
+    );
+
   return (
     <MemberNamesContext.Provider value={memberNames}>
       <MemberProfilesContext.Provider value={memberProfiles}>
-        <div className="Group">
-          <div className="Group__header">
-            <div className="Group__header__left">
-              <div className="GroupInterval Group__header__item">
-                {group && (
-                  <div className="Group__header__item__time">
-                    {formatShortDate(displayStart)} <small>({formatTime(displayStart)})</small> to{" "}
-                    {formatShortDate(displayEnd)} <small>({formatTime(displayEnd)})</small>
-                  </div>
+        <CommentsAsideContext.Provider value={wide ? aside : null}>
+          <div className="Group">
+            {/* The title bar with digest | summary flush under it on phones: one unit. */}
+            <div className="Group__head">
+              <TitleBar
+                title={<span className="keep-case">{group.title}</span>}
+                titleText={group.title}
+                meta={meta}
+              >
+                {endingSoonAction}
+                {wide ? (
+                  !isSpectator && (
+                    <TitleBar.Action
+                      label="manage"
+                      icon="gear"
+                      onClick={() => setShowManageModal(true)}
+                    />
+                  )
+                ) : (
+                  <>
+                    {invite}
+                    {!isSpectator && (
+                      // Phones: the rarer tools behind one ⋯.
+                      <Menu
+                        aria-label="Log actions"
+                        align="end"
+                        trigger={(trigger) => (
+                          <TitleBar.Action
+                            {...trigger}
+                            label="log actions"
+                            glyph="⋯"
+                            className={`${trigger.className} Group__more`}
+                          />
+                        )}
+                      >
+                        <MenuItem icon="gear" onSelect={() => setShowManageModal(true)}>
+                          manage
+                        </MenuItem>
+                      </Menu>
+                    )}
+                  </>
                 )}
-                {!isPostingClosed && endingSoon && (
-                  <Icon type="warning" fill="white" onClick={() => setShowEndWarningModal(true)} />
-                )}
-              </div>
-            </div>
-
-            <div className="Group__header__center">
-              {displaySummary && (
-                <div className="Group__header__item Group__header__title">
-                  Insights for {group.title}
+                {wide && invite}
+              </TitleBar>
+              {!wide && (
+                <div className="Group__views">
+                  <Segmented
+                    flush
+                    aria-label="View"
+                    value={view}
+                    options={views}
+                    onChange={changeView}
+                  />
                 </div>
               )}
-              {!isPostingClosed &&
-                !displayAll &&
-                isActiveLogMyLog &&
-                !isFutureGroup &&
-                !isSpectator && (
+            </div>
+
+            <div className="Group__layout">
+              {wide && (
+                <nav className="GroupSidebar" aria-label="Log views">
                   <div
-                    className="handler Group__header__item"
-                    style={{ position: "relative" }}
-                    onClick={() => {
-                      isCreateNewEntrySet(true);
-                      onNewEntryClicked();
-                    }}
+                    className="GroupSidebar__stack GroupSidebar__stack--views"
+                    role="group"
+                    aria-label="View"
                   >
+                    {views.map((v) =>
+                      v.disabled ? (
+                        <HintButton key={v.id} className="GroupSidebar__item" hint={v.hint}>
+                          {v.label}
+                        </HintButton>
+                      ) : (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className={cx("GroupSidebar__item", {
+                            "GroupSidebar__item--active": view === v.id,
+                          })}
+                          aria-pressed={view === v.id}
+                          // The digest here is everyone's: a member's log is picked below.
+                          onClick={() =>
+                            v.id === "summary" ? handleViewSummary() : handleUserChange()
+                          }
+                        >
+                          {v.label}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {memberPicker("list")}
+                </nav>
+              )}
+
+              <div className="Group__main">
+                <div className="Group__status">
+                  <span className="Group__status__when">{status}</span>
+                </div>
+                {!wide && memberPicker("strip")}
+
+                {canPost && !isCreateNewEntry && (
+                  <div className="Group__new">
                     {showNewEntryTip && (
                       <TutorialTooltip
                         text="Click here to create your first log post"
@@ -348,121 +515,77 @@ export const Group = ({
                         position="bottom"
                       />
                     )}
-                    <IconText type={"document"} fill={"white"} text="new entry" />
-                  </div>
-                )}
-              {/* This user is done posting, but later timezones are still logging, so
-                the summary can't be final yet. Takes the "new entry" slot. */}
-              {isPostingClosed && !isReadOnly && !isSpectator && !displaySummary && (
-                <div className="Group__header__item Group__header__pending">
-                  Log Summary ready {timeUntilReadOnly(group, now)}
-                </div>
-              )}
-            </div>
-
-            <div className="Group__header__right">
-              {!isSpectator && (
-                <div
-                  className="handler Group__header__item Group__header__item--iconOnly"
-                  title="Manage"
-                  onClick={() => setShowManageModal(true)}
-                >
-                  <IconText type={"gear"} fill={"white"} text="manage" />
-                </div>
-              )}
-              {!isPostingClosed &&
-                !isSpectator &&
-                group?.members?.length < group?.max_participants && (
-                  <>
-                    <div
-                      className="handler Group__header__item"
+                    <button
+                      type="button"
+                      className="Group__new__bar"
                       onClick={() => {
-                        setShowInviteModal(true);
+                        isCreateNewEntrySet(true);
+                        onNewEntryClicked();
                       }}
                     >
-                      <IconText type={"plus"} fill={"white"} text="invite" />
-                    </div>
-                    <div className="Group__header__item">
-                      <small>
-                        ({group?.max_participants - group.members?.length} spot
-                        {group?.max_participants - group.members?.length > 1 && "s"} left)
-                      </small>
-                    </div>
+                      <strong>[+] new post</strong>
+                      <span className="Group__new__where keep-case">{newPostWhere}</span>
+                    </button>
+                  </div>
+                )}
+
+                {logPostRes.isError && (
+                  <div className="LogPosts__error">
+                    Couldn't load this log's posts. Please check your connection and reload.
+                  </div>
+                )}
+                {ready && (
+                  <>
+                    {isFutureGroup && (
+                      <div className="LogPosts">
+                        <div className="LogPosts__posts">
+                          <div className="LogPosts__error">This group log has not begun yet!</div>
+                        </div>
+                      </div>
+                    )}
+                    {!isFutureGroup && displaySummary && (
+                      <LogsSummary
+                        group={group}
+                        groupMembers={members}
+                        logPosts={logPostRes.posts}
+                        isLoading={logPostRes.isLoading}
+                        isClosed={isReadOnly}
+                      />
+                    )}
+                    {!isFutureGroup && !displaySummary && (displayAll || displayUser) && (
+                      <ActiveLog
+                        group={group}
+                        groupId={groupId}
+                        groupMembers={members}
+                        logPosts={
+                          displayAll
+                            ? logPostRes.posts
+                            : logPostRes.posts.filter((post) => post.author.id == displayUser?.id)
+                        }
+                        displayAll={displayAll}
+                        displayUser={displayUser}
+                        userId={displayUser?.userId}
+                        isCreateNewEntry={isCreateNewEntry}
+                        isCreateNewEntrySet={isCreateNewEntrySet}
+                        isMyLog={isActiveLogMyLog}
+                        isReadOnly={isReadOnly}
+                        isPostingClosed={isPostingClosed}
+                        isSpectator={isSpectator}
+                        hasMorePosts={logPostRes.hasMore}
+                        isLoadingMorePosts={logPostRes.isLoadingMore}
+                        onLoadMorePosts={logPostRes.loadMore}
+                        postFocus={postFocus}
+                      />
+                    )}
                   </>
                 )}
+              </div>
+
+              {/* The comments column: the open post's thread is portalled in here. */}
+              {wide && <div ref={setAside} className="Group__aside" />}
             </div>
           </div>
-          <div className="Group__body">
-            {/*{(isLoadingGroup || isLoadingMembers) && <>...</>}*/}
-            {logPostRes.isError && (
-              <div className="LogPosts__error">
-                Couldn't load this log's posts. Please check your connection and reload.
-              </div>
-            )}
-            {logPostRes.isSuccess && !isLoadingMembers && groupId && (
-              <>
-                <LogsMenu
-                  logMembers={members}
-                  logPosts={logPostRes.posts}
-                  displayAll={displayAll}
-                  displaySummary={displaySummary}
-                  displayUser={displayUser}
-                  onChangeUser={handleUserChange}
-                  onViewSummary={handleViewSummary}
-                  groupId={groupId}
-                  isReadOnly={isReadOnly}
-                  loadingMemberCount={Math.max(0, (group.members?.length ?? 0) - members.length)}
-                />
-                {isFutureGroup && (
-                  <>
-                    <div className="LogPosts">
-                      <div className="LogPosts__posts">
-                        <div className="LogPosts__error">This group log has not begun yet!</div>
-                      </div>
-                    </div>
-                    {/* Empty comments column, so the members list keeps the same width
-                        as in a running log instead of taking all the spare room. */}
-                    <div className="LogPostComments" aria-hidden />
-                  </>
-                )}
-                {!isFutureGroup && displaySummary && (
-                  <LogsSummary
-                    group={group}
-                    groupMembers={members}
-                    logPosts={logPostRes.posts}
-                    isLoading={logPostRes.isLoading}
-                    isClosed={isReadOnly}
-                  />
-                )}
-                {!isFutureGroup && !displaySummary && (displayAll || displayUser) && (
-                  <ActiveLog
-                    group={group}
-                    groupId={groupId}
-                    groupMembers={members}
-                    logPosts={
-                      displayAll
-                        ? logPostRes.posts
-                        : logPostRes.posts.filter((post) => post.author.id == displayUser?.id)
-                    }
-                    displayAll={displayAll}
-                    displayUser={displayUser}
-                    userId={displayUser?.userId}
-                    isCreateNewEntry={isCreateNewEntry}
-                    isCreateNewEntrySet={isCreateNewEntrySet}
-                    isMyLog={isActiveLogMyLog}
-                    isReadOnly={isReadOnly}
-                    isPostingClosed={isPostingClosed}
-                    isSpectator={isSpectator}
-                    hasMorePosts={logPostRes.hasMore}
-                    isLoadingMorePosts={logPostRes.isLoadingMore}
-                    onLoadMorePosts={logPostRes.loadMore}
-                    postFocus={postFocus}
-                  />
-                )}
-              </>
-            )}
-          </div>
-        </div>
+        </CommentsAsideContext.Provider>
         {!isSpectator && groupId && (
           <LogActionsModal
             isOpen={showManageModal}
@@ -473,32 +596,24 @@ export const Group = ({
             creatorUid={creatorUid(group, "social")}
           />
         )}
-        <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)}>
-          <Modal.Header title={"Invite"}>Invite</Modal.Header>
-          <Modal.Body>
-            {groupId && showInviteModal && (
-              <InviteFriends
-                logId={groupId}
-                logKind="social"
-                memberIds={parseReferenceArray(group.members ?? []).map((ref) => ref.id)}
-                spotsLeft={(group.max_participants ?? 0) - (group.members?.length ?? 0)}
-              />
-            )}
-            <h4>or share a link</h4>
-            <p>
-              Send the following URL to those you want to invite to participate in this log group.
-            </p>
-            <p>Do not share the group URL with anyone you do not want participating!</p>
-            <CopyTextArea value={shareUrl(`/g/${groupId}/invite`)} shareContent="log_invite" />
-            <ShareLinkButton
-              title={`Join ${group.title} on moneylogs`}
-              url={shareUrl(`/g/${groupId}/invite`)}
-            />
-          </Modal.Body>
-          <Modal.Actions>
-            <Modal.CancelButton text="Close" />
-          </Modal.Actions>
-        </Modal>
+        {groupId && showInviteModal && (
+          <InviteSheet
+            isOpen
+            onClose={() => setShowInviteModal(false)}
+            logId={groupId}
+            logKind="social"
+            logTitle={group.title}
+            memberIds={parseReferenceArray(group.members ?? []).map((ref) => ref.id)}
+            spotsLeft={(group.max_participants ?? 0) - (group.members?.length ?? 0)}
+            url={shareUrl(`/g/${groupId}/invite`)}
+            linkNotes={
+              <>
+                <p>Send it to those you want to invite to post in this log group.</p>
+                <p>Don't share it with anyone you don't want posting!</p>
+              </>
+            }
+          />
+        )}
         {!isPostingClosed && endingSoon && (showEndWarningModal || neverViewedWarningModal) && (
           <Modal isOpen={showEndWarningModal} onClose={() => setShowEndWarningModal(false)}>
             <Modal.Header title={"Warning"}>Warning</Modal.Header>

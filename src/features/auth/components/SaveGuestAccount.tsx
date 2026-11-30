@@ -1,9 +1,11 @@
 import { useState } from "react";
 
-import ControlledInput from "@/components/ControlledInput";
+import Field from "@/components/Field";
+import "@/features/auth/AuthForm.scss";
 import Button from "@/components/Button";
 import AuthErrorMessage from "@/features/auth/components/AuthErrorMessage";
 import useValidatePassword from "@/features/auth/hooks/useValidatePassword";
+import { describePasswordRequirements } from "@/features/auth/passwordRequirements";
 import { useCurrentUser } from "@/contexts";
 import { getGuestSaveErrorMessage, isExpectedGuestSaveError, saveGuestAccount } from "../guest";
 import { reportError } from "@/utils/reportError";
@@ -20,7 +22,7 @@ export const SaveGuestAccount = () => {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const { isValid } = useValidatePassword(password);
+  const { isValid, status } = useValidatePassword(password);
 
   const save = async () => {
     if (!user?.id || pending) return;
@@ -43,24 +45,26 @@ export const SaveGuestAccount = () => {
 
   return (
     <form
-      className="InfoBox SaveGuestAccount"
+      className="AuthForm SaveGuestAccount"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <ControlledInput
+      <Field
+        type="email"
+        autoComplete="email"
         value={email}
-        onChange={(e) => setEmail((e.target as HTMLInputElement).value)}
-        label="Email"
+        onChange={(e) => setEmail(e.target.value)}
+        label="email"
       />
-      <ControlledInput
+      <Field
         type="password"
+        autoComplete="new-password"
         value={password}
-        onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
-        label="Password"
-        isError={!!password && !isValid}
-        errorMessage={"password problem"}
+        onChange={(e) => setPassword(e.target.value)}
+        label="password"
+        hint={password ? describePasswordRequirements(status) : null}
       />
       <AuthErrorMessage message={error} />
       <Button
@@ -69,6 +73,7 @@ export const SaveGuestAccount = () => {
         disabled={!email.trim() || !password || !isValid || !user?.id}
         loading={pending}
         variant="primary"
+        className="AuthForm__submit"
       />
     </form>
   );

@@ -1,29 +1,35 @@
+@use "/src/constants.scss";
+
+// The art at the left; who it goes to and how many you keep beside it.
 .GiftModal {
   &__body {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-  }
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 14px 20px;
 
-  // Name left, input right.
-  &__rows {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: var(--space-3) var(--space-4);
-    align-self: stretch;
-    text-align: left;
-
-    select {
-      justify-self: end;
-      max-width: 100%;
+    @media (min-width: constants.$breakpoint-md) {
+      gap: 16px;
+      padding: 20px;
     }
   }
 
-  &__note {
-    margin: 0;
-    font-size: 0.85em;
+  &__words {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-grow: 1;
+    min-width: 0;
+
+    p {
+      margin: 0;
+      font-size: var(--phone-small);
+    }
+  }
+
+  // Under the select: what you'll have left.
+  & &__note {
+    font-size: var(--phone-caption);
     color: var(--ink-muted);
   }
 }

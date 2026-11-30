@@ -1,49 +1,52 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
-import HelpTip from "@/components/HelpTip";
+import Disclosure from "@/components/Disclosure";
 import Icon from "@/components/Icon";
-import RowButton from "@/components/RowButton";
+import SectionLabel from "@/components/SectionLabel";
+import useMediaQuery from "@/hooks/useMediaQuery";
+import { useDisclosure } from "@/hooks/useDisclosure";
+import FreshNotice from "@/components/FreshNotice";
 import { useCurrentUser } from "@/contexts";
 import { useFriendships } from "@/hooks/useFriendships";
 import { DELETED_USER, profileName, useProfiles } from "@/hooks/useProfiles";
-import { KNICK_KNACKS, KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
+import { KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
 import { drawerContents } from "@/features/ledger/buddy/knickknacks/drawer";
 import { giftableByItem } from "@/features/ledger/buddy/knickknacks/gifts";
 import {
   FOREST_SPIRIT_ID,
   giverName as nameOfGiver,
 } from "@/features/ledger/buddy/knickknacks/provenance";
-import KnickKnack from "@/features/ledger/buddy/knickknacks/KnickKnack";
+import KnickKnackTile from "@/features/ledger/buddy/knickknacks/KnickKnackTile";
 import {
   KnickKnackFind,
   useKnickKnackFinds,
 } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
 import GiftModal from "@/features/gifts/GiftModal";
-import { LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickknacks/luck";
+import { LUCK_TIERS, LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickknacks/luck";
 import KnickKnackReveal from "@/features/ledger/buddy/knickknacks/KnickKnackReveal";
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
 
 import "./Dashboard.scss";
 
+/** Where the dashboard has its side column, and the drawer is always open. */
+const SIDE_COLUMN_QUERY = "(min-width: 768px)";
+
 export const KNICK_KNACK_HELP =
   "Budget buddies in financial logs sometimes find random things throughout the day. Rumour has it that better spending habits increase your luck. So does dropping by every day.";
-
-/** The bouncing "!" on the drawer's alerts. */
-const AlertMark = () => (
-  <span className="KnickKnackDrawer__alertMark" aria-hidden="true">
-    <Icon type="warning" size={14} />
-  </span>
-);
 
 /**
  * Everything the budget buddies have found for you, on the dashboard. Always there,
  * even empty. Finds your buddy hasn't shown you yet, and gifts from friends, wait
- * behind centred alerts with a bouncing "!"; clicking one opens the reveal pop-up,
+ * behind fresh alerts (FreshNotice) with a bouncing "!"; clicking one opens the reveal,
  * which is what completes the event. Each kept knick-knack opens a closer look (its
  * rarity and the buddy's line); with a friend to give to, that's also where gifting one
  * copy starts (except milestone ones). `?giftTo=<userDocId>` (from a friend's profile)
- * preselects who it goes to.
+ * is giving mode: a black banner says who it's for, the alerts step aside, and picking
+ * something goes straight to giving it.
+ *
+ * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
+ * five-step meter, and a ? that opens what the drawer is in place.
  */
 export const KnickKnackDrawer = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -57,6 +60,8 @@ export const KnickKnackDrawer = () => {
   const luck = useLuck(user?.id);
   const { friends } = useFriendships();
   const { kept, waiting, gifts } = drawerContents(data);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpId = useId();
   const [viewing, setViewing] = useState<{ item: KnickKnackId; count: number } | null>(null);
   const [giving, setGiving] = useState<KnickKnackId | null>(null);
   // What the reveal pop-up is showing: a snapshot of the queue (finds leave `waiting` as
@@ -75,6 +80,9 @@ export const KnickKnackDrawer = () => {
     () => new Set(friends.length ? giftableByItem(data).map((g) => g.item) : []),
     [data, friends.length],
   );
+  // Every copy came with an achievement: it can't be given, and the closer look says why.
+  const stays = (item: KnickKnackId) =>
+    data.filter((f) => f.item === item && f.seenAt).every((f) => f.source === "milestone");
   const giftTo = searchParams.get("giftTo");
   const givingTo = giftTo && friends.includes(giftTo) ? giftTo : null;
   const givingToProfiles = useProfiles(givingTo ? [givingTo] : []);
@@ -83,12 +91,97 @@ export const KnickKnackDrawer = () => {
     (givingToProfiles.isLoading ? "…" : "your friend");
   const stopGivingTo = () => navigate({ search: "", hash: "#knickknacks" }, { replace: true });
 
-  // Gift notifications link to /#knickknacks.
+  // Phones can fold the drawer behind [+] (open until folded, remembered on this
+  // device); the side column on wider screens always has it open.
+  const wide = useMediaQuery(SIDE_COLUMN_QUERY);
+  const [unfolded, toggleFold] = useDisclosure("home-knickknack-drawer", true);
+  const linked = hash === "#knickknacks";
+
+  // Gift notifications (and giving from a friend's profile) link to /#knickknacks: the
+  // drawer opens there and comes into view.
   useEffect(() => {
-    if (hash === "#knickknacks") {
-      document.getElementById("knickknacks")?.scrollIntoView?.({ block: "start" });
-    }
-  }, [hash]);
+    if (!linked) return;
+    if (!wide && !unfolded) toggleFold();
+    document.getElementById("knickknacks")?.scrollIntoView?.({ block: "start" });
+    // Once per arrival, not again when the person folds it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked]);
+
+  const found = kept.length > 0 ? `${kept.length.toLocaleString()} found` : undefined;
+
+  const luckRow = (
+    <div className="KnickKnackDrawer__about">
+      {luck && (
+        <span className="KnickKnackDrawer__luck">
+          <Icon type="star" size={14} />
+          <span>
+            luck: <strong>{LUCK_WORDS[luck]}</strong>
+          </span>
+          <span className="KnickKnackDrawer__meter" aria-hidden="true">
+            {LUCK_TIERS.map((tier, i) => (i <= LUCK_TIERS.indexOf(luck) ? "■" : "□")).join("")}
+          </span>
+        </span>
+      )}
+      <button
+        type="button"
+        className="KnickKnackDrawer__helpToggle"
+        aria-label="About the drawer"
+        aria-expanded={helpOpen}
+        aria-controls={helpId}
+        onClick={() => setHelpOpen((open) => !open)}
+      >
+        <Icon type="question" size={18} />
+      </button>
+    </div>
+  );
+
+  const help = helpOpen && (
+    <p id={helpId} className="KnickKnackDrawer__help">
+      {KNICK_KNACK_HELP}
+    </p>
+  );
+
+  const contents = (
+    <div className="KnickKnackDrawer__box">
+      {kept.length > 0 ? (
+        <ul className="KnickKnackDrawer__items">
+          {kept.map(({ item, count }) => {
+            const canGive = giftable.has(item);
+            return (
+              <li key={item}>
+                <KnickKnackTile
+                  item={item}
+                  count={count}
+                  className="KnickKnackDrawer__item"
+                  // Giving to someone: what can't be given stays put, and says why; the
+                  // rest goes straight to giving it.
+                  state={givingTo && !canGive ? "disabled" : undefined}
+                  reason="Knick-knacks that come with an achievement stay with whoever earned them."
+                  onClick={() => (givingTo ? setGiving(item) : setViewing({ item, count }))}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        !isLoading &&
+        !gifts.length && (
+          <p className="KnickKnackDrawer__empty">
+            Nothing in here yet. The budget buddies are keeping an eye out~
+          </p>
+        )
+      )}
+      {kept.length > 0 && !givingTo && (
+        <p className="KnickKnackDrawer__hint">
+          {giftable.size > 0
+            ? "tap a knick-knack to look closer, or to give one to a friend"
+            : "tap a knick-knack to look closer"}
+        </p>
+      )}
+      {luckRow}
+      {help}
+    </div>
+  );
 
   return (
     <section
@@ -96,95 +189,74 @@ export const KnickKnackDrawer = () => {
       className="Dashboard__section KnickKnackDrawer"
       aria-labelledby="dashboard-drawer"
     >
-      <div className="KnickKnackDrawer__heading">
-        <h3 id="dashboard-drawer">knick-knack drawer</h3>
-        <HelpTip label="What's the knick-knack drawer?">{KNICK_KNACK_HELP}</HelpTip>
-        {luck && (
-          <span className="KnickKnackDrawer__luck">
-            luck: <strong>{LUCK_WORDS[luck]}</strong>
-          </span>
-        )}
-      </div>
+      {wide ? (
+        <SectionLabel id="dashboard-drawer" aside={found}>
+          knick-knack drawer
+        </SectionLabel>
+      ) : (
+        <h2 id="dashboard-drawer" className="sr-only">
+          knick-knack drawer
+        </h2>
+      )}
       {givingTo && (
         <div className="KnickKnackDrawer__givingTo" role="status">
-          <span className="keep-case">
+          <Icon type="gift" size={16} />
+          <span className="KnickKnackDrawer__givingTo__text keep-case">
             {giftable.size
               ? `pick something to give to ${givingToName}`
               : `you don't have anything to give ${givingToName} yet`}
           </span>
-          <RowButton onClick={stopGivingTo}>cancel</RowButton>
+          <button
+            type="button"
+            className="KnickKnackDrawer__givingTo__cancel"
+            onClick={stopGivingTo}
+          >
+            cancel
+          </button>
         </div>
       )}
-      <div className="KnickKnackDrawer__box">
-        {(waiting.length > 0 || gifts.length > 0) && (
-          <div className="KnickKnackDrawer__alerts">
-            {waiting.length > 0 && (
-              <button
-                type="button"
-                className="KnickKnackDrawer__alert KnickKnackDrawer__alert--bounce"
-                onClick={() => setReveal({ queue: waiting, at: 0 })}
-              >
-                <AlertMark />
-                <span className="keep-case">
-                  your budget buddy has{" "}
-                  {waiting.length > 1 ? `${waiting.length} things` : "something"} to show you
-                </span>
-              </button>
-            )}
-            {gifts.map((gift) => (
-              <button
-                key={gift.id}
-                type="button"
-                className="KnickKnackDrawer__alert"
-                onClick={() => setReveal({ queue: [gift], at: 0 })}
-              >
-                <AlertMark />
-                <span className="keep-case">
-                  {giverName(gift.giftedBy)} has sent you something!
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-        {kept.length > 0 ? (
-          <ul className="KnickKnackDrawer__items">
-            {kept.map(({ item, count }) => (
-              <li key={item}>
-                <button
-                  type="button"
-                  className="KnickKnackDrawer__item"
-                  aria-haspopup="dialog"
-                  onClick={() => setViewing({ item, count })}
-                >
-                  <KnickKnack id={item} size={64} />
-                  <span className="KnickKnackDrawer__name">
-                    {KNICK_KNACKS[item].name}
-                    {count > 1 && <span className="KnickKnackDrawer__count"> ×{count}</span>}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          !isLoading &&
-          !gifts.length && (
-            <p className="KnickKnackDrawer__empty">
-              Nothing in here yet. The budget buddies are keeping an eye out~
-            </p>
-          )
-        )}
-        {kept.length > 0 && !givingTo && (
-          <p className="KnickKnackDrawer__hint">
-            {giftable.size > 0
-              ? "tap a knick-knack to look closer, or to give one to a friend"
-              : "tap a knick-knack to look closer"}
-          </p>
-        )}
-      </div>
+      {/* Fresh news stays out of the fold: it's what's waiting for you. */}
+      {/* While giving, they wait: the banner is the one thing to answer. */}
+      {!givingTo && (waiting.length > 0 || gifts.length > 0) && (
+        <div className="KnickKnackDrawer__alerts">
+          {waiting.length > 0 && (
+            <FreshNotice
+              className="KnickKnackDrawer__alert keep-case"
+              onClick={() => setReveal({ queue: waiting, at: 0 })}
+            >
+              your budget buddy has {waiting.length > 1 ? `${waiting.length} things` : "something"}{" "}
+              to show you
+            </FreshNotice>
+          )}
+          {gifts.map((gift) => (
+            <FreshNotice
+              key={gift.id}
+              className="KnickKnackDrawer__alert keep-case"
+              onClick={() => setReveal({ queue: [gift], at: 0 })}
+            >
+              {giverName(gift.giftedBy)} has sent you something!
+            </FreshNotice>
+          ))}
+        </div>
+      )}
+      {wide ? (
+        contents
+      ) : (
+        <Disclosure
+          className="KnickKnackDrawer__fold"
+          title={<strong>knick-knack drawer</strong>}
+          note={found}
+          open={unfolded}
+          onToggle={toggleFold}
+        >
+          {contents}
+        </Disclosure>
+      )}
       {viewing && (
         <KnickKnackDetails
           item={viewing.item}
           count={viewing.count}
+          stays={stays(viewing.item)}
           onGive={
             giftable.has(viewing.item)
               ? () => {

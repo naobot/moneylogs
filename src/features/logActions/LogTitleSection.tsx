@@ -69,23 +69,27 @@ export const LogTitleSection = ({ logId, logTitle, kind }: LogTitleSectionProps)
     <section className="LogActions__section">
       <h4>name</h4>
       <div className="LogActions__rename">
-        <input
-          className="LineInput keep-case"
-          aria-label="log name"
-          value={draft}
-          maxLength={MAX_LEDGER_TITLE_LENGTH}
-          autoComplete="off"
-          disabled={rename.isLoading}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setFailed(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void save();
-          }}
-        />
+        <span className="Field LogActions__nameField">
+          <span className="Field__box">
+            <input
+              className="Field__input keep-case"
+              aria-label="log name"
+              value={draft}
+              maxLength={MAX_LEDGER_TITLE_LENGTH}
+              autoComplete="off"
+              disabled={rename.isLoading}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setFailed(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void save();
+              }}
+            />
+          </span>
+        </span>
         <Button
-          text="Save"
+          text="save"
           size="sm"
           variant="secondary"
           loading={rename.isLoading}

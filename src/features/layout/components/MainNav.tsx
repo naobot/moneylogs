@@ -138,19 +138,18 @@ const MainNav = () => {
         </div>
       )}
       <div className="MainNav__brand">
+        {/* Wide screens: the theme toggle, the wordmark, then the caret menu (display
+            settings, sign out). Phones keep the theme in the menu. The menu waits for
+            auth, so sign out doesn't pop into it a moment later. */}
+        <span className="MainNav__theme">
+          <ThemeToggle isLoggedIn={isLoggedIn} />
+        </span>
         {showWordmark && (
           <Link to={"/about"} className="MainNav__wordmark">
             moneylogs <small>{__APP_VERSION__}</small>
           </Link>
         )}
-        {/* The theme toggle and the menu (display settings, sign out) read as one pair
-            of icons, set close together. On phones the theme toggle moves into the menu;
-            the caret stays, far right. It waits for auth, so sign out
-            doesn't pop into it a moment later. */}
-        <span className="MainNav__iconPair">
-          <ThemeToggle isLoggedIn={isLoggedIn} />
-          {!authPending && <NavMenu isLoggedIn={isLoggedIn} />}
-        </span>
+        {!authPending && <NavMenu isLoggedIn={isLoggedIn} />}
       </div>
     </nav>
   );

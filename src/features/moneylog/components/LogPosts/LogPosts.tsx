@@ -1,6 +1,6 @@
 import cx from "classnames";
 import { LoadingDots } from "@/components/LoadingDots";
-import { Dispatch, Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Dispatch, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
 
 import Markdown from "@/components/Markdown";
@@ -10,7 +10,6 @@ import { useCurrentUser } from "@/contexts";
 
 import { useExternalLinkHandler } from "@/hooks/useExternalLinkHandler";
 import { useLogPostQuery } from "@/hooks/useLogPostQuery";
-import { useDisableScroll } from "@/hooks/useDisableScroll";
 import { useUserQuery } from "@/hooks/useUserQuery";
 import { UserData } from "@/hooks/useGetUserInfo";
 import { track } from "@/utils/analytics";
@@ -19,15 +18,19 @@ import { commentsAreUnseen, postHasUnreadComments } from "@/utils/unread";
 
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
-import { IconText } from "@/components/Icon";
+import Icon from "@/components/Icon";
+import Menu, { MenuItem } from "@/components/Menu";
+import SectionLabel from "@/components/SectionLabel";
 import LogPostEditor from "./LogPostEditor";
 import LogPostComments from "./LogPostComments";
+import CommentsPane from "./CommentsPane";
 import PostReactions from "./PostReactions";
 import { markdownColorMode, useTheme } from "@/utils/theme";
 import MemberAvatarLink from "@/features/profile/MemberAvatarLink";
 import { useDateFormat } from "@/utils/dateFormat";
 import { reportError } from "@/utils/reportError";
 import { inZone, postZoneLabel, tzAbbrev } from "@/utils/timezone";
+import { scrollPostToTop } from "./scrollPostToTop";
 import { postAmounts } from "@/utils/postAmounts";
 import { formatTotals } from "@/utils/ledgerEntries";
 import { pulledIdsIn } from "@/utils/pullLines";
@@ -84,10 +87,9 @@ type LogPostProps = {
 
 type DateBanner = {
   isFuture: boolean;
-  type: "week" | "day";
+  isToday: boolean;
   text: string;
   total: { [key: string]: number };
-  runningTotal: { [key: string]: number };
   _isBanner: boolean;
 };
 
@@ -112,7 +114,6 @@ const LogPostItemComponent = ({
   onOpenComments,
   isReadOnly = false,
   isPostingClosed = false,
-  isSummaryView = false,
   isSpectator = false,
   isFirst = false,
   isFocused = false,
@@ -141,28 +142,19 @@ const LogPostItemComponent = ({
 
   useExternalLinkHandler(postRef, [post]);
 
-  const postTime = useMemo(() => {
-    if (!isDigestMode) {
-      if (post.timezone) {
-        return formatTime(toTz(post.postDate?.seconds * 1000, post.timezone));
-      } else {
-        return formatTime(toTz(post.postDate?.seconds * 1000, user?.timezone));
-      }
-    } else {
-      // use relative time 'X ago'
-      return dayjs().to(dayjs(post.postDate?.seconds * 1000));
-    }
-  }, [post, prefs]);
+  // The time in the poster's own zone (the post's travel override, else theirs), and
+  // where they were: the override's place, or their profile's location.
+  const postZone = post.timezone ?? user?.timezone;
+  const postedAt = post.postDate?.seconds * 1000;
+  const postTime = useMemo(() => formatTime(toTz(postedAt, postZone)), [postedAt, postZone, prefs]);
+  const place =
+    post.timezone && post.timezone !== user?.timezone
+      ? postZoneLabel(post.timezone, post.timezonePlace, postedAt)
+      : user?.displayLocation;
   const hoverTimeInfo = useMemo(() => {
-    if (!isDigestMode) {
-      return `Posted on ${formatDateTime(toTz(post.createdAt?.seconds * 1000, user?.timezone))}`;
-    } else {
-      const timezone = post?.timezone ?? user?.timezone ?? dayjs.tz.guess();
-
-      const at = post.postDate?.seconds * 1000;
-      return `${formatTime(toTz(at, timezone))} (${tzAbbrev(timezone, at)})`;
-    }
-  }, [post, user, prefs]);
+    const zone = postZone ?? dayjs.tz.guess();
+    return `${formatDateTime(toTz(postedAt, zone))} (${tzAbbrev(zone, postedAt)})`;
+  }, [postedAt, postZone, prefs]);
 
   const { deleteLogPost } = useLogPostQuery();
   const { updatePinnedPost } = useUserQuery();
@@ -208,77 +200,100 @@ const LogPostItemComponent = ({
   };
 
   useEffect(() => {
-    if (selectedPostId === post.id) {
-      scrollPostToTop(postRef, isSummaryView ? ".LogsSummary" : ".LogPosts__posts");
-    }
+    if (selectedPostId === post.id) scrollPostToTop(postRef.current);
   }, [selectedPostId]);
 
   useEffect(() => {
-    if (isFocused) scrollPostToTop(postRef, ".LogPosts__posts");
+    if (isFocused) scrollPostToTop(postRef.current);
   }, [isFocused]);
+
+  const canEdit = !isPostingClosed && !isReadOnly && isMyLog;
+  // Pinning is about your own log's page, so the digest leaves it out.
+  const canPin = canEdit && !isDigestMode;
+  const showPinned = isPinned && !isDigestMode;
+  const isSelected = selectedPostId === post.id;
+  const commentCount = post?.commentCount ?? 0;
 
   return (
     <>
-      <div
-        className={cx("LogPosts__posts__item", {
-          "LogPosts__posts__item--selected": selectedPostId === post.id,
-          "LogPosts__posts__item--pinned": isPinned && !isDigestMode,
+      {/* A post (2026-11 audit, S4): a card on sheet. Who and when at the top, the
+          amount at the bottom, comments as a 44px text button beside the reactions. */}
+      <article
+        className={cx("Post", {
+          "Post--selected": isSelected,
+          "Post--pinned": showPinned,
+          "Post--focused": isFocused,
         })}
         ref={postRef}
+        aria-label={`${user?.displayName ?? "someone"}, ${postTime}`}
       >
-        {!isPinned && (
-          <>
-            <div className="LogPosts__posts__item__header">
-              <div
-                className="LogPosts__posts__itemhandleOpenComments__header__left LogPosts__posts__item__date"
-                title={hoverTimeInfo}
-              >
-                <IconText type="clock" text={postTime} />
-              </div>
-              <div className="LogPosts__posts__item__header__center LogPosts__posts__item__amount">
-                {formatTotals(postAmounts(post))}
-              </div>
-              <div className="LogPosts__posts__item__header__right LogPosts__posts__item__comments">
-                <PostReactions
-                  post={post}
-                  canReact={!isReadOnly && !isSpectator}
-                  isFirst={isFirst}
-                />
-                <IconText
-                  type={hasUnreadComments ? "speech-filled" : "speech"}
-                  text={(post?.commentCount ?? 0).toLocaleString()}
-                  size={hasUnreadComments ? 16 : 18}
-                  className="handler"
-                  onClick={handleOpenComments}
-                />
-              </div>
+        <header className="Post__header">
+          <div className="Post__who">
+            <MemberAvatarLink userDocId={user?.id} name={user?.displayName} />
+            <div className="Post__byline">
+              <strong className="Post__author keep-case">{user?.displayName}</strong>
+              <span className="Post__when" title={hoverTimeInfo}>
+                {postTime}
+                {place && <span className="keep-case"> · {place}</span>}
+              </span>
             </div>
-            {isDigestMode && user && (
-              <div className="LogPosts__posts__item__header">
-                <div className="LogPosts__posts__item__header__left">
-                  <MemberAvatarLink
-                    userDocId={user.id}
-                    name={user.displayName}
-                    suffix={user.displayLocation ? `(${user.displayLocation})` : null}
-                    withName
-                  />
-                </div>
-              </div>
+          </div>
+          <div className="Post__actions">
+            {showPinned && !canPin && (
+              <span className="Post__pinned" title="pinned">
+                <Icon type="pin" size={16} fill="white" />
+                <span className="sr-only">pinned</span>
+              </span>
             )}
-            {!isDigestMode && post.timezone && post.timezone !== user.timezone && (
-              <div className="LogPosts__posts__item__header">
-                <div className="LogPosts__posts__item__header__left LogPosts__posts__item__date TimezoneSetter keep-case">
-                  {postZoneLabel(post.timezone, post.timezonePlace, post.postDate?.seconds * 1000)}
-                </div>
-              </div>
+            {/* Your pinned post: the pin stays pressed, a tap unpins it. Pinning one
+                is in the ⋯ menu, with the rarer actions. */}
+            {canPin && isPinned && (
+              <button
+                type="button"
+                className="Post__pin"
+                aria-pressed="true"
+                aria-label="unpin"
+                title="pinned: tap to unpin"
+                onClick={() => void handlePinPost(post.id)}
+              >
+                <span className="Post__pinMark">
+                  <Icon type="pin" size={16} fill="white" />
+                </span>
+              </button>
             )}
-          </>
-        )}
-        <div className="LogPosts__posts__item__body">
-          <div
-            className="LogPosts__posts__item__content"
-            data-color-mode={markdownColorMode(theme, isPinned && !isDigestMode)}
-          >
+            {canEdit && (
+              <Menu
+                aria-label="Post actions"
+                align="end"
+                trigger={(trigger) => (
+                  <button
+                    type="button"
+                    {...trigger}
+                    className={cx(trigger.className, "Post__more")}
+                    aria-label="post actions"
+                    title="post actions"
+                  >
+                    ⋯
+                  </button>
+                )}
+              >
+                {canPin && !isPinned && (
+                  <MenuItem icon="pin" onSelect={() => setShowPinWarning(true)}>
+                    pin
+                  </MenuItem>
+                )}
+                <MenuItem icon="pencil" onSelect={() => setCurrentlyEditingPostId(post.id)}>
+                  edit
+                </MenuItem>
+                <MenuItem icon="trash" onSelect={() => setIsShowDeleteWarning(true)}>
+                  delete
+                </MenuItem>
+              </Menu>
+            )}
+          </div>
+        </header>
+        <div className="Post__body">
+          <div className="Post__content" data-color-mode={markdownColorMode(theme)}>
             <Markdown source={post.content} />
           </div>
           {post.imagesProcessing && (
@@ -301,46 +316,27 @@ const LogPostItemComponent = ({
             </div>
           )}
         </div>
-        {isPinned && (
-          // Pinned posts have no header row, so their reactions sit under the body.
-          <div className="LogPosts__posts__item__reactions">
+        <footer className="Post__footer">
+          <strong className="Post__amount">{formatTotals(postAmounts(post))}</strong>
+          <div className="Post__social">
             <PostReactions post={post} canReact={!isReadOnly && !isSpectator} isFirst={isFirst} />
+            <button
+              type="button"
+              className={cx("Post__comments", { "Post__comments--unread": hasUnreadComments })}
+              aria-pressed={isSelected}
+              aria-label={`${commentCount} comment${commentCount === 1 ? "" : "s"}${
+                hasUnreadComments ? ", new" : ""
+              }`}
+              onClick={handleOpenComments}
+            >
+              <Icon type={hasUnreadComments ? "speech-filled" : "speech"} size={18} />
+              <span aria-hidden="true">
+                {commentCount > 0 ? commentCount.toLocaleString() : "+"}
+              </span>
+            </button>
           </div>
-        )}
-        {!isPostingClosed && !isReadOnly && isMyLog && (
-          <>
-            <div className="LogPosts__posts__item__footer">
-              <div className="LogPostMenu">
-                {!isDigestMode && (
-                  <IconText
-                    className={cx("handler LogPostMenu__item", {
-                      "LogPostMenu__item--active": isPinned && !isDigestMode,
-                    })}
-                    type="pin"
-                    size={16}
-                    onClick={
-                      isPinned && !isDigestMode
-                        ? () => handlePinPost(post.id)
-                        : () => setShowPinWarning(true)
-                    }
-                  />
-                )}
-                <IconText
-                  className="handler LogPostMenu__item"
-                  type="pencil"
-                  size={16}
-                  onClick={() => setCurrentlyEditingPostId(post.id)}
-                />
-                <IconText
-                  className="handler LogPostMenu__item"
-                  type="trash"
-                  onClick={() => setIsShowDeleteWarning(true)}
-                />
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+        </footer>
+      </article>
       <Modal
         isOpen={isShowDeleteWarning}
         onClose={() => setIsShowDeleteWarning(false)}
@@ -353,13 +349,13 @@ const LogPostItemComponent = ({
           </p>
         </Modal.Body>
         <Modal.Actions>
+          <Modal.CancelButton text="Nevermind" />
           <Button
             onClick={() => void handleDeletePost(post.id)}
             text="Delete"
             variant="primary"
             loading={deleteLogPost.isLoading}
           />
-          <Modal.CancelButton text="Nevermind" />
         </Modal.Actions>
       </Modal>
       <Modal
@@ -375,13 +371,13 @@ const LogPostItemComponent = ({
           <p>Your currently pinned post will return to being a regular post.</p>
         </Modal.Body>
         <Modal.Actions>
+          <Modal.CancelButton text="Nevermind" />
           <Button
             onClick={() => void handlePinPost(post.id)}
             text="Pin"
             variant="primary"
             loading={updatePinnedPost.isLoading}
           />
-          <Modal.CancelButton text="Nevermind" />
         </Modal.Actions>
       </Modal>
     </>
@@ -433,7 +429,6 @@ const LogPosts = memo(
     onLoadMore,
     postFocus,
   }: LogPostsProps) => {
-    const [isWeeklyView, _isWeeklyViewSet] = useState(false);
     const { markCommentsAsViewedFn } = useUserQuery();
     const { user: loggedInUser } = useCurrentUser();
     const { prefs, formatDate } = useDateFormat();
@@ -444,93 +439,52 @@ const LogPosts = memo(
       [logs, loggedInUser?.id],
     );
 
-    const calendarMarkedPosts = useMemo(() => {
-      // console.log('calendarMarkedPosts updating')
-      // console.log(user.pinnedPosts?.[groupId]?.pinnedPost)
+    // Your pinned post leads the log, outside the days; the rest go under a header per
+    // day in the poster's zone, carrying the day's total.
+    const pinnedPostId = user.pinnedPosts?.[groupId]?.pinnedPost;
+    const pinnedPost = useMemo(
+      () => logs?.find((post) => post.id === pinnedPostId) ?? null,
+      [logs, pinnedPostId],
+    );
 
+    const calendarMarkedPosts = useMemo(() => {
       const displayRows: Array<LogPost | DateBanner> = [];
       const now = inZone(Date.now(), user?.timezone);
-      let currentWeekStart: dayjs.Dayjs | null = null;
-      let currentDay: number | null = null;
-      const runningTotals: { [key: string]: number } = {};
-      let weeklyTotals: { [key: string]: number } = {};
+      let currentDay: string | null = null;
       let dailyTotals: { [key: string]: number } = {};
 
       logs?.forEach((post) => {
-        if (post.id != user.pinnedPosts?.[groupId]?.pinnedPost) {
-          const logPostDate = toTz(
-            post?.postDate?.seconds * 1000,
-            post?.timezone ?? user?.timezone,
-          );
-          const postWeekStart = logPostDate.startOf("week"); // Gets Monday of that week
+        if (post.id === pinnedPostId) return;
+        const logPostDate = toTz(post?.postDate?.seconds * 1000, post?.timezone ?? user?.timezone);
+        const dayKey = logPostDate.format("YYYY-MM-DD");
 
-          const amounts = Object.entries(postAmounts(post));
-          for (const [currency, amount] of amounts) {
-            runningTotals[currency] = (runningTotals[currency] ?? 0) + amount;
-          }
+        if (dayKey !== currentDay) {
+          currentDay = dayKey;
+          dailyTotals = {};
+          displayRows.push({
+            text: formatDate(logPostDate, { year: false }),
+            isToday: dayKey === now.format("YYYY-MM-DD"),
+            _isBanner: true,
+            total: dailyTotals,
+            isFuture: now.diff(logPostDate) < 0,
+          });
+        }
 
-          // Check if we've moved to a new week
-          if (!currentWeekStart || !postWeekStart.isSame(currentWeekStart)) {
-            currentWeekStart = postWeekStart;
-            currentDay = null; // Reset day tracking for new week
-            weeklyTotals = {}; // Reset current weekly totals
-
-            // Calculate weeks ago
-            const weeksAgo = now.startOf("week").diff(postWeekStart, "week");
-            const weekText =
-              weeksAgo === 0
-                ? "This week"
-                : weeksAgo === 1
-                  ? "1 week ago"
-                  : weeksAgo < 0
-                    ? "Upcoming"
-                    : `${weeksAgo} weeks ago`;
-
-            displayRows.push({
-              isFuture: weeksAgo < 0,
-              text: weekText,
-              type: "week",
-              _isBanner: true,
-              runningTotal: runningTotals,
-              total: weeklyTotals,
-            });
-          }
-
-          // Accumulate weekly totals
-          for (const [currency, amount] of amounts) {
-            weeklyTotals[currency] = (weeklyTotals[currency] ?? 0) + amount;
-          }
-
-          // Check if we've moved to a new day within the week
-          if (logPostDate.day() !== currentDay) {
-            currentDay = logPostDate.day();
-            dailyTotals = {};
-
-            displayRows.push({
-              text: formatDate(logPostDate),
-              type: "day",
-              _isBanner: true,
-              runningTotal: runningTotals,
-              total: dailyTotals,
-              isFuture: now.diff(logPostDate) < 0,
-            });
-          }
-
-          // Accumulate daily totals
-          for (const [currency, amount] of amounts) {
-            dailyTotals[currency] = (dailyTotals[currency] ?? 0) + amount;
-          }
+        for (const [currency, amount] of Object.entries(postAmounts(post))) {
+          dailyTotals[currency] = (dailyTotals[currency] ?? 0) + amount;
         }
 
         displayRows.push(post);
       });
 
       return displayRows;
-    }, [logs, prefs]);
+    }, [logs, prefs, pinnedPostId]);
 
     const firstPostId = useMemo(
-      () => (calendarMarkedPosts.find((row) => !("_isBanner" in row)) as LogPost | undefined)?.id,
-      [calendarMarkedPosts],
+      () =>
+        pinnedPost?.id ??
+        (calendarMarkedPosts.find((row) => !("_isBanner" in row)) as LogPost | undefined)?.id,
+      [calendarMarkedPosts, pinnedPost],
     );
 
     const [selectedPost, setSelectedPost] = useState<LogPost | null>(null);
@@ -542,8 +496,6 @@ const LogPosts = memo(
     // which is what lets memoized LogPostItems skip re-rendering.
     const selectedPostRef = useRef(selectedPost);
     selectedPostRef.current = selectedPost;
-
-    useDisableScroll(!!selectedPost);
 
     const {
       data: comments,
@@ -589,7 +541,8 @@ const LogPosts = memo(
             loadMoreRef.current?.();
           }
         },
-        { root: postsContainerRef.current, rootMargin: "200px" },
+        // The social log's column scrolls (Group__main); without it, the page does.
+        { root: sentinel.closest(".Group__main"), rootMargin: "200px" },
       );
 
       observer.observe(sentinel);
@@ -601,6 +554,12 @@ const LogPosts = memo(
         // Always set shouldForceFresh based on whether we're opening a different post
         // or if the same post has unread comments
         const isNewPost = selectedPostRef.current?.id !== post.id;
+        // The open post's comments button closes them again (wide screens, where the
+        // column stays open beside the feed).
+        if (!isNewPost && !hasUnreadComments) {
+          setSelectedPost(null);
+          return;
+        }
         const shouldRefresh = (isNewPost || hasUnreadComments) && !isReadOnly;
 
         if (isNewPost) track("open_comments", { has_comments: !!post.commentCount });
@@ -676,41 +635,54 @@ const LogPosts = memo(
       }
     }, [selectedPost?.id, loggedInUser?.userId]);
 
+    const renderPost = (post: LogPost) => {
+      if (currentlyEditingPostId === post.id) {
+        return (
+          <LogPostEditor
+            key={post.id}
+            type={"edit"}
+            postId={post.id}
+            groupId={groupId}
+            userId={userId}
+            isCreateNewEntrySet={isCreateNewEntrySet}
+            setCurrentlyEditingPostId={setCurrentlyEditingPostId}
+            content={post.content}
+            amounts={postAmounts(post)}
+            pulledEntryIds={post.pulledEntryIds}
+            alreadyPulled={alreadyPulled}
+            primaryCurrency={post.currency}
+            date={post.postDate?.seconds * 1000}
+            isPinned={post.id === pinnedPostId}
+            timezone={post.timezone ?? undefined}
+            timezonePlace={post.timezonePlace ?? null}
+          />
+        );
+      }
+      return (
+        <LogPostItem
+          key={post.id}
+          user={(isMyLog ? loggedInUser : undefined) ?? user}
+          groupId={groupId}
+          post={post}
+          isMyLog={isMyLog}
+          isReadOnly={isReadOnly}
+          isPostingClosed={isPostingClosed}
+          isSpectator={isSpectator}
+          isFirst={post.id === firstPostId}
+          isFocused={post.id === focusedPostId}
+          isDigestMode={false}
+          selectedPostId={selectedPost?.id ?? null}
+          setSelectedPost={setSelectedPost}
+          setCurrentlyEditingPostId={setCurrentlyEditingPostId}
+          onOpenComments={handleOpenComments}
+        />
+      );
+    };
+
     return (
       <>
-        <div
-          className={cx("LogPosts", {
-            "LogPosts--weekly": isWeeklyView,
-          })}
-        >
-          <div
-            ref={postsContainerRef}
-            className={cx("LogPosts__posts", {
-              "LogPosts__posts--weekly": isWeeklyView,
-              "disable-scroll": selectedPost,
-            })}
-          >
-            {/*{false && calendarMarkedPosts?.length > 0 && <>
-            <div className="LogPosts__menu">
-              <Button
-                className={"LogPosts__menu__button"}
-                text="Daily"
-                onClick={() => isWeeklyViewSet(false)}
-                isSelected={!isWeeklyView}
-                size="sm"
-                variant="toggle"
-              />
-              <Button
-                className={"LogPosts__menu__button"}
-                text="Weekly"
-                onClick={() => isWeeklyViewSet(true)}
-                isSelected={isWeeklyView}
-                size="sm"
-                variant="toggle"
-              />
-            </div>
-          </>}*/}
-
+        <div className="LogPosts">
+          <div ref={postsContainerRef} className="LogPosts__posts">
             {isCreateNewEntry && !isSpectator && isMyLog && (
               <LogPostEditor
                 ref={postEditorRef}
@@ -723,90 +695,32 @@ const LogPosts = memo(
               />
             )}
 
-            {calendarMarkedPosts?.length > 0 &&
-              calendarMarkedPosts?.map((item: LogPost | DateBanner, i) => {
-                if ("_isBanner" in item && item._isBanner) {
-                  const currencyKeys = Object.keys(item?.total);
-                  const formattedTotals = currencyKeys.map(
-                    (x) => `${item?.total[x]?.toLocaleString()} ${x}`,
-                  );
+            {pinnedPost && renderPost(pinnedPost)}
 
-                  if (item.isFuture) return;
-
-                  return (
-                    <div
-                      className={cx("LogPosts__posts__banner LogPosts__posts__item__header", {
-                        "LogPosts__posts__banner--weekly-view": isWeeklyView,
-                        "LogPosts__posts__banner--week": item.type == "week",
-                      })}
-                      key={`banner-${i}`}
-                    >
-                      <div className="LogPosts__posts__banner__left">{item?.text}</div>
-                      <div className="LogPosts__posts__banner__center">
-                        {formattedTotals?.map((x) => (
-                          <span key={`${i}-${x}`}>{x}</span>
-                        ))}
-                      </div>
-                      <div></div>
-                    </div>
-                  );
-                } else {
-                  if (currentlyEditingPostId === (item as LogPost).id) {
-                    return (
-                      <LogPostEditor
-                        key={(item as LogPost).id}
-                        type={"edit"}
-                        postId={(item as LogPost).id}
-                        groupId={groupId}
-                        userId={userId}
-                        isCreateNewEntrySet={isCreateNewEntrySet}
-                        setCurrentlyEditingPostId={setCurrentlyEditingPostId}
-                        content={(item as LogPost).content}
-                        amounts={postAmounts(item as LogPost)}
-                        pulledEntryIds={(item as LogPost).pulledEntryIds}
-                        alreadyPulled={alreadyPulled}
-                        primaryCurrency={(item as LogPost).currency}
-                        date={(item as LogPost).postDate?.seconds * 1000}
-                        isPinned={
-                          currentlyEditingPostId ===
-                          (isMyLog ? loggedInUser : user)?.pinnedPosts?.[groupId]?.pinnedPost
-                        }
-                        timezone={(item as LogPost).timezone ?? undefined}
-                        timezonePlace={(item as LogPost).timezonePlace ?? null}
-                      />
-                    );
-                  }
-
-                  return (
-                    <Fragment key={(item as LogPost).id}>
-                      <LogPostItem
-                        user={(isMyLog ? loggedInUser : undefined) ?? user}
-                        groupId={groupId}
-                        post={item as LogPost}
-                        isMyLog={isMyLog}
-                        isReadOnly={isReadOnly}
-                        isPostingClosed={isPostingClosed}
-                        isSpectator={isSpectator}
-                        isFirst={(item as LogPost).id === firstPostId}
-                        isFocused={(item as LogPost).id === focusedPostId}
-                        isDigestMode={false}
-                        selectedPostId={selectedPost?.id ?? null}
-                        setSelectedPost={setSelectedPost}
-                        setCurrentlyEditingPostId={setCurrentlyEditingPostId}
-                        onOpenComments={handleOpenComments}
-                      />
-                      {i == calendarMarkedPosts?.length - 1 && (
-                        <div
-                          className={cx("LogPosts__posts__filler", {
-                            "LogPosts__posts__filler--active": selectedPost?.id,
-                          })}
-                        ></div>
-                      )}
-                    </Fragment>
-                  );
-                }
-              })}
-            {calendarMarkedPosts?.length == 0 && (
+            {calendarMarkedPosts.map((item, i) => {
+              if (!("_isBanner" in item)) return renderPost(item);
+              if (item.isFuture) return null;
+              // Today keeps the black bar, once per list; earlier days are section labels.
+              return (
+                <SectionLabel
+                  key={`day-${i}`}
+                  as="h3"
+                  variant={item.isToday ? "today" : "default"}
+                  className="LogPosts__day"
+                  aside={formatTotals(item.total)}
+                >
+                  {item.isToday ? `today · ${item.text}` : item.text}
+                </SectionLabel>
+              );
+            })}
+            {calendarMarkedPosts.length > 0 && (
+              <div
+                className={cx("LogPosts__posts__filler", {
+                  "LogPosts__posts__filler--active": selectedPost?.id,
+                })}
+              ></div>
+            )}
+            {calendarMarkedPosts.length === 0 && !pinnedPost && (
               <div className="LogPosts__error">No log entries to display!</div>
             )}
             {showLoadMore && (
@@ -828,7 +742,7 @@ const LogPosts = memo(
             )}
           </div>
         </div>
-        <div className="LogPostComments">
+        <CommentsPane post={selectedPost} onClose={() => setSelectedPost(null)}>
           {selectedPost && (
             <LogPostComments
               currentLogAuthorId={selectedPost.author.id}
@@ -842,35 +756,10 @@ const LogPosts = memo(
               focusCommentId={focusCommentId}
             />
           )}
-        </div>
-        {selectedPost && (
-          <div
-            className="LogPostComments__handler handler"
-            onClick={() => setSelectedPost(null)}
-          ></div>
-        )}
+        </CommentsPane>
       </>
     );
   },
 );
 
 export default LogPosts;
-
-function scrollPostToTop(postRef: React.RefObject<HTMLDivElement>, containerClass: string) {
-  setTimeout(() => {
-    const logPostsContainer = document.querySelector(containerClass);
-    const postElement = postRef.current;
-
-    if (logPostsContainer && postElement) {
-      const containerRect = logPostsContainer.getBoundingClientRect();
-      const postRect = postElement.getBoundingClientRect();
-
-      const scrollTop = logPostsContainer.scrollTop + (postRect.top - containerRect.top);
-
-      logPostsContainer.scrollTo({
-        top: scrollTop,
-        behavior: "smooth",
-      });
-    }
-  }, 100);
-}

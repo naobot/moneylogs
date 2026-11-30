@@ -10,14 +10,21 @@ interface Toast {
 }
 
 const DISMISS_MS = 4000;
+/** Toasts stack (2026-11 audit); past this many, the oldest goes. */
+export const MAX_TOASTS = 3;
+
+let nextId = 0;
 
 export const useToast = () => {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const showToast = useCallback(
     (message: string = "An error has occurred", variant: ToastVariant = "error") => {
-      const id = Date.now().toString();
-      setToasts([{ id, message, variant, timestamp: new Date() }]);
+      nextId += 1;
+      const id = `${Date.now()}-${nextId}`;
+      setToasts((prev) =>
+        [...prev, { id, message, variant, timestamp: new Date() }].slice(-MAX_TOASTS),
+      );
 
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
