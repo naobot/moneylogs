@@ -109,8 +109,7 @@ export const FriendMenu = ({ userDocId, name }: FriendControlsProps) => {
   const { run, pending } = useFriendAction();
   const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
 
-  // Keep the sheet up while it's open: unfriending turns the state over under it.
-  if (!confirmingUnfriend && (isLoading || stateWith(userDocId) !== "friends")) return null;
+  if (isLoading || stateWith(userDocId) !== "friends") return null;
 
   return (
     <>

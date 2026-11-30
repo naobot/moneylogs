@@ -128,6 +128,8 @@ describe("profile page (visual)", () => {
       // Only friends get the title bar's ⋯ (unfriend) and "✓ friends" by the avatar.
       const isFriend = friend === "friends";
       expect(!!v.container.querySelector(".TitleBar .FriendMenu")).toBe(isFriend);
+      // Nothing else to put there, so no empty paper label either.
+      expect(!!v.container.querySelector(".TitleBar__actions")).toBe(isFriend);
       expect(v.container.querySelector(".ProfilePage__identity .FriendStatus")?.textContent).toBe(
         isFriend ? "✓ friends" : undefined,
       );

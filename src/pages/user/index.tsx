@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import { useCurrentUser } from "@/contexts";
+import { useFriendships } from "@/hooks/useFriendships";
 import { useGetCurrentGroups } from "@/hooks/useGetCurrentGroups";
 import { useNow } from "@/hooks/useNow";
 import { useProfile } from "@/hooks/useProfiles";
@@ -26,10 +27,18 @@ export const UserProfilePage = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
   const { profile, isLoading } = useProfile(userDocId);
   const { allGroups, isLoading: groupsLoading } = useGetCurrentGroups();
+  const friendships = useFriendships();
   const { formatTime } = useDateFormat();
   const now = useNow();
 
   const isMe = !!user?.id && user.id === userDocId;
+  // Friends get the title bar's ⋯ (unfriend). Decided here, not inside it: the bar draws
+  // its actions label whenever it has children, so no one else gets an empty one.
+  const isFriend =
+    !isMe &&
+    !friendships.isLoading &&
+    !!userDocId &&
+    friendships.stateWith(userDocId) === "friends";
 
   // Wait for the viewer too: until then, isMe can't be told and your own profile would
   // show "Add friend".
@@ -64,7 +73,7 @@ export const UserProfilePage = () => {
         title={<span className="keep-case">{profile.displayName}</span>}
         titleText={profile.displayName}
       >
-        {!isMe && <FriendMenu userDocId={userDocId} name={profile.displayName} />}
+        {isFriend && <FriendMenu userDocId={userDocId} name={profile.displayName} />}
       </TitleBar>
       <div className="ProfilePage__layout">
         {/* Who they are and the one control row for where you stand with them. Wide
