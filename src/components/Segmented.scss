@@ -54,6 +54,10 @@
     @include hover("&:active") {
       background: var(--inverse-surface);
       color: var(--inverse-ink);
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
     }
 
     &:focus-visible {
@@ -73,6 +77,10 @@
       @include hover("&:active") {
         background: var(--paper);
         color: var(--ink);
+
+        .Icon img {
+          filter: var(--icon-filter);
+        }
       }
     }
 
@@ -82,6 +90,11 @@
       background: var(--inverse-surface);
       color: var(--inverse-ink);
       cursor: default;
+
+      // Icons are black <img>s: they flip with the option.
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
 
       &:focus-visible {
         outline-color: var(--inverse-ink);
@@ -95,6 +108,13 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+
+    // An icon before the words (the theme's sun, star, moon), on their line.
+    .Icon {
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
   }
 
   &--primary &__option {

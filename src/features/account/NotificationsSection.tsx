@@ -5,6 +5,9 @@ import { useCurrentUser } from "@/contexts";
 import { useToastContext } from "@/hooks/useToastContext";
 import { updateUserFields, UserFieldsPatch } from "@/hooks/useUserQuery";
 import { pushAvailable } from "@/features/push/devicePush";
+import SectionLabel from "@/components/SectionLabel";
+import Switch from "@/components/Switch";
+import { InlineSelect } from "@/components/Select";
 import { reportError } from "@/utils/reportError";
 import {
   Channel,
@@ -19,8 +22,9 @@ import {
 import "./NotificationsSection.scss";
 
 /**
- * Where each kind of notification goes: the inbox plus the daily email digest, the
- * inbox only, or nowhere. Push (PushSection, native only) follows the inbox. Changes
+ * Where each kind of notification goes (2026-11 audit, S6): the inbox plus the daily email
+ * digest, the inbox only, or nowhere, each an inline select at the end of its row; the
+ * digest itself is a switch. Push (PushSection, native only) follows the inbox. Changes
  * save as they're made.
  */
 export const NotificationsSection = () => {
@@ -45,22 +49,19 @@ export const NotificationsSection = () => {
   return (
     <>
       <section className="NotificationsSection__group">
-        <h3>email</h3>
-        <label className="NotificationsSection__digest">
-          <input
-            type="checkbox"
-            checked={!paused}
-            onChange={(e) => save({ emailPaused: !e.target.checked }, "toggle_email_digest")}
-          />
-          <span>Email me a daily digest of what I haven't seen</span>
-        </label>
-        <p className="NotificationsSection__hint">
-          {unverified
-            ? "Verify your email address to receive the digest."
-            : paused
-              ? "Email is paused. The inbox still gets everything switched on below."
-              : `At most one email a day, at 7pm your time, to ${email ?? "your email"}. It gathers the types set to "inbox + email" below.`}
-        </p>
+        <SectionLabel as="h3">email</SectionLabel>
+        <Switch
+          label="daily digest"
+          checked={!paused}
+          onChange={(on) => void save({ emailPaused: !on }, "toggle_email_digest")}
+          hint={
+            unverified
+              ? "Verify your email address to receive the digest."
+              : paused
+                ? "Email is paused. The inbox still gets everything switched on below."
+                : `At most one email a day, at 7pm your time, to ${email ?? "your email"}. It gathers the types set to "inbox + email" below.`
+          }
+        />
       </section>
 
       <p className="NotificationsSection__hint">
@@ -71,30 +72,31 @@ export const NotificationsSection = () => {
 
       {NOTIFICATION_SETTING_GROUPS.map((group) => (
         <section key={group.title} className="NotificationsSection__group">
-          <h3>{group.title}</h3>
-          {group.keys.map((key) => {
-            const id = `notif-pref-${key}`;
-            return (
+          <SectionLabel as="h3">{group.title}</SectionLabel>
+          <div className="NotificationsSection__rows">
+            {group.keys.map((key) => (
               <div key={key} className="NotificationsSection__row">
-                <label htmlFor={id}>{settingLabel(key)}</label>
-                <select
-                  id={id}
+                <span className="NotificationsSection__label" aria-hidden="true">
+                  {settingLabel(key)}
+                </span>
+                <InlineSelect
+                  id={`notif-pref-${key}`}
+                  aria-label={settingLabel(key)}
                   value={channelOf(user, key)}
-                  onChange={(e) =>
-                    save(channelPatch(key, e.target.value as Channel), "set_notification_channel")
+                  onChange={(channel) =>
+                    void save(channelPatch(key, channel as Channel), "set_notification_channel")
                   }
-                >
-                  {channelsFor(key).map((channel) => (
-                    <option key={channel} value={channel}>
-                      {key === "budget_category" && channel === "inbox"
+                  options={channelsFor(key).map((channel) => ({
+                    value: channel,
+                    label:
+                      key === "budget_category" && channel === "inbox"
                         ? "on"
-                        : CHANNEL_LABELS[channel]}
-                    </option>
-                  ))}
-                </select>
+                        : CHANNEL_LABELS[channel],
+                  }))}
+                />
               </div>
-            );
-          })}
+            ))}
+          </div>
           {group.keys.includes("budget_category") && (
             <p className="NotificationsSection__hint">
               Per-category alerts follow the budget settings above.

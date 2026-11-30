@@ -1,24 +1,25 @@
-import Markdown from "@/components/Markdown";
+import { ReactNode } from "react";
+import cx from "classnames";
 
-import Button from "@/components/Button";
+import Icon, { IconType } from "@/components/Icon";
+import Markdown from "@/components/Markdown";
+import SectionLabel from "@/components/SectionLabel";
+import Segmented from "@/components/Segmented";
+import Switch from "@/components/Switch";
+import { formatAmount } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { formatShortDate, formatTime, useDateFormat } from "@/utils/dateFormat";
 import { DisplayFrom, track } from "@/utils/analytics";
 import {
-  CHART_COLOURS,
-  ChartColours,
   CLOCKS,
   DATE_ORDERS,
   DisplayPrefs,
   ENTRY_ALIGNS,
   ENTRY_SIZES,
-  EntryAlign,
   EntrySize,
   setDisplayPrefs,
   TEXT_SIZES,
-  TextSize,
   UI_SIZES,
-  UiSize,
   useDisplayPrefs,
 } from "@/utils/displayPrefs";
 import {
@@ -37,20 +38,17 @@ import {
 
 import "./DisplaySection.scss";
 
-/** One-line summary for the Display drawer, e.g. "Night shift · 12h". */
+/** One-line summary for the Display section: "Riso · text M · UI M". */
 export const displaySummary = (theme: Theme, prefs: DisplayPrefs) =>
-  `${THEME_LABELS[theme]} · ${prefs.clock}`;
+  `${THEME_LABELS[theme]} · text ${SIZE_LABEL[prefs.textSize]} · UI ${SIZE_LABEL[prefs.uiSize]}`;
 
-const SIZE_LABELS: Record<EntrySize, string> = { s: "S", m: "M", l: "L", xl: "XL" };
-const UI_SIZE_LABELS: Record<UiSize, string> = { s: "S", m: "M", l: "L" };
-const TEXT_SIZE_LABELS: Record<TextSize, string> = { s: "S", m: "M", l: "L" };
-const ALIGN_LABELS: Record<EntryAlign, string> = {
-  left: "Left",
-  center: "Center",
-  justify: "Justify",
+const SIZE_LABEL: Record<EntrySize, string> = { s: "S", m: "M", l: "L", xl: "XL" };
+const SIZE_NAMES: Record<EntrySize, string> = {
+  s: "small",
+  m: "medium",
+  l: "large",
+  xl: "extra large",
 };
-
-const CHART_LABELS: Record<ChartColours, string> = { colour: "Colour", mono: "Mono" };
 
 /** Sample categories for the preview bar: four chart fills and the grouped rest. */
 const SAMPLE_CHART = [
@@ -61,126 +59,126 @@ const SAMPLE_CHART = [
   { slot: "rest", name: "other", share: 12 },
 ] as const;
 
-// A fixed, unambiguous moment (day > 12, afternoon) so every option label reads clearly.
-const SAMPLE_MOMENT = dayjs("2026-11-24T14:05:00");
+// A fixed, unambiguous moment (day > 12, evening) so every option label reads clearly.
+const SAMPLE_MOMENT = dayjs("2026-11-24T19:40:00");
 
-const SAMPLE_ENTRY = `Lunch at the night market with everyone. Split three ways, plus a round of
-mango sticky rice that nobody regretted.`;
+const SAMPLE_ENTRY = "tofu, rice, eggs, and a bag of mandarins that won't last the week.";
 
-type SegmentedProps<T extends string> = {
-  label: string;
-  options: readonly T[];
-  /** null when no option is the current one. */
-  value: T | null;
-  labelFor: (option: T) => string;
-  onChange: (option: T) => void;
-};
+/** A setting with its label on the left and its control on the right. */
+const SettingRow = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="SettingRow">
+    <span className="SettingRow__label" aria-hidden="true">
+      {label}
+    </span>
+    <div className="SettingRow__control">{children}</div>
+  </div>
+);
 
-const Segmented = <T extends string>({
+/** A short multiple-choice setting: label left, a joined segmented control right. */
+const Choice = <T extends string>({
   label,
   options,
   value,
   labelFor,
+  ariaLabelFor,
   onChange,
-}: SegmentedProps<T>) => (
-  <div className="DisplaySection__row">
-    <span className="DisplaySection__label">{label}</span>
-    <div className="ToggleGroup" role="group" aria-label={label}>
-      {options.map((option) => (
-        <Button
-          key={option}
-          text={labelFor(option)}
-          variant="toggle"
-          size="sm"
-          isSelected={value === option}
-          onClick={() => onChange(option)}
-        />
-      ))}
-    </div>
-  </div>
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  labelFor: (option: T) => string;
+  ariaLabelFor?: (option: T) => string;
+  onChange: (option: T) => void;
+}) => (
+  <SettingRow label={label}>
+    <Segmented
+      aria-label={label}
+      weight="sub"
+      value={value}
+      onChange={onChange}
+      options={options.map((id) => ({
+        id,
+        label: labelFor(id),
+        ariaLabel: ariaLabelFor?.(id),
+      }))}
+    />
+  </SettingRow>
+);
+
+type ThemeChoice = "paper" | "colour" | "night";
+
+/** A theme option: its icon (sun, star, moon, as in the nav's toggle), then its name. */
+const themeLabel = (icon: IconType, text: string) => (
+  <>
+    <Icon type={icon} size={16} />
+    {text}
+  </>
 );
 
 /**
- * The colour themes as swatches, grouped by family. Each swatch wears its own theme
- * (data-theme scopes that theme's inks to the swatch), so it previews the real pair.
+ * Paper, colour or night shift: one segmented control. Colour goes back to the last colour
+ * theme (the first one, the first time); /me shows the swatches to pick another.
  */
-const ColourSwatches = ({
-  value,
-  onChange,
-}: {
-  value: ColourTheme | null;
-  onChange: (theme: ColourTheme) => void;
-}) => (
-  <div className="DisplaySection__row DisplaySection__row--top">
-    <span className="DisplaySection__label">Colour</span>
-    <div className="ThemeSwatches" role="group" aria-label="Colour">
-      {THEME_FAMILIES.map((family) => (
-        <div key={family} className="ThemeSwatches__family">
-          <span className="ThemeSwatches__family-name">{family}</span>
-          <div className="ThemeSwatches__grid">
-            {themesInFamily(family).map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={`ThemeSwatch${value === id ? " ThemeSwatch--active" : ""}`}
-                aria-pressed={value === id}
-                onClick={() => onChange(id)}
-              >
-                <span className="ThemeSwatch__chip" data-theme={id} aria-hidden="true">
-                  Aa
-                  <span className="ThemeSwatch__palette">
-                    {[1, 2, 3, 4].map((n) => (
-                      <span key={n} style={{ background: `var(--chart-${n})` }} />
-                    ))}
-                  </span>
-                </span>
-                <span className="ThemeSwatch__label">{THEME_LABELS[id]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  </div>
-);
-
-/** Paper, the last colour theme (a star), or Night shift. */
 export const ThemeRow = () => {
   const theme = useTheme();
   const lastColour = useLastColourTheme();
-  const starTheme = lastColour ?? COLOUR_THEMES[0];
+  const value: ThemeChoice = isColourTheme(theme)
+    ? "colour"
+    : theme === "night"
+      ? "night"
+      : "paper";
   return (
-    <div className="DisplaySection__row">
-      <span className="DisplaySection__label">Theme</span>
-      <div className="ToggleGroup" role="group" aria-label="Theme">
-        <Button
-          text={THEME_LABELS.paper}
-          icon="sun"
-          variant="toggle"
-          size="sm"
-          isSelected={theme === "paper"}
-          onClick={() => setTheme("paper")}
-        />
-        <Button
-          text={lastColour ? THEME_LABELS[lastColour] : "Colour"}
-          icon="star"
-          variant="toggle"
-          size="sm"
-          isSelected={isColourTheme(theme)}
-          onClick={() => setTheme(starTheme)}
-        />
-        <Button
-          text={THEME_LABELS.night}
-          icon="moon"
-          variant="toggle"
-          size="sm"
-          isSelected={theme === "night"}
-          onClick={() => setTheme("night")}
-        />
-      </div>
-    </div>
+    <Segmented<ThemeChoice>
+      aria-label="Theme"
+      className="ThemeRow"
+      value={value}
+      onChange={(choice) =>
+        setTheme(choice === "colour" ? (lastColour ?? COLOUR_THEMES[0]) : choice)
+      }
+      options={[
+        { id: "paper", label: themeLabel("sun", "paper"), ariaLabel: "paper" },
+        { id: "colour", label: themeLabel("star", "colour"), ariaLabel: "colour" },
+        { id: "night", label: themeLabel("moon", "night shift"), ariaLabel: "night shift" },
+      ]}
+    />
   );
 };
+
+/**
+ * The colour themes as swatches, a row per family. Each chip wears its own theme
+ * (data-theme scopes that theme's inks to the chip), so it previews the real pair; the
+ * chosen one has a 2px frame.
+ */
+const ColourSwatches = ({ value }: { value: ColourTheme | null }) => (
+  <div className="ThemeSwatches" role="group" aria-label="Colour">
+    {THEME_FAMILIES.map((family) => (
+      <div key={family} className="ThemeSwatches__family">
+        <span className="ThemeSwatches__family-name">{family}</span>
+        <div className="ThemeSwatches__grid">
+          {themesInFamily(family).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={cx("ThemeSwatch", { "ThemeSwatch--active": value === id })}
+              aria-pressed={value === id}
+              onClick={() => setTheme(id)}
+            >
+              <span className="ThemeSwatch__chip" data-theme={id} aria-hidden="true">
+                Aa
+                <span className="ThemeSwatch__palette">
+                  {[1, 2, 3, 4].map((n) => (
+                    <span key={n} style={{ background: `var(--chart-${n})` }} />
+                  ))}
+                </span>
+              </span>
+              <span className="ThemeSwatch__label">{THEME_LABELS[id]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+);
 
 /**
  * Text size, UI size and entry text size: the rows that change how big things are. Shared
@@ -190,33 +188,34 @@ export const SizeRows = ({ from }: { from: DisplayFrom }) => {
   const prefs = useDisplayPrefs();
   return (
     <>
-      <Segmented
-        label="Text size"
+      <Choice
+        label="text"
         options={TEXT_SIZES}
         value={prefs.textSize}
-        labelFor={(size) => TEXT_SIZE_LABELS[size]}
+        labelFor={(size) => SIZE_LABEL[size]}
+        ariaLabelFor={(size) => `${SIZE_NAMES[size]} text`}
         onChange={(textSize) => {
-          if (textSize === prefs.textSize) return;
           setDisplayPrefs({ textSize });
           track("text_size", { size: textSize, from });
         }}
       />
-      <Segmented
-        label="UI size"
+      <Choice
+        label="UI"
         options={UI_SIZES}
         value={prefs.uiSize}
-        labelFor={(size) => UI_SIZE_LABELS[size]}
+        labelFor={(size) => SIZE_LABEL[size]}
+        ariaLabelFor={(size) => `${SIZE_NAMES[size]} UI`}
         onChange={(uiSize) => {
-          if (uiSize === prefs.uiSize) return;
           setDisplayPrefs({ uiSize });
           track("ui_size", { size: uiSize, from });
         }}
       />
-      <Segmented
-        label="Entry text"
+      <Choice
+        label="entries"
         options={ENTRY_SIZES}
         value={prefs.entrySize}
-        labelFor={(size) => SIZE_LABELS[size]}
+        labelFor={(size) => SIZE_LABEL[size]}
+        ariaLabelFor={(size) => `${SIZE_NAMES[size]} entry text`}
         onChange={(entrySize) => setDisplayPrefs({ entrySize })}
       />
     </>
@@ -224,86 +223,127 @@ export const SizeRows = ({ from }: { from: DisplayFrom }) => {
 };
 
 /**
- * Viewing preferences remembered on this device: theme (Paper, the last colour theme as
- * a star, or Night shift, plus a row picking the colour theme), whether charts use the
- * theme's colours or 1-bit textures, how dates and times read, how much room the UI takes,
- * and the size and alignment of entry text. A sample entry and chart show the result live.
+ * The chosen look, live: today's bar, an entry, a category bar, and how times and dates
+ * read. In the page's own theme, so it changes with every pick.
  */
-export const DisplaySection = () => {
+const DisplayPreview = () => {
   const theme = useTheme();
   const { prefs, formatDate } = useDateFormat();
   const now = dayjs();
+  return (
+    <aside className="DisplayPreview" aria-label="Preview">
+      <SectionLabel
+        as="h3"
+        aside={<span className="DisplayPreview__theme">{THEME_LABELS[theme]}</span>}
+      >
+        preview
+      </SectionLabel>
+      <div className="DisplayPreview__box">
+        <SectionLabel as="div" variant="today" aside={formatAmount(3140, "JPY")}>
+          today · {formatDate(now, { year: false }).toLowerCase()}
+        </SectionLabel>
+        <div className="DisplayPreview__entry">
+          <strong>groceries</strong>
+          <strong className="DisplayPreview__amount">{formatAmount(2180, "JPY")}</strong>
+          <div className="DisplayPreview__note" data-color-mode={markdownColorMode(theme)}>
+            <Markdown source={SAMPLE_ENTRY} />
+          </div>
+        </div>
+        <span className="DisplayPreview__bar" role="img" aria-label="Sample chart">
+          {SAMPLE_CHART.map((c) => (
+            <span
+              key={c.slot}
+              className={`chart-fill-${c.slot}`}
+              style={{ width: `${c.share}%` }}
+            />
+          ))}
+        </span>
+        <span className="DisplayPreview__caption">
+          {formatTime(SAMPLE_MOMENT, prefs)} · {formatShortDate(SAMPLE_MOMENT, prefs)} · entries{" "}
+          {prefs.entryAlign === "justify" ? "justified" : `${prefs.entryAlign}-aligned`}
+        </span>
+      </div>
+      <p className="DisplaySection__hint">
+        Updates as you change anything. Saved on this device only.
+      </p>
+    </aside>
+  );
+};
+
+/**
+ * Viewing preferences remembered on this device (2026-11 audit, S6), grouped: theme
+ * (paper, colour or night shift; colour shows the swatches), sizes, and format (clock,
+ * dates, entry alignment, colour charts). Each short choice is a joined segmented control
+ * with its label on the left. A live preview sits beside them on wide screens, under them
+ * elsewhere.
+ */
+export const DisplaySection = () => {
+  const theme = useTheme();
+  const { prefs } = useDateFormat();
 
   return (
-    <>
-      <ThemeRow />
-      <ColourSwatches value={isColourTheme(theme) ? theme : null} onChange={setTheme} />
-      <Segmented
-        label="Charts"
-        options={CHART_COLOURS}
-        value={prefs.charts}
-        labelFor={(charts) => CHART_LABELS[charts]}
-        onChange={(charts) => {
-          if (charts === prefs.charts) return;
-          setDisplayPrefs({ charts });
-          track("chart_colours", { charts });
-        }}
-      />
-      <Segmented
-        label="Clock"
-        options={CLOCKS}
-        value={prefs.clock}
-        labelFor={(clock) => formatTime(SAMPLE_MOMENT, { ...prefs, clock })}
-        onChange={(clock) => setDisplayPrefs({ clock })}
-      />
-      <Segmented
-        label="Dates"
-        options={DATE_ORDERS}
-        value={prefs.dateOrder}
-        labelFor={(dateOrder) => formatShortDate(SAMPLE_MOMENT, { ...prefs, dateOrder })}
-        onChange={(dateOrder) => setDisplayPrefs({ dateOrder })}
-      />
-      <SizeRows from="me" />
-      <Segmented
-        label="Entry align"
-        options={ENTRY_ALIGNS}
-        value={prefs.entryAlign}
-        labelFor={(align) => ALIGN_LABELS[align]}
-        onChange={(entryAlign) => setDisplayPrefs({ entryAlign })}
-      />
-      <p className="DisplaySection__hint">
-        Text size sets the size of everything, like zooming in. UI size sets the room around things:
-        padding, rows and buttons. Entry text sets what you wrote, relative to the rest.
-      </p>
+    <div className="DisplaySection">
+      <div className="DisplaySection__settings">
+        <section className="DisplaySection__group" aria-labelledby="display-theme">
+          <SectionLabel as="h3" id="display-theme">
+            theme
+          </SectionLabel>
+          <ThemeRow />
+          {isColourTheme(theme) && <ColourSwatches value={theme} />}
+        </section>
 
-      <div className="DisplaySample" aria-label="Preview">
-        <div className="DisplaySample__meta">{formatDate(now)}</div>
-        <div data-color-mode={markdownColorMode(theme)}>
-          <Markdown source={SAMPLE_ENTRY} />
-        </div>
-        <div className="DisplaySample__chart">
-          <span className="DisplaySample__bar" role="img" aria-label="Sample chart">
-            {SAMPLE_CHART.map((c) => (
-              <span
-                key={c.slot}
-                className={`chart-fill-${c.slot}`}
-                style={{ width: `${c.share}%` }}
-              />
-            ))}
-          </span>
-          <ul className="DisplaySample__key" aria-hidden="true">
-            {SAMPLE_CHART.map((c) => (
-              <li key={c.slot}>
-                <span className={`DisplaySample__swatch chart-fill-${c.slot}`} />
-                {c.name}
-              </li>
-            ))}
-          </ul>
+        <div className="DisplaySection__pair">
+          <section className="DisplaySection__group" aria-labelledby="display-sizes">
+            <SectionLabel as="h3" id="display-sizes">
+              sizes
+            </SectionLabel>
+            <SizeRows from="me" />
+            <p className="DisplaySection__hint">
+              Text sets the size of everything, like zooming in. UI sets the room around things:
+              padding, rows and buttons. Entries sets what you wrote, relative to the rest.
+            </p>
+          </section>
+
+          <section className="DisplaySection__group" aria-labelledby="display-format">
+            <SectionLabel as="h3" id="display-format">
+              format
+            </SectionLabel>
+            <Choice
+              label="clock"
+              options={CLOCKS}
+              value={prefs.clock}
+              labelFor={(clock) => formatTime(SAMPLE_MOMENT, { ...prefs, clock })}
+              onChange={(clock) => setDisplayPrefs({ clock })}
+            />
+            <Choice
+              label="dates"
+              options={DATE_ORDERS}
+              value={prefs.dateOrder}
+              labelFor={(dateOrder) => formatShortDate(SAMPLE_MOMENT, { ...prefs, dateOrder })}
+              onChange={(dateOrder) => setDisplayPrefs({ dateOrder })}
+            />
+            <Choice
+              label="entry align"
+              options={ENTRY_ALIGNS}
+              value={prefs.entryAlign}
+              labelFor={(align) => align}
+              onChange={(entryAlign) => setDisplayPrefs({ entryAlign })}
+            />
+            <Switch
+              label="colour charts"
+              checked={prefs.charts === "colour"}
+              onChange={(on) => {
+                const charts = on ? "colour" : "mono";
+                setDisplayPrefs({ charts });
+                track("chart_colours", { charts });
+              }}
+            />
+          </section>
         </div>
       </div>
 
-      <p className="DisplaySection__hint">Saved on this device only.</p>
-    </>
+      <DisplayPreview />
+    </div>
   );
 };
 
