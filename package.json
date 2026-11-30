@@ -1,6 +1,6 @@
 {
   "name": "moneylogs",
-  "version": "5.18.10",
+  "version": "5.19.0",
   "private": true,
   "type": "module",
   "scripts": {
