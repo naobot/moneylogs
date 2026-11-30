@@ -68,6 +68,7 @@ vi.mock("@/hooks/useProfiles", async (importOriginal) => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
 vi.mock("@/hooks/useFriendships", () => ({
   useFriendships: () => ({ friends: fixtures.friends }),
 }));
@@ -227,6 +228,51 @@ describe("home screen (visual)", () => {
     expect(text(fold)).toContain("8 found");
 
     await v.sizes("home phone");
+  });
+
+  it("on a phone: mika's ! opens what she sent, in a bubble", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    // Scrolled to, as you would: there's room under the row for what opens.
+    v.container.querySelector(".DashboardFriends")!.scrollIntoView({ block: "start" });
+    act(() =>
+      v.container.querySelector<HTMLButtonElement>(".DashboardFriends__nudge button")!.click(),
+    );
+    await v.settled();
+    const bubble = document.querySelector('[role="dialog"][aria-label="From mika"]')!;
+    // It hangs under mika's face and name, not over the row.
+    const mika = v.container.querySelector(".DashboardFriends__friend")!.getBoundingClientRect();
+    expect(bubble.getBoundingClientRect().top).toBeGreaterThanOrEqual(mika.bottom);
+    expect(text(bubble.querySelector(".NudgeBubble__text"))).toBe(
+      "mika poked you ×3 · proud of you",
+    );
+    await v.sizes("home phone · nudge bubble");
+  });
+
+  it("on a phone: a friend's menu, poke · cheer and profile", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    // Scrolled to, as you would: there's room under the row for what opens.
+    v.container.querySelector(".DashboardFriends")!.scrollIntoView({ block: "start" });
+    const ken = [
+      ...v.container.querySelectorAll<HTMLButtonElement>(".DashboardFriends__tile"),
+    ].find((b) => b.textContent === "ken")!;
+    act(() => ken.click());
+    await v.settled();
+    const menu = document.querySelector('[role="menu"][aria-label="ken"]')!;
+    expect(menu.querySelector('[aria-label="Poke ken"]')).not.toBeNull();
+    expect(text(menu.querySelector(".DashboardFriends__profile"))).toBe("profile›");
+    await v.sizes("home phone · friend menu");
+    // Cheer opens its list in place, inside the menu.
+    const cheer = [...menu.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      b.textContent?.startsWith("cheer"),
+    )!;
+    act(() => cheer.click());
+    await v.settled();
+    expect(menu.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(3);
+    await v.sizes("home phone · friend menu, cheers");
   });
 
   it("on a phone: the drawer opened", async () => {

@@ -537,17 +537,54 @@
     }
   }
 
+  // A friend's menu, a Menu (2px, shadow-float): poke · cheer across the top as one pair,
+  // the cheers listed in place under it, then "profile ›".
   &__menu {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    min-width: 12em;
+    width: min(240px, calc(100vw - 32px));
+
+    .NudgeActions {
+      gap: 0;
+    }
+
+    .ActionPair {
+      border: 0;
+      border-bottom: var(--border-hairline) solid var(--ink);
+    }
+
+    .NudgeActions__cheers {
+      padding: 0;
+      max-height: 200px;
+      overflow-y: auto;
+
+      // A long cheer wraps onto two lines inside the narrow menu, clear of its rules.
+      // Rows keep their height and the list scrolls, rather than squeezing them.
+      .Menu__item {
+        flex-shrink: 0;
+        padding-block: var(--gap-inside);
+        white-space: normal;
+      }
+    }
   }
 
   &__profile {
-    font-size: type-floor(0.85em);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--tap-target);
+    padding: 0 12px;
+    font-size: var(--phone-small);
+    font-weight: 400;
     color: var(--ink);
+    text-decoration: none;
+    border-top: var(--border-hairline) solid var(--ink);
+
+    @include hover("&:focus-visible, &:active", "&:hover") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
   }
 
   &__muted {
