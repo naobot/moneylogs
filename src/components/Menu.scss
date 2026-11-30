@@ -1,0 +1,84 @@
+@use "/src/constants.scss";
+@use "@/states" as *;
+
+// Menu (design-system Menu, 2026-11 audit): the floating layer. Paper in a 2px frame on
+// shadow-float, the one shadow in the system. Rows are 44px on phones and 38px on wide,
+// split by 1px rules; a quiet list (the cheer presets) uses dotted ones.
+.Popover.Menu {
+  min-width: 170px;
+  // A long list (ten cheers) scrolls inside the room on its side, not off the screen.
+  max-height: var(--popover-room, none);
+  overflow-y: auto;
+  border: var(--border-rule) solid var(--ink);
+  box-shadow: var(--shadow-float);
+
+  > [role="menu"] {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.Menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-target);
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--phone-body);
+  text-align: left;
+  white-space: nowrap;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  // Wide: a mouse doesn't need 44px. UI size L keeps its larger minimum.
+  @media (min-width: constants.$breakpoint-sm + 1) {
+    min-height: max(38px, var(--tap-min));
+  }
+
+  .Menu--quiet & {
+    border-top-style: dotted;
+    font-size: var(--phone-small);
+  }
+
+  // A box you can press: it inverts (on touch, while pressed).
+  @include hover("&:focus-visible, &:active:not(:disabled)", "&:hover:not(:disabled)") {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+    outline: none;
+
+    .Icon img {
+      filter: var(--icon-filter-inverse);
+    }
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+// The button that opened a menu inverts while it's open, and a caret flips.
+.MenuAnchor {
+  display: inline-flex;
+}
+
+.MenuTrigger[aria-expanded="true"] {
+  background: var(--inverse-surface);
+  color: var(--inverse-ink);
+
+  .Icon img {
+    filter: var(--icon-filter-inverse);
+  }
+
+  .Icon img[src$="-caret.svg"] {
+    transform: rotate(180deg);
+  }
+}

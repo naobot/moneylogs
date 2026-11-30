@@ -4,7 +4,9 @@ import { LoadingDots } from "@/components/LoadingDots";
 import dayjs from "@/utils/configuredDayjs";
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
-import RowButton from "@/components/RowButton";
+import Check from "@/components/Check";
+import Segmented from "@/components/Segmented";
+import TextButton from "@/components/TextButton";
 import { useCurrentUser } from "@/contexts";
 import { useGetLedgerEntries } from "@/hooks/useGetLedgerEntries";
 import { useLedgerRollups } from "@/hooks/useLedgerRollups";
@@ -214,43 +216,32 @@ const DailyShare = ({
       onClose={onClose}
       picker={
         early.word === "yesterday" && (
-          <div className="ShareCardModal__formats" role="group" aria-label="Which day">
-            {(["yesterday", "today"] as const).map((word) => (
-              <Button
-                key={word}
-                text={word}
-                size="sm"
-                variant="toggle"
-                isSelected={word === dayWord}
-                onClick={() => setDayWord(word)}
-              />
-            ))}
-          </div>
+          <Segmented
+            aria-label="Which day"
+            weight="sub"
+            className="ShareCardModal__day"
+            options={DAY_WORDS}
+            value={dayWord}
+            onChange={setDayWord}
+          />
         )
       }
       reroll={keepsakes.reroll}
       options={
         <>
           {todaySlices.length > 0 && (
-            <label className="ShareCardModal__option">
-              <input
-                type="checkbox"
-                checked={showPie}
-                onChange={(e) => setShowPie(e.target.checked)}
-              />
-              <span>Show {dayWord}'s spending pie (no fixed costs)</span>
-            </label>
+            <Check checked={showPie} onChange={setShowPie}>
+              Show {dayWord}'s spending pie (no fixed costs)
+            </Check>
           )}
-          {pieShown && <NamesOption checked={showNames} onChange={setShowNames} />}
+          {/* Names and amounts only mean anything with the pie: they tuck under it. */}
           {pieShown && (
-            <label className="ShareCardModal__option">
-              <input
-                type="checkbox"
-                checked={showAmounts}
-                onChange={(e) => setShowAmounts(e.target.checked)}
-              />
-              <span>Show amounts</span>
-            </label>
+            <div className="ShareCardModal__nested">
+              <NamesOption checked={showNames} onChange={setShowNames} />
+              <Check checked={showAmounts} onChange={setShowAmounts}>
+                Show amounts
+              </Check>
+            </div>
           )}
           <PhotoPicker {...photos} />
         </>
@@ -315,11 +306,7 @@ const BreakdownShare = ({
       empty={`Nothing of yours spent in ${name} yet.`}
       onClose={onClose}
       reroll={keepsakes.reroll}
-      options={
-        <>
-          <NamesOption checked={showNames} onChange={setShowNames} />
-        </>
-      }
+      options={<NamesOption checked={showNames} onChange={setShowNames} />}
     />
   );
 };
@@ -331,15 +318,14 @@ const NamesOption = ({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) => (
-  <label className="ShareCardModal__option">
-    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    <span>Show category names</span>
-  </label>
+  <Check checked={checked} onChange={onChange}>
+    Show category names
+  </Check>
 );
 
 /**
  * Up to three photos from the device for the card: thumbnails, each with a remove button
- * in its corner, and at the row's right end a button that opens the photo picker until
+ * in its corner, and after them a button that opens the photo picker until
  * the card is full.
  */
 const PhotoPicker = ({
@@ -355,25 +341,26 @@ const PhotoPicker = ({
       {photos.map((photo, i) => (
         <span key={photo.id} className="ShareCardModal__thumb">
           <img src={photo.thumb} alt={`photo ${i + 1}`} />
-          <RowButton
-            glyph
+          <button
+            type="button"
             className="ShareCardModal__removePhoto"
             aria-label={`remove photo ${i + 1}`}
             onClick={() => remove(photo.id)}
           >
             ×
-          </RowButton>
+          </button>
         </span>
       ))}
       {!isFull && (
-        <RowButton
+        <button
+          type="button"
           className="ShareCardModal__addPhoto"
           disabled={loading}
           aria-label={loading ? "adding a photo" : `add a photo (up to ${MAX_CARD_PHOTOS})`}
           onClick={() => input.current?.click()}
         >
           {loading ? <LoadingDots label="" /> : "[+] photo"}
-        </RowButton>
+        </button>
       )}
       <input
         ref={input}
@@ -393,6 +380,11 @@ const PhotoPicker = ({
 };
 
 const NO_PHOTOS: ReadonlyArray<SharePhoto> = [];
+
+const DAY_WORDS: { id: ShareDayWord; label: string }[] = [
+  { id: "yesterday", label: "yesterday" },
+  { id: "today", label: "today" },
+];
 
 const FORMATS: { id: CardFormat; label: string }[] = [
   { id: "story", label: "story" },
@@ -512,7 +504,7 @@ const ShareCardFrame = ({
       disabled={pending}
       className="ShareCardModal"
     >
-      <Modal.Header title={title} striped />
+      <Modal.Header title={title} showCloseButton />
       <Modal.Body className="ShareCardModal__body">
         {picker}
         {isError ? (
@@ -525,40 +517,41 @@ const ShareCardFrame = ({
           <p>{empty}</p>
         ) : (
           <>
-            <div className="ShareCardModal__formats" role="group" aria-label="Image shape">
-              {FORMATS.map((f) => (
-                <Button
-                  key={f.id}
-                  text={f.label}
-                  size="sm"
-                  variant="toggle"
-                  isSelected={f.id === format}
-                  onClick={() => setFormat(f.id)}
-                />
-              ))}
-            </div>
-            <div className="ShareCardModal__card">
-              <div className={`ShareCardModal__preview ShareCardModal__preview--${format}`}>
-                {renderFailed ? (
-                  <p className="error-message">Couldn't draw the card.</p>
-                ) : shown ? (
-                  <img src={shapeImage.url} alt={`Share card: ${spec.lines.join(" ")}`} />
-                ) : (
-                  <p>
-                    <LoadingDots />
-                  </p>
+            {/* Wide screens: the card on the left, what goes on it on the right. */}
+            <div className="ShareCardModal__look">
+              <Segmented
+                aria-label="Image shape"
+                options={FORMATS}
+                value={format}
+                onChange={setFormat}
+              />
+              <div className="ShareCardModal__stage">
+                <div className={`ShareCardModal__preview ShareCardModal__preview--${format}`}>
+                  {renderFailed ? (
+                    <p className="error-message">Couldn't draw the card.</p>
+                  ) : shown ? (
+                    <img src={shapeImage.url} alt={`Share card: ${spec.lines.join(" ")}`} />
+                  ) : (
+                    <p>
+                      <LoadingDots />
+                    </p>
+                  )}
+                </div>
+                {reroll && (
+                  <TextButton className="ShareCardModal__reroll" onClick={reroll}>
+                    re-roll knick-knack
+                  </TextButton>
                 )}
               </div>
-              {reroll && <RowButton onClick={reroll}>re-roll knick-knack</RowButton>}
             </div>
-            <div className="ShareCardModal__options">{options}</div>
-            <p className="ShareCardModal__note">
-              {amounts
-                ? "Only your own entries, with the amounts you chose to show."
-                : "Only your own entries, and never an amount."}
-              {photos.length > 0 &&
-                " Photos are only drawn into the image, never uploaded to moneylogs."}
-            </p>
+            <div className="ShareCardModal__choices">
+              <div className="ShareCardModal__options">{options}</div>
+              {photos.length > 0 && (
+                <p className="ShareCardModal__note">
+                  Photos are only drawn into the image, never uploaded to moneylogs.
+                </p>
+              )}
+            </div>
           </>
         )}
       </Modal.Body>

@@ -1,3 +1,5 @@
+import SectionLabel from "@/components/SectionLabel";
+import Switch from "@/components/Switch";
 import { ReactNode } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
@@ -57,25 +59,17 @@ const FriendsPrivacy = () => {
 
   return (
     <div>
-      <h4>privacy</h4>
-      <label className="FriendsSection__switch">
-        <input
-          type="checkbox"
-          checked={!!user?.showFriends}
-          onChange={(e) => save({ showFriends: e.target.checked }, "toggle_show_friends")}
-        />
-        <span>Show my friends list on my profile</span>
-      </label>
-      <label className="FriendsSection__switch">
-        <input
-          type="checkbox"
-          checked={!user?.hideFromFriendLists}
-          onChange={(e) =>
-            save({ hideFromFriendLists: !e.target.checked }, "toggle_appear_in_friend_lists")
-          }
-        />
-        <span>Appear in other people's friends lists</span>
-      </label>
+      <SectionLabel as="h3">privacy</SectionLabel>
+      <Switch
+        label="Show my friends list on my profile"
+        checked={!!user?.showFriends}
+        onChange={(on) => void save({ showFriends: on }, "toggle_show_friends")}
+      />
+      <Switch
+        label="Appear in other people's friends lists"
+        checked={!user?.hideFromFriendLists}
+        onChange={(on) => void save({ hideFromFriendLists: !on }, "toggle_appear_in_friend_lists")}
+      />
     </div>
   );
 };
@@ -98,7 +92,7 @@ export const FriendsSection = () => {
 
       {incoming.length > 0 && (
         <div>
-          <h4>requests</h4>
+          <SectionLabel as="h3">requests</SectionLabel>
           <ul className="FriendsSection__list">
             {incoming.map((id) => (
               <PersonRow key={id} id={id} profiles={profiles}>
@@ -123,7 +117,7 @@ export const FriendsSection = () => {
       )}
 
       <div>
-        <h4>friends</h4>
+        <SectionLabel as="h3">friends</SectionLabel>
         {friends.length > 0 ? (
           <ul className="FriendsSection__list FriendsSection__list--columns">
             {friends.map((id) => (
@@ -140,7 +134,7 @@ export const FriendsSection = () => {
 
       {outgoing.length > 0 && (
         <div>
-          <h4>sent</h4>
+          <SectionLabel as="h3">sent</SectionLabel>
           <ul className="FriendsSection__list FriendsSection__list--columns">
             {outgoing.map((id) => {
               const label = `Cancel friend request to ${profileName(profiles, id) ?? "them"}`;

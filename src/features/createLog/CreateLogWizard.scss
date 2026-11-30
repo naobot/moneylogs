@@ -1,0 +1,44 @@
+// The create-log wizard (2026-11 audit, S9). Shared chrome is in Wizard.scss.
+.CreateLogWizard {
+  // Starts / ends: a section each, the date and time side by side.
+  &__when {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  &__dateTime {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+
+  // "runs 6½ days · up to a month": a sheet box under the dates.
+  &__runs {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+
+    span {
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+    }
+  }
+
+  &__friends {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__aside {
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+}

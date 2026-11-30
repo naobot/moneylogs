@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
+import SectionLabel from "@/components/SectionLabel";
+
 import { useProfiles } from "@/hooks/useProfiles";
 import {
   MemberProfile,
@@ -46,7 +48,7 @@ export const ProfileFriends = ({ userDocId, isMe }: ProfileFriendsProps) => {
 
   return (
     <section className="ProfilePage__section" aria-labelledby="profile-friends">
-      <h3 id="profile-friends">friends</h3>
+      <SectionLabel id="profile-friends">friends</SectionLabel>
       {friends === null ? (
         <p className="ProfilePage__muted">
           your friends list is hidden from others.{" "}

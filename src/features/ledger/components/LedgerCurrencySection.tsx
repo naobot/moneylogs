@@ -41,7 +41,7 @@ export const LedgerCurrencySection = ({
 
   return (
     <section className="LogActions__section">
-      <h4>Currency</h4>
+      <h4>currency</h4>
       {isPersonal ? (
         <p>
           Your personal log starts new entries in your default currency ({ledger.defaultCurrency}).
@@ -55,7 +55,7 @@ export const LedgerCurrencySection = ({
           </p>
           <CurrencySelect
             id={`ledger-currency-${ledger.id}`}
-            label="Default currency"
+            label="default currency"
             value={ledger.defaultCurrency}
             disabled={updateLedgerCurrency.isLoading}
             onChange={(c) => void save(c)}

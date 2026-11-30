@@ -1,0 +1,168 @@
+import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
+import { act } from "react";
+import dayjs from "@/utils/configuredDayjs";
+import type { Ledger } from "@/types/ledger";
+
+// S12: the buddy's find bubble, the reveal, the closer look and the gift sheet.
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+
+const stamp = (ms: number) => ({ toMillis: () => ms, toDate: () => new Date(ms) });
+const fixtures = vi.hoisted(() => ({
+  finds: [] as unknown[],
+}));
+
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({ user: { id: "me", userId: "uid-me", timezone: "Asia/Tokyo" } }),
+}));
+vi.mock("@/hooks/useNow", () => ({ useNow: () => dayjs("2026-11-26T01:00:00Z") }));
+vi.mock("@/hooks/useLedgerMonths", () => ({
+  useLedgerMonths: () => ({ byMonth: {}, isSuccess: true }),
+}));
+vi.mock("@/hooks/useNoSpendDays", () => ({
+  useNoSpendDays: () => ({ days: new Set(), isSuccess: true }),
+}));
+vi.mock("@/hooks/useMonthReview", () => ({
+  useMonthReview: () => ({ state: null, isLoaded: true }),
+  saveMonthReview: async () => {},
+}));
+vi.mock("../useUnseenFinds", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../useUnseenFinds")>()),
+  useUnseenFind: () => ({ id: "f9", item: "persimmon", ledgerId: "l1", seenAt: null }),
+  useKnickKnackFinds: () => ({ data: fixtures.finds, isLoading: false }),
+  markFindSeen: async () => {},
+}));
+vi.mock("@/hooks/useFriendships", () => ({
+  useFriendships: () => ({ friends: ["mika", "ken"], isLoading: false }),
+}));
+vi.mock("@/hooks/useProfiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useProfiles")>()),
+  useProfiles: (ids: ReadonlyArray<string>) => ({
+    profiles: new Map(ids.map((id) => [id, { id, displayName: id, avatar: null }])),
+    isLoading: false,
+  }),
+}));
+vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
+vi.mock("@/features/account/confirmEmail/confirmEmailContext", () => ({
+  useConfirmEmail: () => ({ ensureConfirmed: async () => true, showConfirmEmail: () => {} }),
+}));
+
+import { BudgetBuddy } from "../../BudgetBuddy";
+import KnickKnackReveal from "../KnickKnackReveal";
+import KnickKnackDetails from "../KnickKnackDetails";
+import GiftModal from "@/features/gifts/GiftModal";
+import { PHONE, useVisualHarness } from "@/test/visual";
+import type { KnickKnackFind } from "../useUnseenFinds";
+
+const WIDE = { width: 1440, height: 900 };
+const noop = () => {};
+
+const find = (item: string, extra: Partial<KnickKnackFind> = {}) =>
+  ({ id: `f-${item}`, item, ledgerId: "l1", seenAt: null, ...extra }) as KnickKnackFind;
+
+const ledger = {
+  id: "l1",
+  categories: [{ id: "food", name: "Food", order: 0 }],
+} as unknown as Pick<Ledger, "id" | "categories">;
+
+describe("knick-knack sheets (visual)", () => {
+  const v = useVisualHarness();
+
+  beforeEach(() => {
+    fixtures.finds = [1, 2, 3].map((n) =>
+      find("acorn", { id: `a${n}`, seenAt: stamp(n) as KnickKnackFind["seenAt"] }),
+    );
+  });
+
+  it("the buddy's ! and its bubble: a row that opens the find", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <div style={{ display: "flex", justifyContent: "flex-end", padding: "40px 12px 200px" }}>
+        <BudgetBuddy ledger={ledger} />
+      </div>,
+    );
+    await v.settled();
+    const buddy = v.container.querySelector<HTMLButtonElement>(".BudgetBuddy")!;
+    expect(buddy.querySelector(".BudgetBuddy__found .Icon")).not.toBeNull();
+    act(() => buddy.click());
+    await v.settled();
+    const teaser = document.querySelector(".BuddyBubble__teaser")!;
+    expect(teaser.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(document.querySelector(".BuddyBubble")).not.toHaveClass("Bubble--inverse");
+    await v.sizes("buddy find bubble");
+  });
+
+  it("reveal: a find, with the buddy's line in a bubble and one more waiting", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <KnickKnackReveal
+        userDocId="me"
+        find={find("persimmon")}
+        remaining={1}
+        onNext={noop}
+        onClose={noop}
+      />,
+    );
+    await v.settled();
+    expect(document.querySelector(".KnickKnackReveal .Bubble")).not.toBeNull();
+    await v.sizes("knick-knack reveal");
+  });
+
+  it("reveal: a gift, its line plain", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <KnickKnackReveal
+        userDocId="me"
+        find={find("cherry_blossom", { source: "gift", giftedBy: "mika", ledgerId: null })}
+        fromName="mika"
+        onClose={noop}
+      />,
+    );
+    await v.settled();
+    expect(document.querySelector(".KnickKnackReveal .Bubble")).toBeNull();
+    await v.sizes("knick-knack reveal gift");
+  });
+
+  it("details: yours, with give one", async () => {
+    await v.viewport(PHONE);
+    v.render(<KnickKnackDetails item="acorn" count={3} onGive={noop} onClose={noop} />);
+    await v.settled();
+    await v.sizes("knick-knack details");
+  });
+
+  it("details: an achievement's, which stays with you", async () => {
+    await v.viewport(PHONE);
+    v.render(<KnickKnackDetails item="copper_coin" stays onClose={noop} />);
+    await v.settled();
+    await v.sizes("knick-knack details earned");
+  });
+
+  it("details on wide screens: art left, the quote beside it", async () => {
+    await v.viewport(WIDE);
+    v.render(<KnickKnackDetails item="acorn" count={3} onGive={noop} onClose={noop} />);
+    await v.settled();
+    expect(document.querySelector(".KnickKnackDetails__quote")).not.toBeNull();
+    await v.snapshot("knick-knack details wide");
+  });
+
+  it("gift: the art, who it goes to, how many you keep", async () => {
+    await v.viewport(PHONE);
+    v.render(<GiftModal item="acorn" toUserDocId="mika" onClose={noop} />);
+    await v.settled();
+    expect(document.querySelector<HTMLSelectElement>(".GiftModal select")!.value).toBe("mika");
+    expect(document.querySelector(".GiftModal__note")!.textContent).toBe("you'll keep 2.");
+    await v.sizes("gift sheet");
+  });
+
+  it("gift on wide screens", async () => {
+    await v.viewport(WIDE);
+    v.render(<GiftModal item="acorn" toUserDocId="mika" onClose={noop} />);
+    await v.settled();
+    await v.snapshot("gift sheet wide");
+  });
+});

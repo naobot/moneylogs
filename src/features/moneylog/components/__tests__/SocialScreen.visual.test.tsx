@@ -1,0 +1,505 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
+import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
+
+import type { Group as GroupType } from "@/types/user";
+
+// The real social log screen (S4), with its data and its backend-bound parts mocked:
+// Firebase never starts, and the windows that open from it stay closed.
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+
+const NOW = new Date("2026-11-26T19:00:00+09:00");
+const DAY = 86_400_000;
+const stamp = (date: Date) => ({
+  toDate: () => date,
+  seconds: Math.floor(date.getTime() / 1000),
+  nanoseconds: 0,
+});
+const at = (iso: string) => stamp(new Date(iso));
+
+const fixtures = vi.hoisted(() => ({
+  posts: [] as Array<Record<string, unknown>>,
+  users: [] as Array<Record<string, unknown>>,
+  viewer: {} as Record<string, unknown>,
+}));
+
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({ user: fixtures.viewer }),
+}));
+vi.mock("@/contexts/TutorialContext", () => ({
+  useTutorial: () => ({
+    showNewEntryTip: false,
+    dismissNewEntryTip: () => {},
+    onNewEntryClicked: () => {},
+  }),
+}));
+vi.mock("@/hooks/useUserQuery", () => ({
+  useUserQuery: () => ({
+    updateViewTrackingFn: async () => {},
+    markCommentsAsViewedFn: async () => {},
+    updatePinnedPost: { mutate: async () => {}, isLoading: false },
+  }),
+}));
+vi.mock("@/hooks/useLogPostQuery", () => ({
+  useLogPostQuery: () => ({
+    deleteLogPost: { mutate: async () => {}, isLoading: false },
+    addComment: { mutate: async () => {}, isLoading: false },
+    toggleReactionFn: async () => {},
+  }),
+}));
+vi.mock("@/hooks/useToastContext", () => ({
+  useToastContext: () => ({ showToast: () => {} }),
+}));
+vi.mock("@/hooks/useGetLogPosts", () => ({
+  useGetLogPosts: () => ({
+    posts: fixtures.posts,
+    isLoading: false,
+    isSuccess: true,
+    isError: false,
+    hasMore: false,
+    isLoadingMore: false,
+    loadMore: () => {},
+  }),
+}));
+vi.mock("@/hooks/useGetGroupUsers", () => ({
+  useGetGroupUsers: () => ({
+    users: fixtures.users,
+    isLoading: false,
+    userIdToDocRefMap: new Map(),
+    error: null,
+  }),
+}));
+vi.mock("@/hooks/useGetLogPostComments", () => ({
+  useGetComments: ({ logPostId }: { logPostId: string | null }) => ({
+    data: logPostId === "p-mika" ? COMMENTS : [],
+    isLoading: false,
+    isSuccess: !!logPostId,
+    refreshComments: async () => {},
+  }),
+}));
+// The summary computes analytics through a callable; here it's a placeholder.
+vi.mock("@/features/moneylog/components/LogsSummary/LogsSummary", () => ({
+  default: () => <div className="LogsSummary">summary</div>,
+}));
+vi.mock("@/features/logActions/LogActionsModal", () => ({ default: () => null }));
+vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
+
+import { Group } from "../Group";
+import { PHONE, useVisualHarness } from "@/test/visual";
+
+const MEDIUM = { width: 1024, height: 900 };
+const WIDE = { width: 1440, height: 900 };
+const TZ = "Asia/Tokyo";
+
+const member = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  userId: `auth-${id}`,
+  displayName: name,
+  timezone: TZ,
+  displayLocation: "osaka",
+  avatar: null,
+  ...extra,
+});
+
+const ME = member("nao", "nao", {
+  // Ken has new posts since the viewer last looked.
+  viewTracking: { g1: { ken: { lastViewedAt: at("2026-11-26T12:00:00+09:00") } } },
+  commentSubscriptions: {},
+  pinnedPosts: { g1: { pinnedPost: "p-nao-pinned" } },
+});
+const MEMBERS = [
+  ME,
+  member("mika", "mika", { displayLocation: "shinsekai" }),
+  member("ken", "ken", {
+    displayLocation: "dotonbori",
+    lastUpdated: { g1: at("2026-11-26T15:12:00+09:00") },
+  }),
+  member("sora", "sora"),
+];
+
+const post = (
+  id: string,
+  author: string,
+  when: string,
+  amount: number,
+  content: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  id,
+  author: { id: author },
+  groupId: "g1",
+  content,
+  amount,
+  currency: "JPY",
+  postDate: at(when),
+  createdAt: at(when),
+  timezone: TZ,
+  commentCount: 0,
+  ...extra,
+});
+
+// Long enough to need more room than the space above the comments panel.
+const LONG_POST = [
+  "Kushikatsu, split four ways.",
+  ...Array.from(
+    { length: 14 },
+    (_, i) => `Skewer ${i + 1}: crisp, hot, dipped once and only once, as the sign insists.`,
+  ),
+].join("\n\n");
+
+const POSTS = [
+  post("p-mika", "mika", "2026-11-26T19:40:00+09:00", 4800, LONG_POST, {
+    commentCount: 2,
+    reactions: { mika: ["🔥"] },
+  }),
+  post(
+    "p-ken-2",
+    "ken",
+    "2026-11-26T15:12:00+09:00",
+    1200,
+    "Takoyaki stand with the giant octopus sign.",
+  ),
+  post("p-ken-1", "ken", "2026-11-26T13:05:00+09:00", 2200, "Okonomiyaki for lunch."),
+  post("p-nao", "nao", "2026-11-26T09:30:00+09:00", 700, "Coffee and a melon pan."),
+  post("p-nao-2", "nao", "2026-11-25T20:10:00+09:00", 3800, "Train to Osaka, then a long dinner."),
+  post("p-nao-pinned", "nao", "2026-11-24T10:00:00+09:00", 0, "**Plan:** street food every night."),
+];
+
+const COMMENTS = [
+  {
+    id: "c1",
+    authorId: { id: "nao" },
+    authorName: "nao",
+    content: "the beef one was the best one",
+    createdAt: at("2026-11-26T19:52:00+09:00"),
+  },
+  {
+    id: "c2",
+    authorId: { id: "mika" },
+    authorName: "mika",
+    content: "someone double dipped. it was ken.",
+    createdAt: at("2026-11-26T20:05:00+09:00"),
+  },
+];
+
+// Running: day 3 of 6, ends sun 29 nov.
+const RUNNING = {
+  id: "g1",
+  title: "trip to osaka",
+  start: stamp(new Date(NOW.getTime() - 2 * DAY - 10 * 3_600_000)),
+  end: stamp(new Date("2026-11-29T22:00:00+09:00")),
+  startWallClock: "2026-11-24T09:00",
+  endWallClock: "2026-11-29T22:00",
+  members: MEMBERS.map((m) => ({ id: m.id })),
+  max_participants: 6,
+} as unknown as GroupType;
+
+const ENDED = {
+  ...RUNNING,
+  startWallClock: "2026-11-17T09:00",
+  endWallClock: "2026-11-23T22:00",
+  start: stamp(new Date("2026-11-17T09:00:00+09:00")),
+  end: stamp(new Date("2026-11-23T22:00:00+09:00")),
+} as unknown as GroupType;
+
+const screen = (group = RUNNING) => (
+  <MemoryRouter initialEntries={["/g/g1"]}>
+    <Group group={group} groupId="g1" />
+  </MemoryRouter>
+);
+
+const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim();
+
+describe("social log screen (visual)", () => {
+  const v = useVisualHarness();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    fixtures.viewer = ME;
+    fixtures.users = MEMBERS;
+    fixtures.posts = POSTS;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("on a phone: title bar on digest | summary, where it is, members, new post, the days", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+
+    // One unit: the toggle sits flush under the title bar; summary waits for the end.
+    const bar = c.querySelector(".TitleBar")!.getBoundingClientRect();
+    expect(c.querySelector(".Segmented")!.getBoundingClientRect().top).toBe(bar.bottom);
+    const summary = c.querySelector<HTMLButtonElement>(".Segmented__option:last-child")!;
+    expect(summary.getAttribute("aria-disabled")).toBe("true");
+
+    expect(text(c.querySelector(".Group__status__when"))).toBe("day 3 of 6 · ends sun 29 nov");
+    // No spending total in the heading.
+    expect(c.querySelector(".Group__status")!.textContent).not.toContain("JPY");
+    // Members: everyone first; ken's new posts: the bell on a fresh frame, no count.
+    const strip = [...c.querySelectorAll(".LogsMenu--strip > button")];
+    expect(strip.map((b) => text(b.querySelector(".LogsMenu__item__title")))).toEqual([
+      "everyone",
+      "nao",
+      "mika",
+      "ken",
+      "sora",
+    ]);
+    const ken = strip[3];
+    expect(ken.classList).toContain("LogsMenu__item--fresh");
+    expect(text(ken.querySelector(".LogsMenu__item__badge"))).toBe("new posts");
+    // Your own log by default: "[+] new post", today's date and where you are.
+    expect(strip[1].getAttribute("aria-pressed")).toBe("true");
+    expect(text(c.querySelector(".Group__new__bar strong"))).toBe("[+] new post");
+    expect(text(c.querySelector(".Group__new__where"))).toBe("thu 26 nov · osaka");
+    // Your pinned post leads with its pin pressed; then today's black bar, once.
+    const posts = [...c.querySelectorAll(".Post")];
+    expect(posts[0].querySelector(".Post__pin")!.getAttribute("aria-pressed")).toBe("true");
+    expect(c.querySelectorAll(".SectionLabel--today")).toHaveLength(1);
+    expect(text(c.querySelector(".SectionLabel--today .SectionLabel__name"))).toBe(
+      "today · Thu 26 Nov",
+    );
+    expect(text(c.querySelector(".SectionLabel--today .SectionLabel__aside"))).toBe("700 JPY");
+    // The card: who and when at the top, the amount at the bottom, 44px actions.
+    const card = posts[1];
+    expect(text(card.querySelector(".Post__when"))).toBe("09:30 · osaka");
+    expect(text(card.querySelector(".Post__amount"))).toBe("700 JPY");
+    for (const action of card.querySelectorAll(".Post__more, .Post__comments")) {
+      expect(action.getBoundingClientRect().height).toBe(44);
+    }
+    await v.sizes("social log phone");
+  });
+
+  it("on a phone, a post in many currencies scrolls its own row, not the feed", async () => {
+    // A day abroad: one post, six currencies, so its amount line and the day's total
+    // are wider than the phone.
+    const many = { JPY: 70000, USD: 1234.5, EUR: 987.65, GBP: 456.78, KRW: 1234567, CAD: 321.09 };
+    const saved = POSTS[3];
+    POSTS[3] = { ...saved, amounts: many } as (typeof POSTS)[number];
+    try {
+      await v.viewport(PHONE);
+      v.render(screen());
+      await v.settled();
+      const c = v.container;
+      const card = [...c.querySelectorAll<HTMLElement>(".Post")].find((p) =>
+        p.textContent?.includes("melon pan"),
+      )!;
+      const amount = card.querySelector<HTMLElement>(".Post__amount")!;
+      const dayTotal = c.querySelector<HTMLElement>(".SectionLabel--today .SectionLabel__aside")!;
+      // Each long line scrolls sideways on its own...
+      for (const row of [amount, dayTotal]) {
+        expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+        expect(getComputedStyle(row).overflowX).toBe("auto");
+      }
+      // ...while the card's actions stay on screen and nothing else scrolls sideways.
+      const comments = card.querySelector(".Post__comments")!.getBoundingClientRect();
+      expect(comments.right).toBeLessThanOrEqual(PHONE.width);
+      for (const el of c.querySelectorAll<HTMLElement>("*")) {
+        if (el === amount || el === dayTotal) continue;
+        const { overflowX } = getComputedStyle(el);
+        if (overflowX === "auto" || overflowX === "scroll")
+          expect(el.scrollWidth, el.className).toBeLessThanOrEqual(el.clientWidth);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(PHONE.width);
+      await v.sizes("social log phone · many currencies");
+    } finally {
+      POSTS[3] = saved;
+    }
+  });
+
+  it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    const summary = v.container.querySelector(".Segmented__option:last-child")!;
+    click(summary);
+    await v.settled();
+    const tip = document.querySelector('[role="tooltip"]')!;
+    expect(text(tip)).toBe(
+      "The summary opens once the log has ended for everyone, in every timezone: Mon 30 Nov 2026 19:00.",
+    );
+    expect(summary.getAttribute("aria-describedby")).toBe(tip.querySelector("p")!.id);
+    // Still the digest: the greyed option explains, it doesn't switch.
+    expect(text(v.container.querySelector(".Segmented__option--selected"))).toBe("digest");
+    expect(v.container.querySelector(".LogsSummary")).toBeNull();
+    await v.snapshot("social log phone · summary not open yet");
+  });
+
+  it("on a phone, everyone's day: the stepper, today's bar, everyone's posts", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".LogsMenu__item--all"));
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".LogsMenu__item--all")!.getAttribute("aria-pressed")).toBe("true");
+    expect(text(c.querySelector(".PeriodNav__label"))).toBe("Thu 26 Nov");
+    expect(c.querySelector<HTMLButtonElement>('[aria-label="Next day"]')!.disabled).toBe(true);
+    expect(text(c.querySelector(".SectionLabel--today .SectionLabel__aside"))).toBe("8,900 JPY");
+    // Pinned posts belong to their author's own log, not the day.
+    expect([...c.querySelectorAll(".Post__author")].map(text)).toEqual([
+      "mika",
+      "ken",
+      "ken",
+      "nao",
+    ]);
+    // Others' posts have no ⋯.
+    expect(c.querySelectorAll(".Post__more")).toHaveLength(1);
+    await v.sizes("social log phone · everyone");
+  });
+
+  it("on a phone, comments slide up: the post stays lit, the thread runs sideways to the latest", async () => {
+    await v.viewport(PHONE);
+    // The app's page (Layout's .Container) has a fixed height, so the feed's column scrolls.
+    v.render(
+      <div className="Container" style={{ height: PHONE.height - 40, padding: 0 }}>
+        {screen()}
+      </div>,
+    );
+    click(v.container.querySelector(".LogsMenu__item--all"));
+    click(v.container.querySelector(".Post__comments"));
+    await v.settled();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const sheet = document.querySelector(".CommentsSheet")!;
+    // The header slides up out of view and the post scrolls to the top of the page.
+    const page = v.container.querySelector<HTMLElement>(".Container")!;
+    expect(page.classList).toContain("Container--lifted");
+    // Where the page starts (inside the scene's padding): the post now sits there.
+    const wrapper = page.parentElement!;
+    const pageTop =
+      wrapper.getBoundingClientRect().top + parseFloat(getComputedStyle(wrapper).paddingTop);
+    expect(v.container.querySelector(".TitleBar")!.getBoundingClientRect().bottom).toBeLessThan(
+      pageTop,
+    );
+    const open = v.container.querySelector<HTMLElement>(".Post--selected")!;
+    const postTop = open.getBoundingClientRect().top;
+    expect(Math.abs(postTop - pageTop)).toBeLessThan(2);
+    // A long post fits above the panel and scrolls its text inside the card, its author
+    // and amount still in view.
+    // (In the app the post starts at the screen's top; here, below the scene's padding.)
+    const sheetTop = sheet.getBoundingClientRect().top;
+    const room = sheetTop - 8; // the space above the panel, less the gap between
+    expect(open.getBoundingClientRect().height).toBeLessThanOrEqual(room + 0.5);
+    const body = open.querySelector<HTMLElement>(".Post__body")!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    const amount = open.querySelector(".Post__amount")!.getBoundingClientRect();
+    expect(amount.bottom - postTop).toBeLessThanOrEqual(room);
+    // The panel is short: the comments get about the old strip's 180px.
+    expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(300);
+    expect(text(sheet.querySelector(".CommentsSheet__title"))).toBe("comments · 2");
+    expect([...sheet.querySelectorAll(".LogPostComments__meta")].map(text)).toEqual([
+      "nao · 19:52",
+      "mika · 20:05",
+    ]);
+    // The post the comments are for is above the scrim; the rest of the feed is under it.
+    const post = v.container.querySelector(".Post--selected")!.getBoundingClientRect();
+    const hit = document.elementFromPoint(post.left + post.width / 2, post.top + 20);
+    expect(hit?.closest(".Post--selected")).not.toBeNull();
+    const other = v.container.querySelectorAll(".Post")[1].getBoundingClientRect();
+    if (other.top < sheet.getBoundingClientRect().top - 10) {
+      expect(document.elementFromPoint(other.left + 20, other.top + 10)!.className).toBe(
+        "CommentsSheet__scrim",
+      );
+    }
+    // Sideways, each comment as tall as the strip, opened on the latest.
+    const thread = sheet.querySelector<HTMLElement>(".LogPostComments__thread")!;
+    expect(getComputedStyle(thread).flexDirection).toBe("row");
+    const items = [...thread.querySelectorAll<HTMLElement>(".LogPostComments__item")];
+    for (const item of items) expect(item.offsetHeight).toBe(thread.clientHeight - 4);
+    expect(thread.scrollLeft).toBe(thread.scrollWidth - thread.clientWidth);
+    // The post's author answering inverts; the box stays at the bottom.
+    expect(sheet.querySelectorAll(".LogPostComments__item--highlight")).toHaveLength(1);
+    expect(sheet.querySelector("textarea")!.placeholder).toBe("add a comment");
+    expect(text(sheet.querySelector(".LogPostComments__send"))).toBe("Send");
+    await v.snapshot("social log phone · comments");
+    // Only the post's own text scrolls meanwhile: the feed holds still, so it can't be
+    // scrolled away to other entries.
+    const feed = v.container.querySelector<HTMLElement>(".Group__main")!;
+    expect(getComputedStyle(feed).overflowY).toBe("hidden");
+    // Closed: the header comes back and the feed scrolls again.
+    click(sheet.querySelector(".CommentsSheet__close"));
+    expect(page.classList).not.toContain("Container--lifted");
+    expect(getComputedStyle(feed).overflowY).toBe("auto");
+  });
+
+  it("at medium width: sidebar, feed, and the comments column", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen());
+    click(v.container.querySelector(".GroupSidebar__item"));
+    click(v.container.querySelector(".Post__comments"));
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".Segmented")).toBeNull();
+    expect(c.querySelector(".LogsMenu--list")).not.toBeNull();
+    expect(text(c.querySelector(".LogsMenu--list .SectionLabel__name"))).toBe("members");
+    expect(text(c.querySelector(".LogsMenu--list .SectionLabel__aside"))).toBe("4 of 6");
+    // The thread sits in the right-hand column, no sheet, no heading.
+    expect(document.querySelector(".CommentsSheet")).toBeNull();
+    expect(c.querySelectorAll(".Group__aside .LogPostComments__item")).toHaveLength(2);
+    expect(c.querySelector(".Post--selected")).not.toBeNull();
+    await v.snapshot("social log medium");
+  });
+
+  it("wide: the views stack and members in the sidebar, the open post's thread beside it", async () => {
+    await v.viewport(WIDE);
+    // The app's layout gives the page a fixed height, so the feed's column scrolls.
+    v.render(<div style={{ height: WIDE.height - 40 }}>{screen()}</div>);
+    click(v.container.querySelector(".GroupSidebar__item"));
+    click(v.container.querySelector(".Post__comments"));
+    await v.settled();
+    const c = v.container;
+    // Invite keeps its word; the views are a joined stack.
+    expect(text(c.querySelector(".Group__invite"))).toContain("invite");
+    expect([...c.querySelectorAll(".GroupSidebar__item")].map(text)).toEqual(["digest", "summary"]);
+    // The open post scrolls to the top of its column, lined up with its thread.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const postTop = c.querySelector(".Post--selected")!.getBoundingClientRect().top;
+    const threadTop = c
+      .querySelector(".Group__aside .LogPostComments__item")!
+      .getBoundingClientRect().top;
+    expect(Math.abs(postTop - threadTop)).toBeLessThan(2);
+    await v.snapshot("social log wide");
+  });
+
+  it("themes in night shift", async () => {
+    await v.viewport(WIDE);
+    v.night();
+    v.render(screen());
+    await v.snapshot("social log wide · night");
+  });
+
+  it("once ended: the summary first, digest back on the toggle", async () => {
+    await v.viewport(PHONE);
+    v.render(screen(ENDED));
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".Segmented__option--selected")!.textContent?.toLowerCase()).toBe(
+      "summary",
+    );
+    expect(c.querySelector<HTMLButtonElement>(".Segmented__option")!.disabled).toBe(false);
+    expect(text(c.querySelector(".Group__status__when"))).toBe("ended mon 23 nov");
+    expect(c.querySelector(".Group__new")).toBeNull();
+    await v.snapshot("social log phone · ended");
+
+    // A post with no comments, on a log nobody can comment on any more: the panel keeps
+    // some height instead of shrinking to its bar.
+    click(c.querySelector(".Segmented__option"));
+    const quiet = [...c.querySelectorAll(".Post")].find(
+      (p) => p.querySelector(".Post__comments")!.textContent === "+",
+    )!;
+    click(quiet.querySelector(".Post__comments"));
+    await v.settled();
+    const sheet = document.querySelector(".CommentsSheet")!;
+    expect(sheet.querySelector(".LogPostComments__compose")).toBeNull();
+    expect(sheet.getBoundingClientRect().height).toBeGreaterThanOrEqual(160);
+  });
+});

@@ -1,0 +1,91 @@
+// Meter (design-system Meter, 2026-11 audit). The budget meter: a dashed hairline track
+// for the budget (a target), filled to what's spent in category segments, each in its
+// chart fill (colour by default; Display → Charts: mono gives the 1-bit ramp). Over
+// budget, the track goes heavy and solid and the percentage inverts. Plain meters (a
+// category's own budget) stay ink on a 1px track: .Meter__track / .Meter__fill in App.scss.
+.Meter {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-between);
+  min-width: 0;
+
+  .Meter__track {
+    flex: 1;
+    display: flex;
+    min-width: 6em;
+    height: 14px;
+    box-sizing: content-box;
+    overflow: hidden;
+  }
+
+  &__segment {
+    flex-shrink: 0;
+    height: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    cursor: default;
+
+    // Each ends at an ink hairline: neighbours read apart, and so does where the spending
+    // stops (in mono the largest category's fill is plain paper, like the empty track).
+    box-shadow: inset calc(-1 * var(--border-hairline)) 0 0 var(--ink);
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: -2px;
+    }
+  }
+
+  &__pct {
+    flex-shrink: 0;
+    font-size: var(--phone-small);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Over budget: said with weight and inversion, never colour.
+  &--over {
+    .Meter__track {
+      border-width: var(--border-heavy);
+      border-style: solid;
+    }
+
+    .Meter__pct {
+      padding: 0 0.3em;
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  // The tooltip: swatch · name · share · amount.
+  &__tip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: min(20em, calc(100vw - 16px));
+    padding: 4px 8px;
+    font-size: var(--phone-small);
+    white-space: nowrap;
+    background: var(--sheet);
+  }
+
+  &__swatch {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border: var(--border-hairline) solid var(--ink);
+  }
+
+  &__tipName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__tipNum {
+    flex-shrink: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}

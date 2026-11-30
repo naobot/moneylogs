@@ -47,17 +47,18 @@ export type AnalyticsEvents = {
   // Financial logs (ledgers)
   add_entry: { shared_log: boolean; has_note: boolean };
   import_entries: { source: string; created: number };
-  no_spend_day: Record<string, never>;
+  /** past_day: confirmed for an earlier day of the month, not today. */
+  no_spend_day: { past_day: boolean };
   delete_category: Record<string, never>;
   /** A scheduled payment on a fixed category: set up, paused or resumed, removed. */
   schedule_payment: { action: "create" | "pause" | "resume" | "delete"; repeat: "month" | "year" };
   remove_budget: Record<string, never>;
   monthly_total: { action: "set" | "remove" };
-  stats_period: { period: "month" | "quarter" | "year" };
+  stats_period: { period: "week" | "month" | "quarter" | "year" };
   stats_sort: { sort: "order" | "amount" | "pace" };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
-  /** The categories window opened: from the header's pencil or the entry form's picker. */
-  categories_opened: { from: "header" | "entry_picker" };
+  /** The categories window opened: from the header's pencil, the entry form's picker or stats. */
+  categories_opened: { from: "header" | "entry_picker" | "stats" };
   /** A log made a sublog of another: from the create wizard or its log actions. */
   sublog_linked: { from: "wizard" | "log_actions"; include_past: boolean; shared_parent: boolean };
   /** A sublog link ended, from the sublog's side or the parent's. */

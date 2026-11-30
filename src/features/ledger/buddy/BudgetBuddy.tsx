@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import cx from "classnames";
 
 import Icon from "@/components/Icon";
+import { bubbleClassName } from "@/components/bubbleClassName";
 import Popover from "@/components/Popover";
-import RowButton from "@/components/RowButton";
+import Button from "@/components/Button";
+import TextButton from "@/components/TextButton";
 import { useCurrentUser } from "@/contexts";
 import { isMousePointer, useHoverIntent } from "@/hooks/useHoverIntent";
 import { saveMonthReview, useMonthReview } from "@/hooks/useMonthReview";
@@ -272,7 +274,7 @@ export const BudgetBuddy = ({
         onClose={() => setBubble(null)}
         placement="bottom"
         bounds={bubbleBounds}
-        className={cx("BuddyBubble", { "BuddyBubble--find": bubble?.teaser })}
+        className={bubbleClassName({}, cx("BuddyBubble", { "BuddyBubble--find": bubble?.teaser }))}
         role="dialog"
         aria-label="Budget buddy says"
       >
@@ -285,28 +287,38 @@ export const BudgetBuddy = ({
               setRevealing(find);
             }}
           >
-            {bubble.text}
+            <span>{bubble.text}</span>
+            <span className="BuddyBubble__go" aria-hidden="true">
+              ›
+            </span>
           </button>
         ) : (
           <p className="BuddyBubble__text keep-case">{bubble?.text}</p>
         )}
         {bubble?.review && reviewDue && (
           <div className="BuddyBubble__actions">
-            <RowButton onClick={() => answerReview({ status: "reviewing" }, "start")}>
-              let&apos;s look
-            </RowButton>
-            {canSnooze(today) && (
-              <RowButton
-                onClick={() =>
-                  answerReview({ status: "snoozed", snoozedUntil: tomorrowOf(today) }, "snooze")
-                }
-              >
-                ask me tomorrow
-              </RowButton>
-            )}
-            <RowButton onClick={() => answerReview({ status: "dismissed" }, "dismiss")}>
-              not this month
-            </RowButton>
+            {/* One main action; the ways out are quiet (Action weight, 2026-11). */}
+            <Button
+              text="let's look"
+              variant="primary"
+              size="sm"
+              className="BuddyBubble__main"
+              onClick={() => answerReview({ status: "reviewing" }, "start")}
+            />
+            <div className="BuddyBubble__quiet">
+              {canSnooze(today) && (
+                <TextButton
+                  onClick={() =>
+                    answerReview({ status: "snoozed", snoozedUntil: tomorrowOf(today) }, "snooze")
+                  }
+                >
+                  ask me tomorrow
+                </TextButton>
+              )}
+              <TextButton onClick={() => answerReview({ status: "dismissed" }, "dismiss")}>
+                not this month
+              </TextButton>
+            </div>
           </div>
         )}
       </Popover>

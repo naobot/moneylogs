@@ -83,7 +83,7 @@ describe("ImportModal", () => {
   };
 
   const importButton = () =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Import"))!;
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("import"))!;
 
   it("maps matching categories, skips the rest and previews by month", async () => {
     await chooseFile(MF);
@@ -99,13 +99,13 @@ describe("ImportModal", () => {
     expect(food.value).toBe("food");
     expect(hobby.value).toBe("");
     expect(document.body.textContent).toContain("1 row in skipped categories");
-    expect(importButton().textContent).toBe("Import 2");
+    expect(importButton().textContent).toBe("import 2 entries");
 
     act(() => {
       hobby.value = "fun";
       hobby.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    expect(importButton().textContent).toBe("Import 3");
+    expect(importButton().textContent).toBe("import 3 entries");
   });
 
   it("imports the mapped rows, reports duplicates and remembers the mapping", async () => {
@@ -142,7 +142,7 @@ describe("ImportModal", () => {
         'A,,01/02/2024,Cafe,Fun,,,,"$4.00",,',
       ].join("\n"),
     );
-    const order = document.querySelector<HTMLSelectElement>("#import-date-order")!;
+    const order = document.querySelector<HTMLSelectElement>(".ImportModal__question select")!;
     act(() => {
       order.value = "DMY";
       order.dispatchEvent(new Event("change", { bubbles: true }));
@@ -261,7 +261,7 @@ describe("ImportModal", () => {
         "1 already imported, so it'll be left out. 2 new.",
       );
       // a3 is the only new food row; a2's category is skipped.
-      expect(importButton().textContent).toBe("Import 1");
+      expect(importButton().textContent).toBe("import 1 entry");
       await act(async () => importButton().click());
       const sent = importCall.mock.calls[0][0] as { rows: Array<{ externalId: string }> };
       expect(sent.rows.map((r) => r.externalId)).toEqual(["mf:a3"]);
@@ -282,13 +282,15 @@ describe("ImportModal", () => {
 
       expect(document.body.textContent).toContain("already logged?");
       expect(document.body.textContent).toContain("matches “7-11” by Mina");
-      expect(importButton().textContent).toBe("Import 1");
+      expect(importButton().textContent).toBe("import 1 entry");
 
-      const toggle = document.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
-      expect(toggle.getAttribute("aria-checked")).toBe("false");
+      const toggle = document.querySelector<HTMLInputElement>(
+        '[aria-label="Possible duplicates"] input[type="checkbox"]',
+      )!;
+      expect(toggle.checked).toBe(false);
       act(() => toggle.click());
-      expect(toggle.getAttribute("aria-checked")).toBe("true");
-      expect(importButton().textContent).toBe("Import 2");
+      expect(toggle.checked).toBe(true);
+      expect(importButton().textContent).toBe("import 2 entries");
     });
 
     it("waits for the check before allowing an import", async () => {
@@ -308,7 +310,7 @@ describe("ImportModal", () => {
       await chooseFile(MF);
 
       expect(document.body.textContent).toContain("Couldn't check this log for duplicates");
-      expect(importButton().textContent).toBe("Import 2");
+      expect(importButton().textContent).toBe("import 2 entries");
       expect(reportError).toHaveBeenCalledWith(failure, {
         feature: "ledger_import",
         action: "check_duplicates",

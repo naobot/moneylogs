@@ -60,8 +60,8 @@ async function expectFriendsWithAlice(w: Walkthrough) {
   await waitForPath(page, new RegExp(`^/u/${ids.aliceDocId}`));
   // The words, not a class: the friends state has been a badge, a menu button and
   // (docs/design PLAN item 30) plain status text.
-  await page.locator(".FriendControls").getByText("✓ friends").waitFor();
-  expect(await page.locator("h2").first().innerText()).toBe("Alice Chen");
+  await page.locator(".ProfilePage .FriendStatus").getByText("✓ friends").waitFor();
+  expect(await page.locator(".ProfilePage .TitleBar__title").innerText()).toBe("Alice Chen");
 }
 
 describe.each(VARIANTS)("F3 invites ($id)", (variant) => {

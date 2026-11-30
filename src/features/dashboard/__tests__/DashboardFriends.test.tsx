@@ -73,7 +73,7 @@ describe("DashboardFriends", () => {
       ),
     );
   const names = () =>
-    [...container.querySelectorAll(".DashboardFriends__list .DashboardFriends__name")].map(
+    [...container.querySelectorAll(".DashboardFriends__friend .DashboardFriends__name")].map(
       (n) => n.textContent,
     );
 
@@ -89,6 +89,14 @@ describe("DashboardFriends", () => {
     render();
     expect(names()).toHaveLength(DASHBOARD_FRIENDS);
     expect(container.textContent).toContain("and 3 more");
+  });
+
+  it("ends the row on a dashed add, into /me's friends", () => {
+    state.friends = ["a"];
+    render();
+    const add = container.querySelector<HTMLAnchorElement>(".DashboardFriends__tile--add")!;
+    expect(add.getAttribute("href")).toBe("/me#friends");
+    expect(add.textContent).toContain("add");
   });
 
   it("invites someone when there are no friends yet", () => {
@@ -107,7 +115,9 @@ describe("DashboardFriends", () => {
   it("opens a menu to poke, cheer or visit a friend", () => {
     state.friends = ["a"];
     render();
-    act(() => container.querySelector<HTMLButtonElement>(".DashboardFriends__person")!.click());
+    act(() =>
+      container.querySelector<HTMLButtonElement>(".DashboardFriends__friend button")!.click(),
+    );
     const menu = document.querySelector(".DashboardFriends__menu")!;
     expect(menu.textContent).toContain("poke");
     expect(menu.textContent).toContain("cheer");
@@ -138,5 +148,34 @@ describe("DashboardFriends", () => {
     act(() => bubble.querySelector<HTMLButtonElement>(".NudgeBubble__close")!.click());
     expect(dismissNudge).toHaveBeenCalledWith(nudge);
     expect(document.querySelector(".NudgeBubble")).toBeNull();
+  });
+
+  const press = (el: Element) =>
+    act(() => {
+      el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      (el as HTMLElement).click();
+    });
+
+  it("opens what they sent from their face too, then the menu once it's read", () => {
+    state.friends = ["b"];
+    const nudge = { id: "b__me", from: "b", to: "me", pokes: 1, at: Timestamp.fromMillis(1) };
+    state.nudges = new Map([["b", nudge]]);
+    render();
+    const face = container.querySelector<HTMLButtonElement>(".DashboardFriends__tile")!;
+    expect(face.getAttribute("aria-haspopup")).toBe("dialog");
+    press(face);
+    expect(document.querySelector(".NudgeBubble")).not.toBeNull();
+    expect(document.querySelector(".DashboardFriends__menu")).toBeNull();
+    // The "!" closes it again: a press on it isn't a press outside, so it doesn't reopen.
+    press(container.querySelector(".NudgeBubble__alert")!);
+    expect(document.querySelector(".NudgeBubble")).toBeNull();
+    expect(dismissNudge).toHaveBeenCalledTimes(1);
+
+    // Read: the face opens the menu.
+    state.nudges = new Map();
+    render();
+    expect(face.getAttribute("aria-haspopup")).toBe("menu");
+    press(face);
+    expect(document.querySelector(".DashboardFriends__menu")).not.toBeNull();
   });
 });

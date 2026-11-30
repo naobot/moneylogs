@@ -16,7 +16,8 @@ import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
 import { ledgerStartCurrency } from "@/utils/currency";
 import { reportError, trackStep } from "@/utils/reportError";
 
-import ControlledInput from "@/components/ControlledInput";
+import Field from "@/components/Field";
+import SectionLabel from "@/components/SectionLabel";
 import CurrencySelect from "@/components/CurrencySelect";
 import PlacePicker from "@/components/PlacePicker";
 import Wizard from "@/components/Wizard/Wizard";
@@ -33,6 +34,7 @@ import {
 } from "./welcomeSteps";
 
 import "@/components/ProfileFields.scss";
+import "./WelcomeWizard.scss";
 import { track } from "@/utils/analytics";
 
 const guessTimezone = (): string => {
@@ -62,7 +64,7 @@ export const WelcomeWizard = () => {
   // The form seeds itself from the profile, so wait until it's here.
   if (!user)
     return (
-      <div className="Window Wizard">
+      <div className="Wizard" aria-busy="true">
         <LoadingDots />
       </div>
     );
@@ -173,12 +175,12 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
       body = (
         <>
           <h3 className="Wizard__question">welcome! what should we call you?</h3>
-          <ControlledInput
-            label="Display name"
+          <Field
+            label="display name"
+            autoComplete="nickname"
             value={state.displayName}
             onChange={(e) => update({ displayName: e.target.value })}
-            isError={!!state.displayName && !!displayNameError(state.displayName)}
-            errorMessage={displayNameError(state.displayName)}
+            error={state.displayName ? displayNameError(state.displayName) : undefined}
           />
           <p className="Wizard__hint">
             This is how you appear to everyone in your logs. You can change it later.
@@ -191,30 +193,39 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
       body = (
         <>
           <h3 className="Wizard__question">where are you based?</h3>
-          <PlacePicker
-            label="I'm based in"
-            timezone={state.timezone}
-            place={state.timezonePlace}
-            onChange={pickPlace}
-          />
-          <p className="Wizard__hint">
-            {state.timezonePlace ? "" : "We guessed your timezone from this device. "}Posts and
-            entries are dated in it, and travelling posts can still use their own.
-          </p>
-          <ControlledInput
-            label="Show my location as"
-            value={state.displayLocation}
-            onChange={(e) => update({ displayLocation: e.target.value })}
-            isError={!!displayLocationError(state.displayLocation)}
-            errorMessage={displayLocationError(state.displayLocation)}
-          />
-          <p className="Wizard__hint">
-            Optional. Shown next to your name, e.g.{" "}
-            <strong className="keep-case">
-              {state.displayName.trim() || "you"} ({state.displayLocation.trim() || "Tokyo"})
-            </strong>
-            . Write your own, or leave it blank to show nothing.
-          </p>
+          <section className="WelcomeWizard__section">
+            <PlacePicker
+              listbox
+              label="I'm based in"
+              timezone={state.timezone}
+              place={state.timezonePlace}
+              onChange={pickPlace}
+            />
+            <p className="Wizard__hint">
+              {state.timezonePlace ? "" : "We guessed your timezone from this device. "}Posts and
+              entries are dated in it, and travelling posts can still use their own.
+            </p>
+          </section>
+          <section className="WelcomeWizard__section" aria-labelledby="welcome-location-label">
+            <SectionLabel as="h3" id="welcome-location-label" aside="optional">
+              show my location as
+            </SectionLabel>
+            <Field
+              label={<span className="sr-only">show my location as</span>}
+              value={state.displayLocation}
+              onChange={(e) => update({ displayLocation: e.target.value })}
+              error={displayLocationError(state.displayLocation)}
+              hint={
+                <>
+                  Shown next to your name, e.g.{" "}
+                  <strong className="keep-case">
+                    {state.displayName.trim() || "you"} ({state.displayLocation.trim() || "Tokyo"})
+                  </strong>
+                  . Write your own, or leave it blank to show nothing.
+                </>
+              }
+            />
+          </section>
         </>
       );
       break;
@@ -234,7 +245,7 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
           <h3 className="Wizard__question">what currency do you usually spend in?</h3>
           <CurrencySelect
             id="welcome-default-currency"
-            label="Default currency"
+            label="default currency"
             value={state.defaultCurrency}
             onChange={(defaultCurrency) => update({ defaultCurrency })}
           />
@@ -250,6 +261,7 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
   return (
     <Wizard
       className="WelcomeWizard ProfileFields"
+      title="welcome"
       labels={WELCOME_STEPS.map((s) => WELCOME_STEP_LABELS[s])}
       stepIndex={stepIndex}
       onBack={() => goTo(stepIndex - 1)}

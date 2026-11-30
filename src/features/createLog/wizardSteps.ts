@@ -35,13 +35,13 @@ export const MAX_PARTICIPANTS = 30;
 const MAX_SOCIAL_DAYS = 31;
 
 export const STEP_LABELS: Record<WizardStep, string> = {
-  type: "Type",
-  basics: "Basics",
-  parent: "Part of",
-  schedule: "Dates",
-  currency: "Currency",
-  friends: "Friends",
-  review: "Review",
+  type: "type",
+  basics: "basics",
+  parent: "part of",
+  schedule: "dates",
+  currency: "currency",
+  friends: "friends",
+  review: "review",
 };
 
 /**
@@ -146,4 +146,29 @@ export const reachableStepIndex = (requested: number, s: WizardState): number =>
     if (!isStepValid(steps[i], s)) return i;
   }
   return target;
+};
+
+/**
+ * How long a social log runs, for the dates step's summary: "runs 6½ days", "runs 1 day",
+ * "runs 9 hours"; to the nearest half day from a day up. Null while either end is unset
+ * or the end isn't after the start.
+ */
+export const runLength = (
+  s: Pick<WizardState, "startDate" | "startTime" | "endDate" | "endTime">,
+): string | null => {
+  if (!s.startDate || !s.startTime || !s.endDate || !s.endTime) return null;
+  const hours = dayjs(`${s.endDate}T${s.endTime}`).diff(
+    dayjs(`${s.startDate}T${s.startTime}`),
+    "hour",
+    true,
+  );
+  if (!(hours > 0)) return null;
+  if (hours < 23.75) {
+    const h = Math.max(1, Math.round(hours));
+    return `runs ${h} hour${h === 1 ? "" : "s"}`;
+  }
+  const halves = Math.round(hours / 12);
+  const whole = Math.floor(halves / 2);
+  const days = `${whole}${halves % 2 ? "½" : ""}`;
+  return `runs ${days} day${halves === 2 ? "" : "s"}`;
 };

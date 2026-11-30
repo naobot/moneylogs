@@ -1,0 +1,78 @@
+@use "/src/constants.scss";
+@use "@/states" as *;
+
+// ActionPair (design-system ActionPair, 2026-11 audit): two halves in one 1px frame, split
+// by its line. 44px tall on phones and 36px on wide, frame included; each half's hit area
+// reaches over the frame, so it's still 44px to tap.
+.ActionPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: var(--border-hairline) solid var(--ink);
+  background: var(--paper);
+
+  // A half that opens a menu sits in the Menu's anchor: let it fill its cell.
+  > .MenuAnchor {
+    display: flex;
+    min-width: 0;
+  }
+
+  > * + * {
+    border-left: var(--border-hairline) solid var(--ink);
+  }
+}
+
+.ActionPair__action {
+  // The control's height, less the frame above and below.
+  --pair-height: var(--tap-target);
+
+  position: relative;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: calc(var(--pair-height) - 2 * var(--border-hairline));
+  padding: 0 var(--gap-between);
+  font: inherit;
+  font-size: var(--phone-small);
+  color: var(--ink);
+  white-space: nowrap;
+  background: var(--paper);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+
+  @media (min-width: constants.$breakpoint-sm + 1) {
+    --pair-height: max(36px, var(--tap-min));
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: max(100%, var(--tap-target));
+    transform: translateY(-50%);
+  }
+
+  @include hover("&:active:not(:disabled)", "&:hover:not(:disabled)") {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: -4px;
+  }
+
+  // Open: its menu is showing.
+  &[aria-expanded="true"] {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: var(--opacity-disabled);
+  }
+}

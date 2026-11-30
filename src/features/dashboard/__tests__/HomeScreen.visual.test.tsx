@@ -1,0 +1,334 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
+import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
+
+import type { Group } from "@/types/user";
+import type { Ledger } from "@/types/ledger";
+
+// Home (S5) as the dashboard lays it out, with its data mocked: Firebase never starts.
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+
+const NOW = new Date("2026-11-26T19:00:00+09:00");
+const DAY = 86_400_000;
+const stamp = (date: Date) => ({
+  toDate: () => date,
+  toMillis: () => date.getTime(),
+  seconds: Math.floor(date.getTime() / 1000),
+  nanoseconds: 0,
+});
+
+const fixtures = vi.hoisted(() => ({
+  friends: [] as string[],
+  finds: [] as unknown[],
+  activity: {} as Record<string, number>,
+}));
+
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({
+    user: { id: "me", userId: "uid-me", timezone: "Asia/Tokyo", displayName: "nao" },
+    isLoading: false,
+  }),
+}));
+vi.mock("@/hooks/useLogActivity", () => ({
+  useLogActivity: () => ({ activity: fixtures.activity, isLoading: false }),
+}));
+vi.mock("@/hooks/useLedgerMonthTotals", () => ({
+  useLedgerMonthSummaries: () => ({
+    household: { totals: { JPY: 48210 }, byCategory: { food: { JPY: 48210 } } },
+    coffee: { totals: { JPY: 1900 }, byCategory: {} },
+    bills: { totals: { JPY: 112000 }, byCategory: { rent: { JPY: 112000 } } },
+  }),
+}));
+vi.mock("@/features/dashboard/useFriendsByActivity", () => ({
+  useFriendsByActivity: () => ({
+    friends: fixtures.friends,
+    uidOf: (id: string) => `uid-${id}`,
+    isLoading: false,
+  }),
+}));
+vi.mock("@/features/nudges/useNudges", () => ({
+  useNudges: () =>
+    new Map([
+      [
+        "mika",
+        { id: "mika__me", from: "mika", to: "me", pokes: 3, cheer: "proud", at: stamp(NOW) },
+      ],
+    ]),
+}));
+vi.mock("@/hooks/useProfiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/useProfiles")>()),
+  useProfiles: (ids: ReadonlyArray<string>) => ({
+    profiles: new Map(ids.map((id) => [id, { id, displayName: id, avatar: null }])),
+    isLoading: false,
+  }),
+}));
+vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
+vi.mock("@/hooks/useFriendships", () => ({
+  useFriendships: () => ({ friends: fixtures.friends }),
+}));
+vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
+  useKnickKnackFinds: () => ({ data: fixtures.finds, isLoading: false }),
+  markFindSeen: async () => {},
+}));
+vi.mock("@/features/ledger/buddy/knickknacks/luck", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/ledger/buddy/knickknacks/luck")>()),
+  useLuck: () => "pretty_lucky",
+}));
+
+import { Dashboard } from "../Dashboard";
+import { useVisualHarness } from "@/test/visual";
+
+const group = (id: string, title: string, startDays: number, endDays: number) =>
+  ({
+    id,
+    title,
+    start: stamp(new Date(NOW.getTime() + startDays * DAY)),
+    end: stamp(new Date(NOW.getTime() + endDays * DAY)),
+    members: ["me", "mika", "ken", "sora"].map((m) => ({ id: m })),
+  }) as unknown as Group;
+
+const GROUPS = [
+  group("osaka", "trip to osaka", -2.3, 4.1),
+  group("club", "book club", 4, 30),
+  group("kyoto", "kyoto weekend", -20, -17),
+  group("october", "october", -40, -26),
+  group("camping", "camping trip", -90, -85),
+  group("older", "spring cleanout", -200, -195),
+];
+
+const ledger = (id: string, title: string, extra: Partial<Ledger> = {}) =>
+  ({
+    id,
+    title,
+    memberUids: ["uid-me", "uid-mika"],
+    defaultCurrency: "JPY",
+    categories: [],
+    ...extra,
+  }) as unknown as Ledger;
+
+const LEDGERS = [
+  ledger("household", "household", {
+    categories: [
+      {
+        id: "food",
+        name: "food",
+        order: 0,
+        budget: { JPY: 77760 },
+        sublog: { linkId: "link-coffee" },
+      },
+    ],
+  } as Partial<Ledger>),
+  ledger("coffee", "coffee fund", {
+    parentLink: {
+      linkId: "link-coffee",
+      categoryId: "food",
+      since: "2026-11",
+      linkedBy: "uid-me",
+    },
+  }),
+  ledger("bills", "flat bills"),
+];
+
+const find = (n: number, item: string) => ({
+  id: `f${n}`,
+  item,
+  ledgerId: "household",
+  foundAt: stamp(new Date(NOW.getTime() - n * DAY)),
+  seenAt: stamp(NOW),
+});
+
+const PHONE = { width: 390, height: 844 };
+const MEDIUM = { width: 1024, height: 900 };
+const WIDE = { width: 1440, height: 900 };
+
+const screen = () => (
+  <MemoryRouter initialEntries={["/"]}>
+    <Dashboard groups={GROUPS} ledgers={LEDGERS} />
+  </MemoryRouter>
+);
+
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim();
+
+describe("home screen (visual)", () => {
+  const v = useVisualHarness();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    localStorage.clear();
+    fixtures.friends = ["mika", "ken", "sora"];
+    fixtures.activity = { household: 3 };
+    fixtures.finds = [
+      "persimmon",
+      "acorn",
+      "cherry_blossom",
+      "mushroom",
+      "maple_leaf",
+      "pebble",
+      "feather",
+      "copper_coin",
+    ].map((item, i) => find(i + 1, item));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("on a phone: now as cards, the rest as rows, friends in a row, the drawer open", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+
+    // The striped title bar is for wide screens only.
+    expect(getComputedStyle(c.querySelector(".Dashboard__title")!).display).toBe("none");
+
+    const cards = [...c.querySelectorAll<HTMLElement>(".LogCard")];
+    expect(cards.map((card) => card.querySelector(".LogCard__title")?.textContent)).toEqual([
+      "trip to osaka",
+      "household",
+      "flat bills",
+    ]);
+    const [osaka, household] = cards;
+    expect(text(osaka.querySelector(".LogCard__kind"))).toBe("social · day 3 of 7");
+    expect(text(household.querySelector(".LogCard__amount"))).toBe("48,210 JPY");
+    expect(text(household.querySelector(".LogCard__fact"))).toBe("62% of budget");
+    // New since your last visit: the 4px frame and the tag.
+    expect(getComputedStyle(household).borderTopWidth).toBe("4px");
+    expect(getComputedStyle(osaka).borderTopWidth).toBe("1px");
+    // Both put their content in the same place.
+    expect(household.querySelector(".LogCard__title")!.getBoundingClientRect().left).toBe(
+      osaka.querySelector(".LogCard__title")!.getBoundingClientRect().left,
+    );
+
+    // The sublog hangs under its parent as a row.
+    const sublog = c.querySelector(".LogRow--sublog");
+    expect(text(sublog?.querySelector(".LogRow__title"))).toBe("↳coffee fund");
+    expect(text(sublog?.querySelector(".LogRow__detail"))).toBe("1,900 JPY");
+
+    const ended = [...c.querySelectorAll(".LogRow--past")];
+    expect(ended).toHaveLength(3);
+    expect(getComputedStyle(ended[1]).borderTopStyle).toBe("dotted");
+    expect(c.querySelector('a[aria-label="see all 4 in my logs"]')).not.toBeNull();
+
+    // Friends in one row, ending on add; the "!" on mika's face.
+    const names = [...c.querySelectorAll(".DashboardFriends__list .DashboardFriends__name")];
+    expect(names.map((n) => n.textContent)).toEqual(["mika", "ken", "sora", "add"]);
+    expect(c.querySelector(".DashboardFriends__nudge")).not.toBeNull();
+
+    // The drawer starts open (PR #298 review), folding away on request.
+    const fold = c.querySelector<HTMLButtonElement>(".KnickKnackDrawer .Disclosure__toggle")!;
+    expect(fold.getAttribute("aria-expanded")).toBe("true");
+    expect(text(fold)).toContain("8 found");
+    expect(c.querySelectorAll(".KnickKnackDrawer__items li")).toHaveLength(8);
+
+    await v.sizes("home phone");
+  });
+
+  it("on a phone: mika's ! opens what she sent, in a bubble", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    // Scrolled to, as you would: there's room under the row for what opens.
+    v.container.querySelector(".DashboardFriends")!.scrollIntoView({ block: "start" });
+    act(() =>
+      v.container.querySelector<HTMLButtonElement>(".DashboardFriends__nudge button")!.click(),
+    );
+    await v.settled();
+    const bubble = document.querySelector('[role="dialog"][aria-label="From mika"]')!;
+    // It hangs under mika's face and name, not over the row.
+    const mika = v.container.querySelector(".DashboardFriends__friend")!.getBoundingClientRect();
+    expect(bubble.getBoundingClientRect().top).toBeGreaterThanOrEqual(mika.bottom);
+    expect(text(bubble.querySelector(".NudgeBubble__text"))).toBe(
+      "mika poked you ×3 · proud of you",
+    );
+    await v.sizes("home phone · nudge bubble");
+  });
+
+  it("on a phone: a friend's menu, poke · cheer and profile", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    // Scrolled to, as you would: there's room under the row for what opens.
+    v.container.querySelector(".DashboardFriends")!.scrollIntoView({ block: "start" });
+    const ken = [
+      ...v.container.querySelectorAll<HTMLButtonElement>(".DashboardFriends__tile"),
+    ].find((b) => b.textContent === "ken")!;
+    act(() => ken.click());
+    await v.settled();
+    const menu = document.querySelector('[role="menu"][aria-label="ken"]')!;
+    expect(menu.querySelector('[aria-label="Poke ken"]')).not.toBeNull();
+    expect(text(menu.querySelector(".DashboardFriends__profile"))).toBe("profile›");
+    await v.sizes("home phone · friend menu");
+    // Cheer opens its list in place, inside the menu.
+    const cheer = [...menu.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      b.textContent?.startsWith("cheer"),
+    )!;
+    act(() => cheer.click());
+    await v.settled();
+    expect(menu.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(3);
+    await v.sizes("home phone · friend menu, cheers");
+  });
+
+  it("on a phone: the drawer folded away", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    act(() =>
+      v.container
+        .querySelector<HTMLButtonElement>(".KnickKnackDrawer .Disclosure__toggle")!
+        .click(),
+    );
+    await v.settled();
+    expect(v.container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+    v.container.querySelector(".KnickKnackDrawer")!.scrollIntoView();
+    await v.snapshot("home phone · drawer folded");
+  });
+
+  it("on a phone: nothing on now, no friends", async () => {
+    fixtures.friends = [];
+    fixtures.finds = [];
+    fixtures.activity = {};
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter>
+        <Dashboard groups={GROUPS.slice(1)} ledgers={[]} />
+      </MemoryRouter>,
+    );
+    await v.settled();
+    expect(text(v.container.querySelector(".Dashboard__empty"))).toBe("Nothing ongoing right now.");
+    expect(v.container.querySelector(".DashboardFriends__tile--add")).not.toBeNull();
+    await v.snapshot("home phone · quiet");
+  });
+
+  it("medium: the side column, the drawer open", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".Dashboard__side .KnickKnackDrawer__items")).not.toBeNull();
+    expect(c.querySelector(".KnickKnackDrawer .Disclosure")).toBeNull();
+    await v.snapshot("home medium");
+  });
+
+  it("wide: the title bar, cards three to a row, the two lists side by side", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    expect(getComputedStyle(c.querySelector(".Dashboard__title")!).display).toBe("block");
+    const tops = [...c.querySelectorAll(".Dashboard__cards > *")].map(
+      (el) => el.getBoundingClientRect().top,
+    );
+    expect(new Set(tops).size).toBe(1);
+    const lists = [...c.querySelectorAll(".Dashboard__lists > section")];
+    expect(lists[0].getBoundingClientRect().top).toBe(lists[1].getBoundingClientRect().top);
+    await v.snapshot("home wide");
+  });
+});

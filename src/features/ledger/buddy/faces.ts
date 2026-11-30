@@ -58,3 +58,6 @@ export const HOVER_FACES = ["(ฅ✧ω✧ฅ)ﾆｬｰ", "ฅ(ↀᴥↀ)ฅ ﾆ�
 export const ASLEEP_HOVER_FACE = "(=-ω-=)..z";
 
 export const pick = <T>(list: readonly T[], n: number): T => list[n % list.length];
+
+/** The face beside a knick-knack's found line (reveal, details): the buddy, pleased. */
+export const KNICK_KNACK_FACE = FACES.happy.resting[0];

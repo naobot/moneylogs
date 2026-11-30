@@ -2,9 +2,12 @@ import { useState } from "react";
 
 import { removeFriend, requestFriend, respondFriend, useFriendships } from "@/hooks/useFriendships";
 import Button from "@/components/Button";
+import { FreshCard } from "@/components/FreshNotice";
+import Icon from "@/components/Icon";
 import Modal from "@/components/Modal";
-import Popover from "@/components/Popover";
+import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
+import TitleBar from "@/components/TitleBar";
 import NudgeActions from "@/features/nudges/NudgeActions";
 
 import { useFriendAction } from "./useFriendAction";
@@ -15,29 +18,27 @@ type FriendControlsProps = { userDocId: string; name: string };
 export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
   const { stateWith, uidOf, isLoading } = useFriendships();
   const { run, pending } = useFriendAction();
-  const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
-  // "friends ▾" tucks unfriend away in a menu, so it's never one stray tap away.
-  const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const state = stateWith(userDocId);
   const friendUid = uidOf(userDocId);
 
   if (isLoading) return null;
 
   return (
-    <div className="FriendControls">
+    <div className={`FriendControls FriendControls--${state}`}>
       {state === "none" && (
         <Button
           text="Add friend"
-          size="sm"
+          icon="social"
           variant="primary"
           loading={pending === "request"}
           onClick={() => void run("request", () => requestFriend(userDocId), "Friend request sent")}
         />
       )}
 
+      {/* Waiting on them: a dotted row (dotted = not settled yet). */}
       {state === "outgoing" && (
-        <>
+        <div className="FriendControls__waiting">
+          <Icon type="clock" size={16} />
           <span className="FriendControls__status">request sent</span>
           <RowButton
             disabled={!!pending}
@@ -45,79 +46,94 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
           >
             cancel
           </RowButton>
-        </>
+        </div>
       )}
 
+      {/* Waiting on you: fresh news, so the 4px edge. */}
       {state === "incoming" && (
-        <>
-          <span className="FriendControls__status keep-case">{name} wants to be friends</span>
-          <Button
-            text="Accept"
-            size="sm"
-            variant="primary"
-            loading={pending === "accept"}
-            disabled={!!pending}
-            onClick={() =>
-              void run("accept", () => respondFriend(userDocId, true), "You're friends now")
-            }
-          />
-          <RowButton
-            disabled={!!pending}
-            onClick={() => void run("decline", () => respondFriend(userDocId, false))}
-          >
-            decline
-          </RowButton>
-        </>
+        <FreshCard
+          className="FriendControls__request"
+          title={<span className="keep-case">{name} wants to be friends</span>}
+        >
+          <div className="FriendControls__answers">
+            <Button
+              text="Accept"
+              variant="primary"
+              loading={pending === "accept"}
+              disabled={!!pending}
+              onClick={() =>
+                void run("accept", () => respondFriend(userDocId, true), "You're friends now")
+              }
+            />
+            <Button
+              text="Decline"
+              variant="secondary"
+              disabled={!!pending}
+              onClick={() => void run("decline", () => respondFriend(userDocId, false))}
+            />
+          </div>
+        </FreshCard>
       )}
 
+      {/* Friends: the one main action; poke · cheer, light and repeatable, as a pair under
+          it. "✓ friends" is status text by the avatar, and unfriend is in the title bar's ⋯
+          (FriendStatus, FriendMenu). */}
       {state === "friends" && (
         <>
-          <button
-            ref={setMenuAnchor}
-            type="button"
-            className="FriendControls__friends"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            ✓ friends ▾
-          </button>
-          <Popover
-            anchor={menuAnchor}
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            placement="bottom"
-            align="start"
-            role="menu"
-            className="FriendControls__menu"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="FriendControls__menuItem"
-              disabled={!!pending}
-              onClick={() => {
-                setMenuOpen(false);
-                setConfirmingUnfriend(true);
-              }}
-            >
-              unfriend
-            </button>
-          </Popover>
           <Button
             text="Send a gift"
-            size="sm"
-            variant="secondary"
+            variant="primary"
             icon="gift"
             to={`/?giftTo=${userDocId}#knickknacks`}
           />
           {friendUid && <NudgeActions userDocId={userDocId} toUid={friendUid} name={name} />}
         </>
       )}
+    </div>
+  );
+};
+
+/** "✓ friends", beside the avatar: where you stand, as plain text. Nothing otherwise. */
+export const FriendStatus = ({ userDocId }: { userDocId: string }) => {
+  const { stateWith, isLoading } = useFriendships();
+  if (isLoading || stateWith(userDocId) !== "friends") return null;
+  return <span className="ProfilePage__fact FriendStatus">✓ friends</span>;
+};
+
+/**
+ * The title bar's ⋯ on a friend's profile, like a log's own actions: unfriend, which
+ * confirms in a sheet, so it's never one stray tap away. Nothing unless you're friends.
+ */
+export const FriendMenu = ({ userDocId, name }: FriendControlsProps) => {
+  const { stateWith, isLoading } = useFriendships();
+  const { run, pending } = useFriendAction();
+  const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
+
+  if (isLoading || stateWith(userDocId) !== "friends") return null;
+
+  return (
+    <>
+      <Menu
+        aria-label={`More for ${name}`}
+        align="end"
+        trigger={(trigger) => (
+          <TitleBar.Action
+            {...trigger}
+            label={`more for ${name}`}
+            glyph="⋯"
+            wordless
+            className={`${trigger.className} FriendMenu`}
+          />
+        )}
+      >
+        <MenuItem disabled={!!pending} onSelect={() => setConfirmingUnfriend(true)}>
+          unfriend
+        </MenuItem>
+      </Menu>
 
       {confirmingUnfriend && (
         <Modal isOpen onClose={() => setConfirmingUnfriend(false)} disabled={!!pending}>
-          <Modal.Header title="Unfriend" />
+          <Modal.Header title="Unfriend" showCloseButton />
           <Modal.Body>
             <p>
               Stop being friends with <strong className="keep-case">{name}</strong>? They won't be
@@ -128,7 +144,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
             <Modal.CancelButton />
             <Button
               text="Unfriend"
-              variant="primary"
+              variant="danger"
               loading={pending === "unfriend"}
               onClick={() =>
                 void run("unfriend", async () => {
@@ -140,7 +156,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
           </Modal.Actions>
         </Modal>
       )}
-    </div>
+    </>
   );
 };
 

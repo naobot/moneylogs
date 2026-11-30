@@ -4,6 +4,7 @@ import {
   isStepValid,
   participantsError,
   reachableStepIndex,
+  runLength,
   scheduleError,
   stepsFor,
   stepsForState,
@@ -162,5 +163,25 @@ describe("presetFromParams", () => {
   it("lets a preset sublog skip straight past the type step", () => {
     const s = { ...base, ...presetFromParams(new URLSearchParams("parent=abc")) };
     expect(reachableStepIndex(1, s)).toBe(1);
+  });
+});
+
+describe("runLength", () => {
+  const run = (startDate: string, startTime: string, endDate: string, endTime: string) =>
+    runLength({ startDate, startTime, endDate, endTime });
+
+  it("says days to the nearest half", () => {
+    expect(run("2026-12-04", "09:00", "2026-12-10", "21:00")).toBe("runs 6½ days");
+    expect(run("2026-12-04", "00:00", "2026-12-05", "00:00")).toBe("runs 1 day");
+    expect(run("2026-12-04", "09:00", "2026-12-11", "09:00")).toBe("runs 7 days");
+  });
+
+  it("says hours under a day", () => {
+    expect(run("2026-12-04", "09:00", "2026-12-04", "18:00")).toBe("runs 9 hours");
+  });
+
+  it("is null until both ends are set and the end is after the start", () => {
+    expect(run("2026-12-04", "09:00", "", "21:00")).toBeNull();
+    expect(run("2026-12-10", "09:00", "2026-12-04", "21:00")).toBeNull();
   });
 });

@@ -15,7 +15,10 @@ vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
 }));
 vi.mock("@/features/dashboard/DashboardFriends", () => ({ DashboardFriends: () => null }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
-  useLedgerMonthTotals: () => ({ l1: { JPY: 12000 } }),
+  useLedgerMonthSummaries: () => ({
+    l1: { totals: { JPY: 12000 }, byCategory: { food: { JPY: 12000 } } },
+    l2: { totals: { JPY: 6200, CAD: 40 }, byCategory: { food: { JPY: 6200, CAD: 40 } } },
+  }),
 }));
 
 import { Dashboard } from "@/features/dashboard/Dashboard";
@@ -34,7 +37,19 @@ const group = (id: string, startOffsetDays: number, endOffsetDays: number) =>
     start: at(Date.now() + startOffsetDays * DAY),
     end: at(Date.now() + endOffsetDays * DAY),
   }) as unknown as Group;
-const ledger = { id: "l1", title: "Household", memberUids: ["uid-1"] } as unknown as Ledger;
+const ledger = {
+  id: "l1",
+  title: "Household",
+  memberUids: ["uid-1"],
+  defaultCurrency: "JPY",
+} as unknown as Ledger;
+const budgeted = {
+  id: "l2",
+  title: "Flat",
+  memberUids: ["uid-1", "uid-2"],
+  defaultCurrency: "JPY",
+  categories: [{ id: "food", name: "food", order: 0, budget: { JPY: 10000 } }],
+} as unknown as Ledger;
 
 describe("Dashboard", () => {
   let container: HTMLDivElement;
@@ -70,24 +85,43 @@ describe("Dashboard", () => {
     expect(container.querySelector(".Dashboard__main .LogCard")).not.toBeNull();
   });
 
-  it("sizes cards by how current they are", () => {
+  it("makes what's on now cards, and the rest rows", () => {
     const past = [1, 2, 3, 4].map((n) => group(`past${n}`, -30 - n, -10 - n));
     render([group("tokyo", -2, 5), group("seoul", 10, 20), ...past], [ledger]);
 
     expect(cards("large").map((c) => c.getAttribute("href"))).toEqual(["/g/tokyo", "/l/l1"]);
-    expect(cards("small").map((c) => c.getAttribute("href"))).toEqual(["/g/seoul"]);
-    expect(cards("compact")).toHaveLength(3);
-    const seeAll = Array.from(container.querySelectorAll("a")).find((a) =>
-      a.textContent?.includes("see all 4 in my logs"),
-    );
+    const rows = Array.from(container.querySelectorAll<HTMLAnchorElement>(".LogRow"));
+    expect(rows.map((r) => r.getAttribute("href"))).toEqual([
+      "/g/seoul",
+      "/g/past1",
+      "/g/past2",
+      "/g/past3",
+    ]);
+    expect(rows.filter((r) => r.classList.contains("LogRow--past"))).toHaveLength(3);
+    const seeAll = container.querySelector('a[aria-label="see all 4 in my logs"]');
     expect(seeAll?.getAttribute("href")).toBe("/me#logs");
+    expect(seeAll?.textContent).toBe("4");
   });
 
-  it("previews this month's spending and members on a financial card", () => {
-    render([], [ledger]);
-    const [card] = cards("large");
-    expect(card.textContent).toContain("12,000 JPY");
-    expect(card.textContent).toContain("just you");
+  it("gives a financial card this month's spending, with the share of its budget", () => {
+    render([], [ledger, budgeted]);
+    const [household, flat] = cards("large");
+    expect(household.querySelector(".LogCard__amount")?.textContent).toBe("12,000 JPY");
+    // No budget: who's in it instead.
+    expect(household.querySelector(".LogCard__fact")?.textContent).toBe("just you");
+    expect(flat.querySelector(".LogCard__kind")?.textContent).toBe("financial · shared");
+    expect(flat.querySelector(".LogCard__fact")?.textContent).toBe("62% of budget");
+    // Spent in another currency too: the main one is the number, the other under it.
+    expect(flat.querySelector(".LogCard__amount")?.textContent).toBe("6,200 JPY");
+    expect(flat.querySelector(".LogCard__also")?.textContent).toBe("+ 40 CAD");
+  });
+
+  it("gives a social card its day and members, and no spending", () => {
+    render([group("tokyo", -2, 5)]);
+    const [tokyo] = cards("large");
+    expect(tokyo.querySelector(".LogCard__kind")?.textContent).toMatch(/^social · day 3 of \d+$/);
+    expect(tokyo.querySelector(".LogCard__amount")).toBeNull();
+    expect(tokyo.querySelector(".LogCard__fact")?.textContent).toBe("2 members");
   });
 
   it("badges and highlights logs with new activity from others", () => {
@@ -95,14 +129,14 @@ describe("Dashboard", () => {
     render([group("tokyo", -2, 5), group("osaka", -1, 6)]);
     const [tokyo, osaka] = cards("large");
     expect(tokyo.className).toContain("LogCard--fresh");
-    expect(tokyo.querySelector(".LogCard__badge")?.textContent).toBe("3 new posts");
+    expect(tokyo.querySelector(".LogCard__badge")?.textContent).toBe("3");
     expect(tokyo.getAttribute("aria-label")).toBe("tokyo — 3 new posts");
     expect(osaka.querySelector(".LogCard__badge")).toBeNull();
   });
 
   it("hides empty optional sections", () => {
     render([group("tokyo", -2, 5)]);
-    expect(container.textContent).not.toContain("Coming up");
-    expect(container.textContent).not.toContain("Recently ended");
+    expect(container.textContent).not.toContain("coming up");
+    expect(container.textContent).not.toContain("recently ended");
   });
 });

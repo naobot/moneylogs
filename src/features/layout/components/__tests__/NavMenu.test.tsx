@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, NavigateFunction, useNavigate } from "react-router-dom";
 import { getDisplayPrefs, initDisplayPrefs } from "@/utils/displayPrefs";
-import { getTheme, initTheme } from "@/utils/theme";
+import { getTheme, initTheme, setTheme } from "@/utils/theme";
 
 const mocks = vi.hoisted(() => ({ signOut: vi.fn(), track: vi.fn() }));
 vi.mock("@/features/auth/hooks/useSignOut", () => ({
@@ -50,6 +50,13 @@ describe("NavMenu", () => {
   const trigger = () => container.querySelector<HTMLButtonElement>(".NavMenu__trigger")!;
   const items = () => Array.from(document.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
   const item = (name: string) => items().find((b) => b.textContent?.includes(name));
+  // A row's words, without what sits at its right end (display's ›, the theme's step).
+  const words = (b: Element) => {
+    const row = b.cloneNode(true) as Element;
+    row.querySelectorAll(".NavMenu__aside").forEach((aside) => aside.remove());
+    return row.textContent;
+  };
+  const aside = (name: string) => item(name)!.querySelector(".NavMenu__aside")?.textContent;
   const toggle = () => act(() => trigger().click());
 
   it("opens a menu with display and sign out, focusing the first item", () => {
@@ -59,7 +66,10 @@ describe("NavMenu", () => {
 
     toggle();
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
-    expect(items().map((b) => b.textContent)).toEqual(["display", "theme · paper", "sign out"]);
+    expect(items().map(words)).toEqual(["display", "theme · paper", "sign out"]);
+    expect(aside("display")).toBe("›");
+    // Signed in without a colour theme yet: paper and night shift.
+    expect(aside("theme")).toBe("1/2");
     expect(document.activeElement).toBe(item("display"));
 
     toggle();
@@ -105,8 +115,30 @@ describe("NavMenu", () => {
     toggle();
     act(() => item("theme")!.click());
     expect(getTheme()).toBe("night");
-    expect(item("theme")!.textContent).toBe("theme · night shift");
+    expect(words(item("theme")!)).toBe("theme · night shift");
+    expect(aside("theme")).toBe("2/2");
     expect(item("theme")!.getAttribute("aria-label")).toBe("Theme: Night shift. Switch to Paper");
+  });
+
+  it("counts the colour theme into the theme's step once one has been picked", () => {
+    act(() => {
+      setTheme("blueprint");
+      setTheme("paper");
+    });
+    render(true);
+    toggle();
+    expect(aside("theme")).toBe("1/3");
+    act(() => item("theme")!.click());
+    expect(aside("theme")).toBe("2/3");
+    act(() => item("theme")!.click());
+    expect(aside("theme")).toBe("3/3");
+  });
+
+  it("leaves the step out for a colour theme that isn't in the cycle (signed out)", () => {
+    act(() => setTheme("riso"));
+    render(false);
+    toggle();
+    expect(aside("theme")).toBeUndefined();
   });
 
   it("signs out from the menu", () => {
@@ -119,7 +151,7 @@ describe("NavMenu", () => {
   it("offers only display when signed out", () => {
     render(false);
     toggle();
-    expect(items().map((b) => b.textContent)).toEqual(["display", "theme · paper"]);
+    expect(items().map(words)).toEqual(["display", "theme · paper"]);
     expect(trigger().getAttribute("aria-label")).toBe("Menu: display and theme");
   });
 
@@ -135,16 +167,18 @@ describe("NavMenu", () => {
 
     const group = (label: string) =>
       Array.from(modal.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"] button`));
-    act(() => group("Text size")[2].click());
+    act(() => group("text")[2].click());
     expect(getDisplayPrefs().textSize).toBe("l");
     expect(document.documentElement.dataset.textSize).toBe("l");
     expect(mocks.track).toHaveBeenCalledWith("text_size", { size: "l", from: "nav" });
 
-    act(() => group("UI size")[0].click());
+    act(() => group("UI")[0].click());
     expect(getDisplayPrefs().uiSize).toBe("s");
     expect(mocks.track).toHaveBeenCalledWith("ui_size", { size: "s", from: "nav" });
 
-    expect(modal.querySelector('a[href="/me#display"]')?.textContent).toBe("all display settings");
+    expect(modal.querySelector('a[href="/me#display"]')?.textContent).toBe(
+      "all display settings ›",
+    );
   });
 
   it("leaves out the /me link when signed out", () => {
@@ -152,7 +186,7 @@ describe("NavMenu", () => {
     toggle();
     act(() => item("display")!.click());
     const modal = document.getElementById("modal-root")!;
-    expect(modal.querySelector('[aria-label="Text size"]')).not.toBeNull();
+    expect(modal.querySelector('[aria-label="text"]')).not.toBeNull();
     expect(modal.querySelector('a[href="/me#display"]')).toBeNull();
   });
 });

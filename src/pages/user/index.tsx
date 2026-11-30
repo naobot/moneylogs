@@ -2,13 +2,18 @@ import { Link, useParams } from "react-router-dom";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import { useCurrentUser } from "@/contexts";
+import { useFriendships } from "@/hooks/useFriendships";
 import { useGetCurrentGroups } from "@/hooks/useGetCurrentGroups";
 import { useNow } from "@/hooks/useNow";
 import { useProfile } from "@/hooks/useProfiles";
 import { useDateFormat } from "@/utils/dateFormat";
 
 import Avatar from "@/components/Avatar";
-import FriendControls from "@/features/profile/FriendControls";
+import Button from "@/components/Button";
+import Icon from "@/components/Icon";
+import SectionLabel from "@/components/SectionLabel";
+import TitleBar from "@/components/TitleBar";
+import FriendControls, { FriendMenu, FriendStatus } from "@/features/profile/FriendControls";
 import KnickKnackShelf from "@/features/profile/KnickKnackShelf";
 import ProfileFriends from "@/features/profile/ProfileFriends";
 import { sharedGroups } from "@/features/profile/sharedLogs";
@@ -22,16 +27,24 @@ export const UserProfilePage = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
   const { profile, isLoading } = useProfile(userDocId);
   const { allGroups, isLoading: groupsLoading } = useGetCurrentGroups();
+  const friendships = useFriendships();
   const { formatTime } = useDateFormat();
   const now = useNow();
 
   const isMe = !!user?.id && user.id === userDocId;
+  // Friends get the title bar's ⋯ (unfriend). Decided here, not inside it: the bar draws
+  // its actions label whenever it has children, so no one else gets an empty one.
+  const isFriend =
+    !isMe &&
+    !friendships.isLoading &&
+    !!userDocId &&
+    friendships.stateWith(userDocId) === "friends";
 
   // Wait for the viewer too: until then, isMe can't be told and your own profile would
   // show "Add friend".
   if (isLoading || userLoading) {
     return (
-      <div className="Window ProfilePage">
+      <div className="ProfilePage">
         <p className="ProfilePage__muted">
           loading
           <LoadingDots label="" />
@@ -42,10 +55,8 @@ export const UserProfilePage = () => {
 
   if (!profile || !userDocId) {
     return (
-      <div className="Window ProfilePage">
-        <div className="Window__heading">
-          <h2>no one here</h2>
-        </div>
+      <div className="ProfilePage">
+        <TitleBar title="no one here" />
         <p className="ProfilePage__muted">
           this profile doesn't exist, or the account was deleted.
         </p>
@@ -57,57 +68,84 @@ export const UserProfilePage = () => {
   const localTime = profile.timezone ? formatTime(inZone(now.valueOf(), profile.timezone)) : null;
 
   return (
-    <div className="Window ProfilePage">
-      <header className="ProfilePage__header">
-        <Avatar avatar={profile.avatar} name={profile.displayName} size={60} />
-        <div className="ProfilePage__identity">
-          <h2 className="keep-case">{profile.displayName}</h2>
-          {profile.displayLocation && <p className="keep-case">{profile.displayLocation}</p>}
-          {profile.timezone && (
-            <p className="ProfilePage__muted">
-              <span className="keep-case">{profile.timezone}</span>
-              {localTime && <> · {localTime} there now</>}
-            </p>
+    <div className="ProfilePage">
+      <TitleBar
+        title={<span className="keep-case">{profile.displayName}</span>}
+        titleText={profile.displayName}
+      >
+        {isFriend && <FriendMenu userDocId={userDocId} name={profile.displayName} />}
+      </TitleBar>
+      <div className="ProfilePage__layout">
+        {/* Who they are and the one control row for where you stand with them. Wide
+            screens: a column of its own beside the sections. */}
+        <div className="ProfilePage__aside">
+          <header className="ProfilePage__header">
+            <Avatar avatar={profile.avatar} name={profile.displayName} size={60} />
+            <div className="ProfilePage__identity">
+              {profile.displayLocation && (
+                <span className="ProfilePage__fact keep-case">
+                  <Icon type="location" size={16} />
+                  {profile.displayLocation}
+                </span>
+              )}
+              {profile.timezone && (
+                <span className="ProfilePage__fact ProfilePage__muted">
+                  <Icon type="clock" size={16} />
+                  <span>
+                    <span className="keep-case">{profile.timezone}</span>
+                    {localTime && <> · {localTime} there now</>}
+                  </span>
+                </span>
+              )}
+              {!isMe && <FriendStatus userDocId={userDocId} />}
+            </div>
+          </header>
+          {isMe ? (
+            <Button
+              to="/me#profile"
+              text="edit profile"
+              icon="pencil"
+              variant="secondary"
+              className="ProfilePage__edit"
+            />
+          ) : (
+            <FriendControls userDocId={userDocId} name={profile.displayName} />
           )}
         </div>
-        {isMe && (
-          <Link to="/me#profile" className="ProfilePage__edit">
-            edit profile
-          </Link>
-        )}
-      </header>
 
-      {!isMe && <FriendControls userDocId={userDocId} name={profile.displayName} />}
-
-      {!isMe && (
-        <section className="ProfilePage__section" aria-labelledby="profile-shared">
-          <h3 id="profile-shared">logs together</h3>
-          {groupsLoading ? (
-            <p className="ProfilePage__muted">
-              <LoadingDots />
-            </p>
-          ) : shared.length > 0 ? (
-            <ul className="ProfilePage__logs">
-              {shared.map((g) => (
-                <li key={g.id}>
-                  <Link to={`/g/${g.id}`} className="keep-case">
-                    {g.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ProfilePage__muted">no shared logs yet.</p>
+        <div className="ProfilePage__main">
+          {!isMe && (
+            <section className="ProfilePage__section" aria-labelledby="profile-shared">
+              <SectionLabel id="profile-shared">logs together</SectionLabel>
+              {groupsLoading ? (
+                <p className="ProfilePage__muted">
+                  <LoadingDots />
+                </p>
+              ) : shared.length > 0 ? (
+                <ul className="ProfilePage__logs">
+                  {shared.map((g) => (
+                    <li key={g.id}>
+                      <Link to={`/g/${g.id}`} className="ProfilePage__log">
+                        <Icon type="social" size={16} />
+                        <span className="keep-case">{g.title}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="ProfilePage__muted">no shared logs yet.</p>
+              )}
+            </section>
           )}
-        </section>
-      )}
 
-      <ProfileFriends userDocId={userDocId} isMe={isMe} />
+          <section className="ProfilePage__section" aria-labelledby="profile-shelf">
+            <SectionLabel id="profile-shelf">knick-knack shelf</SectionLabel>
+            <KnickKnackShelf userDocId={userDocId} />
+          </section>
 
-      <section className="ProfilePage__section" aria-labelledby="profile-shelf">
-        <h3 id="profile-shelf">knick-knack shelf</h3>
-        <KnickKnackShelf userDocId={userDocId} />
-      </section>
+          <ProfileFriends userDocId={userDocId} isMe={isMe} />
+        </div>
+      </div>
     </div>
   );
 };

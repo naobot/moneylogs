@@ -1,10 +1,12 @@
+import { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import Button from "@/components/Button";
+import Icon from "@/components/Icon";
+import SectionLabel from "@/components/SectionLabel";
 import TryAsGuest from "@/features/auth/components/TryAsGuest";
 import { EXTERNAL_LINKS } from "@/config/links";
-import { IconText } from "@/components/Icon";
-import { LogCard } from "@/features/dashboard/LogCard";
+import { LogCard, LogRow } from "@/features/dashboard/LogCard";
 import type { AuthLocationState } from "@/features/auth/authRedirect";
 
 import {
@@ -13,17 +15,15 @@ import {
   SAMPLE_LEDGER,
   SAMPLE_NOW,
   SAMPLE_POSTS,
-  SAMPLE_RECENT,
   SAMPLE_TRIP_TITLE,
   SAMPLE_UPCOMING,
-  SampleCard,
   TRACKING,
   WITH_FRIENDS,
 } from "./landingSamples";
 import { LedgerPreview } from "./LedgerPreview";
 
 import "@/features/dashboard/Dashboard.scss";
-import "@/features/moneylog/components/LogPosts/PostReactions.scss";
+import "@/features/moneylog/components/Group.scss";
 import "./Landing.scss";
 
 /** Which invite link brought a logged-out visitor here, if any. */
@@ -35,7 +35,11 @@ export const INVITE_MESSAGES: Record<InviteKind, string> = {
   ledger: "You've been invited to a shared log.",
 };
 
-/** A fixed sign-up prompt for visitors who arrived from an invite link. */
+/**
+ * The sign-up prompt for visitors who arrived from an invite link (S11): pinned to the
+ * bottom of the screen, the message on a black bar (it's on top of the page), and create
+ * an account under it with "or sign in" beside it.
+ */
 const InviteBar = ({
   invite,
   register,
@@ -48,7 +52,7 @@ const InviteBar = ({
   <aside className="Landing__invite" aria-label="Invitation">
     <p className="Landing__invite__text">{INVITE_MESSAGES[invite]}</p>
     <div className="Landing__invite__actions">
-      <Button to="/login" state={register} text="Create an account" size="sm" />
+      <Button to="/login" state={register} text="Create an account" />
       <Link to="/login" state={login} className="Landing__invite__login">
         or sign in
       </Link>
@@ -56,7 +60,7 @@ const InviteBar = ({
   </aside>
 );
 
-/** A striped window frame, like the tool modals, around one example screen. */
+/** One example screen in a window: the striped title bar with an "example" tag. */
 const PreviewWindow = ({
   title,
   label,
@@ -64,41 +68,18 @@ const PreviewWindow = ({
 }: {
   title: string;
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) => (
   <section className="Landing__window" aria-label={label}>
-    <div className="Modal__header Modal__header--striped">
-      <h2 className="Modal__title">{title}</h2>
-      <span className="Modal__header__fill tex-stripe" aria-hidden="true" />
+    <div className="Landing__window__header">
+      <h2 className="Landing__window__title keep-case">{title}</h2>
       <span className="Landing__window__tag">example</span>
     </div>
     <div className="Landing__window__body">{children}</div>
   </section>
 );
 
-const SampleCards = ({
-  cards,
-  size,
-  register,
-}: {
-  cards: SampleCard[];
-  size: "large" | "small" | "compact";
-  register: AuthLocationState;
-}) =>
-  cards.map((card) => (
-    <LogCard
-      key={card.title}
-      to="/login"
-      state={register}
-      size={size}
-      title={card.title}
-      kind={card.kind}
-      details={card.details}
-      badge={card.badge}
-    />
-  ));
-
-/** A grid of short titled points under a heading, the landing page's feature lists. */
+/** Short titled points under an 18px heading, as rows on dashed rules. */
 const Points = ({
   id,
   heading,
@@ -108,9 +89,9 @@ const Points = ({
   id: string;
   heading: string;
   points: { title: string; text: string }[];
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) => (
-  <section className="Landing__steps Landing__steps--points" aria-labelledby={id}>
+  <section className="Landing__points" aria-labelledby={id}>
     <h2 id={id}>{heading}</h2>
     <ul>
       {points.map((point) => (
@@ -125,13 +106,13 @@ const Points = ({
 );
 
 /**
- * What a logged-out visitor sees at `/`: a short pitch for everyday spending tracking, Home
- * as it looks with a few logs (built from the real dashboard cards, filled with made-up logs),
- * the tracking features with a peek inside a personal financial log, the optional social side
- * with a peek inside a group trip log, and how it works. Every example links to registration.
+ * What a logged-out visitor sees at `/` (2026-11 audit, S11): the pitch with one main
+ * action, then example screens (Home, a personal financial log, a trip's posts) drawn with
+ * the real parts and cut to a few items, each followed by its points, and how it works.
+ * Every example links to registration.
  *
  * Invite routes show it to logged-out visitors too (`invite` set), at the invite URL itself:
- * a fixed bar offers sign-up, and every auth link carries the invite path as `from` so the
+ * a pinned bar offers sign-up, and every auth link carries the invite path as `from` so the
  * visitor lands back on the invite once they've registered or signed in.
  */
 export const Landing = ({ invite }: { invite?: InviteKind }) => {
@@ -146,40 +127,59 @@ export const Landing = ({ invite }: { invite?: InviteKind }) => {
         <h1>moneylogs</h1>
         <p className="Landing__pitch">
           A calm way to keep track of your spending. Log what you spent and why, in any currency,
-          and see where the month went. Keep it to yourself, or let a few friends follow along — and
-          when you travel together, start a group log for the trip.
+          and see where the month went.
+        </p>
+        <p className="Landing__pitch Landing__pitch--more">
+          Keep it to yourself, or let a few friends follow along — and when you travel together,
+          start a group log for the trip.
         </p>
         <div className="Landing__actions">
-          <Button to="/login" state={register} text="Create an account" />
-          <Button to="/login" state={login} text="Sign in" variant="secondary" />
-          {/* Invites need a real account, so invited visitors aren't offered this. */}
-          {!invite && <TryAsGuest />}
+          <Button to="/login" state={register} text="Create an account" className="Landing__main" />
+          <div className="Landing__also">
+            <Button to="/login" state={login} text="Sign in" variant="secondary" />
+            {/* Invites need a real account, so invited visitors aren't offered this. */}
+            {!invite && <TryAsGuest />}
+          </div>
         </div>
       </header>
 
       <PreviewWindow title="Home" label="Example home dashboard">
-        <div className="Dashboard">
-          <section className="Dashboard__section" aria-labelledby="landing-now">
-            <div className="Dashboard__heading">
-              <h3 id="landing-now">Now</h3>
-              <Link to="/login" state={register} className="Dashboard__action">
-                + start a new log
-              </Link>
-            </div>
-            <div className="Dashboard__grid Dashboard__grid--large">
-              <SampleCards cards={SAMPLE_NOW} size="large" register={register} />
+        <div className="Landing__home">
+          <section aria-labelledby="landing-now">
+            <SectionLabel id="landing-now" as="h3">
+              now
+            </SectionLabel>
+            <div className="Dashboard__cards">
+              {SAMPLE_NOW.map((card) => (
+                <LogCard
+                  key={card.title}
+                  to="/login"
+                  state={register}
+                  size="large"
+                  title={card.title}
+                  kind={card.kind}
+                  amount={card.amount}
+                  when={card.when}
+                  fact={card.fact}
+                  badge={card.badge}
+                />
+              ))}
             </div>
           </section>
-          <section className="Dashboard__section" aria-labelledby="landing-upcoming">
-            <h3 id="landing-upcoming">Coming up</h3>
-            <div className="Dashboard__grid Dashboard__grid--small">
-              <SampleCards cards={SAMPLE_UPCOMING} size="small" register={register} />
-            </div>
-          </section>
-          <section className="Dashboard__section" aria-labelledby="landing-recent">
-            <h3 id="landing-recent">Recently ended</h3>
-            <div className="Dashboard__grid Dashboard__grid--compact">
-              <SampleCards cards={SAMPLE_RECENT} size="compact" register={register} />
+          <section aria-labelledby="landing-upcoming">
+            <SectionLabel id="landing-upcoming" as="h3">
+              coming up
+            </SectionLabel>
+            <div className="Dashboard__rows">
+              {SAMPLE_UPCOMING.map((row) => (
+                <LogRow
+                  key={row.title}
+                  to="/login"
+                  state={register}
+                  title={row.title}
+                  detail={row.when}
+                />
+              ))}
             </div>
           </section>
         </div>
@@ -207,50 +207,53 @@ export const Landing = ({ invite }: { invite?: InviteKind }) => {
 
       <PreviewWindow title={SAMPLE_TRIP_TITLE} label="Example group log entries">
         <div className="Landing__posts">
-          <div className="LogPosts__posts__banner LogPosts__posts__item__header">
-            <div className="LogPosts__posts__banner__left">{SAMPLE_DAY.label}</div>
-            <div className="LogPosts__posts__banner__center">
-              <span>{SAMPLE_DAY.total}</span>
-            </div>
-            <div />
-          </div>
+          <SectionLabel as="h3" aside={SAMPLE_DAY.total}>
+            {SAMPLE_DAY.label}
+          </SectionLabel>
           {SAMPLE_POSTS.map((post) => (
-            <article className="LogPosts__posts__item" key={post.time}>
-              <div className="LogPosts__posts__item__header">
-                <div className="LogPosts__posts__item__header__left LogPosts__posts__item__date">
-                  <IconText type="clock" text={post.time} />
+            <article className="Post" key={post.time} aria-label={`${post.author}, ${post.time}`}>
+              <header className="Post__header">
+                <div className="Post__byline">
+                  <strong className="Post__author keep-case">{post.author}</strong>
+                  <span className="Post__when">{post.time}</span>
                 </div>
-                <div className="LogPosts__posts__item__header__center LogPosts__posts__item__amount">
-                  {post.amount}
-                </div>
-                <div className="LogPosts__posts__item__header__right LogPosts__posts__item__comments">
-                  <span className="PostReactions">
-                    {post.reactions.map((r) => (
-                      <span className="PostReactions__tally" key={r.emoji}>
-                        <span className="PostReactions__emoji">{r.emoji}</span>
-                        <span className="PostReactions__count">{r.count}</span>
-                      </span>
-                    ))}
+              </header>
+              <div className="Post__body">
+                <p className="Post__content">{post.text}</p>
+              </div>
+              <footer className="Post__footer">
+                <strong className="Post__amount">{post.amount}</strong>
+                <div className="Post__social">
+                  <span className="Landing__reaction" title="add a reaction">
+                    <Icon type="smiley" size={18} />
                   </span>
-                  <IconText type="speech" text={String(post.comments)} size={18} />
+                  <span
+                    className="Landing__comments"
+                    aria-label={`${post.comments} comments`}
+                    title={`${post.comments} comments`}
+                  >
+                    <Icon type="speech" size={18} />
+                    <span aria-hidden="true">{post.comments}</span>
+                  </span>
                 </div>
-              </div>
-              <div className="LogPosts__posts__item__body">
-                <p className="Landing__post__author">{post.author}</p>
-                <p>{post.text}</p>
-              </div>
+              </footer>
             </article>
           ))}
         </div>
       </PreviewWindow>
 
-      <section className="Landing__steps" aria-labelledby="landing-how">
+      <section className="Landing__how" aria-labelledby="landing-how">
         <h2 id="landing-how">How it works</h2>
         <ol>
-          {HOW_IT_WORKS.map((step) => (
+          {HOW_IT_WORKS.map((step, i) => (
             <li key={step.title}>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
+              <span className="Landing__how__number" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="Landing__how__text">
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </span>
             </li>
           ))}
         </ol>
@@ -258,7 +261,7 @@ export const Landing = ({ invite }: { invite?: InviteKind }) => {
 
       <footer className="Landing__cta">
         {!invite && <p>Got an invite link? Open it, sign up, and you'll go straight to it.</p>}
-        <div className="Landing__actions">
+        <div className="Landing__cta__actions">
           <Button to="/login" state={register} text="Create an account" />
           <Button to="/about" text="About" variant="secondary" />
         </div>

@@ -1,3 +1,4 @@
+import SectionLabel from "@/components/SectionLabel";
 import { FormEvent, ReactNode, useState } from "react";
 import cx from "classnames";
 import {
@@ -109,13 +110,9 @@ export const CategoryList = ({
 
   return (
     <div className="CategoryManager__listPane">
-      <p className="CategoryManager__hint">
-        Tap a category to edit it. Drag{" "}
-        <span className="GripDots" aria-hidden="true">
-          ⋮⋮
-        </span>{" "}
-        to reorder.
-      </p>
+      <SectionLabel as="h3" aside={<span className="CategoryManager__aside">drag to reorder</span>}>
+        categories
+      </SectionLabel>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={active.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="CategoryManager__list" aria-label="Active categories">
@@ -139,6 +136,9 @@ export const CategoryList = ({
         </SortableContext>
       </DndContext>
 
+      <SectionLabel as="h3" className="CategoryManager__label">
+        add a category
+      </SectionLabel>
       <form
         className="CategoryManager__add"
         onSubmit={(e: FormEvent) => {
@@ -146,17 +146,21 @@ export const CategoryList = ({
           add();
         }}
       >
-        <input
-          className="LineInput"
-          aria-label="New category name"
-          placeholder={atCap ? `Limit of ${MAX_CATEGORIES} reached` : "New category"}
-          value={newName}
-          disabled={atCap}
-          maxLength={MAX_CATEGORY_NAME_LENGTH + 5}
-          onChange={(e) => setNewName(e.target.value)}
-        />
+        <span className="Field CategoryManager__newName">
+          <span className="Field__box">
+            <input
+              className="Field__input"
+              aria-label="New category name"
+              placeholder={atCap ? `Limit of ${MAX_CATEGORIES} reached` : "e.g. gifts"}
+              value={newName}
+              disabled={atCap}
+              maxLength={MAX_CATEGORY_NAME_LENGTH + 5}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+          </span>
+        </span>
         <Button
-          text="Add"
+          text="add"
           size="sm"
           variant="secondary"
           disabled={!newName.trim() || !!addError || atCap}
@@ -175,7 +179,9 @@ export const CategoryList = ({
 
       {archived.length > 0 && (
         <>
-          <h4 className="CategoryManager__subheading">archived</h4>
+          <SectionLabel as="h3" className="CategoryManager__label">
+            archived
+          </SectionLabel>
           <ul
             className="CategoryManager__list CategoryManager__list--archived"
             aria-label="Archived categories"

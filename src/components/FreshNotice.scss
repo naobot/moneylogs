@@ -1,0 +1,85 @@
+@use "@/states" as *;
+
+// FreshNotice (design-system FreshNotice, 2026-11 audit): fresh news is a box with the
+// 4px border-fresh left edge on a 1px frame. As a row it opens the news: the bouncing
+// warning icon, the line, a ›. As a card it holds the line and its answers.
+.FreshNotice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-target);
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 12px 6px 10px;
+  font: inherit;
+  font-size: var(--phone-small);
+  line-height: 1.4;
+  text-align: left;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--border-hairline) solid var(--ink);
+  border-left: var(--border-fresh) solid var(--ink);
+  border-radius: var(--radius-none);
+
+  // A row is a box you press: it inverts.
+  &:is(button) {
+    cursor: pointer;
+
+    @include hover("&:active", "&:hover") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  &__mark {
+    flex-shrink: 0;
+    display: flex;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: FreshNotice-bounce 0.9s ease-out infinite;
+    }
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__go {
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+
+  &--card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  &__title {
+    font-size: var(--phone-small);
+  }
+}
+
+@keyframes FreshNotice-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-4px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}

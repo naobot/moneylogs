@@ -64,7 +64,7 @@ values in bold. Those are the ones that get missed.
 | Scheduled     | **none** (a fixed category shows only `[+ scheduled payment]` and its help) · own · someone else's (shared log, read-only) · paused                                             | ledger `schedules/{id}` (`nextDue`/`nextDueAt` server-only), entries `scheduleId`, `scheduled_logged` notifications                                                                                            |
 | Sublogs       | **none** · parent · sublog · **shared sublog with members outside the parent** · unlinked (past months frozen) · **intro not seen**                                             | `sublogLinks/{linkId}` (server-only), ledger `parentLink` and category `sublog` (link id only), parent `hasRollups` and `rollups/{YYYY-MM}__{linkId}`, `tutorials.sublogIntro`, `sublog_counted` notifications |
 | Month review  | outside the 1st–3rd · **due** · snoozed · reviewing (card on last month's stats) · done / dismissed · **last month empty** (never asked)                                        | `users/{id}/monthReviews/{ledgerId}_{YYYY-MM}`, `ML__buddy_review_{ledgerId}` (opened by itself today)                                                                                                         |
-| Device        | **first visit** · returning · stored theme / dismissed tips / stats category sort / friends order (**none**: list waits for the server)                                         | `ML__*` keys in browser storage (e.g. `ML__stats_category_sort`, `ML__friends_order_{uid}`)                                                                                                                    |
+| Device        | **first visit** · returning · stored theme / dismissed tips / stats category sort / friends order (**none**: list waits for the server)                                         | `ML__*` keys in browser storage (e.g. `ML__stats_category_sort`, `ML__friends_order_{uid}`, `ML__disclosures`: which `[+]` blocks are open, by id)                                                             |
 | Push          | **web (no push)** · native, push off (default) · push on · **blocked in phone settings** · evening reminder on (default) / off                                                  | `users/{id}/devices/{installId}`, `ML__pushOn`, `users.checkInReminder`, `users.checkInReminderDueAt` (server-booked), buddy `streak.lastDay` / `remindedDay` (server-only)                                    |
 | Presentation  | phone width · desktop · **night shift** · **native app (Capacitor)** · **mono charts** (default: theme chart colours) · **UI size S / L** · **text size S / L** (default: M)    | `data-theme`, `data-charts` (`ML__display.charts`), `data-ui-size` (`ML__display.uiSize`), `data-text-size` (`ML__display.textSize`), `isNative()`                                                             |
 
@@ -203,11 +203,11 @@ As: two personas who are friends (the seed's Alice and one of hers), signed in i
 As: Alice (seeded with "business" and "bali 2026" as sublogs of her personal log; Bob is in the trip but not
 in her personal log), then Bob, then a new-user persona for the first-run case.
 
-- Personal: stats show **business** and **bali** with the box-in-box mark and "↳ name ›"; the strip, budget and
-  charts include them; last month includes business too (it was linked for all months). The entries view has a
+- Personal: stats show **business** and **bali** with the box-in-box mark and "↳ name ›"; the month total,
+  budget meter, breakdown and charts include them; last month includes business too (it was linked for all months). The entries view has a
   "↳ business · N entries" row on each day it had spending, counted in the day's subtotal, and the add form
   doesn't offer the linked categories (a hint links to them instead).
-- Bali: the line under the title says her spending counts as bali in personal. Only Alice's USD 420 counts,
+- Bali: the footer pinned under the entries says her spending counts as bali in personal. Only Alice's USD 420 counts,
   not Bob's USD 380. As Bob, the same line doesn't name her personal log, and his entries stay out.
 - Home: business and bali hang under personal on a tree line; as Bob, bali is a card of its own.
 - The intro ("what's a sublog?") opens by itself once, on Home, for anyone who has logged before (in a log

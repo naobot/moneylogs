@@ -3,6 +3,7 @@ import cx from "classnames";
 
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
+import TextButton from "@/components/TextButton";
 import "./Slides.scss";
 
 export type Slide = {
@@ -32,9 +33,11 @@ type SlidesProps = {
 };
 
 /**
- * A short introduction to a feature, one slide at a time, in a tool-style modal: a
- * picture, a sentence or two, an example. Back / next, a skip link until the end, and
- * dots that show where you are. For features whose screens are familiar but whose idea
+ * A short introduction to a feature, one slide at a time (design-system Slides, 2026-11
+ * audit): a tall bottom sheet on phones, a centred box on wide screens, under the
+ * modal's black header. Each slide: a picture, a sentence or two, an example in a 1px
+ * card. Footer: square dots for where you are, skip (a TextButton) until the end, back
+ * (1px) after the first, next (2px), which the last slide swaps for its action. For features whose screens are familiar but whose idea
  * is new; for pointing at controls on a page, use TutorialTooltip instead.
  */
 export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) => {
@@ -55,7 +58,7 @@ export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) 
 
   return (
     <Modal isOpen={isOpen} onClose={close} className="Slides">
-      <Modal.Header striped showCloseButton title={title} />
+      <Modal.Header showCloseButton title={title} />
       <Modal.Body className="Slides__body">
         <section className="Slides__slide" aria-roledescription="slide" aria-live="polite">
           <h3 className="Slides__heading">{slide.heading}</h3>
@@ -75,38 +78,32 @@ export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) 
           ))}
         </span>
         {!atEnd && (
-          <button type="button" className="Slides__skip" onClick={() => onClose("skipped")}>
+          <TextButton className="Slides__skip" onClick={() => onClose("skipped")}>
             skip
-          </button>
+          </TextButton>
         )}
-        <Button
-          text="Back"
-          size="sm"
-          variant="secondary"
-          disabled={index === 0}
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-        />
-        {atEnd ? (
-          <>
-            <Button
-              text="Done"
-              size="sm"
-              variant={action ? "secondary" : "primary"}
-              onClick={close}
-            />
-            {action && (
-              <Button
-                text={action.text}
-                size="sm"
-                onClick={() => {
-                  onClose("finished");
-                  action.onClick();
-                }}
-              />
-            )}
-          </>
-        ) : (
+        {index > 0 && (
+          <Button
+            text="Back"
+            size="sm"
+            variant="secondary"
+            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          />
+        )}
+        {!atEnd ? (
           <Button text="Next" size="sm" onClick={() => setIndex((i) => Math.min(last, i + 1))} />
+        ) : action ? (
+          // The last slide swaps next for its action; × still closes without it.
+          <Button
+            text={action.text}
+            size="sm"
+            onClick={() => {
+              onClose("finished");
+              action.onClick();
+            }}
+          />
+        ) : (
+          <Button text="Done" size="sm" onClick={close} />
         )}
       </Modal.Actions>
     </Modal>

@@ -173,13 +173,13 @@ export const ProfileSection = () => {
 
         <CurrencySelect
           id="profile-default-currency"
-          label="Default currency"
+          label="default currency"
           value={newDefaultCurrency}
           onChange={setNewDefaultCurrency}
         />
       </div>
 
-      <div className="Menu">
+      <div className="ButtonRow">
         <Button
           text="Set my user profile"
           variant="primary"

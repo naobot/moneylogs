@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/config/firebase-config";
 
-import ControlledInput from "@/components/ControlledInput";
+import Field from "@/components/Field";
+import "@/features/auth/AuthForm.scss";
 import Button from "@/components/Button";
+import TextButton from "@/components/TextButton";
 import AuthErrorMessage from "@/features/auth/components/AuthErrorMessage";
 import { getLoginErrorMessage } from "@/features/auth/loginErrors";
 import { track } from "@/utils/analytics";
@@ -42,38 +44,36 @@ const LoginHandler = ({ redirectTo, onForgotPassword }: LoginHandlerProps) => {
   };
 
   return (
-    <>
-      <div className="InfoBox Login">
-        <ControlledInput
-          value={email}
-          onChange={(e) => setEmail((e.target as HTMLInputElement).value)}
-          label="Email"
-        />
-        <ControlledInput
-          type="password"
-          value={password}
-          onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
-          label="Password"
-        />
-        <AuthErrorMessage message={loginError} />
-        <Button
-          onClick={() => handleLogin()}
-          text="Login"
-          loading={loginPending}
-          disabled={!email || !password}
-          variant="primary"
-        />
-        {onForgotPassword && (
-          <Button
-            onClick={() => onForgotPassword(email.trim())}
-            text="Forgot password"
-            size="sm"
-            variant="secondary"
-            className="Login__forgot"
-          />
-        )}
-      </div>
-    </>
+    <div className="AuthForm Login">
+      <Field
+        type="email"
+        label="email"
+        autoComplete="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <Field
+        type="password"
+        label="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <AuthErrorMessage message={loginError} />
+      <Button
+        onClick={() => handleLogin()}
+        text="Login"
+        loading={loginPending}
+        disabled={!email || !password}
+        variant="primary"
+        className="AuthForm__submit"
+      />
+      {onForgotPassword && (
+        <TextButton onClick={() => onForgotPassword(email.trim())} className="AuthForm__aside">
+          forgot password
+        </TextButton>
+      )}
+    </div>
   );
 };
 

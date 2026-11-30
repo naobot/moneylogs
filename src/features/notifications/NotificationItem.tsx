@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import cx from "classnames";
 
 import dayjs from "@/utils/configuredDayjs";
+import { shortAgo } from "@/utils/shortAgo";
 import Icon from "@/components/Icon";
 import { AppNotification } from "@/types/notification";
 import {
@@ -16,13 +17,17 @@ type NotificationItemProps = {
   /** Shown as new. Usually `!readAt`; the page keeps it on for what was unread on arrival. */
   fresh: boolean;
   onOpen?: (notification: AppNotification) => void;
-  /** The pop-up's denser variant: no detail line. */
+  /** The pop-up's denser variant: a little less padding. */
   compact?: boolean;
   /** From useNow, so relative times keep counting on a page left open. */
   now: Date;
 };
 
-/** One notification as a link to whatever it's about. */
+/**
+ * One notification as a link to whatever it's about (2026-11 audit, S7): a 20px icon, the
+ * sentence with names in bold, one muted detail line cut short, and the time at the top
+ * right ("12m", "yesterday"). New ones carry the 4px rule on the left.
+ */
 export const NotificationItem = ({
   notification,
   fresh,
@@ -30,7 +35,7 @@ export const NotificationItem = ({
   compact = false,
   now,
 }: NotificationItemProps) => {
-  const detail = compact ? undefined : notificationDetail(notification);
+  const detail = notificationDetail(notification);
   const createdAt = notification.createdAt?.toDate?.();
 
   return (
@@ -42,7 +47,7 @@ export const NotificationItem = ({
         "NotificationItem--compact": compact,
       })}
     >
-      <Icon type={notificationIcon(notification)} size={compact ? 18 : 21} />
+      <Icon type={notificationIcon(notification)} size={20} />
       <span className="NotificationItem__body">
         <span className="NotificationItem__text">
           {describeNotification(notification, now).map((part, i) =>
@@ -56,12 +61,12 @@ export const NotificationItem = ({
           )}
         </span>
         {detail && <span className="NotificationItem__detail keep-case">{detail}</span>}
-        {createdAt && (
-          <time className="NotificationItem__time" dateTime={createdAt.toISOString()}>
-            {dayjs(createdAt).from(now)}
-          </time>
-        )}
       </span>
+      {createdAt && (
+        <time className="NotificationItem__time" dateTime={createdAt.toISOString()}>
+          {shortAgo(dayjs(createdAt), dayjs(now))}
+        </time>
+      )}
       {fresh && <span className="sr-only">(new)</span>}
     </Link>
   );

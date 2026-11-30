@@ -8,12 +8,17 @@ import type { Currency } from "@/types/user";
 import { memberLabel } from "@/utils/dashboard";
 import { DEFAULT_CATEGORIES } from "@/utils/ledger";
 import { formatNewCount } from "@/utils/logActivity";
+import type { LogCardBadge } from "@/features/dashboard/LogCard";
 
 export type SampleCard = {
   title: string;
-  kind?: string;
-  details: string[];
-  badge?: string;
+  kind: string;
+  /** This month's spending, for a financial log. */
+  amount?: string;
+  /** When there's no number: "ends in 2 days". */
+  when?: string;
+  fact: string;
+  badge?: LogCardBadge;
 };
 
 export type SamplePost = {
@@ -21,47 +26,47 @@ export type SamplePost = {
   amount: string;
   author: string;
   text: string;
-  reactions: { emoji: string; count: number }[];
   comments: number;
 };
 
-// Personal tracking leads; shared and trip logs follow.
+const newBadge = (count: number, kind: "financial" | "social"): LogCardBadge => ({
+  label: formatNewCount(count, kind),
+  count,
+  icon: kind === "social" ? "notification" : "document",
+});
+
+// Personal tracking leads; a shared log and a trip follow. Three cards and one row, like
+// a phone's first screen of Home (S11 cuts the example to a few items).
 export const SAMPLE_NOW: SampleCard[] = [
   {
     title: "My spending",
     kind: "financial",
-    details: ["November: 642.18 CAD", memberLabel(1)],
+    amount: "642.18 CAD",
+    fact: memberLabel(1),
   },
   {
     title: "Flat 2B",
     kind: "financial · shared",
-    details: ["November: 1,284.50 CAD", memberLabel(3)],
-    badge: formatNewCount(2, "financial"),
+    amount: "1,284.50 CAD",
+    fact: memberLabel(3),
+    badge: newBadge(2, "financial"),
   },
   {
     title: "Lisbon long weekend",
     kind: "log group",
-    details: ["ends in 2 days", memberLabel(4)],
-    badge: formatNewCount(5, "social"),
+    when: "ends in 2 days",
+    fact: memberLabel(4),
+    badge: newBadge(5, "social"),
   },
 ];
 
-export const SAMPLE_UPCOMING: SampleCard[] = [
-  { title: "Ski cabin", details: ["starts in 12 days"] },
-  { title: "Festival weekend", details: ["starts in a month"] },
-];
-
-export const SAMPLE_RECENT: SampleCard[] = [
-  { title: "Osaka eats", details: ["ended Oct 14"] },
-  { title: "Camping trip", details: ["ended Sep 2"] },
-  { title: "Spring cleanout", details: ["ended Apr 30"] },
-];
+export const SAMPLE_UPCOMING = [{ title: "Ski cabin", when: "starts in 12 days" }];
 
 /** One day of the "Lisbon long weekend" group log, for the peek inside a log. */
 export const SAMPLE_TRIP_TITLE = "Lisbon long weekend";
 
 export const SAMPLE_DAY = {
-  label: "Sat, Nov 8",
+  label: "sat 8 nov",
   total: "86.40 EUR",
 };
 
@@ -71,7 +76,6 @@ export const SAMPLE_POSTS: SamplePost[] = [
     amount: "6.40 EUR",
     author: "Maya",
     text: "Two pastéis de nata and a bica. Breakfast of champions.",
-    reactions: [{ emoji: "🥐", count: 3 }],
     comments: 2,
   },
   {
@@ -79,10 +83,6 @@ export const SAMPLE_POSTS: SamplePost[] = [
     amount: "80 EUR",
     author: "Theo",
     text: "Tram 28 was packed so we split a tuk-tuk up to the castle. Worth it for the view.",
-    reactions: [
-      { emoji: "🔥", count: 2 },
-      { emoji: "😂", count: 1 },
-    ],
     comments: 4,
   },
 ];

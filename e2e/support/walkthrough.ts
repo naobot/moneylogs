@@ -149,8 +149,13 @@ async function settle(page: Page) {
 // ---------------------------------------------------------------------------
 export const field = (page: Page, label: string): Locator =>
   page
-    .locator(".ControlledInput__input, .PlacePicker")
-    .filter({ has: page.locator("label").getByText(label, { exact: true }) })
+    .locator(".ControlledInput__input, .PlacePicker, .Field")
+    // Field labels are lowercase copy ("email"); older ones are "Email".
+    .filter({
+      has: page
+        .locator("label")
+        .getByText(new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")),
+    })
     .locator("input, select")
     .first();
 

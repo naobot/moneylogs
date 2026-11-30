@@ -75,9 +75,9 @@ describe("NotificationsSection", () => {
 
   it("pauses and resumes the digest", async () => {
     render();
-    const box = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(box.checked).toBe(true);
-    await change(box);
+    const digest = container.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    expect(digest.getAttribute("aria-checked")).toBe("true");
+    await act(async () => digest.click());
     expect(state.updateUserFields).toHaveBeenCalledWith("doc1", { emailPaused: true });
   });
 

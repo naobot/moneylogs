@@ -1,0 +1,99 @@
+// Speech tails (2026-11 audit): the hard-edged triangle that aims a bubble at whoever is
+// talking. Drawn as two CSS triangles on ::before (the line) and ::after (the fill, 1px
+// inside it), so the frame runs unbroken round the tail. Mixins only: no CSS of its own.
+//
+// $line / $fill are colours (custom properties welcome, so an inverted bubble just
+// swaps them). The bubble needs `position: relative` and `overflow: visible`.
+
+@mixin -triangles {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-color: transparent;
+    pointer-events: none;
+  }
+}
+
+// A pointed tail on the top edge, its tip at $x from the bubble's left (a length or a
+// calc; Popover hands one over as --popover-arrow-x). Bubble--up.
+@mixin tail-up($x, $line, $fill) {
+  @include -triangles;
+
+  &::before {
+    top: -13px;
+    left: calc(#{$x} - 7px);
+    border-width: 0 7px 13px;
+    border-bottom-color: $line;
+  }
+
+  &::after {
+    top: -11px;
+    left: calc(#{$x} - 6px);
+    border-width: 0 6px 12px;
+    border-bottom-color: $fill;
+  }
+}
+
+// The same tail on the bottom edge: a bubble flipped above its speaker.
+@mixin tail-down($x, $line, $fill) {
+  @include -triangles;
+
+  &::before {
+    top: auto;
+    bottom: -13px;
+    left: calc(#{$x} - 7px);
+    border-width: 13px 7px 0;
+    border-color: $line transparent transparent;
+  }
+
+  &::after {
+    top: auto;
+    bottom: -11px;
+    left: calc(#{$x} - 6px);
+    border-width: 12px 6px 0;
+    border-color: $fill transparent transparent;
+  }
+}
+
+// A pointed tail on the left edge, $y down from the top: beside a face. Bubble--left.
+@mixin tail-left($y, $line, $fill) {
+  @include -triangles;
+
+  &::before {
+    left: -13px;
+    top: $y;
+    border-width: 7px 13px 7px 0;
+    border-right-color: $line;
+  }
+
+  &::after {
+    left: -11px;
+    top: calc(#{$y} + 1px);
+    border-width: 6px 12px 6px 0;
+    border-right-color: $fill;
+  }
+}
+
+// A comment's square tail: a right-angled corner on the left edge whose top runs flush
+// with the line the bubble's top would be, $y down. Comment.
+@mixin tail-square-left($y, $line, $fill) {
+  @include -triangles;
+
+  &::before {
+    left: -12px;
+    top: $y;
+    border-width: 0 12px 12px 0;
+    border-right-color: $line;
+  }
+
+  &::after {
+    left: -10px;
+    top: calc(#{$y} + 1px);
+    border-width: 0 10px 10px 0;
+    border-right-color: $fill;
+  }
+}

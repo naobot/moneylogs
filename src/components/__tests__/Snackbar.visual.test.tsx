@@ -5,8 +5,7 @@ import type { ToastVariant } from "@/hooks/useToast";
 
 const at = new Date("2026-11-17T09:00:00Z");
 
-// The snackbar shows one toast at a time, centred in the viewport, so each snapshot
-// holds a single card.
+// Toasts float at the bottom of the screen (bottom-left on wide), stacking.
 const toast = (message: string, variant: ToastVariant) => (
   <Snackbar toasts={[{ id: "1", message, variant, timestamp: at }]} onRemove={() => {}} />
 );
@@ -21,7 +20,7 @@ describe("Snackbar (visual)", () => {
     v.render(toast("Couldn't save your post. Try again.", "error"));
 
     expect(v.container.querySelector("[role=alert]")).not.toBeNull();
-    expect(v.container.querySelector(".Snackbar__close")?.textContent).toBe("ok");
+    expect(v.container.querySelector(".Snackbar__close")).toHaveAccessibleName("Close");
     await v.snapshot("snackbar error");
   });
 
@@ -36,6 +35,34 @@ describe("Snackbar (visual)", () => {
     v.render(toast(LONG, "error"));
 
     await v.sizes("snackbar long message");
+  });
+
+  it("stacks toasts at the bottom", async () => {
+    v.render(
+      <Snackbar
+        toasts={[
+          { id: "1", message: "Sent to mika: “proud of you”", variant: "success", timestamp: at },
+          { id: "2", message: "You're friends now", variant: "success", timestamp: at },
+          {
+            id: "3",
+            message: "Couldn't save that. Please try again.",
+            variant: "error",
+            timestamp: at,
+          },
+        ]}
+        onRemove={() => {}}
+      />,
+    );
+    await v.sizes("snackbar stack");
+  });
+
+  it("puts them bottom-left on wide screens", async () => {
+    await v.viewport({ width: 1440, height: 900 });
+    v.render(toast("Log archived.", "success"));
+    await v.settled();
+    const item = v.container.querySelector(".Snackbar__item")!.getBoundingClientRect();
+    expect(item.left).toBe(16);
+    await v.snapshot("snackbar · wide");
   });
 
   it("renders both variants in night shift", async () => {
