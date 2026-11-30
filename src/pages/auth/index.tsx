@@ -3,16 +3,19 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { auth } from "@/config/firebase-config";
 import { LoadingDots } from "@/components/LoadingDots";
-import RowButton from "@/components/RowButton";
+import Segmented from "@/components/Segmented";
+import SectionLabel from "@/components/SectionLabel";
+import TextButton from "@/components/TextButton";
 import { isGuest } from "@/features/auth/guest";
+import AuthHeader from "@/features/auth/components/AuthHeader";
 import SaveGuestAccount from "@/features/auth/components/SaveGuestAccount";
 import useSignOut from "@/features/auth/hooks/useSignOut";
 import LoginHandler from "@/features/auth/components/LoginHandler";
 import RegistrationHandler from "@/features/auth/components/RegistrationHandler";
 import ForgotPasswordHandler from "@/features/auth/components/ForgotPasswordHandler";
-import Button from "@/components/Button";
 import TryAsGuest from "@/features/auth/components/TryAsGuest";
 import { AuthLocationState, initialAuthView, sanitizeRedirect } from "@/features/auth/authRedirect";
+import "@/features/auth/LoginPage.scss";
 
 /**
  * /login for someone already trying moneylogs as a guest (e.g. back here through the
@@ -23,21 +26,19 @@ import { AuthLocationState, initialAuthView, sanitizeRedirect } from "@/features
 const GuestOnLogin = () => {
   const { signOut, isPending } = useSignOut();
   return (
-    <div className="LoginPage Window">
-      <h1>moneylogs</h1>
-      <p>
+    <div className="LoginPage">
+      <AuthHeader />
+      <p className="LoginPage__note">
         You're trying moneylogs as a guest. Save your account to keep what you've logged and sign in
         from anywhere.
       </p>
       <SaveGuestAccount />
-      <p>
+      <div className="LoginPage__links">
         <Link to="/">keep going as a guest</Link>
-      </p>
-      <p>
-        <RowButton disabled={isPending} onClick={signOut}>
+        <TextButton disabled={isPending} onClick={signOut}>
           sign in to another account
-        </RowButton>
-      </p>
+        </TextButton>
+      </div>
     </div>
   );
 };
@@ -46,7 +47,7 @@ export const Auth = () => {
   const [authUser, authLoading] = useAuthState(auth);
   if (authLoading) {
     return (
-      <div className="LoginPage Window" aria-busy="true">
+      <div className="LoginPage" aria-busy="true">
         <LoadingDots />
       </div>
     );
@@ -54,6 +55,8 @@ export const Auth = () => {
   if (isGuest(authUser)) return <GuestOnLogin />;
   return <AuthForms signedIn={!!authUser} />;
 };
+
+type AccountChoice = "register" | "login";
 
 const AuthForms = ({ signedIn }: { signedIn: boolean }) => {
   const location = useLocation();
@@ -64,29 +67,18 @@ const AuthForms = ({ signedIn }: { signedIn: boolean }) => {
   const [resetEmail, setResetEmail] = useState("");
 
   return (
-    <div className="LoginPage Window">
-      <h1>
-        moneylogs
-        <small>
-          <Link to="/about">[?]</Link>
-        </small>
-      </h1>
-      <div className="ButtonRow">
-        <Button
-          onClick={() => setCurrentView("register")}
-          isSelected={currentView === "register"}
-          variant="toggle"
-          size="sm"
-          text="I'm a new user"
-        />
-        <Button
-          onClick={() => setCurrentView("login")}
-          isSelected={currentView === "login" || currentView === "forgot"}
-          variant="toggle"
-          size="sm"
-          text="I have an account"
-        />
-      </div>
+    <div className="LoginPage">
+      <AuthHeader />
+      <Segmented<AccountChoice>
+        aria-label="Account"
+        className="LoginPage__choice"
+        options={[
+          { id: "register", label: "I'm a new user" },
+          { id: "login", label: "I have an account" },
+        ]}
+        value={currentView === "register" ? "register" : "login"}
+        onChange={setCurrentView}
+      />
       {currentView === "login" && (
         <LoginHandler
           redirectTo={redirectTo}
@@ -103,10 +95,11 @@ const AuthForms = ({ signedIn }: { signedIn: boolean }) => {
       {/* Not on the way to an invite (accepting one needs a real account), and not over a
           signed-in account (e.g. back here through the history): it would replace it. */}
       {!signedIn && !redirectTo?.includes("/invite") && (
-        <div className="LoginPage__guest">
-          <p>Just looking? Try it first, and save your account later if you like it.</p>
-          <TryAsGuest size="sm" />
-        </div>
+        <section className="LoginPage__guest" aria-labelledby="login-guest">
+          <SectionLabel id="login-guest">just looking?</SectionLabel>
+          <p>Try it first, and save your account later if you like it.</p>
+          <TryAsGuest />
+        </section>
       )}
     </div>
   );

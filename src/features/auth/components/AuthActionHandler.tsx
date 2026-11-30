@@ -10,7 +10,8 @@ import {
 
 import { auth } from "@/config/firebase-config";
 import Button from "@/components/Button";
-import ControlledInput from "@/components/ControlledInput";
+import Field from "@/components/Field";
+import "@/features/auth/AuthForm.scss";
 import AuthErrorMessage from "@/features/auth/components/AuthErrorMessage";
 import useValidatePassword from "@/features/auth/hooks/useValidatePassword";
 import { describePasswordRequirements } from "@/features/auth/passwordRequirements";
@@ -132,31 +133,31 @@ export const ResetPassword = ({ oobCode, continuePath }: Omit<AuthAction, "mode"
       );
     case "form":
       return (
-        <form className="InfoBox AuthAction__form" onSubmit={handleSubmit}>
+        <form className="AuthForm AuthAction__form" onSubmit={handleSubmit}>
           <p className="AuthAction__hint">
             Choose a new password for <span className="keep-case">{state.email}</span>.
           </p>
-          <ControlledInput
+          <Field
             type="password"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => {
-              setPassword((e.target as HTMLInputElement).value);
+              setPassword(e.target.value);
               setError("");
             }}
-            label="New password"
-            isError={!!passwordError}
-            errorMessage={passwordError ?? undefined}
+            label="new password"
+            error={passwordError}
           />
-          <ControlledInput
+          <Field
             type="password"
+            autoComplete="new-password"
             value={confirm}
             onChange={(e) => {
-              setConfirm((e.target as HTMLInputElement).value);
+              setConfirm(e.target.value);
               setError("");
             }}
-            label="Confirm password"
-            isError={!!confirmError}
-            errorMessage={confirmError ?? undefined}
+            label="confirm password"
+            error={confirmError}
           />
           <AuthErrorMessage message={error} />
           <Button
@@ -165,6 +166,7 @@ export const ResetPassword = ({ oobCode, continuePath }: Omit<AuthAction, "mode"
             disabled={!canSubmit}
             loading={pending}
             onClick={() => void submit()}
+            className="AuthForm__submit"
           />
         </form>
       );

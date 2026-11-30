@@ -6,10 +6,10 @@ export type WelcomeStep = "name" | "location" | "display" | "currency";
 export const WELCOME_STEPS: WelcomeStep[] = ["name", "location", "display", "currency"];
 
 export const WELCOME_STEP_LABELS: Record<WelcomeStep, string> = {
-  name: "Name",
-  location: "Location",
-  display: "Display",
-  currency: "Currency",
+  name: "name",
+  location: "location",
+  display: "display",
+  currency: "currency",
 };
 
 export type WelcomeState = {

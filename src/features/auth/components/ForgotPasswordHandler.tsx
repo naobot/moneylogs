@@ -1,8 +1,10 @@
 import { FormEvent, useState } from "react";
 
 import { auth } from "@/config/firebase-config";
-import ControlledInput from "@/components/ControlledInput";
+import Field from "@/components/Field";
+import "@/features/auth/AuthForm.scss";
 import Button from "@/components/Button";
+import TextButton from "@/components/TextButton";
 import AuthErrorMessage from "@/features/auth/components/AuthErrorMessage";
 import { getResetEmailErrorMessage } from "@/features/auth/accountErrors";
 import {
@@ -58,41 +60,49 @@ const ForgotPasswordHandler = ({ initialEmail = "", onBack }: ForgotPasswordHand
 
   if (sentTo) {
     return (
-      <div className="InfoBox ForgotPassword">
+      <div className="AuthForm ForgotPassword">
         <p className="ForgotPassword__sent" role="status">
           If an account exists for <span className="keep-case">{sentTo}</span>, a reset link is on
           its way. Check your inbox (and spam folder).
         </p>
-        <div className="ForgotPassword__actions">
-          <Button text="Back to login" variant="primary" onClick={onBack} />
-          <Button text="Send again" size="sm" variant="secondary" onClick={() => setSentTo(null)} />
-        </div>
+        <Button
+          text="Back to login"
+          variant="primary"
+          onClick={onBack}
+          className="AuthForm__submit"
+        />
+        <TextButton onClick={() => setSentTo(null)} className="AuthForm__aside">
+          send again
+        </TextButton>
       </div>
     );
   }
 
   return (
-    <form className="InfoBox ForgotPassword" onSubmit={handleSubmit}>
+    <form className="AuthForm ForgotPassword" onSubmit={handleSubmit}>
       <p className="ForgotPassword__hint">Enter your email and we'll send you a reset link.</p>
-      <ControlledInput
+      <Field
+        type="email"
+        autoComplete="email"
         value={email}
         onChange={(e) => {
-          setEmail((e.target as HTMLInputElement).value);
+          setEmail(e.target.value);
           setError("");
         }}
-        label="Email"
+        label="email"
       />
       <AuthErrorMessage message={error} />
-      <div className="ForgotPassword__actions">
-        <Button
-          text="Send reset link"
-          variant="primary"
-          loading={pending}
-          disabled={!email.trim()}
-          onClick={() => void submit()}
-        />
-        <Button text="Back to login" size="sm" variant="secondary" onClick={onBack} />
-      </div>
+      <Button
+        text="Send reset link"
+        variant="primary"
+        loading={pending}
+        disabled={!email.trim()}
+        onClick={() => void submit()}
+        className="AuthForm__submit"
+      />
+      <TextButton onClick={onBack} className="AuthForm__aside">
+        back to login
+      </TextButton>
     </form>
   );
 };

@@ -103,3 +103,143 @@
     }
   }
 }
+
+// The searchable listbox (2026-11 audit): the label as a section label, then a 2px
+// container on sheet with a `>` search line and 44px options, the chosen one inverted.
+.PlacePicker--listbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+  min-width: 0;
+
+  .PlacePicker__box {
+    display: flex;
+    flex-direction: column;
+    border: var(--border-rule) solid var(--ink);
+    background: var(--sheet);
+
+    &:focus-within {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    // No timezone yet: the heavy frame, like a field in error.
+    &--unset {
+      border-width: var(--border-heavy);
+    }
+  }
+
+  .PlacePicker__search {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    box-sizing: border-box;
+    padding: 0 12px;
+
+    input {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      font: inherit;
+      font-size: var(--phone-body);
+      color: var(--ink);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      outline: none;
+
+      &::placeholder {
+        color: var(--ink-muted);
+        opacity: 1;
+      }
+
+      @supports (-webkit-touch-callout: none) {
+        font-size: max(16px, var(--phone-body));
+      }
+    }
+  }
+
+  .PlacePicker__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: calc(var(--tap-target) * 5);
+    overflow-y: auto;
+    border-top: var(--border-hairline) solid var(--ink);
+  }
+
+  .PlacePicker__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    box-sizing: border-box;
+    padding: var(--gap-inside) 12px;
+    cursor: pointer;
+
+    // Keyboard and pointer: a quiet outline, so it never reads as the chosen one.
+    &--active {
+      outline: var(--border-hairline) dashed var(--ink);
+      outline-offset: -4px;
+    }
+
+    &--chosen {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      cursor: default;
+
+      // It's already the one: no second mark on it.
+      &.PlacePicker__option--active {
+        outline: none;
+      }
+
+      .PlacePicker__optionDetail,
+      .PlacePicker__optionTime {
+        color: var(--inverse-ink);
+      }
+    }
+
+    & + & {
+      border-top: var(--border-hairline) dashed var(--ink-faint);
+    }
+  }
+
+  .PlacePicker__optionText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .PlacePicker__optionName {
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .PlacePicker__optionDetail,
+  .PlacePicker__optionTime {
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  .PlacePicker__optionTime {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .PlacePicker__status {
+    padding: 12px;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  .PlacePicker__zone {
+    margin: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+}
