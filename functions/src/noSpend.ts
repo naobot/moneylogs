@@ -118,11 +118,26 @@ export const confirmNoSpendDayFor = async ({
   return { ok: true };
 };
 
+/** Today, in the caller's timezone. */
 export const confirmNoSpendDay = onCall(
   withSentryCall("confirmNoSpendDay", async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+    return confirmNoSpendDayFor({ db: getFirestore(), uid });
+  }),
+);
+
+/**
+ * An earlier day of the current month ({ day: "YYYY-MM-DD" }). Its own function rather than
+ * a `day` on confirmNoSpendDay: a server from before this existed would ignore the `day` and
+ * confirm today instead, where a missing function fails without writing anything.
+ */
+export const confirmPastNoSpendDay = onCall(
+  withSentryCall("confirmPastNoSpendDay", async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
     const day = (request.data as { day?: unknown } | null | undefined)?.day;
+    if (typeof day !== "string") throw new HttpsError("invalid-argument", "Which day?");
     return confirmNoSpendDayFor({ db: getFirestore(), uid, day });
   }),
 );

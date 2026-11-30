@@ -3,9 +3,12 @@ import { functions } from "@/config/firebase-config";
 import { storage } from "@/platform";
 import dayjs from "@/utils/configuredDayjs";
 
-const confirmNoSpendDayCallable = httpsCallable<{ day?: string }, { ok: true }>(
+const confirmTodayCallable = httpsCallable<void, { ok: true }>(functions, "confirmNoSpendDay");
+// Earlier days have their own function: an older server would ignore a `day` sent to
+// confirmNoSpendDay and confirm today instead, where a missing function just fails.
+const confirmPastCallable = httpsCallable<{ day: string }, { ok: true }>(
   functions,
-  "confirmNoSpendDay",
+  "confirmPastNoSpendDay",
 );
 
 /**
@@ -13,7 +16,8 @@ const confirmNoSpendDayCallable = httpsCallable<{ day?: string }, { ok: true }>(
  * there) without `day`, or an earlier day of the current month. Rejected with
  * "failed-precondition" if they've logged anything dated that day in any log.
  */
-export const confirmNoSpendDay = (day?: string) => confirmNoSpendDayCallable(day ? { day } : {});
+export const confirmNoSpendDay = (day?: string) =>
+  day ? confirmPastCallable({ day }) : confirmTodayCallable();
 
 /** An earlier day as its check names it: "thu 26". */
 export const noSpendDayLabel = (day: string): string => dayjs(day).format("ddd D").toLowerCase();
