@@ -26,7 +26,7 @@ export const QuickDisplay = ({
   <Modal isOpen={isOpen} onClose={onClose} className="QuickDisplay">
     <Modal.Header title="display" showCloseButton />
     <Modal.Body>
-      <ThemeRow />
+      <ThemeRow labelled />
       <SizeRows from="nav" />
       <p className="DisplaySection__hint">
         Saved on this device only.

@@ -1,16 +1,23 @@
-import { describe, it, expect } from "vite-plus/test";
+import { afterEach, describe, it, expect } from "vite-plus/test";
+import { act } from "react";
+import { page } from "vite-plus/test/browser/context";
 import { MemoryRouter } from "react-router-dom";
 import { DisplaySection } from "../DisplaySection";
 import { initDisplayPrefs } from "@/utils/displayPrefs";
-import { initTheme } from "@/utils/theme";
+import { initTheme, setTheme } from "@/utils/theme";
 import { useVisualHarness } from "@/test/visual";
+import "@/pages/me/me.scss";
 
-// The /me Display drawer at every text and UI size, with its own text size and UI size
-// rows showing the pair it's drawn at.
+// /me Display (S6): theme, sizes, format under section labels, the preview below on
+// phones and beside on wide screens.
 describe("DisplaySection (visual)", () => {
   const v = useVisualHarness();
 
-  it("renders the drawer at every text and UI size", async () => {
+  afterEach(() => {
+    act(() => setTheme("paper"));
+  });
+
+  const render = () => {
     initTheme();
     initDisplayPrefs();
     v.render(
@@ -18,9 +25,39 @@ describe("DisplaySection (visual)", () => {
         <DisplaySection />
       </MemoryRouter>,
     );
+  };
 
-    expect(v.container.querySelector('[aria-label="Text size"]')).not.toBeNull();
-    expect(v.container.querySelector('[aria-label="UI size"]')).not.toBeNull();
+  it("renders display at every text and UI size", async () => {
+    render();
+    expect(v.container.querySelector('[aria-label="text"]')).not.toBeNull();
+    expect(v.container.querySelector('[aria-label="UI"]')).not.toBeNull();
+    // Paper: no swatches until colour is picked.
+    expect(v.container.querySelector(".ThemeSwatches")).toBeNull();
     await v.sizes("display drawer");
+  });
+
+  it("phone: colour picked, the swatches in their own inks", async () => {
+    await page.viewport(390, 844);
+    render();
+    act(() => setTheme("riso"));
+    await v.settled();
+    const active = v.container.querySelector(".ThemeSwatch--active")!;
+    expect(active.textContent).toContain("Riso");
+    expect(getComputedStyle(active).borderTopWidth).toBe("2px");
+    await v.snapshot("display phone · colour");
+  });
+
+  it("wide: sizes and format side by side, the preview in its own column", async () => {
+    await page.viewport(1440, 900);
+    render();
+    act(() => setTheme("riso"));
+    await v.settled();
+    const c = v.container;
+    const [sizes, format] = [...c.querySelectorAll(".DisplaySection__pair > section")];
+    expect(sizes.getBoundingClientRect().top).toBe(format.getBoundingClientRect().top);
+    const preview = c.querySelector(".DisplayPreview")!.getBoundingClientRect();
+    const settings = c.querySelector(".DisplaySection__settings")!.getBoundingClientRect();
+    expect(preview.left).toBeGreaterThan(settings.right);
+    await v.snapshot("display wide");
   });
 });

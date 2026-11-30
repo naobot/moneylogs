@@ -29,7 +29,8 @@ describe("PushSection", () => {
   const render = async () => {
     await act(async () => root.render(<PushSection />));
   };
-  const reminder = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  const reminder = () => container.querySelector<HTMLButtonElement>('[role="switch"]');
+  const isOn = () => reminder()?.getAttribute("aria-checked") === "true";
 
   beforeEach(() => {
     state.user = { id: "doc1", userId: "a1" };
@@ -52,7 +53,7 @@ describe("PushSection", () => {
 
   it("offers the evening reminder, on by default, while push is on", async () => {
     await render();
-    expect(reminder()?.checked).toBe(true);
+    expect(isOn()).toBe(true);
     await act(async () => reminder()!.click());
     expect(state.updateUserFields).toHaveBeenCalledWith("doc1", { checkInReminder: false });
   });
@@ -60,7 +61,8 @@ describe("PushSection", () => {
   it("shows the reminder as off once turned off", async () => {
     state.user = { ...state.user, checkInReminder: false };
     await render();
-    expect(reminder()?.checked).toBe(false);
+    expect(reminder()).not.toBeNull();
+    expect(isOn()).toBe(false);
   });
 
   it("hides the reminder while push is off on this phone", async () => {

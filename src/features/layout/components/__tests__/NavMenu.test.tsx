@@ -135,12 +135,12 @@ describe("NavMenu", () => {
 
     const group = (label: string) =>
       Array.from(modal.querySelectorAll<HTMLButtonElement>(`[aria-label="${label}"] button`));
-    act(() => group("Text size")[2].click());
+    act(() => group("text")[2].click());
     expect(getDisplayPrefs().textSize).toBe("l");
     expect(document.documentElement.dataset.textSize).toBe("l");
     expect(mocks.track).toHaveBeenCalledWith("text_size", { size: "l", from: "nav" });
 
-    act(() => group("UI size")[0].click());
+    act(() => group("UI")[0].click());
     expect(getDisplayPrefs().uiSize).toBe("s");
     expect(mocks.track).toHaveBeenCalledWith("ui_size", { size: "s", from: "nav" });
 
@@ -152,7 +152,7 @@ describe("NavMenu", () => {
     toggle();
     act(() => item("display")!.click());
     const modal = document.getElementById("modal-root")!;
-    expect(modal.querySelector('[aria-label="Text size"]')).not.toBeNull();
+    expect(modal.querySelector('[aria-label="text"]')).not.toBeNull();
     expect(modal.querySelector('a[href="/me#display"]')).toBeNull();
   });
 });

@@ -40,7 +40,8 @@ describe("SettingsLayout", () => {
     [...container.querySelectorAll<HTMLElement>(".SettingsLayout__body")]
       .filter((el) => !el.hidden)
       .map((el) => el.textContent);
-  const current = () => container.querySelector('[aria-current="page"]')?.textContent;
+  const current = () =>
+    container.querySelector('[aria-current="page"] .SettingsLayout__navText')?.textContent;
   const navLink = (title: string) =>
     [...container.querySelectorAll<HTMLAnchorElement>(".SettingsLayout__navItem")].find((a) =>
       a.textContent?.startsWith(title),
@@ -56,7 +57,7 @@ describe("SettingsLayout", () => {
   it("opens the section a hash link names", () => {
     render("/me#logs");
     expect(visibleBodies()).toEqual(["logs body"]);
-    expect(container.querySelector(".SettingsLayout__paneHead h3")?.textContent).toBe("my logs");
+    expect(container.querySelector(".SettingsLayout__paneHead h2")?.textContent).toBe("my logs");
     expect(container.querySelector(".SettingsLayout--section")).not.toBeNull();
   });
 
