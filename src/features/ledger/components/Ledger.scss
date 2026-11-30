@@ -109,9 +109,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap-group);
-    // A section label's action reaches 8px past the rule's end to keep its word flush
-    // with it; give it that room inside the scroller, or the column scrolls sideways.
-    // The room is padding inside a negative margin, so the content keeps its width.
+    // A pressed section-label action's black reaches 8px past the rule's end; the
+    // scroller would clip it, so it gets that room as padding inside a negative margin
+    // (the content keeps its width).
     width: calc(100% + var(--gap-between));
     max-width: calc(var(--main-width) + var(--gap-between));
     margin-right: calc(-1 * var(--gap-between));
@@ -943,6 +943,13 @@
   // The name: label over a full-width dashed box.
   &__nameField {
     flex: 1 1 100%;
+  }
+
+  // What a sublog line is, in body copy (it's the first thing the section says).
+  &__sublog {
+    margin: 0;
+    font-size: var(--phone-small);
+    text-align: left;
   }
 
   // Fine print, left-aligned under everything in its section.

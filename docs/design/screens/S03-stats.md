@@ -11,6 +11,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 
 - Category swatches and bars use the chart colours (C1–C4 + rest) by default.
 - The `wallet` icon is the no-budget call to action.
+- Insights start open on phones too, folding away on request (PR #298 review, 2026-11-30).
 
 ## Canvas notes
 

@@ -392,16 +392,15 @@ describe("financial log screen (visual)", () => {
     expect(people.querySelector(".LedgerStats__shares__track")!.getBoundingClientRect().left).toBe(
       heading,
     );
-    // Insights fold away on phones; the new ones are there when opened.
+    // Insights start open on phones too (they fold away on request).
     const toggle = c.querySelector<HTMLButtonElement>(".StatsInsights .Disclosure__toggle")!;
-    expect(toggle.textContent).toContain("[+] insights");
-    act(() => toggle.click());
+    expect(toggle.textContent).toContain("[-] insights");
     const insights = c.querySelector(".StatsInsights__list")!.textContent;
     expect(insights).toContain("dining out is 4,400 JPY under its budget with 5 days left.");
     expect(insights).toMatch(/Weekends took \d+% of the month\./);
     act(() => toggle.click());
-    // A section action's hit area reaches past the rule's end: the scrolling column
-    // makes room for it instead of scrolling sideways.
+    // The column never scrolls sideways, and a section label's rule ends where the
+    // title bar's does.
     const body = c.querySelector(".Ledger__body")!;
     expect(c.querySelector(".SectionLabel__action")).not.toBeNull();
     expect(body.scrollWidth).toBe(body.clientWidth);

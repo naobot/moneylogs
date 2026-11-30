@@ -99,24 +99,29 @@ describe("KnickKnackDrawer", () => {
   const reveal = () => document.querySelector(".KnickKnackReveal");
   const revealButton = () => reveal()!.querySelector<HTMLButtonElement>(".Modal__footer button")!;
 
-  it("folds behind [+] on phones, with how many are in it, and remembers it open", () => {
+  it("starts open on phones, with how many are in it, and remembers it folded", () => {
     state.wide = false;
     state.finds = [find("f1", "acorn", true), find("f2", "pebble", true)];
     render();
     const toggle = container.querySelector<HTMLButtonElement>(".Disclosure__toggle")!;
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.textContent).toContain("knick-knack drawer");
     expect(toggle.textContent).toContain("2 found");
-    expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+    expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
 
     act(() => toggle.click());
-    expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
-    expect(localStorage.getItem("ML__disclosures")).toContain('"home-knickknack-drawer":true');
+    expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+    expect(localStorage.getItem("ML__disclosures")).toContain('"home-knickknack-drawer":false');
   });
+
+  /** The person folded the drawer on this device earlier. */
+  const folded = () =>
+    localStorage.setItem("ML__disclosures", JSON.stringify({ "home-knickknack-drawer": false }));
 
   it("keeps fresh news out of the fold on phones", () => {
     state.wide = false;
     state.finds = [find("f1", "acorn", false)];
+    folded();
     render();
     expect(alerts()).toHaveLength(1);
     expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
@@ -125,6 +130,7 @@ describe("KnickKnackDrawer", () => {
   it("opens on phones when a link points at it", () => {
     state.wide = false;
     state.finds = [find("f1", "acorn", true)];
+    folded();
     render("/#knickknacks");
     expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
   });

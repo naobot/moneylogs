@@ -9,15 +9,16 @@ type StatsInsightsProps = {
 };
 
 /**
- * What stands out this month or period (2026-11 audit): behind [+] on phones, where the
- * screen keeps to one number and one list; open in the aside on wider screens.
+ * What stands out this month or period (2026-11 audit): a [-] disclosure, open until the
+ * person folds it (remembered per device): inline on phones, in the aside on wider
+ * screens.
  */
 export const StatsInsights = ({ items, aside }: StatsInsightsProps) => {
   if (items.length === 0) return null;
   const block = (inAside: boolean) => (
     <Disclosure
       id={inAside ? "stats-insights-aside" : "stats-insights"}
-      defaultOpen={inAside}
+      defaultOpen
       title="insights"
       className="StatsInsights"
     >

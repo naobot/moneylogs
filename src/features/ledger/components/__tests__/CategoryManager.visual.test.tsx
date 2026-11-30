@@ -9,12 +9,18 @@ vi.mock("@/config/firebase-config", () => ({
   functions: {},
   analytics: null,
 }));
-// Its sublog lines look up the viewer's logs; there are no sublogs here.
-vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => ({ ledgers: [] }) }));
+// Its sublog lines look up the viewer's logs: "business" is one of them, linked here.
+vi.mock("@/hooks/useGetMyLedgers", () => ({
+  useGetMyLedgers: () => ({
+    ledgers: [{ id: "biz-log", parentLink: { linkId: "link-biz" } }],
+  }),
+}));
 
 import CategoryManager from "../CategoryManager";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { LedgerCategory } from "@/types/ledger";
+import { MemoryRouter } from "react-router-dom";
+import { act } from "react";
 import { useVisualHarness } from "@/test/visual";
 import "../Ledger.scss";
 
@@ -56,5 +62,41 @@ describe("CategoryManager (visual)", () => {
 
     expect(document.body.textContent).toContain("Make it a sublog");
     await v.sizes("categories window with sublog line");
+  });
+
+  it("opens a sublog line on what it is and the way into its log", async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    const withSublog: LedgerCategory[] = [
+      ...CATEGORIES,
+      { id: "biz", name: "business", order: 4, sublog: { linkId: "link-biz" } },
+    ];
+    v.render(
+      <MemoryRouter>
+        <ToastProvider>
+          <CategoryManager
+            isOpen
+            categories={withSublog}
+            defaultCurrency="JPY"
+            onClose={() => {}}
+            onSave={async () => {}}
+            checkInUse={async () => false}
+          />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    const row = [...document.querySelectorAll<HTMLElement>("#modal-root button")].find((b) =>
+      b.textContent?.includes("business"),
+    )!;
+    act(() => row.click());
+    const open = document.querySelector<HTMLAnchorElement>(
+      'a[aria-label="Open the business log"]',
+    )!;
+    expect(open.getAttribute("href")).toBe("/l/biz-log");
+    // Right under the name, before its settings.
+    const labels = [...document.querySelectorAll(".CategoryDetail .SectionLabel__name")].map(
+      (h) => h.textContent,
+    );
+    expect(labels[0]).toBe("sublog");
+    await v.sizes("categories window · sublog line");
   });
 });
