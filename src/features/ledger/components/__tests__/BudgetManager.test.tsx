@@ -145,3 +145,44 @@ describe("BudgetManager", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("BudgetManager note", () => {
+  const render = (note?: string | null) => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() =>
+      root.render(
+        <ToastProvider>
+          <BudgetManager
+            isOpen
+            categories={CATEGORIES}
+            defaultCurrency="JPY"
+            onClose={() => undefined}
+            onSave={async () => {}}
+            note={note}
+          />
+        </ToastProvider>,
+      ),
+    );
+    return () => {
+      act(() => root.unmount());
+      container.remove();
+      document.body.innerHTML = "";
+    };
+  };
+
+  it("says which months an edit touches when given a note", () => {
+    const cleanup = render("Changes apply from December on. November keeps its own budgets.");
+    expect(document.querySelector(".BudgetNote")?.textContent).toBe(
+      "Changes apply from December on. November keeps its own budgets.",
+    );
+    cleanup();
+  });
+
+  it("shows no note otherwise", () => {
+    const cleanup = render(null);
+    expect(document.querySelector(".BudgetNote")).toBeNull();
+    cleanup();
+  });
+});

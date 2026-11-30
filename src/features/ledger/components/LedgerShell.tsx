@@ -30,6 +30,7 @@ import { useLedgerSchedules } from "@/hooks/useLedgerSchedules";
 import { schedulesByCategory } from "@/utils/schedules";
 import BudgetManager from "./BudgetManager";
 import MonthlyTotalModal from "./MonthlyTotalModal";
+import { budgetChangeNote } from "@/utils/budgetHistory";
 import ImportModal from "@/features/ledger/import/ImportModal";
 import LogActionsModal from "@/features/logActions/LogActionsModal";
 import LedgerCurrencySection from "./LedgerCurrencySection";
@@ -74,6 +75,12 @@ export type LedgerShellContext = {
   manageCategories: () => void;
   /** Opens the monthly budgets editor. */
   openBudgets: () => void;
+  /**
+   * Opens the budgets editor for the month review: `onSaved` runs after the first budget
+   * change saved in this visit (to the categories or the monthly total), so closing the
+   * editor without a change leaves the review open.
+   */
+  openBudgetsForReview: (onSaved: () => void) => void;
   /** Opens the month's total budget, on one currency. */
   openTotal: (currency: Currency) => void;
 };
@@ -110,6 +117,17 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const [showCategories, setShowCategories] = useState(false);
   const [showBudgets, setShowBudgets] = useState(false);
   const [totalCurrency, setTotalCurrency] = useState<Currency | null>(null);
+  // Set while the month review has the budget editors open (see openBudgetsForReview).
+  // It survives moving between the two editors; any other way in clears it.
+  const [reviewSaved, setReviewSaved] = useState<{ run: () => void } | null>(null);
+  const afterBudgetSave = <T,>(saving: Promise<T>): Promise<T> =>
+    saving.then((result) => {
+      if (reviewSaved) {
+        reviewSaved.run();
+        setReviewSaved(null);
+      }
+      return result;
+    });
   const [showManageModal, setShowManageModal] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showShareToday, setShowShareToday] = useState(false);
@@ -143,6 +161,8 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const currentPeriod = periodOf(period.kind === "week" ? today : currentMonth, period.kind);
   const setPeriod = (next: Period) => setSearchParams(periodSearchParams(next, currentMonth));
   const setMonth = (next: string) => setPeriod({ kind: "month", key: next });
+  // Budget edits from a finished month's page say they apply from this month on.
+  const budgetNote = period.kind === "month" ? budgetChangeNote(month, currentMonth) : null;
 
   // Always about this month, whichever period is being browsed.
   const buddy = (
@@ -307,8 +327,18 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               aside: wide ? aside : null,
               openCategories: () => openCategories("entry_picker"),
               manageCategories: () => openCategories("stats"),
-              openBudgets: () => setShowBudgets(true),
-              openTotal: setTotalCurrency,
+              openBudgets: () => {
+                setReviewSaved(null);
+                setShowBudgets(true);
+              },
+              openBudgetsForReview: (onSaved) => {
+                setReviewSaved({ run: onSaved });
+                setShowBudgets(true);
+              },
+              openTotal: (currency) => {
+                setReviewSaved(null);
+                setTotalCurrency(currency);
+              },
             })}
           </div>
           {/* The right-hand column: the buddy and, on the entries view, the breakdown. */}
@@ -372,8 +402,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         categories={ledger.categories ?? []}
         defaultCurrency={ledger.defaultCurrency}
         onClose={() => setShowBudgets(false)}
-        onSave={(ops) => saveCategoryOps.mutate({ ledgerId: ledger.id, ops, month: currentMonth })}
+        onSave={(ops) =>
+          afterBudgetSave(saveCategoryOps.mutate({ ledgerId: ledger.id, ops, month: currentMonth }))
+        }
         totals={ledger.monthlyBudget}
+        note={budgetNote}
         onEditTotal={(currency) => {
           setShowBudgets(false);
           setTotalCurrency(currency);
@@ -386,9 +419,12 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         categories={ledger.categories ?? []}
         onClose={() => setTotalCurrency(null)}
         onSave={(totalOps) =>
-          saveCategoryOps.mutate({ ledgerId: ledger.id, ops: [], totalOps, month: currentMonth })
+          afterBudgetSave(
+            saveCategoryOps.mutate({ ledgerId: ledger.id, ops: [], totalOps, month: currentMonth }),
+          )
         }
         onEditCategories={() => setShowBudgets(true)}
+        note={budgetNote}
       />
       <ImportModal isOpen={showImport} ledger={ledger} onClose={() => setShowImport(false)} />
       {showInviteModal && (
