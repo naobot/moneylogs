@@ -1,0 +1,129 @@
+// /login and /auth/action (S10, 2026-11 audit): no Window. The wordmark and pitch at the
+// top, one joined choice (new user | have an account), the form, and "just looking?" at
+// the bottom of the screen. One column, capped so it stays a phone-width form on wide
+// screens.
+.LoginPage {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 36px 12px 20px;
+  box-sizing: border-box;
+  // Scrolls inside .Content, filling its height so the guest section sits at the bottom.
+  align-self: stretch;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  &__header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+
+  &__wordmark {
+    margin: 0;
+    font-size: 40px; // the spec's wordmark: above the 36px display step, on purpose
+    line-height: 1.1;
+  }
+
+  &__pitch {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  &__about {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    font-size: var(--phone-caption);
+    color: var(--ink);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  // The board's joined choice: 44px, body case (the app's own copy).
+  // At large text on a narrow phone the labels wrap rather than cut off.
+  &__choice .Segmented__option {
+    height: auto;
+    min-height: var(--tap-target);
+    padding-block: var(--gap-inside);
+    font-size: var(--phone-small);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  &__choice .Segmented__label {
+    white-space: normal;
+    text-align: center;
+  }
+
+  &__note {
+    margin: 0;
+    font-size: var(--phone-small);
+  }
+
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-between) var(--gap-group);
+    font-size: var(--phone-small);
+  }
+
+  // "Just looking?": a section at the bottom, an option rather than a form.
+  &__guest {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: auto;
+
+    p {
+      margin: 0;
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
+    }
+
+    .Button {
+      justify-content: center;
+      width: 100%;
+      min-height: var(--tap-target);
+    }
+  }
+}
+
+// /auth/action: the result of an emailed link, centred under the wordmark.
+.AuthAction__title {
+  margin: 0;
+  font-size: var(--phone-heading);
+}
+
+.AuthAction__status,
+.AuthAction__hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--phone-small);
+}
+
+.AuthAction__done,
+.AuthAction__problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}

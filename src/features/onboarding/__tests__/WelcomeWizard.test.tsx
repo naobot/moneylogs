@@ -87,11 +87,19 @@ describe("WelcomeWizard", () => {
     await act(async () => button(text)!.click());
   };
   const question = () => container.querySelector(".Wizard__question")?.textContent;
+  // The input a label names: a Field's <label>, or the section label a listbox points at.
+  const inputFor = (label: string) => {
+    const matches = (el: Element) => el.textContent?.toLowerCase() === label.toLowerCase();
+    const named = (Array.from(container.querySelectorAll("label")).find(matches) ??
+      Array.from(container.querySelectorAll("h3")).find(matches))!;
+    return (
+      named instanceof HTMLLabelElement
+        ? container.querySelector(`[id="${named.htmlFor}"]`)
+        : container.querySelector(`input[aria-labelledby="${named.id}"]`)
+    ) as HTMLInputElement;
+  };
   const typeInto = (label: string, value: string) => {
-    const field = Array.from(container.querySelectorAll(".ControlledInput")).find(
-      (el) => el.querySelector("label")?.textContent === label,
-    );
-    const input = field!.querySelector("input")!;
+    const input = inputFor(label);
     const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
     act(() => {
       descriptor.set?.call(input, value);
@@ -163,15 +171,15 @@ describe("WelcomeWizard", () => {
       li!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     });
   };
-  const fieldValue = (label: string) =>
-    Array.from(container.querySelectorAll(".ControlledInput"))
-      .find((el) => el.querySelector("label")?.textContent === label)!
-      .querySelector("input")!.value;
+  const fieldValue = (label: string) => inputFor(label).value;
+  // The listbox shows the chosen place as its inverted row, and clears its search line.
+  const chosenPlace = () => container.querySelector(".PlacePicker__option--chosen")?.textContent;
 
   it("sets the timezone from a picked city and suggests it as the location", async () => {
     render("/welcome?step=1");
     pickPlace("par", "Paris, France");
-    expect(fieldValue("I'm based in")).toBe("Paris, France");
+    expect(chosenPlace()).toContain("Paris, France");
+    expect(fieldValue("I'm based in")).toBe("");
     expect(fieldValue("Show my location as")).toBe("Paris, France");
 
     // The suggestion follows another pick...

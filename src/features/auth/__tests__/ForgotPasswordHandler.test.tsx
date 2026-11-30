@@ -111,10 +111,10 @@ describe("ForgotPasswordHandler", () => {
     act(() => root.render(<ForgotPasswordHandler initialEmail="a@b.co" onBack={onBack} />));
     await send();
 
-    act(() => buttonByText(container, "Send again").click());
+    act(() => buttonByText(container, "send again").click());
     expect(container.querySelector("input")!.value).toBe("a@b.co");
 
-    act(() => buttonByText(container, "Back to login").click());
+    act(() => buttonByText(container, "back to login").click());
     expect(onBack).toHaveBeenCalled();
   });
 });

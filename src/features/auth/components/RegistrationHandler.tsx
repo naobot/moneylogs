@@ -7,8 +7,10 @@ import {
 } from "firebase/auth";
 import { auth } from "@/config/firebase-config";
 import useValidatePassword from "@/features/auth/hooks/useValidatePassword";
+import { describePasswordRequirements } from "@/features/auth/passwordRequirements";
 import { useRegisterNewUser } from "@/hooks/useRegisterNewUser";
-import ControlledInput from "@/components/ControlledInput";
+import Field from "@/components/Field";
+import "@/features/auth/AuthForm.scss";
 import Button from "@/components/Button";
 import AuthErrorMessage from "@/features/auth/components/AuthErrorMessage";
 import {
@@ -24,7 +26,7 @@ const RegistrationHandler = ({ redirectTo }: { redirectTo?: string }) => {
   const [password, setPassword] = useState("");
   const [registrationPending, setRegistrationPending] = useState(false);
   const [registrationError, setRegistrationError] = useState("");
-  const { isValid } = useValidatePassword(password);
+  const { isValid, status } = useValidatePassword(password);
   const { addNewUser } = useRegisterNewUser();
 
   const handleRegister = async () => {
@@ -77,31 +79,33 @@ const RegistrationHandler = ({ redirectTo }: { redirectTo?: string }) => {
   };
 
   return (
-    <>
-      <div className="InfoBox Registration">
-        <ControlledInput
-          value={email}
-          onChange={(e) => setEmail((e.target as HTMLInputElement).value)}
-          label="Email"
-        />
-        <ControlledInput
-          type="password"
-          value={password}
-          onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
-          label="Password"
-          isError={!!password && !isValid}
-          errorMessage={"password problem"}
-        />
-        <AuthErrorMessage message={registrationError} />
-        <Button
-          onClick={() => handleRegister()}
-          text="Register"
-          disabled={!email || !password || !isValid}
-          loading={registrationPending}
-          variant="primary"
-        />
-      </div>
-    </>
+    <div className="AuthForm Registration">
+      <Field
+        type="email"
+        label="email"
+        autoComplete="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      {/* What the password still needs is a hint while typing, not an error. */}
+      <Field
+        type="password"
+        label="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        hint={password ? describePasswordRequirements(status) : null}
+      />
+      <AuthErrorMessage message={registrationError} />
+      <Button
+        onClick={() => handleRegister()}
+        text="Register"
+        disabled={!email || !password || !isValid}
+        loading={registrationPending}
+        variant="primary"
+        className="AuthForm__submit"
+      />
+    </div>
   );
 };
 

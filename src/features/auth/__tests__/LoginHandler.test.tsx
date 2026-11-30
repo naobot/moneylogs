@@ -118,7 +118,7 @@ describe("LoginHandler", () => {
     act(() => setInputValue(container.querySelector("input")!, " user@example.com "));
 
     const forgot = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent === "Forgot password",
+      (b) => b.textContent === "forgot password",
     )!;
     act(() => forgot.click());
     expect(onForgotPassword).toHaveBeenCalledWith("user@example.com");
