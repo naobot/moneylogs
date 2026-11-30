@@ -92,7 +92,7 @@ describe("track", () => {
     });
     let threw = false;
     try {
-      track("no_spend_day");
+      track("no_spend_day", { past_day: false });
     } catch {
       threw = true;
     }
