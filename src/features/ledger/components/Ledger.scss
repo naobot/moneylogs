@@ -521,6 +521,16 @@
       grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
     }
 
+    // With a mouse: rows as tight as their pencil and bin.
+    @media #{constants.$wide-mouse} {
+      grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 64px;
+      padding-block: 2px;
+    }
+
+    @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
+      grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 64px;
+    }
+
     // Lifted above the scrim (see &__scrim) with a little room above when scrolled to.
     &--editing {
       display: block;
@@ -599,6 +609,11 @@
     background: none;
     border: 0;
     cursor: pointer;
+
+    @media #{constants.$wide-mouse} {
+      width: 30px;
+      height: 30px;
+    }
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       display: inline-flex;

@@ -551,11 +551,12 @@ describe("financial log screen (visual)", () => {
     const edit = c.querySelector<HTMLElement>('[aria-label="Edit groceries"]')!;
     expect(getComputedStyle(edit).display).not.toBe("none");
     expect(getComputedStyle(c.querySelector(".EntryList .MenuAnchor")!).display).toBe("none");
-    // Rows are 44px at least, padding included (the boards' min-height).
+    // With a mouse, rows are 36px at least, padding included (tighter than a phone's 44:
+    // PR #298 review).
     const rows = [...c.querySelectorAll(".EntryList__row")].map(
       (r) => r.getBoundingClientRect().height,
     );
-    expect(Math.min(...rows)).toBe(44);
+    expect(Math.min(...rows)).toBe(36);
     await v.snapshot("financial log wide");
   });
 
