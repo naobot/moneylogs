@@ -83,7 +83,7 @@ export const DefaultCurrencyPrompt = () => {
         </p>
         <CurrencySelect
           id="prompt-default-currency"
-          label="Default currency"
+          label="default currency"
           value={choice}
           onChange={setPicked}
           disabled={saving}

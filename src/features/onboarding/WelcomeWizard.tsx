@@ -245,7 +245,7 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
           <h3 className="Wizard__question">what currency do you usually spend in?</h3>
           <CurrencySelect
             id="welcome-default-currency"
-            label="Default currency"
+            label="default currency"
             value={state.defaultCurrency}
             onChange={(defaultCurrency) => update({ defaultCurrency })}
           />

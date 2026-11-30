@@ -11,6 +11,8 @@ type FieldFrameProps = {
   error?: ReactNode;
   disabled?: boolean;
   className?: string;
+  /** The control's id, when something outside finds it by one; generated otherwise. */
+  id?: string;
   /** The control, given the ids it should point at. */
   children: (ids: { inputId: string; describedBy: string | undefined }) => ReactNode;
 };
@@ -26,9 +28,11 @@ export const FieldFrame = ({
   error,
   disabled = false,
   className,
+  id,
   children,
 }: FieldFrameProps) => {
-  const inputId = useId();
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   const noteId = useId();
   const note = error ?? hint;
   return (

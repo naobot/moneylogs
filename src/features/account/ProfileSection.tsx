@@ -173,7 +173,7 @@ export const ProfileSection = () => {
 
         <CurrencySelect
           id="profile-default-currency"
-          label="Default currency"
+          label="default currency"
           value={newDefaultCurrency}
           onChange={setNewDefaultCurrency}
         />
