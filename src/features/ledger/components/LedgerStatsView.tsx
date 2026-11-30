@@ -56,6 +56,7 @@ const MonthStats = ({
   month,
   today,
   openBudgets,
+  openBudgetsForReview,
   openTotal,
   periodNav,
   buddy,
@@ -95,7 +96,7 @@ const MonthStats = ({
             today={today}
             budget={budget}
             currency={currency}
-            onEditBudget={openBudgets}
+            onEditBudget={openBudgetsForReview}
           />
         )}
         ledger={ledger}

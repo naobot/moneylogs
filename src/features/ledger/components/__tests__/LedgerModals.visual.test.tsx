@@ -29,6 +29,7 @@ import ImportModal from "@/features/ledger/import/ImportModal";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { Ledger, LedgerCategory } from "@/types/ledger";
 import { useVisualHarness } from "@/test/visual";
+import { budgetChangeNote } from "@/utils/budgetHistory";
 import "../Ledger.scss";
 
 const CATEGORIES: LedgerCategory[] = [
@@ -131,6 +132,28 @@ describe("ledger modals (visual)", () => {
     expect(document.querySelector(".Modal__title")?.textContent).toBe("set a budget · step 4 of 5");
     expect(document.querySelector('.Steps [aria-current="step"]')?.textContent).toContain("saving");
     await v.snapshot("budget helper saving phone");
+  });
+
+  it("budgets from last month's stats: the note on which months a change touches", async () => {
+    v.render(
+      <ToastProvider>
+        <BudgetManager
+          isOpen
+          categories={CATEGORIES}
+          defaultCurrency="JPY"
+          onClose={() => {}}
+          onSave={async () => {}}
+          totals={{ JPY: 78000 }}
+          onEditTotal={() => {}}
+          note={budgetChangeNote("2026-11", "2026-12")}
+        />
+      </ToastProvider>,
+    );
+    await v.settled();
+    expect(document.querySelector(".BudgetNote")?.textContent).toBe(
+      "Changes apply from December on. November keeps its own budgets.",
+    );
+    await v.sizes("budgets from last month");
   });
 
   it("import: the file, a possible duplicate and the category mapping", async () => {

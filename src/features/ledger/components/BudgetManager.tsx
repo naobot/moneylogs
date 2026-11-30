@@ -36,6 +36,8 @@ type BudgetManagerProps = {
   totals?: CurrencyAmounts;
   /** Opens the monthly total, on one currency. */
   onEditTotal?: (currency: Currency) => void;
+  /** Which months an edit touches, when opened from a finished month (budgetChangeNote). */
+  note?: string | null;
 };
 
 /**
@@ -55,6 +57,7 @@ const BudgetManagerDialog = ({
   onSave,
   totals,
   onEditTotal,
+  note,
 }: BudgetManagerProps) => {
   const wide = useMediaQuery(WIDE_QUERY);
   const edits = useCategoryEdits(categories, onSave);
@@ -113,6 +116,7 @@ const BudgetManagerDialog = ({
 
   const list = (
     <div className="CategoryManager__listPane">
+      {note && <p className="BudgetNote">{note}</p>}
       {onEditTotal && (
         <div className="BudgetManager__total">
           <span className="CategoryDetail__label">monthly total</span>

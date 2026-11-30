@@ -9,9 +9,10 @@ import { formatAmount } from "@/utils/ledgerEntries";
 import { BudgetSummary, budgetSummary } from "@/utils/ledgerStats";
 import { Currency } from "@/types/user";
 
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import { track } from "@/utils/analytics";
 import { monthName, reviewedMonth } from "@/features/ledger/buddy/monthReview";
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type MonthReviewCardProps = {
   ledger: Pick<Ledger, "id" | "categories" | "monthlyBudget">;
@@ -21,7 +22,8 @@ type MonthReviewCardProps = {
   /** How the reviewed month did against its budget, in the stats' currency. */
   budget?: BudgetSummary | null;
   currency?: Currency;
-  onEditBudget: () => void;
+  /** Opens the budget editors; `onSaved` runs once a change is saved there. */
+  onEditBudget: (onSaved: () => void) => void;
 };
 
 /**
@@ -65,11 +67,17 @@ export const MonthReviewCard = ({
         } budget. Keep ${formatAmount(standing, currency)} for ${thisMonth}?`
       : null;
 
+  // A failed save only means the card stays (reported in saveMonthReview).
+  const finish = () => {
+    void saveMonthReview(user.id, ledger.id, month, { status: "done" }).catch(() => undefined);
+  };
+
   const answer = (action: "adjust" | "keep") => {
     track("month_review", { action });
-    // A failed save only means the card stays (reported in saveMonthReview).
-    saveMonthReview(user.id, ledger.id, month, { status: "done" }).catch(() => undefined);
-    if (action === "adjust") onEditBudget();
+    // Changing ends the review only once a change is saved: backing out of the editor
+    // leaves the card here to answer again.
+    if (action === "adjust") onEditBudget(finish);
+    else finish();
   };
 
   const [main, other] = offer

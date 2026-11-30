@@ -23,6 +23,8 @@ type MonthlyTotalModalProps = {
   onSave: (ops: TotalOp[]) => Promise<unknown>;
   /** Opens the per-category budgets instead. */
   onEditCategories: () => void;
+  /** Which months an edit touches, when opened from a finished month (budgetChangeNote). */
+  note?: string | null;
 };
 
 /**
@@ -41,6 +43,7 @@ const MonthlyTotalDialog = ({
   onClose,
   onSave,
   onEditCategories,
+  note,
 }: MonthlyTotalModalProps) => {
   const [currency, setCurrency] = useState(initialCurrency);
   const saved = totals?.[currency];
@@ -93,6 +96,7 @@ const MonthlyTotalDialog = ({
             What you have for the month: your expected income, or a cap on spending. All spending
             counts against it.
           </p>
+          {note && <p className="BudgetNote">{note}</p>}
           <div className="CategoryDetail__field">
             <span className="CategoryDetail__label">monthly total</span>
             <span className="BudgetField">

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { LedgerCategory } from "@/types/ledger";
 import {
   BudgetSnapshot,
+  budgetChangeNote,
   budgetsChanged,
   categoriesForMonth,
   effectiveBudgets,
@@ -111,5 +112,20 @@ describe("monthly totals in history", () => {
     // Snapshots from before totals existed had none.
     const older: BudgetSnapshot = { month: "2026-09", budgets: {}, names: {} };
     expect(totalsForMonth("2026-09", { CAD: 2500 }, [older])).toEqual({});
+  });
+});
+
+describe("budgetChangeNote", () => {
+  it("says a change applies from the current month on when viewing a finished one", () => {
+    expect(budgetChangeNote("2026-11", "2026-12")).toBe(
+      "Changes apply from December on. November keeps its own budgets.",
+    );
+    expect(budgetChangeNote("2025-12", "2026-01")).toBe(
+      "Changes apply from January on. December keeps its own budgets.",
+    );
+  });
+
+  it("says nothing for the current month", () => {
+    expect(budgetChangeNote("2026-12", "2026-12")).toBeNull();
   });
 });

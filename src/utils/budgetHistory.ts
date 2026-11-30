@@ -137,3 +137,22 @@ export const totalsForMonth = (
   const snapshot = snapshotForMonth(month, snapshots);
   return positive(snapshot ? snapshot.monthlyBudget : standing);
 };
+
+const monthWord = (month: string) => {
+  const [year, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, m - 1, 1)).toLocaleString("en", {
+    month: "long",
+    timeZone: "UTC",
+  });
+};
+
+/**
+ * What a budget edit touches, for an editor opened while looking at a finished month
+ * (the month review opens it on last month's stats). Budgets are standing amounts, so a
+ * change applies to the current month on, and finished months keep theirs (snapshots).
+ * Null when the viewed month is the current one, where the edit plainly applies.
+ */
+export const budgetChangeNote = (viewedMonth: string, currentMonth: string): string | null =>
+  viewedMonth < currentMonth
+    ? `Changes apply from ${monthWord(currentMonth)} on. ${monthWord(viewedMonth)} keeps its own budgets.`
+    : null;

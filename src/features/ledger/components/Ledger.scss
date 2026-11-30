@@ -1198,6 +1198,16 @@
   }
 }
 
+// In the budget editors opened from a finished month: which months an edit touches.
+// Dotted, since it speaks about the past month; muted, since it's a side note.
+.BudgetNote {
+  margin: 0 0 ui(0.75em);
+  padding: ui(0.5em) ui(0.75em);
+  border: var(--border-hairline) dotted var(--ink);
+  font-size: type-floor(0.8em);
+  color: var(--ink-muted);
+}
+
 // The budget helper needs more room than a tool modal: wider from tablet width up.
 .Modal__content.BudgetManager--wizard {
   @media (min-width: constants.$breakpoint-md) {
