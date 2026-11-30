@@ -1,7 +1,7 @@
 @use "/src/constants.scss";
 
 // Phones: the shared sheet column (KnickKnackSheet). Wide: the art at the left and the
-// rarity and the buddy's quote beside it, in the 450px box.
+// rarity and the buddy's line, quoted, beside it, in the 450px box.
 .KnickKnackDetails {
   &__count {
     font-variant-numeric: tabular-nums;
@@ -16,20 +16,8 @@
   }
 
   &__quote {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
     margin: 0;
-
-    blockquote {
-      margin: 0;
-      font-size: var(--phone-small);
-    }
-
-    figcaption {
-      font-size: var(--phone-caption);
-      color: var(--ink-muted);
-    }
+    font-size: var(--phone-small);
   }
 
   @media (min-width: constants.$breakpoint-md) {

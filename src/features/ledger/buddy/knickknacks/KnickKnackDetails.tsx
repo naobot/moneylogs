@@ -57,10 +57,7 @@ export const KnickKnackDetails = ({
         <div className="KnickKnackDetails__words">
           <Rarity rarity={rarity} className="KnickKnackDetails__rarity" />
           {wide ? (
-            <figure className="KnickKnackDetails__quote">
-              <blockquote className="keep-case">“{found}”</blockquote>
-              <figcaption className="keep-case">— your budget buddy, {KNICK_KNACK_FACE}</figcaption>
-            </figure>
+            <blockquote className="KnickKnackDetails__quote keep-case">“{found}”</blockquote>
           ) : (
             <BubbleSpeaker face={KNICK_KNACK_FACE} className="KnickKnackSheet__line">
               {found}
