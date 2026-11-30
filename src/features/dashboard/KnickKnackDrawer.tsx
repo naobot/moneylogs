@@ -97,7 +97,7 @@ export const KnickKnackDrawer = () => {
   const [unfolded, toggleFold] = useDisclosure("home-knickknack-drawer", true);
   const linked = hash === "#knickknacks";
 
-  // Gift notifications (and giving from a friend's profile) link to /#knickknacks: the
+  // Gift notifications (and giving from a friend's profile) link to #knickknacks: the
   // drawer opens there and comes into view.
   useEffect(() => {
     if (!linked) return;
@@ -106,6 +106,21 @@ export const KnickKnackDrawer = () => {
     // Once per arrival, not again when the person folds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked]);
+
+  // A gift notification (inbox, push or email) links to /?unwrap=<findId>#knickknacks:
+  // that gift opens straight away, then any others still wrapped (a forest spirit's
+  // bundle shares one notification). If it's already open, the drawer is enough.
+  const unwrap = searchParams.get("unwrap");
+  useEffect(() => {
+    if (!unwrap || isLoading || givingTo) return;
+    const linkedGift = gifts.find((g) => g.id === unwrap);
+    if (linkedGift && !reveal) {
+      setReveal({ queue: [linkedGift, ...gifts.filter((g) => g !== linkedGift)], at: 0 });
+    }
+    void navigate({ search: "", hash: "#knickknacks" }, { replace: true });
+    // Once per link, once the finds are in: `gifts` changes as each one is marked seen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unwrap, isLoading]);
 
   const found = kept.length > 0 ? `${kept.length.toLocaleString()} found` : undefined;
 

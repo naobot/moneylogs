@@ -4,7 +4,7 @@ import Button from "@/components/Button";
 import { BubbleSpeaker } from "@/components/Bubble";
 import { reportError } from "@/utils/reportError";
 import { KNICK_KNACK_FACE } from "../faces";
-import { KNICK_KNACKS } from "./catalog";
+import { KNICK_KNACKS, withArticle } from "./catalog";
 import KnickKnack from "./KnickKnack";
 import { Rarity } from "./KnickKnackTile";
 import { KnickKnackFind, markFindSeen } from "./useUnseenFinds";
@@ -74,7 +74,7 @@ export const KnickKnackReveal = ({
         </div>
         {isGift ? (
           <p className="KnickKnackSheet__line KnickKnackSheet__line--plain keep-case">
-            {`${from} sent you a ${name}!`}
+            {`${from} sent you ${withArticle(name)}!`}
           </p>
         ) : (
           <BubbleSpeaker face={KNICK_KNACK_FACE} className="KnickKnackSheet__line">

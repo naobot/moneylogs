@@ -46,6 +46,13 @@ export type KnickKnackInfo = {
   fromLog: boolean;
 };
 
+/**
+ * "an acorn", "a holly": a knick-knack's name with its article. Every name in the
+ * catalog sounds the way it's spelled, so the first letter decides.
+ */
+export const withArticle = (name: string): string =>
+  `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+
 const ALL_SEASONS: readonly Season[] = ["spring", "summer", "autumn", "winter"];
 
 export const KNICK_KNACKS: Record<KnickKnackId, KnickKnackInfo> = {

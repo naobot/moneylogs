@@ -142,6 +142,20 @@ describe("describeNotification", () => {
     );
   });
 
+  it("links a gift to unwrapping it, not just to the drawer", () => {
+    const n = {
+      id: "gift_f9",
+      type: "gift_received",
+      actorId: "mina",
+      actorName: "Mina",
+      findId: "f9",
+      createdAt: at("2026-11-10T11:00:00Z"),
+      readAt: null,
+    } as AppNotification;
+    expect(describeNotification(n, NOW)).toEqual([{ keep: "Mina" }, " sent you a gift"]);
+    expect(notificationHref(n)).toBe("/?unwrap=f9#knickknacks");
+  });
+
   it("names an engagement achievement and links to the /me list", () => {
     const n = {
       id: "achievement_first_gift",

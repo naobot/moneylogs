@@ -64,6 +64,8 @@ export type DigestNotification = {
   /** scheduled_logged: what was logged. */
   label?: unknown;
   amount?: unknown;
+  /** gift_received: the wrapped gift in the drawer. */
+  findId?: unknown;
   /** sublog_counted: where it counts, and as what. */
   parentTitle?: unknown;
   lineName?: unknown;
@@ -130,8 +132,18 @@ const spentOf = (n: DigestNotification) =>
  */
 export type DigestPart = string | { name: string };
 
-/** The digest's sections, in the order they're shown. Mirrors the /me drawer's groups. */
-export const DIGEST_SECTIONS = ["logs", "budgets", "posts", "friends & finds", "other"] as const;
+/**
+ * The digest's sections, in the order they're shown. After "still wrapped" (gifts not yet
+ * opened, whenever they came), they mirror the /me drawer's groups.
+ */
+export const DIGEST_SECTIONS = [
+  "still wrapped",
+  "logs",
+  "budgets",
+  "posts",
+  "friends & finds",
+  "other",
+] as const;
 export type DigestSection = (typeof DIGEST_SECTIONS)[number];
 
 export type DigestLine = {
@@ -153,6 +165,10 @@ const budgetSubject = (n: DigestNotification): DigestPart[] =>
   str(n.categoryName)
     ? ["the ", { name: str(n.categoryName) }, ` ${str(n.currency)} budget`]
     : [`your ${str(n.currency)} budget`];
+
+/** A gift's own link: the drawer opens it straight away. Mirrors giftHref in the app. */
+export const giftHref = (findId: unknown) =>
+  `/?unwrap=${encodeURIComponent(str(findId))}#knickknacks`;
 
 const ledgerName = (n: DigestNotification) => name(n.groupName, "your ledger");
 const logName = (n: DigestNotification) => name(n.groupName, "a log");
@@ -247,7 +263,7 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     section: "friends & finds",
     parts: [someone(n), " sent you a gift"],
     detail: "it's waiting, wrapped, in your knick-knack drawer",
-    href: "/#knickknacks",
+    href: giftHref(n.findId),
   }),
   milestone_earned: () => ({
     section: "friends & finds",
@@ -263,6 +279,37 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
       href: "/me#achievements",
     };
   },
+};
+
+/** A gift in the user's drawer that they haven't opened yet. */
+export type WaitingGift = {
+  findId: string;
+  /** Who it's from, for grouping: a user doc id, the forest spirit sentinel, or null. */
+  giverId: string | null;
+  /** Their name, or null for a deleted account. */
+  giverName: string | null;
+  giftedAtMs: number;
+};
+
+/**
+ * One "still wrapped" line per giver, oldest gift first, linking to that giver's oldest
+ * gift (opening it steps through the rest). Every digest repeats them until they're opened.
+ */
+export const waitingGiftLines = (gifts: ReadonlyArray<WaitingGift>): DigestLine[] => {
+  const byGiver = new Map<string, WaitingGift[]>();
+  for (const gift of [...gifts].sort((a, b) => a.giftedAtMs - b.giftedAtMs)) {
+    const key = gift.giverId ?? "";
+    byGiver.set(key, [...(byGiver.get(key) ?? []), gift]);
+  }
+  return [...byGiver.values()].map((group) => ({
+    section: "still wrapped",
+    parts: [
+      name(group[0].giverName, "someone"),
+      group.length > 1 ? ` sent you ${group.length} gifts` : " sent you a gift",
+    ],
+    detail: `${group.length > 1 ? "they're" : "it's"} still wrapped: open ${group.length > 1 ? "them" : "it"} from your knick-knack drawer`,
+    href: giftHref(group[0].findId),
+  }));
 };
 
 export const digestLine = (n: DigestNotification): DigestLine =>
@@ -350,6 +397,8 @@ a { color: ${INK}; }
  */
 export const renderDigest = (args: {
   items: ReadonlyArray<DigestNotification>;
+  /** Gifts still unopened, listed under "still wrapped" in every digest until opened. */
+  gifts?: ReadonlyArray<WaitingGift>;
   appUrl: string;
   displayName?: unknown;
   timezone?: unknown;
@@ -359,14 +408,30 @@ export const renderDigest = (args: {
 }): RenderedEmail => {
   const base = args.appUrl.replace(/\/+$/, "");
   const assets = `${base}/mail`;
-  const lines = args.items.map(digestLine);
+  const gifts = args.gifts ?? [];
+  // A gift's own notification is covered by its "still wrapped" line.
+  const wrapped = new Set(gifts.map((g) => g.findId));
+  const news = args.items
+    .filter((n) => !(n.type === "gift_received" && wrapped.has(str(n.findId))))
+    .map(digestLine);
+  const lines = [...waitingGiftLines(gifts), ...news];
   const groups = groupLines(lines);
-  const count = lines.length;
+  const count = news.length;
   const things = `${count} ${count === 1 ? "thing" : "things"}`;
-  const subject = `moneylogs: ${count} new ${count === 1 ? "notification" : "notifications"}`;
+  const giftsWaiting =
+    gifts.length === 1
+      ? "a gift waiting to be unwrapped"
+      : `${gifts.length} gifts waiting to be unwrapped`;
+  const subject = count
+    ? `moneylogs: ${count} new ${count === 1 ? "notification" : "notifications"}`
+    : `moneylogs: you have ${giftsWaiting}`;
   const userName = str(args.displayName);
   const greeting = userName ? `hi ${userName},` : "hi,";
-  const intro = `${things} happened since your last digest.`;
+  const intro = !count
+    ? `you have ${giftsWaiting}.`
+    : gifts.length
+      ? `${things} happened since your last digest, and you have ${giftsWaiting}.`
+      : `${things} happened since your last digest.`;
   const date = digestDate(args.now ?? Date.now(), args.timezone);
   const manageUrl = `${base}/me#notifications`;
   const inboxUrl = `${base}/notifications`;

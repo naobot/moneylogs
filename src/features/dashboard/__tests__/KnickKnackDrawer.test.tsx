@@ -229,6 +229,44 @@ describe("KnickKnackDrawer", () => {
     expect(reveal()!.textContent).toContain("Mina sent you a holly!");
   });
 
+  it("unwraps the gift a notification links to, then the others still wrapped", () => {
+    const gift = (id: string, item: string) => ({
+      ...find(id, item, false),
+      ledgerId: null,
+      source: "gift",
+      giftedBy: "mina",
+    });
+    state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
+    render("/?unwrap=f7#knickknacks");
+    expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f7");
+    expect(reveal()!.textContent).toContain("Mina sent you an acorn!");
+
+    act(() => revealButton().click());
+    expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f5");
+    expect(reveal()!.textContent).toContain("Mina sent you a holly!");
+  });
+
+  it("waits for the finds before unwrapping a linked gift", () => {
+    state.isLoading = true;
+    state.finds = [];
+    render("/?unwrap=f5#knickknacks");
+    expect(reveal()).toBeNull();
+
+    state.isLoading = false;
+    state.finds = [
+      { ...find("f5", "holly", false), ledgerId: null, source: "gift", giftedBy: "mina" },
+    ];
+    render("/?unwrap=f5#knickknacks");
+    expect(reveal()!.textContent).toContain("Mina sent you a holly!");
+  });
+
+  it("just shows the drawer when the linked gift is already open", () => {
+    state.finds = [{ ...find("f5", "holly", true), source: "gift", giftedBy: "mina" }];
+    render("/?unwrap=f5#knickknacks");
+    expect(reveal()).toBeNull();
+    expect(state.markFindSeen).not.toHaveBeenCalled();
+  });
+
   it("keeps naming the friend once the unwrapped gift is marked seen", () => {
     const gift = {
       ...find("f5", "holly", false),

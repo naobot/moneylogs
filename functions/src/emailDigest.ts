@@ -2,10 +2,18 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
-import { DigestNotification, nextDigestAt, renderDigest, selectDigestItems } from "./email/digest";
+import {
+  DigestNotification,
+  WaitingGift,
+  nextDigestAt,
+  renderDigest,
+  selectDigestItems,
+} from "./email/digest";
 import { APP_URL, RESEND_API_KEY, sendEmail } from "./email/resend";
 import { unsubscribeHeaders, unsubscribeUrl } from "./email/unsubscribe";
 import { UNSUBSCRIBE_SECRET, unsubscribeSecret } from "./emailUnsubscribe";
+import { FOREST_SPIRIT_ID, FOREST_SPIRIT_NAME } from "./giftsPlan";
+import { isNotificationEnabled } from "./notificationPrefs";
 import { reportError, withSentry } from "./sentry";
 
 /** A first digest (or one after a long pause) looks back at most this far. */
@@ -64,6 +72,42 @@ const verifiedEmailOf = async (authUid: unknown): Promise<string | null> => {
 };
 
 /**
+ * Gifts sitting unopened in a user's drawer, with their givers' names. Unseen finds are
+ * few (the drawer reveals them), so this reads them all and keeps the gifts.
+ */
+const waitingGiftsOf = async (
+  db: FirebaseFirestore.Firestore,
+  userRef: FirebaseFirestore.DocumentReference,
+): Promise<WaitingGift[]> => {
+  const unseen = await userRef.collection("knickknacks").where("seenAt", "==", null).get();
+  const gifts = unseen.docs.filter((doc) => doc.get("source") === "gift");
+  if (!gifts.length) return [];
+  const giverIds = [
+    ...new Set(
+      gifts
+        .map((doc) => doc.get("giftedBy"))
+        .filter((id): id is string => typeof id === "string" && !!id && id !== FOREST_SPIRIT_ID),
+    ),
+  ];
+  const givers = giverIds.length
+    ? await db.getAll(...giverIds.map((id) => db.collection("users").doc(id)))
+    : [];
+  const names = new Map(
+    givers.map((giver) => [giver.id, (giver.get("displayName") as string | undefined) ?? null]),
+  );
+  return gifts.map((doc) => {
+    const giverId = (doc.get("giftedBy") as string | undefined) ?? null;
+    return {
+      findId: doc.id,
+      giverId,
+      giverName:
+        giverId === FOREST_SPIRIT_ID ? FOREST_SPIRIT_NAME : (names.get(giverId ?? "") ?? null),
+      giftedAtMs: toMillis(doc.get("giftedAt")) ?? 0,
+    };
+  });
+};
+
+/**
  * Hourly: email everyone whose digest is due. Due users come from a single-field range
  * on `emailDigestDueAt`, so no full user scan and no composite index. Each user is
  * claimed in a transaction (due time cleared, lastSent stamped) before sending, so
@@ -116,12 +160,18 @@ export const sendEmailDigests = onSchedule(
           claimed,
           since,
         );
-        if (!items.length) continue;
+        // Unopened gifts ride along in every digest until they're opened. They don't book
+        // one themselves; with gift notifications switched off in-app, they're left out.
+        const gifts = isNotificationEnabled(claimed, "gift_received")
+          ? await waitingGiftsOf(db, userRef)
+          : [];
+        if (!items.length && !gifts.length) continue;
 
         const appUrl = APP_URL.value();
         const unsubscribe = unsubscribeUrl(appUrl, unsubscribeSecret(), snap.id);
         const email = renderDigest({
           items,
+          gifts,
           appUrl,
           displayName: claimed.displayName,
           timezone: claimed.timezone,
