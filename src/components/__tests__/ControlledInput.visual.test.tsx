@@ -32,7 +32,9 @@ describe("ControlledInput (visual)", () => {
       </>,
     );
 
-    expect(v.container.querySelectorAll(".ControlledInput")).toHaveLength(7);
+    expect(v.container.querySelectorAll(".ControlledInput")).toHaveLength(5);
+    // The currency select is the boxed Select now, found by its id.
+    expect(v.container.querySelector("#visual-currency")?.closest(".Select")).not.toBeNull();
     await v.snapshot("inputs and currency select");
   });
 });

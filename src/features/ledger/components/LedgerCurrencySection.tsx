@@ -55,7 +55,7 @@ export const LedgerCurrencySection = ({
           </p>
           <CurrencySelect
             id={`ledger-currency-${ledger.id}`}
-            label="Default currency"
+            label="default currency"
             value={ledger.defaultCurrency}
             disabled={updateLedgerCurrency.isLoading}
             onChange={(c) => void save(c)}

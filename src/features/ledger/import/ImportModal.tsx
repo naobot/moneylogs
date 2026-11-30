@@ -360,7 +360,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
             {file.source === "ynab" && (
               <CurrencySelect
                 id="import-currency"
-                label="Currency of this budget"
+                label="currency of this budget"
                 value={currency}
                 onChange={setCurrency}
                 disabled={isImporting}

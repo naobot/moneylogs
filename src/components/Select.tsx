@@ -6,7 +6,7 @@ export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 type SelectProps = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
-  "id" | "className" | "value" | "onChange"
+  "className" | "value" | "onChange"
 > & {
   label: ReactNode;
   value: string;
@@ -35,9 +35,17 @@ const Select = ({
   error,
   disabled,
   className,
+  id,
   ...select
 }: SelectProps) => (
-  <FieldFrame label={label} hint={hint} error={error} disabled={disabled} className={className}>
+  <FieldFrame
+    label={label}
+    hint={hint}
+    error={error}
+    disabled={disabled}
+    className={className}
+    id={id}
+  >
     {({ inputId, describedBy }) => (
       <span
         className={cx("Field__box", "Field__box--chosen", "Select", { "Select--empty": !value })}

@@ -470,7 +470,7 @@ export const CreateLogWizard = () => {
           <h3 className="Wizard__question">what currency do you usually spend in?</h3>
           <CurrencySelect
             id="wizard-default-currency"
-            label="Default currency"
+            label="default currency"
             value={state.defaultCurrency}
             onChange={(defaultCurrency) => update({ defaultCurrency })}
           />
