@@ -50,6 +50,7 @@ amounts or free text.
 | `monthly_total`         | A log's monthly total set or removed                 | `action` (`set`, `remove`)                                                                                                             |
 | `stats_period`          | Stats period switched in a ledger                    | `period` (`week`, `month`, `quarter`, `year`)                                                                                          |
 | `stats_sort`            | Stats categories sorted differently                  | `sort` (`order`, `amount`, `pace`)                                                                                                     |
+| `stats_fixed`           | Fixed costs shown or hidden in stats graphs          | `shown` (`true`, `false`)                                                                                                              |
 | `month_review`          | Answer to the buddy's month-start review             | `action` (`start`, `snooze`, `dismiss`, `adjust`, `keep`)                                                                              |
 | `sublog_linked`         | A log linked as a sublog of another                  | `from` (`wizard`, `log_actions`), `include_past`, `shared_parent`                                                                      |
 | `sublog_unlinked`       | A sublog link ended                                  | `from` (`sublog`, `parent`)                                                                                                            |

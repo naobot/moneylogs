@@ -33,7 +33,7 @@ const myLogs = vi.hoisted(() => ({ ledgers: [] as unknown[] }));
 vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => myLogs }));
 vi.mock("@/hooks/useGetLedgerEntries", () => ({
   useGetLedgerEntries: ({ ledgerId }: { ledgerId: string }) => ({
-    entries: ledgerId === "l1" ? ENTRIES : [],
+    entries: ledgerId === "l1" ? ENTRIES : ledgerId === "rent" ? RENT_ENTRIES : [],
     isLoading: false,
     isError: false,
   }),
@@ -195,6 +195,17 @@ const ENTRIES = [
   entry("e7", "trips", 7230, "2026-11-14", "hakone"),
   entry("e8", "dining", 4480, "2026-11-08", "birthday dinner"),
   entry("e9", "transit", 3000, "2026-11-03", "suica top-up"),
+] as unknown as LedgerEntry[];
+
+// The same month with rent (housing: fixed by default) paid on the 1st.
+const RENT_LEDGER = {
+  ...LEDGER,
+  id: "rent",
+  categories: [...LEDGER.categories, { id: "housing", name: "housing", order: 6 }],
+} as unknown as LedgerType;
+const RENT_ENTRIES = [
+  ...ENTRIES,
+  entry("e10", "housing", 95000, "2026-11-01", "november rent"),
 ] as unknown as LedgerEntry[];
 
 const screen = (view: "entries" | "stats" = "entries", ledger = LEDGER) => (
@@ -408,6 +419,26 @@ describe("financial log screen (visual)", () => {
       c.querySelector(".TitleBar")!.getBoundingClientRect().right,
     );
     await v.sizes("financial log stats phone");
+  });
+
+  it("on a phone's stats view: fixed costs can leave the graphs", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("stats", RENT_LEDGER));
+    const c = v.container;
+    const fixedSwitch = c.querySelector<HTMLButtonElement>(".LedgerStats__fixed [role=switch]")!;
+    expect(fixedSwitch.getAttribute("aria-checked")).toBe("true");
+    const dayByDay = () =>
+      c.querySelector('[aria-label="Day by day"] .SpendingChart__ytick')!.textContent;
+    const withRent = dayByDay();
+    await click(fixedSwitch);
+    expect(fixedSwitch.getAttribute("aria-checked")).toBe("false");
+    expect(localStorage.getItem("ML__stats_hide_fixed")).toBe("1");
+    // The rent day no longer sets the scale; the total above still counts it.
+    expect(dayByDay()).not.toBe(withRent);
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("135,890");
+    await v.snapshot("financial log stats phone · fixed costs left out");
+    await click(fixedSwitch);
+    expect(localStorage.getItem("ML__stats_hide_fixed")).toBeNull();
   });
 
   it("stats at medium width: insights open in the aside", async () => {
