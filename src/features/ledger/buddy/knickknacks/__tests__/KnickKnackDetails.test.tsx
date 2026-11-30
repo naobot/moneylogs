@@ -26,21 +26,27 @@ const modal = () => document.querySelector<HTMLElement>(".KnickKnackDetails")!;
 const buttons = () => Array.from(modal().querySelectorAll<HTMLButtonElement>("button"));
 
 describe("KnickKnackDetails", () => {
-  it("shows the art large, the name, the rarity and the buddy's line, with no title bar", () => {
-    render(<KnickKnackDetails item="apple" onClose={() => {}} />);
-    expect(modal().querySelector(".Modal__header")).toBeNull();
-    const dialog = modal().querySelector('[role="dialog"]')!;
-    const title = document.getElementById(dialog.getAttribute("aria-labelledby")!)!;
-    expect(title.textContent).toBe("apple");
+  it("is a sheet named for it: the art large, the rarity and the buddy's line in a bubble", () => {
+    const onClose = vi.fn();
+    render(<KnickKnackDetails item="apple" onClose={onClose} />);
+    expect(modal().querySelector(".Modal__header h2")!.textContent).toBe("apple");
     expect(modal().querySelector("svg")!.getAttribute("width")).toBe("128");
     const rarity = modal().querySelector(".KnickKnackDetails__rarity")!;
     expect(rarity.textContent).toBe("rarity: rare");
     expect(rarity).toHaveClass("Rarity", "Rarity--rare");
-    expect(modal().querySelector(".KnickKnackDetails__found")!.textContent).toBe(
-      `“${KNICK_KNACKS.apple.found}”`,
+    expect(modal().querySelector(".Bubble")!.textContent).toBe(KNICK_KNACKS.apple.found);
+    // Nothing to give from here: × and close, and no note.
+    const close = buttons().find((b) => b.textContent === "Close")!;
+    act(() => close.click());
+    expect(onClose).toHaveBeenCalled();
+    expect(modal().querySelector(".KnickKnackSheet__note")).toBeNull();
+  });
+
+  it("says why an achievement's knick-knack can't be given", () => {
+    render(<KnickKnackDetails item="copper_coin" stays onClose={() => {}} />);
+    expect(modal().querySelector(".KnickKnackSheet__note")!.textContent).toBe(
+      "earned with an achievement, so it stays with you.",
     );
-    // Clicking away closes it: no close button.
-    expect(buttons()).toHaveLength(0);
   });
 
   it("shows how many after the name, only when more than one", () => {
@@ -72,7 +78,11 @@ describe("KnickKnackDetails", () => {
   it("shows a give button only when there's a way to give", () => {
     const onGive = vi.fn();
     render(<KnickKnackDetails item="acorn" onGive={onGive} onClose={() => {}} />);
-    act(() => buttons()[0].click());
+    act(() =>
+      buttons()
+        .find((b) => /give one/i.test(b.textContent ?? ""))!
+        .click(),
+    );
     expect(onGive).toHaveBeenCalled();
   });
 });

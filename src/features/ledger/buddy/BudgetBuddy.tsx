@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import cx from "classnames";
 
-import { NudgeMark } from "@/components/Bubble";
+import Icon from "@/components/Icon";
 import { bubbleClassName } from "@/components/bubbleClassName";
 import Popover from "@/components/Popover";
 import Button from "@/components/Button";
@@ -262,7 +262,11 @@ export const BudgetBuddy = ({
         >
           {face}
         </span>
-        {find && !revealing && <NudgeMark className="BudgetBuddy__found" />}
+        {find && !revealing && (
+          <span className="BudgetBuddy__found" aria-hidden="true">
+            <Icon type="warning" size={14} />
+          </span>
+        )}
       </button>
       <Popover
         anchor={anchor}
@@ -270,10 +274,7 @@ export const BudgetBuddy = ({
         onClose={() => setBubble(null)}
         placement="bottom"
         bounds={bubbleBounds}
-        className={bubbleClassName(
-          { inverse: !!bubble?.teaser },
-          cx("BuddyBubble", { "BuddyBubble--find": bubble?.teaser }),
-        )}
+        className={bubbleClassName({}, cx("BuddyBubble", { "BuddyBubble--find": bubble?.teaser }))}
         role="dialog"
         aria-label="Budget buddy says"
       >
@@ -286,7 +287,10 @@ export const BudgetBuddy = ({
               setRevealing(find);
             }}
           >
-            {bubble.text}
+            <span>{bubble.text}</span>
+            <span className="BuddyBubble__go" aria-hidden="true">
+              ›
+            </span>
           </button>
         ) : (
           <p className="BuddyBubble__text keep-case">{bubble?.text}</p>

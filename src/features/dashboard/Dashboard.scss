@@ -583,22 +583,55 @@
     list-style: none;
   }
 
-  // The hint, your luck in words and what the drawer is, under the things.
+  // Under the things: your luck in words and on a five-step meter, and the ? that opens
+  // what the drawer is.
   &__about {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--gap-inside) var(--gap-between);
+    gap: var(--gap-between);
+    min-width: 0;
   }
 
   &__luck {
-    margin-left: auto;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
     font-size: var(--phone-caption);
-    color: var(--ink-muted);
+    font-weight: 400;
+  }
 
-    strong {
-      color: var(--ink);
+  &__meter {
+    margin-left: auto;
+    letter-spacing: 2px;
+  }
+
+  &__helpToggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    width: var(--tap-target);
+    height: 40px;
+    margin-left: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-none);
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: -2px;
     }
+  }
+
+  &__help {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: var(--phone-caption);
+    border: var(--border-hairline) solid var(--ink);
   }
 
   // Fresh news (FreshNotice rows), stacked: what the buddies found, gifts from friends.
@@ -608,17 +641,44 @@
     gap: var(--gap-between);
   }
 
+  // Giving mode is a state, so its banner is the black one.
   &__givingTo {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: ui(0.3em) ui(0.6em);
+    padding-left: 12px;
     background: var(--inverse-surface);
     color: var(--inverse-ink);
-    font-size: var(--phone-caption);
-    // Its RowButton keeps its own paper fill and ink, like those on the ledger stats
-    // strip: inheriting the banner's inverse ink painted paper text on paper (blank).
+    font-size: var(--phone-small);
+
+    .Icon img {
+      filter: var(--icon-filter-inverse);
+    }
+
+    &__text {
+      flex-grow: 1;
+      min-width: 0;
+      padding-left: 8px;
+    }
+
+    &__cancel {
+      flex-shrink: 0;
+      min-height: var(--tap-target);
+      padding: 0 12px;
+      font: inherit;
+      font-size: var(--phone-caption);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--inverse-ink);
+      background: none;
+      border: 0;
+      border-radius: var(--radius-none);
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: var(--border-rule) solid var(--inverse-ink);
+        outline-offset: -4px;
+      }
+    }
   }
 
   &__hint {

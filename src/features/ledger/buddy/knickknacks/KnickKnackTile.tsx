@@ -18,6 +18,11 @@ type KnickKnackTileProps = {
    */
   state?: "disabled" | "wrapped";
   reason?: string;
+  /**
+   * `shelf`: on a profile's shelf. Phones show it as a row (the art in a small frame, the
+   * name and note beside it); wider screens as the tile.
+   */
+  layout?: "tile" | "shelf";
   onClick?: () => void;
   className?: string;
 };
@@ -33,6 +38,7 @@ export const KnickKnackTile = ({
   note,
   state,
   reason,
+  layout = "tile",
   onClick,
   className,
 }: KnickKnackTileProps) => {
@@ -40,7 +46,12 @@ export const KnickKnackTile = ({
   return (
     <button
       type="button"
-      className={cx("KnickKnack", state && `KnickKnack--${state}`, className)}
+      className={cx(
+        "KnickKnack",
+        state && `KnickKnack--${state}`,
+        layout === "shelf" && "KnickKnack--shelf",
+        className,
+      )}
       aria-haspopup={disabled ? undefined : "dialog"}
       aria-disabled={disabled || undefined}
       title={disabled ? reason : undefined}
@@ -51,9 +62,23 @@ export const KnickKnackTile = ({
           <span className="sr-only">you have </span>×{count}
         </span>
       )}
-      <KnickKnack id={item} size={64} />
-      <span className="KnickKnack__name">{KNICK_KNACKS[item].name}</span>
-      {note && <span className="KnickKnack__note keep-case">{note}</span>}
+      {layout === "shelf" ? (
+        <>
+          <span className="KnickKnack__frame">
+            <KnickKnack id={item} size={64} />
+          </span>
+          <span className="KnickKnack__words">
+            <span className="KnickKnack__name">{KNICK_KNACKS[item].name}</span>
+            {note && <span className="KnickKnack__note keep-case">{note}</span>}
+          </span>
+        </>
+      ) : (
+        <>
+          <KnickKnack id={item} size={64} />
+          <span className="KnickKnack__name">{KNICK_KNACKS[item].name}</span>
+          {note && <span className="KnickKnack__note keep-case">{note}</span>}
+        </>
+      )}
       {disabled && reason && <span className="sr-only">{reason}</span>}
     </button>
   );

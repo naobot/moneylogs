@@ -1,22 +1,29 @@
-import { useId } from "react";
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
+import { BubbleSpeaker } from "@/components/Bubble";
+import useMediaQuery from "@/hooks/useMediaQuery";
+import { KNICK_KNACK_FACE } from "../faces";
 import { KNICK_KNACKS, KnickKnackId } from "./catalog";
 import { Rarity } from "./KnickKnackTile";
 import KnickKnack from "./KnickKnack";
 
+import "./KnickKnackSheet.scss";
 import "./KnickKnackDetails.scss";
 
+/** Where the details stop being a sheet and sit as a box: art left, words right. */
+const WIDE_QUERY = "(min-width: 768px)";
+
 /**
- * A closer look at one knick-knack, as a toast-like card that stays until clicked away
- * (or Escape): its art blown up, name, rarity and what the buddy said on finding one.
- * Opened from the drawer (your own: with how many you have, and the way into gifting)
- * and from anyone's shelf.
+ * A closer look at one knick-knack (2026-11 audit, S12): a sheet titled with its name,
+ * the art blown up in a frame, its rarity, and what the buddy said on finding one (in a
+ * bubble from its face on phones; quoted beside the art on wide screens). Opened from the
+ * drawer (your own: how many you have, and the way into gifting) and from anyone's shelf.
  */
 export const KnickKnackDetails = ({
   item,
   count,
   onGive,
+  stays = false,
   onClose,
 }: {
   item: KnickKnackId;
@@ -24,29 +31,48 @@ export const KnickKnackDetails = ({
   count?: number;
   /** Shown as a "give one" button when there's a copy to give and a friend to give it to. */
   onGive?: () => void;
+  /** Your own, earned with an achievement: says why it can't be given. */
+  stays?: boolean;
   onClose: () => void;
 }) => {
   const { name, rarity, found } = KNICK_KNACKS[item];
-  const titleId = useId();
+  const wide = useMediaQuery(WIDE_QUERY);
   return (
     <Modal isOpen onClose={onClose} className="KnickKnackDetails">
-      <div
-        className="KnickKnackDetails__card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
-        <KnickKnack id={item} size={128} />
-        <h2 id={titleId} className="KnickKnackDetails__name">
-          {name}
-          {count != null && count > 1 && (
-            <span className="KnickKnackDetails__count"> ×{count}</span>
+      <Modal.Header
+        title={
+          <>
+            {name}
+            {count != null && count > 1 && (
+              <span className="KnickKnackDetails__count"> ×{count}</span>
+            )}
+          </>
+        }
+        showCloseButton
+      />
+      <Modal.Body className="KnickKnackSheet__body KnickKnackDetails__body">
+        <span className="KnickKnackSheet__art">
+          <KnickKnack id={item} size={128} />
+        </span>
+        <div className="KnickKnackDetails__words">
+          <Rarity rarity={rarity} className="KnickKnackDetails__rarity" />
+          {wide ? (
+            <blockquote className="KnickKnackDetails__quote keep-case">“{found}”</blockquote>
+          ) : (
+            <BubbleSpeaker face={KNICK_KNACK_FACE} className="KnickKnackSheet__line">
+              {found}
+            </BubbleSpeaker>
           )}
-        </h2>
-        <Rarity rarity={rarity} className="KnickKnackDetails__rarity" />
-        <p className="KnickKnackDetails__found keep-case">“{found}”</p>
-        {onGive && <Button text="Give one" icon="gift" variant="primary" onClick={onGive} />}
-      </div>
+        </div>
+      </Modal.Body>
+      <Modal.Actions>
+        <Button text="Close" onClick={onClose} />
+        {onGive ? (
+          <Button text="Give one" icon="gift" variant="primary" onClick={onGive} />
+        ) : stays ? (
+          <p className="KnickKnackSheet__note">earned with an achievement, so it stays with you.</p>
+        ) : null}
+      </Modal.Actions>
     </Modal>
   );
 };

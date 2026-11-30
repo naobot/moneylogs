@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
-import HelpTip from "@/components/HelpTip";
+import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { useDisclosure } from "@/hooks/useDisclosure";
 import FreshNotice from "@/components/FreshNotice";
-import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
 import { useFriendships } from "@/hooks/useFriendships";
 import { DELETED_USER, profileName, useProfiles } from "@/hooks/useProfiles";
@@ -24,7 +23,7 @@ import {
   useKnickKnackFinds,
 } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
 import GiftModal from "@/features/gifts/GiftModal";
-import { LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickknacks/luck";
+import { LUCK_TIERS, LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickknacks/luck";
 import KnickKnackReveal from "@/features/ledger/buddy/knickknacks/KnickKnackReveal";
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
 
@@ -43,7 +42,11 @@ export const KNICK_KNACK_HELP =
  * which is what completes the event. Each kept knick-knack opens a closer look (its
  * rarity and the buddy's line); with a friend to give to, that's also where gifting one
  * copy starts (except milestone ones). `?giftTo=<userDocId>` (from a friend's profile)
- * preselects who it goes to.
+ * is giving mode: a black banner says who it's for, the alerts step aside, and picking
+ * something goes straight to giving it.
+ *
+ * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
+ * five-step meter, and a ? that opens what the drawer is in place.
  */
 export const KnickKnackDrawer = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -57,6 +60,8 @@ export const KnickKnackDrawer = () => {
   const luck = useLuck(user?.id);
   const { friends } = useFriendships();
   const { kept, waiting, gifts } = drawerContents(data);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpId = useId();
   const [viewing, setViewing] = useState<{ item: KnickKnackId; count: number } | null>(null);
   const [giving, setGiving] = useState<KnickKnackId | null>(null);
   // What the reveal pop-up is showing: a snapshot of the queue (finds leave `waiting` as
@@ -75,6 +80,9 @@ export const KnickKnackDrawer = () => {
     () => new Set(friends.length ? giftableByItem(data).map((g) => g.item) : []),
     [data, friends.length],
   );
+  // Every copy came with an achievement: it can't be given, and the closer look says why.
+  const stays = (item: KnickKnackId) =>
+    data.filter((f) => f.item === item && f.seenAt).every((f) => f.source === "milestone");
   const giftTo = searchParams.get("giftTo");
   const givingTo = giftTo && friends.includes(giftTo) ? giftTo : null;
   const givingToProfiles = useProfiles(givingTo ? [givingTo] : []);
@@ -101,23 +109,59 @@ export const KnickKnackDrawer = () => {
 
   const found = kept.length > 0 ? `${kept.length.toLocaleString()} found` : undefined;
 
+  const luckRow = (
+    <div className="KnickKnackDrawer__about">
+      {luck && (
+        <span className="KnickKnackDrawer__luck">
+          <Icon type="star" size={14} />
+          <span>
+            luck: <strong>{LUCK_WORDS[luck]}</strong>
+          </span>
+          <span className="KnickKnackDrawer__meter" aria-hidden="true">
+            {LUCK_TIERS.map((tier, i) => (i <= LUCK_TIERS.indexOf(luck) ? "■" : "□")).join("")}
+          </span>
+        </span>
+      )}
+      <button
+        type="button"
+        className="KnickKnackDrawer__helpToggle"
+        aria-label="About the drawer"
+        aria-expanded={helpOpen}
+        aria-controls={helpId}
+        onClick={() => setHelpOpen((open) => !open)}
+      >
+        <Icon type="question" size={18} />
+      </button>
+    </div>
+  );
+
+  const help = helpOpen && (
+    <p id={helpId} className="KnickKnackDrawer__help">
+      {KNICK_KNACK_HELP}
+    </p>
+  );
+
   const contents = (
     <div className="KnickKnackDrawer__box">
       {kept.length > 0 ? (
         <ul className="KnickKnackDrawer__items">
-          {kept.map(({ item, count }) => (
-            <li key={item}>
-              <KnickKnackTile
-                item={item}
-                count={count}
-                className="KnickKnackDrawer__item"
-                // Giving to someone: what can't be given stays put, and says why.
-                state={givingTo && !giftable.has(item) ? "disabled" : undefined}
-                reason="Knick-knacks that come with an achievement stay with whoever earned them."
-                onClick={() => setViewing({ item, count })}
-              />
-            </li>
-          ))}
+          {kept.map(({ item, count }) => {
+            const canGive = giftable.has(item);
+            return (
+              <li key={item}>
+                <KnickKnackTile
+                  item={item}
+                  count={count}
+                  className="KnickKnackDrawer__item"
+                  // Giving to someone: what can't be given stays put, and says why; the
+                  // rest goes straight to giving it.
+                  state={givingTo && !canGive ? "disabled" : undefined}
+                  reason="Knick-knacks that come with an achievement stay with whoever earned them."
+                  onClick={() => (givingTo ? setGiving(item) : setViewing({ item, count }))}
+                />
+              </li>
+            );
+          })}
         </ul>
       ) : (
         !isLoading &&
@@ -127,21 +171,15 @@ export const KnickKnackDrawer = () => {
           </p>
         )
       )}
-      <div className="KnickKnackDrawer__about">
-        {kept.length > 0 && !givingTo && (
-          <p className="KnickKnackDrawer__hint">
-            {giftable.size > 0
-              ? "tap a knick-knack to look closer, or to give one to a friend"
-              : "tap a knick-knack to look closer"}
-          </p>
-        )}
-        {luck && (
-          <span className="KnickKnackDrawer__luck">
-            luck: <strong>{LUCK_WORDS[luck]}</strong>
-          </span>
-        )}
-        <HelpTip label="What's the knick-knack drawer?">{KNICK_KNACK_HELP}</HelpTip>
-      </div>
+      {kept.length > 0 && !givingTo && (
+        <p className="KnickKnackDrawer__hint">
+          {giftable.size > 0
+            ? "tap a knick-knack to look closer, or to give one to a friend"
+            : "tap a knick-knack to look closer"}
+        </p>
+      )}
+      {luckRow}
+      {help}
     </div>
   );
 
@@ -162,16 +200,24 @@ export const KnickKnackDrawer = () => {
       )}
       {givingTo && (
         <div className="KnickKnackDrawer__givingTo" role="status">
-          <span className="keep-case">
+          <Icon type="gift" size={16} />
+          <span className="KnickKnackDrawer__givingTo__text keep-case">
             {giftable.size
               ? `pick something to give to ${givingToName}`
               : `you don't have anything to give ${givingToName} yet`}
           </span>
-          <RowButton onClick={stopGivingTo}>cancel</RowButton>
+          <button
+            type="button"
+            className="KnickKnackDrawer__givingTo__cancel"
+            onClick={stopGivingTo}
+          >
+            cancel
+          </button>
         </div>
       )}
       {/* Fresh news stays out of the fold: it's what's waiting for you. */}
-      {(waiting.length > 0 || gifts.length > 0) && (
+      {/* While giving, they wait: the banner is the one thing to answer. */}
+      {!givingTo && (waiting.length > 0 || gifts.length > 0) && (
         <div className="KnickKnackDrawer__alerts">
           {waiting.length > 0 && (
             <FreshNotice
@@ -210,6 +256,7 @@ export const KnickKnackDrawer = () => {
         <KnickKnackDetails
           item={viewing.item}
           count={viewing.count}
+          stays={stays(viewing.item)}
           onGive={
             giftable.has(viewing.item)
               ? () => {
