@@ -60,6 +60,22 @@
     text-transform: none;
     letter-spacing: 0;
   }
+
+  // Narrow phones: the icon over its name, so "night shift" still fits.
+  @media (max-width: 380px) {
+    .Segmented__option {
+      padding: 0 2px;
+    }
+
+    .Segmented__label {
+      text-align: center;
+    }
+
+    .Segmented__label .Icon {
+      display: block;
+      margin: 0 auto 2px;
+    }
+  }
 }
 
 // A setting: label on the left (96px on phones), the control filling the rest.
@@ -73,6 +89,12 @@
   @media (min-width: constants.$breakpoint-md) {
     grid-template-columns: minmax(0, 140px) minmax(0, 240px);
     gap: 16px;
+  }
+
+  // Narrow phones: the label over its control, which then gets the whole width.
+  @media (max-width: 380px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap-inside);
   }
 
   &__label {

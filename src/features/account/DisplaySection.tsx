@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import cx from "classnames";
 
+import Icon, { IconType } from "@/components/Icon";
 import Markdown from "@/components/Markdown";
 import SectionLabel from "@/components/SectionLabel";
 import Segmented from "@/components/Segmented";
@@ -106,6 +107,14 @@ const Choice = <T extends string>({
 
 type ThemeChoice = "paper" | "colour" | "night";
 
+/** A theme option: its icon (sun, star, moon, as in the nav's toggle), then its name. */
+const themeLabel = (icon: IconType, text: string) => (
+  <>
+    <Icon type={icon} size={16} />
+    {text}
+  </>
+);
+
 /**
  * Paper, colour or night shift: one segmented control. Colour goes back to the last colour
  * theme (the first one, the first time); /me shows the swatches to pick another.
@@ -127,9 +136,9 @@ export const ThemeRow = () => {
         setTheme(choice === "colour" ? (lastColour ?? COLOUR_THEMES[0]) : choice)
       }
       options={[
-        { id: "paper", label: "paper" },
-        { id: "colour", label: "colour" },
-        { id: "night", label: "night shift" },
+        { id: "paper", label: themeLabel("sun", "paper"), ariaLabel: "paper" },
+        { id: "colour", label: themeLabel("star", "colour"), ariaLabel: "colour" },
+        { id: "night", label: themeLabel("moon", "night shift"), ariaLabel: "night shift" },
       ]}
     />
   );

@@ -59,6 +59,15 @@ describe("DisplaySection", () => {
     expect(selected("Theme")).toBe("paper");
   });
 
+  it("leads each theme option with its icon: sun, star, moon", () => {
+    const icons = group("Theme").map((b) => b.querySelector("img")?.getAttribute("src"));
+    expect(icons).toEqual([
+      expect.stringContaining("sun"),
+      expect.stringContaining("star"),
+      expect.stringContaining("moon"),
+    ]);
+  });
+
   it("shows the swatches once colour is picked, and remembers the last one", () => {
     expect(group("Theme").map((b) => b.textContent)).toEqual(["paper", "colour", "night shift"]);
     expect(container.querySelector(".ThemeSwatches")).toBeNull();
