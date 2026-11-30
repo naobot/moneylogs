@@ -292,9 +292,40 @@
   }
 }
 
-// The nav menu's quick display: theme and sizes as labelled rows.
-.QuickDisplay .Modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+// The nav menu's quick display (S13): the theme choice, then the sizes as labelled rows
+// of 2px choices with a 64px label column; the hint under a dotted rule.
+.QuickDisplay {
+  .Modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 18px;
+    padding-bottom: 14px;
+  }
+
+  .SettingRow {
+    grid-template-columns: 64px minmax(0, 1fr);
+
+    @media (min-width: constants.$breakpoint-md) {
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 10px;
+    }
+  }
+
+  .SettingRow__label {
+    font-size: var(--phone-caption);
+    font-weight: 700;
+  }
+
+  &__hint {
+    margin: 0;
+    padding: 12px 14px 18px;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    border-top: var(--border-hairline) dotted var(--ink);
+
+    a {
+      color: var(--ink);
+    }
+  }
 }

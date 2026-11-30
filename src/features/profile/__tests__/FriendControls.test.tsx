@@ -73,7 +73,7 @@ describe("FriendControls (friends)", () => {
     expect(buttons("unfriend")).toHaveLength(0); // menu closed
     expect(state.removeFriend).not.toHaveBeenCalled();
 
-    const confirm = document.querySelector("#modal-root button.Button--primary")!;
+    const confirm = document.querySelector("#modal-root button.Button--danger")!;
     await act(async () => {
       (confirm as HTMLElement).click();
     });

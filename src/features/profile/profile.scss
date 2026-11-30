@@ -2,55 +2,133 @@
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
+// Someone's profile (S13, 2026-11 audit): the title bar with their name, then who they
+// are (avatar, place, their time) and one control row for where you stand with them,
+// then ruled sections: logs together, the shelf, friends. Wide screens: who they are in
+// a 300px column of its own, the sections beside it.
 .ProfilePage {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--gap-group);
+  width: 100%;
+  max-width: 1120px;
   min-height: 0;
   overflow-y: auto;
+
+  &__layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+
+    @media (min-width: constants.$breakpoint-md) {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      align-items: start;
+      gap: 48px;
+    }
+  }
+
+  &__aside {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+    min-width: 0;
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+    min-width: 0;
+
+    @media (min-width: constants.$breakpoint-md) {
+      gap: var(--gap-section);
+    }
+  }
 
   &__header {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
-    flex-wrap: wrap;
+    gap: 14px;
+
+    // Wide: a bigger avatar, at a whole multiple of its 30px grid so it stays crisp.
+    @media (min-width: constants.$breakpoint-md) {
+      gap: 16px;
+
+      .Avatar {
+        width: 90px;
+        height: 90px;
+      }
+    }
   }
 
   &__identity {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    flex: 1 1 auto;
+    gap: 2px;
     min-width: 0;
+    font-size: var(--phone-small);
 
-    h2,
-    p {
-      margin: 0;
+    @media (min-width: constants.$breakpoint-md) {
+      gap: var(--gap-inside);
     }
   }
 
+  &__fact {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  // Your own profile's one control: a 1px full-width button.
   &__edit {
-    font-size: type-floor(0.85em);
+    justify-content: center;
+    min-height: var(--tap-target);
+    box-sizing: border-box;
   }
 
   &__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--gap-between);
+  }
 
-    h3 {
-      margin: 0;
+  // Logs you're both in: rows split by dotted rules.
+  &__logs {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li + li {
+      border-top: var(--border-hairline) dotted var(--ink);
     }
   }
 
-  &__logs {
-    margin: 0;
-    padding-left: ui(1.2em);
-    list-style: "> ";
+  &__log {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--tap-target);
+    font-weight: 400;
+    color: var(--ink);
+    text-decoration: none;
+
+    @include hover("&:focus-visible span", "&:hover span") {
+      text-decoration: underline;
+    }
+
+    @media (min-width: constants.$breakpoint-md) {
+      min-height: 40px;
+    }
   }
 
   &__muted {
     margin: 0;
+    font-size: var(--phone-caption);
     color: var(--ink-muted);
   }
 }
@@ -97,23 +175,59 @@
   }
 }
 
+// Where you stand with someone, as one control row (S13): add friend (2px), a dotted
+// "request sent" row with cancel, their request on a fresh card (accept · decline), or
+// friends: the status (its menu holds unfriend), send a gift, and poke · cheer under it.
 .FriendControls {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gap-between);
 
-  &__status {
-    font-size: type-floor(0.85em);
-    color: var(--ink-muted);
+  > .Button,
+  &__answers > .Button {
+    justify-content: center;
+    min-height: var(--tap-target);
+    box-sizing: border-box;
   }
 
-  // A status that happens to open a menu: unframed, so it reads as a label
-  // beside the gift button rather than a third competing action.
+  &__waiting {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 12px;
+    font-size: var(--phone-small);
+    border: var(--border-hairline) dotted var(--ink);
+
+    // A quiet way back out: no frame of its own inside the dotted one.
+    .RowButton {
+      min-height: var(--tap-target);
+      padding: 0 16px;
+      border: 0;
+    }
+  }
+
+  &__status {
+    flex-grow: 1;
+  }
+
+  &__answers {
+    display: flex;
+    gap: var(--gap-between);
+
+    > :first-child {
+      flex-grow: 1;
+    }
+  }
+
+  // A status that happens to open a menu: unframed, so it reads as a label rather than
+  // another action.
   &__friends {
-    padding: ui(0.1em) 0;
+    align-self: flex-start;
+    min-height: var(--tap-target);
+    padding: 0;
     font: inherit;
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-small);
     font-weight: 700;
     text-transform: lowercase;
     color: var(--ink);
@@ -121,7 +235,7 @@
     border: none;
     cursor: pointer;
 
-    @include hover("&:focus-visible, &[aria-expanded=" true "]") {
+    @include hover('&:focus-visible, &[aria-expanded="true"]') {
       text-decoration: underline;
     }
   }

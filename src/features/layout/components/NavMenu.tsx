@@ -27,19 +27,19 @@ export const QuickDisplay = ({
     <Modal.Header title="display" showCloseButton />
     <Modal.Body>
       <ThemeRow />
-      <SizeRows from="nav" />
-      <p className="DisplaySection__hint">
-        Saved on this device only.
-        {isLoggedIn && (
-          <>
-            {" "}
-            <Link to="/me#display" onClick={onClose}>
-              all display settings
-            </Link>
-          </>
-        )}
-      </p>
+      <SizeRows from="nav" weight="primary" />
     </Modal.Body>
+    <p className="QuickDisplay__hint">
+      Saved on this device only.
+      {isLoggedIn && (
+        <>
+          {" "}
+          <Link to="/me#display" onClick={onClose}>
+            all display settings ›
+          </Link>
+        </>
+      )}
+    </p>
   </Modal>
 );
 
@@ -93,6 +93,9 @@ export const NavMenu = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
       >
         <MenuItem icon="eye" onSelect={openDisplay}>
           display
+          <span className="NavMenu__aside" aria-hidden="true">
+            ›
+          </span>
         </MenuItem>
         {/* Phones only (see App.scss): it stays open, so the next tap cycles on. */}
         <MenuItem
@@ -103,6 +106,11 @@ export const NavMenu = ({ isLoggedIn }: { isLoggedIn: boolean }) => {
           onSelect={() => setTheme(themeToggle.next)}
         >
           {`theme · ${THEME_LABELS[themeToggle.theme].toLowerCase()}`}
+          {themeToggle.step && (
+            <span className="NavMenu__aside NavMenu__step" aria-hidden="true">
+              {themeToggle.step}
+            </span>
+          )}
         </MenuItem>
         {isLoggedIn && (
           // Stays open while it works, so the dots show it hasn't stuck.

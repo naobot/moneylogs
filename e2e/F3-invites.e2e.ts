@@ -59,7 +59,7 @@ async function expectFriendsWithAlice(w: Walkthrough) {
   const { page } = w;
   await waitForPath(page, new RegExp(`^/u/${ids.aliceDocId}`));
   await page.locator(".FriendControls__status--friends").waitFor();
-  expect(await page.locator("h2").first().innerText()).toBe("Alice Chen");
+  expect(await page.locator(".ProfilePage .TitleBar__title").innerText()).toBe("Alice Chen");
 }
 
 describe.each(VARIANTS)("F3 invites ($id)", (variant) => {

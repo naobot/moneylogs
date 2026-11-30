@@ -82,8 +82,10 @@ const Choice = <T extends string>({
   labelFor,
   ariaLabelFor,
   onChange,
+  weight = "sub",
 }: {
   label: string;
+  weight?: "primary" | "sub";
   options: readonly T[];
   value: T;
   labelFor: (option: T) => string;
@@ -93,7 +95,7 @@ const Choice = <T extends string>({
   <SettingRow label={label}>
     <Segmented
       aria-label={label}
-      weight="sub"
+      weight={weight}
       value={value}
       onChange={onChange}
       options={options.map((id) => ({
@@ -184,11 +186,19 @@ const ColourSwatches = ({ value }: { value: ColourTheme | null }) => (
  * Text size, UI size and entry text size: the rows that change how big things are. Shared
  * by /me Display and the nav menu's quick display settings (`from` tells them apart).
  */
-export const SizeRows = ({ from }: { from: DisplayFrom }) => {
+export const SizeRows = ({
+  from,
+  weight,
+}: {
+  from: DisplayFrom;
+  /** The quick display's rows are its main choices (2px); /me's are sub-choices. */
+  weight?: "primary" | "sub";
+}) => {
   const prefs = useDisplayPrefs();
   return (
     <>
       <Choice
+        weight={weight}
         label="text"
         options={TEXT_SIZES}
         value={prefs.textSize}
@@ -200,6 +210,7 @@ export const SizeRows = ({ from }: { from: DisplayFrom }) => {
         }}
       />
       <Choice
+        weight={weight}
         label="UI"
         options={UI_SIZES}
         value={prefs.uiSize}
@@ -211,6 +222,7 @@ export const SizeRows = ({ from }: { from: DisplayFrom }) => {
         }}
       />
       <Choice
+        weight={weight}
         label="entries"
         options={ENTRY_SIZES}
         value={prefs.entrySize}
