@@ -110,7 +110,7 @@ type ThemeChoice = "paper" | "colour" | "night";
  * Paper, colour or night shift: one segmented control. Colour goes back to the last colour
  * theme (the first one, the first time); /me shows the swatches to pick another.
  */
-export const ThemeRow = ({ labelled = false }: { labelled?: boolean }) => {
+export const ThemeRow = () => {
   const theme = useTheme();
   const lastColour = useLastColourTheme();
   const value: ThemeChoice = isColourTheme(theme)
@@ -118,7 +118,7 @@ export const ThemeRow = ({ labelled = false }: { labelled?: boolean }) => {
     : theme === "night"
       ? "night"
       : "paper";
-  const control = (
+  return (
     <Segmented<ThemeChoice>
       aria-label="Theme"
       className="ThemeRow"
@@ -133,7 +133,6 @@ export const ThemeRow = ({ labelled = false }: { labelled?: boolean }) => {
       ]}
     />
   );
-  return labelled ? <SettingRow label="theme">{control}</SettingRow> : control;
 };
 
 /**
