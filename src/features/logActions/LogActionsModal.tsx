@@ -14,6 +14,7 @@ import { useMutation } from "@/hooks/useFirebase";
 
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
+import Field from "@/components/Field";
 
 import LogTitleSection from "./LogTitleSection";
 
@@ -157,32 +158,32 @@ export const LogActionsModal = ({
         disabled={deletion.isLoading}
         className="LogActions"
       >
-        <Modal.Header title={`Delete ${noun}`} />
+        <Modal.Header title={`delete ${noun}`} />
         <Modal.Body>
           <section className="LogActions__section">
             <p>
               Delete <strong className="keep-case">{logTitle}</strong>?{" "}
               <strong>This can't be undone.</strong> It's removed for <em>everyone</em> in it.
             </p>
-            <label className="LogActions__confirm">
-              <span>
-                Type <strong className="keep-case">{logTitle}</strong> to confirm:
-              </span>
-              <input
-                className="LineInput"
-                value={confirmText}
-                autoComplete="off"
-                autoFocus
-                disabled={deletion.isLoading}
-                onChange={(e) => {
-                  setConfirmText(e.target.value);
-                  setDeleteError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void handleDelete();
-                }}
-              />
-            </label>
+            <Field
+              className="LogActions__confirm"
+              label={
+                <>
+                  Type <strong className="keep-case">{logTitle}</strong> to confirm:
+                </>
+              }
+              value={confirmText}
+              autoComplete="off"
+              autoFocus
+              disabled={deletion.isLoading}
+              onChange={(e) => {
+                setConfirmText(e.target.value);
+                setDeleteError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleDelete();
+              }}
+            />
             {deletion.isLoading && (
               <p role="status">
                 Removing everything. This can take a few seconds
@@ -193,10 +194,11 @@ export const LogActionsModal = ({
           </section>
         </Modal.Body>
         <Modal.Actions>
-          <Modal.CancelButton text="Back" />
+          <Modal.CancelButton text="back" />
           <Button
-            text={deletion.isLoading ? "Deleting" : `Delete ${noun}`}
+            text={deletion.isLoading ? "deleting" : `delete ${noun}`}
             size="sm"
+            variant="danger"
             loading={deletion.isLoading}
             disabled={!canDelete}
             onClick={() => void handleDelete()}
@@ -211,7 +213,7 @@ export const LogActionsModal = ({
       <Modal.Header
         title={
           <>
-            Manage <span className="keep-case">{logTitle}</span>
+            manage <span className="keep-case">{logTitle}</span>
           </>
         }
       />
@@ -219,16 +221,15 @@ export const LogActionsModal = ({
         {isCreator && <LogTitleSection logId={logId} logTitle={logTitle} kind={kind} />}
 
         <section className="LogActions__section">
-          <h4>{archived ? "Archived" : "Archive"}</h4>
+          <h4>{archived ? "archived" : "archive"}</h4>
           <p>
             {archived
               ? `This ${noun} is archived for you. Unarchive it to show it in your navigation and lists again.`
               : `Hide this ${noun} from your navigation and lists. It moves to the "Archived" list under "my logs" on your profile page. Only you are affected, and you can still open it.`}
           </p>
           <Button
-            text={archived ? "Unarchive" : "Archive for me"}
+            text={archived ? "unarchive" : "archive"}
             size="sm"
-            className="LogActions__action"
             variant="secondary"
             loading={pending}
             disabled={!user || pending}
@@ -241,7 +242,9 @@ export const LogActionsModal = ({
 
         {isCreator && (
           <section className="LogActions__section LogActions__danger">
-            <h4>Delete this {noun}</h4>
+            <h4>
+              <span aria-hidden="true">! </span>delete this {noun}
+            </h4>
             <p>
               <strong>This can't be undone.</strong> Deleting removes it for <em>everyone</em>:
             </p>
@@ -255,10 +258,10 @@ export const LogActionsModal = ({
               <li>any achievements earned in it are removed from members' profiles</li>
             </ul>
             <Button
-              text={`Delete ${noun}`}
+              text="delete…"
+              aria-label={`Delete ${noun}`}
               size="sm"
-              className="LogActions__action"
-              variant="secondary"
+              variant="danger"
               disabled={pending}
               onClick={() => setConfirming(true)}
             />
@@ -266,7 +269,7 @@ export const LogActionsModal = ({
         )}
       </Modal.Body>
       <Modal.Actions>
-        <Modal.CancelButton text="Close" />
+        <Modal.CancelButton text="close" />
       </Modal.Actions>
     </Modal>
   );

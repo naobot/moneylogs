@@ -705,7 +705,7 @@
 
   &__list {
     list-style: none;
-    margin: 0 0 ui(1em);
+    margin: var(--gap-inside) 0 0;
     padding: 0;
 
     // Archived: dotted, for things in the past.
@@ -718,8 +718,13 @@
     display: flex;
     align-items: center;
     gap: ui(0.25em);
-    border-bottom: var(--border-hairline) dashed var(--ink);
+    min-height: var(--tap-target);
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
     background: var(--paper);
+
+    &:last-child {
+      border-bottom: 0;
+    }
 
     &--dragging {
       position: relative;
@@ -736,16 +741,16 @@
 
   // The only way to reorder (drag, or Space then arrow keys when focused).
   &__handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    min-height: var(--tap-target);
     cursor: grab;
     user-select: none;
-    padding: 0 ui(0.25em);
     opacity: 0.7; // muted text floor
     touch-action: none;
-
-    // A fingertip-sized target on touch screens.
-    @media (pointer: coarse) {
-      padding: ui(0.3em) ui(0.6em);
-    }
 
     &:focus-visible {
       opacity: 1;
@@ -807,16 +812,28 @@
     opacity: 0.7;
   }
 
+  // add a category: the dashed name box and its button, side by side.
   &__add {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: ui(0.5em);
+    align-items: stretch;
+    gap: var(--gap-between);
+    margin-top: 10px;
+  }
 
-    input {
-      flex: 1;
-      min-width: 0;
-    }
+  &__newName {
+    flex: 1;
+    min-width: 0;
+  }
+
+  // A section label below the list: the sections' gap above it.
+  &__label {
+    margin-top: 22px;
+  }
+
+  &__aside {
+    font-weight: 400;
+    color: var(--ink-muted);
   }
 
   &__error {
@@ -824,8 +841,25 @@
     font-size: type-floor(0.8em);
   }
 
+  // "‹ categories" over one category: the sections' 22px below, which also keeps its
+  // grown 44px hit area off the first field's label.
   &__back {
-    margin-bottom: ui(0.5em);
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin-bottom: 14px;
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-small);
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    @include hover("&:focus-visible") {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
   }
 
   // Saved-as-you-go status, left of Done.
@@ -885,12 +919,14 @@
     margin: 0 0 ui(0.25em);
   }
 
+  // A section: its label on a hairline rule, then its settings; 22px between sections.
   &__section {
-    padding: ui(0.6em) 0;
-    border-bottom: var(--border-hairline) dashed var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 
-    &:last-child {
-      border-bottom: none;
+    & + & {
+      margin-top: 22px;
     }
   }
 
@@ -916,12 +952,17 @@
     border-radius: var(--radius-none);
   }
 
+  // The name: label over a full-width dashed box.
+  &__nameField {
+    flex: 1 1 100%;
+  }
+
   // Fine print, left-aligned under everything in its section.
   &__help {
-    margin: ui(0.4em) 0 0;
-    font-size: type-floor(0.8em);
+    margin: 0;
+    font-size: var(--phone-caption);
     text-align: left;
-    opacity: 0.7; // muted text floor
+    color: var(--ink-muted);
   }
 
   // A plain checkbox, right-aligned like the other inputs.
@@ -969,18 +1010,13 @@
   &__buttons {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: ui(1em);
+    gap: var(--gap-between);
   }
 
-  // Told apart by frame, not colour: dotted = moving it to the past; 3px = warning.
-  // Written as .X.Button--secondary to beat the shared frame (App.scss may load later).
+  // Told apart by frame, not colour: dotted = moving it to the past (delete… is the
+  // danger button's 3px). Written as .X.Button--secondary to beat the shared frame.
   &__archive.Button--secondary {
     border-style: dotted;
-  }
-
-  &__delete.Button--secondary {
-    border-width: var(--border-heavy);
   }
 }
 

@@ -83,7 +83,7 @@ describe("LogActionsModal", () => {
     archivedLogs = {};
     render();
     const title = document.querySelector(".Modal__title")!;
-    expect(title.textContent).toBe("Manage Tokyo");
+    expect(title.textContent).toBe("manage Tokyo");
     expect(title.querySelector(".keep-case")!.textContent).toBe("Tokyo");
   });
 
@@ -108,7 +108,7 @@ describe("LogActionsModal", () => {
     archivedLogs = {};
     render();
     expect(document.body.textContent).toContain("Only you are affected");
-    await act(async () => button("Archive for me")!.click());
+    await act(async () => button("archive")!.click());
     expect(archive).toHaveBeenCalledWith({ userId: "doc-1", logId: "g1" });
     expect(unarchive).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -117,8 +117,8 @@ describe("LogActionsModal", () => {
   it("offers unarchive when already archived", async () => {
     archivedLogs = { g1: null };
     render();
-    expect(button("Archive for me")).toBeUndefined();
-    await act(async () => button("Unarchive")!.click());
+    expect(button("archive")).toBeUndefined();
+    await act(async () => button("unarchive")!.click());
     expect(unarchive).toHaveBeenCalledWith({ userId: "doc-1", logId: "g1" });
   });
 
@@ -126,7 +126,7 @@ describe("LogActionsModal", () => {
     archivedLogs = {};
     archive.mockRejectedValueOnce(new Error("offline"));
     render();
-    await act(async () => button("Archive for me")!.click());
+    await act(async () => button("archive")!.click());
     expect(document.body.textContent).toContain("Couldn't update that");
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -161,20 +161,20 @@ describe("LogActionsModal", () => {
     it("starts with the current name and saves only a changed, valid one", () => {
       render("uid-1");
       expect(nameInput()!.value).toBe("Tokyo");
-      expect(button("Save")!.disabled).toBe(true);
+      expect(button("save")!.disabled).toBe(true);
       type("   ");
-      expect(button("Save")!.disabled).toBe(true);
+      expect(button("save")!.disabled).toBe(true);
       expect(document.body.textContent).toContain("A log needs a name.");
       type("Tokyo ");
-      expect(button("Save")!.disabled).toBe(true);
+      expect(button("save")!.disabled).toBe(true);
       type("Kyoto");
-      expect(button("Save")!.disabled).toBe(false);
+      expect(button("save")!.disabled).toBe(false);
     });
 
     it("renames a social log through the group mutation, trimmed", async () => {
       render("uid-1");
       type("  Kyoto ");
-      await act(async () => button("Save")!.click());
+      await act(async () => button("save")!.click());
       expect(renameGroup).toHaveBeenCalledWith({ groupId: "g1", title: "Kyoto" });
       expect(renameLedger).not.toHaveBeenCalled();
       expect(showToast).toHaveBeenCalledWith("Renamed to Kyoto", "success");
@@ -194,7 +194,7 @@ describe("LogActionsModal", () => {
         ),
       );
       type("Groceries");
-      await act(async () => button("Save")!.click());
+      await act(async () => button("save")!.click());
       expect(renameLedger).toHaveBeenCalledWith({ ledgerId: "l1", title: "Groceries" });
       expect(renameGroup).not.toHaveBeenCalled();
     });
@@ -203,7 +203,7 @@ describe("LogActionsModal", () => {
       renameGroup.mockRejectedValueOnce(new Error("offline"));
       render("uid-1");
       type("Kyoto");
-      await act(async () => button("Save")!.click());
+      await act(async () => button("save")!.click());
       expect(document.body.textContent).toContain("Couldn't rename the log");
       expect(nameInput()!.value).toBe("Kyoto");
     });
@@ -212,7 +212,8 @@ describe("LogActionsModal", () => {
   describe("delete", () => {
     const confirmInput = () =>
       document.querySelector(".LogActions__confirm input") as HTMLInputElement;
-    const deleteButton = () => button("Delete log group")!;
+    // Manage's "delete…", then the confirmation's "delete log group".
+    const deleteButton = () => (button("delete…") ?? button("delete log group"))!;
     const type = (value: string) => {
       const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
       act(() => {
@@ -231,11 +232,11 @@ describe("LogActionsModal", () => {
 
     it("is hidden from members who didn't create the log, and when the creator is unknown", () => {
       render("someone-else");
-      expect(document.body.textContent).not.toContain("Delete this log group");
+      expect(document.body.textContent).not.toContain("delete this log group");
       act(() => root.unmount());
       root = createRoot(container);
       render(undefined);
-      expect(document.body.textContent).not.toContain("Delete this log group");
+      expect(document.body.textContent).not.toContain("delete this log group");
     });
 
     it("warns that it affects everyone, with the button ready and no field to type in yet", () => {
@@ -250,7 +251,7 @@ describe("LogActionsModal", () => {
       render("uid-1");
       startDelete();
       expect(document.body.textContent).toContain("Delete Tokyo? This can't be undone.");
-      expect(document.body.textContent).not.toContain("Archive for me");
+      expect(document.body.textContent).not.toContain("Hide this log group");
       expect(deleteButton().disabled).toBe(true);
       type("Toky");
       expect(deleteButton().disabled).toBe(true);
@@ -263,8 +264,8 @@ describe("LogActionsModal", () => {
       render("uid-1");
       startDelete();
       type("Tokyo");
-      act(() => button("Back")!.click());
-      expect(document.body.textContent).toContain("Archive for me");
+      act(() => button("back")!.click());
+      expect(document.body.textContent).toContain("Hide this log group");
       expect(onClose).not.toHaveBeenCalled();
       startDelete();
       expect(confirmInput().value).toBe("");
@@ -287,7 +288,7 @@ describe("LogActionsModal", () => {
         ),
       );
       render("uid-1");
-      expect(document.body.textContent).toContain("Archive for me");
+      expect(document.body.textContent).toContain("Hide this log group");
       expect(confirmInput()).toBeNull();
     });
 

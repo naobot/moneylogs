@@ -42,7 +42,7 @@ describe("Wizard (visual)", () => {
       </Wizard>,
     );
 
-    expect(v.container.querySelectorAll(".Wizard__progress__step--done")).toHaveLength(2);
+    expect(v.container.querySelectorAll(".Steps__step--done")).toHaveLength(2);
     await v.sizes("wizard last step");
   });
 });

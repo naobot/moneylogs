@@ -1,8 +1,9 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import cx from "classnames";
 
 import Wizard from "@/components/Wizard/Wizard";
 import RowButton from "@/components/RowButton";
+import { RadioRows } from "@/components/Check";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { CURRENCIES } from "@/utils/currency";
@@ -27,7 +28,7 @@ import "./BudgetWizard.scss";
 
 type Step = "start" | "income" | "housing" | "saving" | "plan";
 const STEPS: Step[] = ["start", "income", "housing", "saving", "plan"];
-const LABELS = ["Start", "Income", "Housing", "Saving", "Plan"];
+const LABELS = ["start", "income", "housing", "saving", "plan"];
 
 export type AcceptedPlan = {
   /** Category ops that reset the log to the default categories. */
@@ -45,6 +46,8 @@ type BudgetWizardProps = {
   onUse: (plan: AcceptedPlan) => void;
   /** First plan's seed; re-rolls pick new ones. Fixed in tests. */
   initialSeed?: number;
+  /** Told the step on each change, for the sheet's header ("step 4 of 5"). */
+  onStep?: (index: number, count: number) => void;
 };
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 32);
@@ -65,8 +68,12 @@ export const BudgetWizard = ({
   onCancel,
   onUse,
   initialSeed,
+  onStep,
 }: BudgetWizardProps) => {
   const [stepIndex, setStepIndex] = useState(0);
+  useEffect(() => {
+    onStep?.(stepIndex, STEPS.length);
+  }, [stepIndex, onStep]);
   const [currency, setCurrency] = useState<Currency>(defaultCurrency);
   const [income, setIncome] = useState("");
   const [housing, setHousing] = useState("");
@@ -199,24 +206,15 @@ export const BudgetWizard = ({
       body = (
         <>
           <h3 className="Wizard__question">How hard do you want to save?</h3>
-          <div
-            className="Wizard__choices BudgetWizard__styles"
-            role="radiogroup"
+          <RadioRows
+            name="saving-style"
             aria-label="Saving"
-          >
-            {SAVING_STYLES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={style === s.id}
-                className={cx("Wizard__choice", { "Wizard__choice--selected": style === s.id })}
-                onClick={() => setStyle(s.id)}
-              >
-                <span>{s.label}</span>
-              </button>
-            ))}
-          </div>
+            className="BudgetWizard__styles"
+            value={style}
+            onChange={setStyle}
+            options={SAVING_STYLES.map((s) => ({ id: s.id, label: s.label }))}
+          />
+          <p className="Wizard__hint">You can change every amount on the next step.</p>
         </>
       );
       break;

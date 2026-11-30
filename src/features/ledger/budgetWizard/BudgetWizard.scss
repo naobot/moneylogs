@@ -13,14 +13,28 @@
 }
 
 .BudgetWizard {
-  // The modal is narrow: one answer per row.
-  .Wizard__choices {
-    grid-template-columns: 1fr;
-    gap: ui(0.5em);
-  }
+  gap: 22px;
 
-  .Wizard__choice {
-    padding: ui(0.6em) ui(0.8em);
+  // Back (1px) at the left, the main action (2px) filling the rest; both 44px, on a 1px
+  // rule like a sheet's footer.
+  .Wizard__actions {
+    padding-top: 12px;
+    border-top: var(--border-hairline) solid var(--ink);
+
+    .Button {
+      justify-content: center;
+      min-height: var(--tap-target);
+      padding: 0 16px;
+    }
+
+    .Button--primary {
+      flex: 1;
+    }
+
+    // The first step has no back: the main action still fills the row.
+    .Button:only-child {
+      margin-left: 0;
+    }
   }
 
   p {

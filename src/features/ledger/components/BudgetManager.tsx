@@ -21,6 +21,9 @@ import { SelectButton } from "./CategoryList";
 import { AutosaveActions, ListDetail, WIDE_QUERY } from "./ListDetail";
 import { useCategoryEdits } from "./useCategoryEdits";
 
+/** The budget helper's steps: start, income, housing, saving, plan. */
+const WIZARD_STEPS = 5;
+
 type BudgetManagerProps = {
   isOpen: boolean;
   categories: ReadonlyArray<LedgerCategory>;
@@ -59,6 +62,8 @@ const BudgetManagerDialog = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<"budgets" | "wizard">("budgets");
   const [planSaved, setPlanSaved] = useState(false);
+  // The wizard's step, for the sheet's header ("set a budget · step 4 of 5").
+  const [wizardStep, setWizardStep] = useState(0);
 
   const active = activeCategories(draft);
   const selected = active.find((c) => c.id === selectedId) ?? (wide ? (active[0] ?? null) : null);
@@ -92,9 +97,10 @@ const BudgetManagerDialog = ({
   if (mode === "wizard") {
     return (
       <Modal isOpen onClose={close} className="BudgetManager BudgetManager--wizard">
-        <Modal.Header title="Budget helper">Budget helper</Modal.Header>
+        <Modal.Header title={`set a budget · step ${wizardStep + 1} of ${WIZARD_STEPS}`} />
         <Modal.Body>
           <BudgetWizard
+            onStep={(index) => setWizardStep(index)}
             categories={draft}
             defaultCurrency={budgetCurrency}
             onCancel={() => setMode("budgets")}
