@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, ReactNode } from "react";
 import cx from "classnames";
 
 import Button from "@/components/Button";
+import Steps from "@/components/Steps";
 
 import "./Wizard.scss";
 
@@ -66,20 +67,7 @@ export const Wizard = ({
       onKeyDown={handleKeyDown}
       noValidate
     >
-      <ol className="Wizard__progress" aria-label="Progress">
-        {labels.map((label, i) => (
-          <li
-            key={`${i}-${label}`}
-            className={cx("Wizard__progress__step", {
-              "Wizard__progress__step--done": i < stepIndex,
-              "Wizard__progress__step--current": i === stepIndex,
-            })}
-            aria-current={i === stepIndex ? "step" : undefined}
-          >
-            {i + 1}. {label}
-          </li>
-        ))}
-      </ol>
+      <Steps labels={labels} current={stepIndex} className="Wizard__progress" />
 
       <div className="Wizard__body">{children}</div>
 

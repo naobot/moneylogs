@@ -3,7 +3,6 @@ import { LoadingDots } from "@/components/LoadingDots";
 
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
-import RowButton from "@/components/RowButton";
 
 /** List and detail side by side from here up; keep in sync with $breakpoint-md. */
 export const WIDE_QUERY = "(min-width: 768px)";
@@ -39,13 +38,14 @@ export const ListDetail = ({
   if (!detail) return <>{list}</>;
   return (
     <div className="CategoryManager__detailPane">
-      <RowButton
+      <button
+        type="button"
         className="CategoryManager__back"
         aria-label={`Back to ${listName}`}
         onClick={onBack}
       >
         ‹ {listName}
-      </RowButton>
+      </button>
       {detail}
     </div>
   );

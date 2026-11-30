@@ -261,20 +261,21 @@ const ConfirmView = ({
         )}
       </Modal.Body>
       <Modal.Actions>
-        <Button text="Back" variant="secondary" onClick={onBack} />
-        {confirming.kind === "archive" && <Button text="Archive" onClick={onArchive} />}
+        <Button text="back" variant="secondary" onClick={onBack} />
+        {confirming.kind === "archive" && <Button text="archive" onClick={onArchive} />}
         {(status === "checking" || status === "ready") && (
           <Button
-            text="Delete"
+            text="delete"
+            variant="danger"
             loading={status === "checking"}
             disabled={status === "checking"}
             onClick={onDelete}
           />
         )}
         {status === "in-use" && !category.archived && (
-          <Button text="Archive instead" onClick={onArchive} />
+          <Button text="archive instead" onClick={onArchive} />
         )}
-        {status === "failed" && <Button text="Try again" onClick={onRetry} />}
+        {status === "failed" && <Button text="try again" onClick={onRetry} />}
       </Modal.Actions>
     </Modal>
   );

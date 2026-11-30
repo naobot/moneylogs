@@ -434,7 +434,7 @@ html {
 }
 
 // Buttons invert when selected, hovered or pressed; their icons flip with them.
-:is(.Button--primary, .Button--secondary, .Button--toggle):not(.Button--disabled) {
+:is(.Button--primary, .Button--secondary, .Button--toggle, .Button--danger):not(.Button--disabled) {
   @include hover("&:active .Icon img", "&:hover .Icon img") {
     filter: var(--icon-filter-inverse);
   }
@@ -536,7 +536,8 @@ h6 {
 
   &--primary,
   &--secondary,
-  &--toggle {
+  &--toggle,
+  &--danger {
     border: var(--border-hairline) solid var(--ink);
 
     @include hover("&:active:not(.Button--disabled)", "&:hover:not(.Button--disabled)") {
@@ -549,6 +550,13 @@ h6 {
   // paper around it.
   &--primary {
     border-width: var(--border-rule);
+    font-weight: 700;
+    background-color: var(--sheet);
+  }
+
+  // Destructive (2026-11, DangerZone): the 3px frame says it, not a colour.
+  &--danger {
+    border-width: var(--border-heavy);
     font-weight: 700;
     background-color: var(--sheet);
   }

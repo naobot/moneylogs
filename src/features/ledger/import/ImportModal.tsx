@@ -1,8 +1,12 @@
+import cx from "classnames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
+import Check from "@/components/Check";
+import SectionLabel from "@/components/SectionLabel";
+import Select, { InlineSelect } from "@/components/Select";
 import CurrencySelect from "@/components/CurrencySelect";
 import { useToastContext } from "@/hooks/useToastContext";
 import { Ledger } from "@/types/ledger";
@@ -282,15 +286,22 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
 
   return (
     <Modal isOpen onClose={isImporting ? undefined : onClose} className="ImportModal">
-      <Modal.Header title="Import">Import</Modal.Header>
+      <Modal.Header title="import spending" />
       <Modal.Body>
         <p className="ImportModal__hint">
           Bring in spending from a MoneyForward ME or YNAB CSV export. Entries are added as yours;
           importing the same file again skips rows that are already here.
         </p>
 
-        <label className="ImportModal__file">
-          <span>{fileName || "choose a .csv file"}</span>
+        <label className={cx("ImportModal__file", { "ImportModal__file--chosen": !!fileName })}>
+          <strong className="ImportModal__fileName keep-case">
+            {fileName || "choose a .csv file"}
+          </strong>
+          {fileName && (
+            <span className="ImportModal__fileNote">
+              {file ? `${file.rows.length} rows · ` : ""}change
+            </span>
+          )}
           <input
             type="file"
             accept=".csv,text/csv"
@@ -304,20 +315,17 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
           <p className="error-message">{ERROR_MESSAGES[parsed.error]}</p>
         )}
         {parsed && "error" in parsed && parsed.error === "ambiguous-dates" && (
-          <div className="ImportModal__question">
-            <label htmlFor="import-date-order">Which way round are the dates?</label>
-            <select
-              id="import-date-order"
-              value=""
-              onChange={(e) => setDateOrder(e.target.value as DateOrder)}
-            >
-              <option value="" disabled>
-                pick one
-              </option>
-              <option value="DMY">day / month / year</option>
-              <option value="MDY">month / day / year</option>
-            </select>
-          </div>
+          <Select
+            className="ImportModal__question"
+            label="which way round are the dates?"
+            value=""
+            placeholder="pick one"
+            onChange={(order) => setDateOrder(order as DateOrder)}
+            options={[
+              { value: "DMY", label: "day / month / year" },
+              { value: "MDY", label: "month / day / year" },
+            ]}
+          />
         )}
 
         {file && (
@@ -361,21 +369,31 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
 
             {check && split && split.flagged.length > 0 && (
               <>
-                <h3 className="ImportModal__heading">already logged?</h3>
+                <SectionLabel
+                  as="h3"
+                  className="ImportModal__heading"
+                  aside={<span className="ImportModal__aside">{split.flagged.length}</span>}
+                >
+                  already logged?
+                </SectionLabel>
                 <p className="ImportModal__hint">
                   These match an entry in this log on the same day and amount, so they're left out.
                   Tick any that are separate purchases.
                 </p>
-                <ul className="ImportModal__list" aria-label="Possible duplicates">
+                <div className="ImportModal__list" role="group" aria-label="Possible duplicates">
                   {split.flagged.map((row) => {
                     const match = check.possibleDuplicates[row.externalId];
-                    const on = included.has(row.externalId);
                     return (
-                      <li key={row.externalId} className="ImportModal__row">
+                      <Check
+                        key={row.externalId}
+                        className="ImportModal__dupeRow"
+                        checked={included.has(row.externalId)}
+                        disabled={isImporting}
+                        onChange={() => toggleIncluded(row.externalId)}
+                      >
                         <span className="ImportModal__dupe keep-case">
                           <span>
-                            {formatDate(dayjs(row.date), { year: false })} ·{" "}
-                            {formatAmount(row.amount, row.currency)}
+                            {formatDate(dayjs(row.date), { year: false }).toLowerCase()}
                             {row.note && ` · ${row.note}`}
                           </span>
                           <small>
@@ -383,46 +401,42 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                             {match.authorName && ` by ${match.authorName}`}
                           </small>
                         </span>
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={on}
-                          aria-label={`Import ${row.note ?? "this row"} on ${row.date} anyway`}
-                          className="ImportModal__toggle"
-                          disabled={isImporting}
-                          onClick={() => toggleIncluded(row.externalId)}
-                        >
-                          <span aria-hidden="true">{on ? "[■]" : "[ ]"}</span> import
-                        </button>
-                      </li>
+                        <strong className="ImportModal__amount">
+                          {formatAmount(row.amount, row.currency)}
+                        </strong>
+                      </Check>
                     );
                   })}
-                </ul>
+                </div>
               </>
             )}
 
             {sources.length > 0 && (
               <>
-                <h3 className="ImportModal__heading">categories</h3>
+                <SectionLabel
+                  as="h3"
+                  className="ImportModal__heading"
+                  aside={<span className="ImportModal__aside">{sources.length} from the file</span>}
+                >
+                  categories
+                </SectionLabel>
                 <ul className="ImportModal__list" aria-label="Category mapping">
                   {sources.map(({ name, count }) => (
-                    <li key={name} className="ImportModal__row">
+                    <li key={name} className="ImportModal__row ImportModal__row--map">
                       <span className="ImportModal__name keep-case">
                         {name} <small>({count})</small>
                       </span>
-                      <select
+                      <span aria-hidden="true">→</span>
+                      <InlineSelect
                         aria-label={`Ledger category for ${name}`}
                         value={mapping[name] ?? SKIP}
                         disabled={isImporting}
-                        onChange={(e) => setPicked((p) => ({ ...p, [name]: e.target.value }))}
-                      >
-                        <option value={SKIP}>— skip —</option>
-                        {active.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => setPicked((p) => ({ ...p, [name]: value }))}
+                        options={[
+                          { value: SKIP, label: "skip" },
+                          ...active.map((c) => ({ value: c.id, label: c.name })),
+                        ]}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -431,7 +445,9 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
 
             {months.length > 0 && (
               <>
-                <h3 className="ImportModal__heading">preview</h3>
+                <SectionLabel as="h3" className="ImportModal__heading">
+                  preview
+                </SectionLabel>
                 <ul className="ImportModal__list" aria-label="Preview by month">
                   {months.map(({ month, count, totals }) => (
                     <li key={month} className="ImportModal__row">
@@ -466,9 +482,13 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
         )}
       </Modal.Body>
       <Modal.Actions>
-        <Button text="Cancel" variant="secondary" disabled={isImporting} onClick={onClose} />
+        <Button text="cancel" variant="secondary" disabled={isImporting} onClick={onClose} />
         <Button
-          text={rows.length > 0 ? `Import ${rows.length}` : "Import"}
+          text={
+            rows.length > 0
+              ? `import ${rows.length} ${rows.length === 1 ? "entry" : "entries"}`
+              : "import"
+          }
           variant="primary"
           disabled={rows.length === 0 || isImporting || isChecking}
           loading={isImporting}

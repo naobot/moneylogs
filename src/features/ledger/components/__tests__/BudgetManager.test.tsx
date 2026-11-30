@@ -47,6 +47,9 @@ describe("BudgetManager", () => {
     document.body.innerHTML = "";
   });
 
+  /** The open category's "fixed cost" switch. */
+  const fixedSwitch = () =>
+    document.querySelector<HTMLButtonElement>('.CategoryDetail [role="switch"]');
   // The modal is portalled, so query the whole document.
   const byLabel = (label: string) =>
     document.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement | HTMLInputElement;
@@ -88,7 +91,7 @@ describe("BudgetManager", () => {
     expect(byLabel("Monthly budget for Food")).not.toBeNull();
     // Pared down: no name, fixed, archive or delete.
     expect(byLabel("Rename Food")).toBeNull();
-    expect(byLabel("Food is a fixed cost")).toBeNull();
+    expect(fixedSwitch()).toBeNull();
     expect(byLabel("Delete Food")).toBeNull();
     back();
     expect(rows()).toHaveLength(2);

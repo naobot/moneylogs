@@ -13,7 +13,8 @@ import { LoadingDots } from "./LoadingDots";
  * - icon: icon-only chrome (nav icons, theme toggle). No frame.
  * Filled always means "selected"; emphasis between actions comes from frame weight.
  */
-export type ButtonVariant = "primary" | "secondary" | "toggle" | "icon";
+/** danger: a destructive action (delete…): the 3px frame, on sheet. */
+export type ButtonVariant = "primary" | "secondary" | "toggle" | "icon" | "danger";
 
 type ButtonProps = {
   text?: string;

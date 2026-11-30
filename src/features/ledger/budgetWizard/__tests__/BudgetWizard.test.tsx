@@ -47,6 +47,11 @@ const type = (el: HTMLInputElement, value: string) => {
   });
 };
 const click = (el: HTMLElement) => act(() => el.click());
+/** A saving style's radio row (a label around a hidden radio). */
+const style = (text: string) =>
+  Array.from(document.querySelectorAll<HTMLLabelElement>(".RadioRows__row")).find((row) =>
+    row.textContent?.includes(text),
+  )!;
 const planAmounts = () =>
   Array.from(document.querySelectorAll<HTMLInputElement>(".BudgetWizard__planAmount input")).map(
     (el) => el.value,
@@ -64,7 +69,7 @@ const walkToPlan = () => {
   type(byLabel("Utilities"), "15000");
   click(button("Next"));
   expect(button("Next").disabled).toBe(true);
-  click(button("I want to save steadily and still enjoy myself"));
+  click(style("I want to save steadily and still enjoy myself"));
   click(button("Next"));
 };
 
@@ -171,7 +176,7 @@ describe("BudgetWizard", () => {
     click(button("Next"));
     type(byLabel("Rent or mortgage"), "1000");
     click(button("Next"));
-    click(button("I want to live frugally and save a lot"));
+    click(style("I want to live frugally and save a lot"));
     click(button("Next"));
     expect(document.body.textContent).toContain("take up all of that income");
     expect(button("Use this plan").disabled).toBe(true);
@@ -207,6 +212,16 @@ describe("Budgets window with the budget helper", () => {
         </ToastProvider>,
       ),
     );
+
+  it("says which step it's on in the sheet's header", () => {
+    renderBudgets(customised());
+    click(button("Need help setting a budget?"));
+    const title = () => document.querySelector(".Modal__title")?.textContent;
+    expect(title()).toBe("set a budget · step 1 of 5");
+    click(button("Start"));
+    expect(title()).toBe("set a budget · step 2 of 5");
+    expect(document.querySelector('.Steps [aria-current="step"]')?.textContent).toContain("income");
+  });
 
   it("warns about the category reset on the plan step, then saves it with the budgets in one write", async () => {
     const onSave = vi.fn<(ops: CategoryOp[]) => Promise<unknown>>(async () => {});

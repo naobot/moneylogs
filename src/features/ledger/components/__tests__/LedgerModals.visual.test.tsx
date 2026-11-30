@@ -1,0 +1,157 @@
+import { afterEach, describe, it, expect, vi } from "vite-plus/test";
+import { act } from "react";
+import { page } from "vite-plus/test/browser/context";
+
+// The financial log's modals (S8): category detail, the budget helper, import.
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => ({ ledgers: [] }) }));
+vi.mock("firebase/functions", () => ({
+  httpsCallable: (_functions: unknown, name: string) =>
+    name === "checkLedgerImport"
+      ? async () => ({
+          data: {
+            alreadyImported: [],
+            possibleDuplicates: { "mf:a3": { entryId: "e9", note: "7-11", authorName: "Mina" } },
+          },
+        })
+      : async () => ({ data: {} }),
+}));
+
+import CategoryManager from "../CategoryManager";
+import BudgetManager from "../BudgetManager";
+import ImportModal from "@/features/ledger/import/ImportModal";
+import { ToastProvider } from "@/contexts/ToastContext";
+import { Ledger, LedgerCategory } from "@/types/ledger";
+import { useVisualHarness } from "@/test/visual";
+import "../Ledger.scss";
+
+const CATEGORIES: LedgerCategory[] = [
+  { id: "food", name: "groceries", order: 0, budget: { JPY: 25000 } },
+  { id: "eating_out", name: "dining out", order: 1, budget: { JPY: 12000 } },
+  { id: "housing", name: "rent", order: 2, fixed: true },
+  { id: "transport", name: "transit", order: 3 },
+];
+
+const LEDGER = {
+  id: "L1",
+  title: "household",
+  defaultCurrency: "JPY",
+  memberUids: ["uid-1"],
+  categories: [
+    { id: "food", name: "食費", order: 0 },
+    { id: "fun", name: "Fun", order: 1 },
+  ],
+} as unknown as Ledger;
+
+const MF = [
+  "計算対象,日付,内容,金額（円）,保有金融機関,大項目,中項目,メモ,振替,ID",
+  "1,2024/11/03,ローソン,-1280,カード,食費,食料品,,0,a1",
+  "1,2024/11/04,映画,-1800,カード,趣味・娯楽,映画,,0,a2",
+  "1,2024/12/01,セブン,-500,カード,食費,外食,,0,a3",
+].join("\n");
+
+const PHONE = { width: 390, height: 844 };
+const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
+const button = (text: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent?.trim() === text,
+  );
+
+describe("ledger modals (visual)", () => {
+  const v = useVisualHarness();
+
+  afterEach(async () => {
+    await page.viewport(414, 896);
+  });
+
+  it("categories: one category's detail, with the fixed-cost switch", async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    v.render(
+      <ToastProvider>
+        <CategoryManager
+          isOpen
+          categories={CATEGORIES}
+          defaultCurrency="JPY"
+          onClose={() => {}}
+          onSave={async () => {}}
+          checkInUse={async () => false}
+        />
+      </ToastProvider>,
+    );
+    click(
+      [...document.querySelectorAll(".CategoryManager__select")].find((b) =>
+        b.textContent?.includes("groceries"),
+      ),
+    );
+    await v.settled();
+    expect(document.querySelector('.CategoryDetail [role="switch"]')).not.toBeNull();
+    expect(document.querySelector(".CategoryDetail .Button--danger")?.textContent).toBe("delete…");
+    await v.snapshot("category detail phone");
+  });
+
+  it("budget helper: numbered steps and the saving choices as radio rows", async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    v.render(
+      <ToastProvider>
+        <BudgetManager
+          isOpen
+          categories={CATEGORIES}
+          defaultCurrency="JPY"
+          onClose={() => {}}
+          onSave={async () => {}}
+        />
+      </ToastProvider>,
+    );
+    click(button("Need help setting a budget?"));
+    click(button("Start"));
+    const type = (label: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      act(() => {
+        set.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    type("Monthly income", "300000");
+    click(button("Next"));
+    type("Rent or mortgage", "90000");
+    click(button("Next"));
+    click(
+      [...document.querySelectorAll(".RadioRows__row")].find((r) =>
+        r.textContent?.includes("save steadily"),
+      ),
+    );
+    await v.settled();
+    expect(document.querySelector(".Modal__title")?.textContent).toBe("set a budget · step 4 of 5");
+    expect(document.querySelector('.Steps [aria-current="step"]')?.textContent).toContain("saving");
+    await v.snapshot("budget helper saving phone");
+  });
+
+  it("import: the file, a possible duplicate and the category mapping", async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    v.render(
+      <ToastProvider>
+        <ImportModal isOpen ledger={LEDGER} onClose={() => {}} />
+      </ToastProvider>,
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([MF], "moneyforward-nov.csv", { type: "text/csv" }));
+    input.files = transfer.files;
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(document.body.textContent).toContain("already logged?"));
+    await v.settled();
+    expect(document.querySelectorAll('[aria-label="Possible duplicates"] .Check')).toHaveLength(1);
+    // a2's category isn't in this log, so it's skipped; a3 waits to be ticked.
+    expect(button("import 1 entry")).toBeDefined();
+    await v.snapshot("import phone");
+  });
+});
