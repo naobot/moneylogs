@@ -187,7 +187,7 @@ describe("KnickKnackDrawer", () => {
     state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
     render("/?unwrap=f7#knickknacks");
     expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f7");
-    expect(reveal()!.textContent).toMatch(/Mina sent you an? acorn!/);
+    expect(reveal()!.textContent).toContain("Mina sent you an acorn!");
 
     act(() => revealButton().click());
     expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f5");

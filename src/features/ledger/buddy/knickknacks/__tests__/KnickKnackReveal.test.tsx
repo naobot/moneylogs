@@ -13,7 +13,7 @@ vi.mock("../useUnseenFinds", async (importOriginal) => ({
 
 import KnickKnackReveal from "../KnickKnackReveal";
 import { isLogFind, KnickKnackFind } from "../useUnseenFinds";
-import { KNICK_KNACKS } from "../catalog";
+import { KNICK_KNACKS, withArticle } from "../catalog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -68,6 +68,31 @@ describe("KnickKnackReveal", () => {
     );
     expect(modal().textContent).toContain("a gift from Mina");
     expect(modal().textContent).toContain("Mina sent you a holly!");
+  });
+
+  it("says an before a name that starts with a vowel", () => {
+    act(() =>
+      root.render(
+        <KnickKnackReveal
+          userDocId="u1"
+          find={find("acorn", { source: "gift", ledgerId: null })}
+          fromName="Mina"
+          onClose={() => {}}
+        />,
+      ),
+    );
+    expect(modal().textContent).toContain("Mina sent you an acorn!");
+  });
+
+  it("puts the right article before every knick-knack's name", () => {
+    expect(withArticle("acorn")).toBe("an acorn");
+    expect(withArticle("extra shiny gear")).toBe("an extra shiny gear");
+    expect(withArticle("holly")).toBe("a holly");
+    // The first letter only works while no name starts with a u, "one" or a silent h
+    // ("a unicorn", "a one-eyed…", "an hourglass"). Teach withArticle before adding one.
+    for (const { name } of Object.values(KNICK_KNACKS)) {
+      expect(name).not.toMatch(/^(u|one|hour|honest|honou?r|heir)/i);
+    }
   });
 
   it("offers the next one while more are waiting", () => {

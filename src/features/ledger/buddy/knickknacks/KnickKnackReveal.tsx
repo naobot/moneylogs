@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
 import { reportError } from "@/utils/reportError";
-import { KNICK_KNACKS } from "./catalog";
+import { KNICK_KNACKS, withArticle } from "./catalog";
 import KnickKnack from "./KnickKnack";
 import { KnickKnackFind, markFindSeen } from "./useUnseenFinds";
 
@@ -60,7 +60,7 @@ export const KnickKnackReveal = ({
         <KnickKnack id={find.item} size={64} />
         <strong className="KnickKnackReveal__name">{name}</strong>
         <p className="KnickKnackReveal__line keep-case">
-          {isGift ? `${from} sent you a ${name}!` : found}
+          {isGift ? `${from} sent you ${withArticle(name)}!` : found}
         </p>
       </Modal.Body>
       <Modal.Actions>
