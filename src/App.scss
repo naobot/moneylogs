@@ -277,17 +277,12 @@ html {
   font-weight: 700;
 }
 
-// Wide screens: the theme toggle, then the wordmark behind a 1px rule, then the caret.
-// (Phones hide the toggle, and the rule with it.)
+// Wide screens: the theme toggle right beside the wordmark (no rule between), then the
+// caret. Phones hide the toggle. The toggle's own padding already spaces it, so it
+// gives back most of the brand's gap: the icon sits about 8px from the word.
 .MainNav__theme {
   display: inline-flex;
-
-  @media (min-width: constants.$breakpoint-sm + 1) {
-    + .MainNav__wordmark {
-      padding-left: ui(0.5em);
-      border-left: var(--border-hairline) solid var(--ink);
-    }
-  }
+  margin-right: ui(-0.3em);
 }
 
 .NavMenu {
