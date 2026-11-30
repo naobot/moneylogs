@@ -7,7 +7,7 @@
 // Two inks only: `ink` on `paper`. Every theme is one such pair — Night shift swaps
 // Paper's, the colour themes bring their own — so any component written against these
 // tokens gets every theme for free. Two exceptions: categorical charts get a muted
-// six-colour palette per theme (--chart-*, see the chart-palette mixin), and links in
+// eight-colour palette per theme (--chart-*, see the chart-palette mixin), and links in
 // posts get a saturated take on the theme's own inks (--accent*, see the accent
 // mixin). The theme list lives in src/utils/theme.ts.
 
@@ -25,14 +25,16 @@
   --inverse-ink: var(--paper);
   --focus-ring: var(--ink);
 
-  // Chart fills (see the chart-palette mixin below); "other" is a neutral wash of ink.
+  // Chart fills (see the chart-palette mixin below); "other" is a near-grey of its own.
   --chart-1: #89afd6;
   --chart-2: #b27e6c;
   --chart-3: #a3c69c;
   --chart-4: #a99b69;
   --chart-5: #cba1c6;
   --chart-6: #5b9fa3;
-  --chart-rest: var(--ink-faint);
+  --chart-7: #ecb07f;
+  --chart-8: #8281ad;
+  --chart-rest: #7e7a71;
 
   // Link accent (see the accent mixin below). Paper's inks are grey, so its links stay ink.
   --accent: var(--ink);
@@ -226,20 +228,23 @@
   color-scheme: #{$scheme};
 }
 
-// Chart colours: six muted fills for categorical charts only (category bars, the budget
+// Chart colours: eight muted fills for categorical charts only (category bars, the budget
 // pie, share-card pies), so neighbouring series tell apart at a glance. Picked per theme
 // in OKLCH and checked with `node scripts/chart-palette.mjs`. Never use them for text,
 // frames or UI: everything else stays two inks. Under :root[data-charts="mono"] (Display
 // → Charts) the charts go back to 1-bit textures and ignore these.
-@mixin chart-palette($c1, $c2, $c3, $c4, $c5, $c6) {
+@mixin chart-palette($c1, $c2, $c3, $c4, $c5, $c6, $c7, $c8, $rest) {
   --chart-1: #{$c1};
   --chart-2: #{$c2};
   --chart-3: #{$c3};
   --chart-4: #{$c4};
   --chart-5: #{$c5};
   --chart-6: #{$c6};
-  // Declared with the palette so a themed swatch resolves it against its own ink.
-  --chart-rest: var(--ink-faint);
+  --chart-7: #{$c7};
+  --chart-8: #{$c8};
+  // "other": a near-grey in the palette's lightness range, apart from all eight (not the
+  // ink's faint wash, which in a tinted theme lands on chart-1's hue).
+  --chart-rest: #{$rest};
 }
 
 // Link accent: links in posts (markdown entries, comments, previews) take the theme's own
@@ -258,14 +263,34 @@
 // swatches carry data-theme). The page itself uses :root above, with no attribute.
 [data-theme="paper"] {
   @include two-inks(#f5f3f0, #ffffff, #242424, rgba(0, 0, 0, 0.2), none, invert(1), light);
-  @include chart-palette(#89afd6, #b27e6c, #a3c69c, #a99b69, #cba1c6, #5b9fa3);
+  @include chart-palette(
+    #89afd6,
+    #b27e6c,
+    #a3c69c,
+    #a99b69,
+    #cba1c6,
+    #5b9fa3,
+    #ecb07f,
+    #8281ad,
+    #7e7a71
+  );
   @include accent(#242424, #f5f3f0);
 }
 
 // Night shift: the same two inks, swapped.
 [data-theme="night"] {
   @include two-inks(#242424, #242424, #f5f3f0, rgba(0, 0, 0, 0.5), invert(1), none, dark);
-  @include chart-palette(#83a8cf, #ab7866, #9dc095, #a39563, #c59bc0, #54999d);
+  @include chart-palette(
+    #83a8cf,
+    #ab7866,
+    #9dc095,
+    #a39563,
+    #c59bc0,
+    #54999d,
+    #eca983,
+    #8476ae,
+    #747474
+  );
   @include accent(#f5f3f0, #242424);
 }
 
@@ -287,7 +312,17 @@
       brightness(95%) contrast(94%),
     dark
   );
-  @include chart-palette(#bc9865, #aa6f5f, #a2b77f, #b37b9a, #63b5b4, #7c81b6);
+  @include chart-palette(
+    #bc9865,
+    #aa6f5f,
+    #a2b77f,
+    #b37b9a,
+    #63b5b4,
+    #7c81b6,
+    #b0a7ea,
+    #50886b,
+    #bdbdbd
+  );
   @include accent(#f9a90c, #5d3e03);
 }
 
@@ -304,7 +339,17 @@
       brightness(92%) contrast(94%),
     dark
   );
-  @include chart-palette(#dbc18c, #d09291, #b2e3bb, #bfa9db, #8fdada, #7fb2d6);
+  @include chart-palette(
+    #dbc18c,
+    #d09291,
+    #b2e3bb,
+    #bfa9db,
+    #8fdada,
+    #7fb2d6,
+    #fccae5,
+    #92a86d,
+    #8e9298
+  );
   @include accent(#bed9ff, #1e63c7);
 }
 
@@ -321,7 +366,17 @@
       brightness(106%) contrast(97%),
     light
   );
-  @include chart-palette(#d28da7, #268d92, #cfb070, #7a94cd, #87ba88, #bb7962);
+  @include chart-palette(
+    #d28da7,
+    #268d92,
+    #cfb070,
+    #7a94cd,
+    #87ba88,
+    #bb7962,
+    #936396,
+    #6fc4e5,
+    #6b6b6b
+  );
   @include accent(#8942ac, #ff90b8);
 }
 
@@ -338,7 +393,17 @@
       brightness(96%) contrast(92%),
     dark
   );
-  @include chart-palette(#bca169, #429599, #e3a19b, #948dc3, #90b888, #6291ba);
+  @include chart-palette(
+    #bca169,
+    #429599,
+    #e3a19b,
+    #948dc3,
+    #90b888,
+    #6291ba,
+    #80c3f2,
+    #b26963,
+    #747474
+  );
   @include accent(#ffbe11, #232427);
 }
 
@@ -355,7 +420,17 @@
       brightness(103%) contrast(92%),
     light
   );
-  @include chart-palette(#7fc2a4, #be7e7e, #d5bf85, #939ed4, #7dc3de, #bb8e63);
+  @include chart-palette(
+    #7fc2a4,
+    #be7e7e,
+    #d5bf85,
+    #939ed4,
+    #7dc3de,
+    #bb8e63,
+    #f1abd2,
+    #329e9e,
+    #808080
+  );
   @include accent(#067551, #5bffb7);
 }
 
@@ -372,7 +447,17 @@
       brightness(102%) contrast(94%),
     light
   );
-  @include chart-palette(#aea1d9, #499b9b, #eaa6a5, #ab9b61, #8dc096, #b180a6);
+  @include chart-palette(
+    #aea1d9,
+    #499b9b,
+    #eaa6a5,
+    #ab9b61,
+    #8dc096,
+    #b180a6,
+    #67c2de,
+    #b77159,
+    #7a7882
+  );
   @include accent(#684bbd, #c19aff);
 }
 
@@ -389,7 +474,17 @@
       brightness(108%) contrast(98%),
     light
   );
-  @include chart-palette(#dda187, #499b9f, #e1a6c6, #7e925c, #9dafe5, #a98f57);
+  @include chart-palette(
+    #dda187,
+    #499b9f,
+    #e1a6c6,
+    #7e925c,
+    #9dafe5,
+    #a98f57,
+    #69c8b7,
+    #92789e,
+    #a1a1a1
+  );
   @include accent(#a64502, #ff973d);
 }
 
@@ -406,7 +501,17 @@
       brightness(107%) contrast(97%),
     light
   );
-  @include chart-palette(#baab70, #b87a6f, #87c3e7, #6aab8f, #c8a1d1, #ce8d96);
+  @include chart-palette(
+    #baab70,
+    #b87a6f,
+    #87c3e7,
+    #6aab8f,
+    #c8a1d1,
+    #ce8d96,
+    #8a7bba,
+    #5ea0cd,
+    #c9c6bb
+  );
   @include accent(#7c6505, #ffdd3b);
 }
 
@@ -423,7 +528,17 @@
       brightness(103%) contrast(97%),
     light
   );
-  @include chart-palette(#70b5d6, #669b71, #e8ab89, #a390c9, #6bc3bd, #a29253);
+  @include chart-palette(
+    #70b5d6,
+    #669b71,
+    #e8ab89,
+    #a390c9,
+    #6bc3bd,
+    #a29253,
+    #e1a8db,
+    #ae737c,
+    #bcc5cd
+  );
   @include accent(#046aa4, #07d1ff);
 }
 
@@ -440,7 +555,17 @@
       brightness(101%) contrast(93%),
     light
   );
-  @include chart-palette(#8fb07d, #5994b6, #f1b499, #c2827c, #b9a6dd, #55a294);
+  @include chart-palette(
+    #8fb07d,
+    #5994b6,
+    #f1b499,
+    #c2827c,
+    #b9a6dd,
+    #55a294,
+    #75cbec,
+    #93873e,
+    #7a7a7a
+  );
   @include accent(#157702, #c5ff7d);
 }
 
@@ -457,7 +582,17 @@
       brightness(92%) contrast(96%),
     dark
   );
-  @include chart-palette(#7fc2a4, #9a87bc, #82cfe1, #ca8da4, #babc80, #779bc9);
+  @include chart-palette(
+    #7fc2a4,
+    #9a87bc,
+    #82cfe1,
+    #ca8da4,
+    #babc80,
+    #779bc9,
+    #dfb5f2,
+    #958d5f,
+    #d4d4d4
+  );
   @include accent(#1bd1ff, #015a8d);
 }
 
@@ -474,7 +609,17 @@
       brightness(100%) contrast(97%),
     dark
   );
-  @include chart-palette(#85b286, #9c834b, #73c3cc, #c28378, #a5a4dc, #a87aa3);
+  @include chart-palette(
+    #85b286,
+    #9c834b,
+    #73c3cc,
+    #c28378,
+    #a5a4dc,
+    #a87aa3,
+    #dfad73,
+    #4e8c90,
+    #c4c4c4
+  );
   @include accent(#61e187, #035923);
 }
 
@@ -491,7 +636,17 @@
       brightness(98%) contrast(95%),
     dark
   );
-  @include chart-palette(#96a1d4, #4b92a2, #daa1bb, #aa925f, #79bba4, #b57b71);
+  @include chart-palette(
+    #96a1d4,
+    #4b92a2,
+    #daa1bb,
+    #aa925f,
+    #79bba4,
+    #b57b71,
+    #dbaf71,
+    #8c73a9,
+    #747474
+  );
   @include accent(#9b9fff, #4842b0);
 }
 
@@ -508,7 +663,17 @@
       brightness(91%) contrast(99%),
     dark
   );
-  @include chart-palette(#d2918b, #a37f4d, #d2a2cd, #8f9d64, #69bac3, #8f83b8);
+  @include chart-palette(
+    #d2918b,
+    #a37f4d,
+    #d2a2cd,
+    #8f9d64,
+    #69bac3,
+    #8f83b8,
+    #c9bc73,
+    #348f94,
+    #c7c7c7
+  );
   @include accent(#ff8661, #a2193d);
 }
 
@@ -525,6 +690,16 @@
       brightness(91%) contrast(93%),
     dark
   );
-  @include chart-palette(#96ae7f, #9f8056, #e7ada3, #60a1b0, #b89fcc, #629a82);
+  @include chart-palette(
+    #96ae7f,
+    #9f8056,
+    #e7ada3,
+    #60a1b0,
+    #b89fcc,
+    #629a82,
+    #72d1e7,
+    #9170ab,
+    #747474
+  );
   @include accent(#bcf26f, #026a30);
 }

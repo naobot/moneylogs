@@ -289,7 +289,7 @@ const isFixedEntry = (e: ShareEntry, categories: ReadonlyArray<LedgerCategory>) 
 export type BreakdownSlice = { id: string; name: string; share: number; amount: number };
 
 /** Most slices a breakdown shows before the rest become "other". */
-export const MAX_BREAKDOWN_SLICES = 5;
+export const MAX_BREAKDOWN_SLICES = 8;
 
 /** A breakdown covers one day ("YYYY-MM-DD") or one month ("YYYY-MM"). */
 export type BreakdownPeriod = { day: string } | { month: string };

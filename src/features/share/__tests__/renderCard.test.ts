@@ -458,18 +458,36 @@ describe("card style", () => {
       hairline: 1,
       rule: 2,
       chart: expect.arrayContaining([expect.stringMatching(/^#[0-9a-f]{6}$/)]),
-      chartRest: "rgba(36, 36, 36, 0.3)",
+      chartRest: "#7e7a71",
     });
-    expect(TOKEN_CARD_STYLE.chart).toHaveLength(6);
+    expect(TOKEN_CARD_STYLE.chart).toHaveLength(8);
   });
 
-  it("fills slices with chart colours in order, other in the rest wash", () => {
+  it("fills slices with chart colours in order, other in the rest colour", () => {
     const style = { chart: ["#1", "#2", "#3", "#4", "#5", "#6"], chartRest: "rest" };
     expect(sliceFills([{ id: "a" }, { id: "b" }, { id: "other" }], style)).toEqual([
       { colour: "#1" },
       { colour: "#2" },
       { colour: "rest" },
     ]);
+  });
+
+  it("gives a ninth category kept by name the rest colour, so no colour repeats", () => {
+    const chart = ["#1", "#2", "#3", "#4", "#5", "#6", "#7", "#8"];
+    const arcs = "abcdefghi".split("").map((id) => ({ id }));
+    expect(sliceFills(arcs, { chart, chartRest: "rest" })).toEqual([
+      ...chart.map((colour) => ({ colour })),
+      { colour: "rest" },
+    ]);
+  });
+
+  it("has a different 1-bit fill for each of the nine slices", () => {
+    const arcs = "abcdefgh"
+      .split("")
+      .map((id) => ({ id }))
+      .concat({ id: "other" });
+    const fills = sliceFills(arcs, { chart: null, chartRest: "rest" });
+    expect(new Set(fills).size).toBe(9);
   });
 
   it("falls back to the 1-bit fills when charts are mono", () => {

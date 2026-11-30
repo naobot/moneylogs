@@ -9,9 +9,11 @@
  *   - each chart colour stands out from paper and sheet (contrast >= 1.5:1), so a fill
  *     reads as a shape;
  *   - chroma stays muted (OKLCH C <= 0.11), so no fill is loud;
- *   - all six differ (OKLab distance >= 0.06), and the first four, which sit side by side
+ *   - all eight differ (OKLab distance >= 0.06), and the first four, which sit side by side
  *     in the category bar and pie, differ more (>= 0.08) and still differ under a
- *     deuteranopia and protanopia simulation (>= 0.04).
+ *     deuteranopia and protanopia simulation (>= 0.04);
+ *   - "other" (the ninth colour, --chart-rest) stands out from the ground and differs from
+ *     all eight (>= 0.08).
  * To design a new palette: pick hues near the theme's own, keep C around 0.07-0.09, and
  * alternate lightness between neighbours so they differ in value as well as hue.
  * Exits 1 if any theme fails.
@@ -81,15 +83,15 @@ const HEX = /#[0-9a-f]{6}/gi;
 const themes = [...scss.matchAll(/\[data-theme="([a-z]+)"\] \{([\s\S]*?)\n\}/g)].map(
   ([, id, body]) => {
     const inks = body.match(/two-inks\(([\s\S]*?)\);/)?.[1].match(HEX) ?? [];
-    const chart = body.match(/chart-palette\(([^)]*)\)/)?.[1].match(HEX) ?? [];
-    return { id, paper: inks[0], sheet: inks[1], chart };
+    const all = body.match(/chart-palette\(([^)]*)\)/)?.[1].match(HEX) ?? [];
+    return { id, paper: inks[0], sheet: inks[1], chart: all.slice(0, 8), rest: all[8] };
   },
 );
 
 let failed = 0;
-for (const { id, paper, sheet, chart } of themes) {
+for (const { id, paper, sheet, chart, rest } of themes) {
   const issues = [];
-  if (chart.length !== 6) issues.push(`expected 6 chart colours, found ${chart.length}`);
+  if (chart.length !== 8) issues.push(`expected 8 chart colours, found ${chart.length}`);
   chart.forEach((c, i) => {
     const k = Math.min(contrast(c, paper), contrast(c, sheet));
     if (k < 1.5) issues.push(`chart-${i + 1} ${k.toFixed(2)}:1 on the ground`);
@@ -108,7 +110,19 @@ for (const { id, paper, sheet, chart } of themes) {
       }
     }
   }
+  // "other" (--chart-rest) sits beside any of the eight, so it differs from all of them.
+  if (!rest) issues.push("no rest colour");
+  else {
+    if (Math.min(contrast(rest, paper), contrast(rest, sheet)) < 1.5)
+      issues.push("rest on the ground");
+    chart.forEach((c, i) => {
+      if (distance(hexToRgb(rest), hexToRgb(c)) < 0.08)
+        issues.push(`rest/chart-${i + 1} too close`);
+    });
+  }
   if (issues.length) failed++;
-  console.log(`${id.padEnd(10)} ${chart.join(" ")}  ${issues.length ? issues.join("; ") : "ok"}`);
+  console.log(
+    `${id.padEnd(10)} ${chart.join(" ")} / ${rest}  ${issues.length ? issues.join("; ") : "ok"}`,
+  );
 }
 process.exit(failed ? 1 : 0);

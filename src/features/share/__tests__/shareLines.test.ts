@@ -268,7 +268,7 @@ describe("shareLines", () => {
 });
 
 describe("breakdownSlices", () => {
-  const categories = ["a", "b", "c", "d", "e", "f", "g"].map((id, order) => ({
+  const categories = "abcdefghijk".split("").map((id, order) => ({
     id,
     name: id.toUpperCase(),
     order,
@@ -276,28 +276,21 @@ describe("breakdownSlices", () => {
   const args = { myUid: ME, period: { month: "2026-11" }, currency: "CAD" as const, categories };
 
   it("gives shares and amounts, biggest first, folding the tail into other", () => {
-    const entries = [70, 60, 50, 40, 30, 20, 10].map((amount, i) =>
+    const entries = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10].map((amount, i) =>
       e("2026-11-03", amount, { categoryId: categories[i].id }),
     );
     const slices = breakdownSlices({ ...args, entries });
-    expect(slices.map((s) => s.name)).toEqual(["A", "B", "C", "D", "E", "other"]);
+    expect(slices.map((s) => s.name)).toEqual([..."ABCDEFGH".split(""), "other"]);
     expect(slices.reduce((sum, s) => sum + s.share, 0)).toBeCloseTo(1);
-    expect(slices[0]).toEqual({ id: "a", name: "A", share: 70 / 280, amount: 70 });
+    expect(slices[0]).toEqual({ id: "a", name: "A", share: 100 / 550, amount: 100 });
     expect(slices.at(-1)).toMatchObject({ id: "other", amount: 30 });
   });
 
-  it("keeps a sixth category rather than calling one category other", () => {
-    const entries = [6, 5, 4, 3, 2, 1].map((amount, i) =>
+  it("keeps a ninth category rather than calling one category other", () => {
+    const entries = [9, 8, 7, 6, 5, 4, 3, 2, 1].map((amount, i) =>
       e("2026-11-03", amount, { categoryId: categories[i].id }),
     );
-    expect(breakdownSlices({ ...args, entries }).map((s) => s.name)).toEqual([
-      "A",
-      "B",
-      "C",
-      "D",
-      "E",
-      "F",
-    ]);
+    expect(breakdownSlices({ ...args, entries }).map((s) => s.name)).toEqual("ABCDEFGHI".split(""));
   });
 
   it("only counts my entries in that month", () => {
