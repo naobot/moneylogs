@@ -61,7 +61,8 @@ vi.mock("@/features/ledger/buddy/useBuddyMood", () => ({
 vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/ledger/buddy/knickknacks/useUnseenFinds")>()),
   useKnickKnackFinds: () => ({
-    data: ["acorn", "persimmon"].map((item, i) => ({
+    // One find, so the card's random pick is always the same one.
+    data: ["acorn"].map((item, i) => ({
       id: `f${i}`,
       item,
       ledgerId: "l1",
