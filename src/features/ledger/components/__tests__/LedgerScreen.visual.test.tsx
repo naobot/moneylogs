@@ -392,16 +392,15 @@ describe("financial log screen (visual)", () => {
     expect(people.querySelector(".LedgerStats__shares__track")!.getBoundingClientRect().left).toBe(
       heading,
     );
-    // Insights fold away on phones; the new ones are there when opened.
+    // Insights start open on phones too (they fold away on request).
     const toggle = c.querySelector<HTMLButtonElement>(".StatsInsights .Disclosure__toggle")!;
-    expect(toggle.textContent).toContain("[+] insights");
-    act(() => toggle.click());
+    expect(toggle.textContent).toContain("[-] insights");
     const insights = c.querySelector(".StatsInsights__list")!.textContent;
     expect(insights).toContain("dining out is 4,400 JPY under its budget with 5 days left.");
     expect(insights).toMatch(/Weekends took \d+% of the month\./);
     act(() => toggle.click());
-    // A section action's hit area reaches past the rule's end: the scrolling column
-    // makes room for it instead of scrolling sideways.
+    // The column never scrolls sideways, and a section label's rule ends where the
+    // title bar's does.
     const body = c.querySelector(".Ledger__body")!;
     expect(c.querySelector(".SectionLabel__action")).not.toBeNull();
     expect(body.scrollWidth).toBe(body.clientWidth);
@@ -552,12 +551,36 @@ describe("financial log screen (visual)", () => {
     const edit = c.querySelector<HTMLElement>('[aria-label="Edit groceries"]')!;
     expect(getComputedStyle(edit).display).not.toBe("none");
     expect(getComputedStyle(c.querySelector(".EntryList .MenuAnchor")!).display).toBe("none");
-    // Rows are 44px at least, padding included (the boards' min-height).
+    // With a mouse, rows are 36px at least, padding included (tighter than a phone's 44:
+    // PR #298 review).
     const rows = [...c.querySelectorAll(".EntryList__row")].map(
       (r) => r.getBoundingClientRect().height,
     );
-    expect(Math.min(...rows)).toBe(44);
+    expect(Math.min(...rows)).toBe(36);
     await v.snapshot("financial log wide");
+  });
+
+  it("wide: editing an entry keeps × and save inside it, controls at 30px", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    act(() => c.querySelector<HTMLButtonElement>('[aria-label="Edit groceries"]')!.click());
+    await v.settled();
+    const form = c.querySelector(".EntryList__row--editing .EntryForm")!;
+    const box = form.getBoundingClientRect();
+    const buttons = [...form.querySelectorAll<HTMLElement>(".EntryForm__actions .Button")];
+    // With a mouse, Close is a bare × (still named "Close"); both stay inside the entry.
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["×", "Save"]);
+    expect(buttons[0]).toHaveAttribute("aria-label", "Close");
+    for (const b of buttons) expect(b.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    expect(form.querySelector(".EntryForm__fields")!.scrollWidth).toBeLessThanOrEqual(
+      form.querySelector(".EntryForm__fields")!.clientWidth,
+    );
+    // Smaller fields, stepper and buttons: 30px instead of the page's 36.
+    expect(buttons[1].getBoundingClientRect().height).toBe(30);
+    expect(form.querySelector(".DateStepper__step")!.getBoundingClientRect().width).toBe(28);
+    await v.snapshot("financial log wide · editing an entry");
   });
 
   it("themes in night shift", async () => {

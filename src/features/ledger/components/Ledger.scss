@@ -109,9 +109,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap-group);
-    // A section label's action reaches 8px past the rule's end to keep its word flush
-    // with it; give it that room inside the scroller, or the column scrolls sideways.
-    // The room is padding inside a negative margin, so the content keeps its width.
+    // A pressed section-label action's black reaches 8px past the rule's end; the
+    // scroller would clip it, so it gets that room as padding inside a negative margin
+    // (the content keeps its width).
     width: calc(100% + var(--gap-between));
     max-width: calc(var(--main-width) + var(--gap-between));
     margin-right: calc(-1 * var(--gap-between));
@@ -440,6 +440,54 @@
     padding: 12px;
   }
 
+  // With a mouse (PR #330 review): smaller controls. Every field, the date stepper and
+  // the buttons size off --tap-target, so the form sets its own; buttons drop to the
+  // small size, Close is a bare ×, and the one-row columns may shrink to fit the column
+  // (they ran Close and Save off the entry's edge).
+  @media #{constants.$wide-mouse} {
+    --tap-target: 30px;
+    gap: var(--gap-inside);
+    padding: 10px 12px;
+
+    &--edit {
+      padding: 8px 10px;
+    }
+
+    .DateStepper__step {
+      width: 28px;
+      font-size: var(--phone-body);
+    }
+
+    .EntryForm__fields {
+      gap: 8px 10px;
+    }
+
+    .EntryForm__actions {
+      gap: var(--gap-inside);
+
+      > .Button {
+        padding: 0 10px;
+        font-size: type-floor(0.75em);
+      }
+
+      > .EntryForm__close {
+        justify-content: center;
+        width: var(--tap-target);
+        padding: 0;
+        font-size: var(--phone-heading);
+        line-height: 1;
+      }
+    }
+  }
+
+  @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
+    .EntryForm__fields {
+      grid-template-columns:
+        minmax(0, 9em) minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
+        auto;
+    }
+  }
+
   // Visually hidden (not display:none) so Enter triggers implicit submission everywhere.
   &__submit {
     position: absolute;
@@ -521,6 +569,16 @@
       grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
     }
 
+    // With a mouse: rows as tight as their pencil and bin.
+    @media #{constants.$wide-mouse} {
+      grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 64px;
+      padding-block: 2px;
+    }
+
+    @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
+      grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 64px;
+    }
+
     // Lifted above the scrim (see &__scrim) with a little room above when scrolled to.
     &--editing {
       display: block;
@@ -599,6 +657,11 @@
     background: none;
     border: 0;
     cursor: pointer;
+
+    @media #{constants.$wide-mouse} {
+      width: 30px;
+      height: 30px;
+    }
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       display: inline-flex;
@@ -943,6 +1006,13 @@
   // The name: label over a full-width dashed box.
   &__nameField {
     flex: 1 1 100%;
+  }
+
+  // What a sublog line is, in body copy (it's the first thing the section says).
+  &__sublog {
+    margin: 0;
+    font-size: var(--phone-small);
+    text-align: left;
   }
 
   // Fine print, left-aligned under everything in its section.

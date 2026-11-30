@@ -74,6 +74,38 @@ describe("Menu (visual)", () => {
     await v.snapshot("menu · row focused");
   });
 
+  it("slides back on screen when it grows at the right edge", async () => {
+    // Opened from a trigger at the screen's right edge, then grown (a cheers list
+    // opening) by a row that can't wrap: the panel slides back on screen, whole.
+    const Growing = ({ long }: { long: boolean }) => (
+      <div style={{ display: "flex", justifyContent: "flex-end", minHeight: 200 }}>
+        <Menu
+          aria-label="Cheer mika on"
+          quiet
+          open
+          trigger={(props) => <RowButton {...props}>mika</RowButton>}
+        >
+          <MenuItem onSelect={noop}>proud</MenuItem>
+          {long && (
+            <MenuItem onSelect={noop}>
+              <span style={{ whiteSpace: "nowrap" }}>one day at a time, you've got this</span>
+            </MenuItem>
+          )}
+        </Menu>
+      </div>
+    );
+    v.render(<Growing long={false} />);
+    await v.settled();
+    v.render(<Growing long />);
+    await v.settled();
+    const panel = document.querySelector<HTMLElement>(".Popover")!;
+    const { left, right } = panel.getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(7);
+    expect(right).toBeLessThanOrEqual(window.innerWidth - 7);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    await v.snapshot("menu · grown at the right edge");
+  });
+
   it("themes it in night shift", async () => {
     v.night();
     v.render(<Menus />);

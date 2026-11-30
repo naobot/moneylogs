@@ -180,7 +180,7 @@ describe("home screen (visual)", () => {
     vi.useRealTimers();
   });
 
-  it("on a phone: now as cards, the rest as rows, friends in a row, the drawer folded", async () => {
+  it("on a phone: now as cards, the rest as rows, friends in a row, the drawer open", async () => {
     await v.viewport(PHONE);
     v.render(screen());
     await v.settled();
@@ -222,10 +222,11 @@ describe("home screen (visual)", () => {
     expect(names.map((n) => n.textContent)).toEqual(["mika", "ken", "sora", "add"]);
     expect(c.querySelector(".DashboardFriends__nudge")).not.toBeNull();
 
-    // The drawer is folded.
+    // The drawer starts open (PR #298 review), folding away on request.
     const fold = c.querySelector<HTMLButtonElement>(".KnickKnackDrawer .Disclosure__toggle")!;
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(fold.getAttribute("aria-expanded")).toBe("true");
     expect(text(fold)).toContain("8 found");
+    expect(c.querySelectorAll(".KnickKnackDrawer__items li")).toHaveLength(8);
 
     await v.sizes("home phone");
   });
@@ -275,15 +276,19 @@ describe("home screen (visual)", () => {
     await v.sizes("home phone · friend menu, cheers");
   });
 
-  it("on a phone: the drawer opened", async () => {
+  it("on a phone: the drawer folded away", async () => {
     await v.viewport(PHONE);
     v.render(screen());
     await v.settled();
-    act(() => v.container.querySelector<HTMLButtonElement>(".Disclosure__toggle")!.click());
+    act(() =>
+      v.container
+        .querySelector<HTMLButtonElement>(".KnickKnackDrawer .Disclosure__toggle")!
+        .click(),
+    );
     await v.settled();
-    expect(v.container.querySelectorAll(".KnickKnackDrawer__items li")).toHaveLength(8);
+    expect(v.container.querySelector(".KnickKnackDrawer__items")).toBeNull();
     v.container.querySelector(".KnickKnackDrawer")!.scrollIntoView();
-    await v.snapshot("home phone · drawer open");
+    await v.snapshot("home phone · drawer folded");
   });
 
   it("on a phone: nothing on now, no friends", async () => {

@@ -1,3 +1,5 @@
+@use "/src/constants.scss";
+
 // Design tokens — the single source for colour, type, spacing, borders and layering.
 // Mirrors the moneylogs design system (tokens.json). Components read these custom
 // properties; nothing else should hard-code a colour, radius or font.
@@ -157,6 +159,17 @@
   }
 
   color-scheme: light;
+}
+
+// Wide screens with a mouse (constants.$wide-mouse, PR #298 review): controls draw at
+// 36px instead of a finger's 44 (the design system's "36–40 on wide"), and groups and
+// sections sit closer. Phones and touch screens keep the roomy sizes.
+@media #{constants.$wide-mouse} {
+  :root {
+    --tap-target: 36px;
+    --gap-group: 12px;
+    --gap-section: 20px;
+  }
 }
 
 // Display prefs for entry text, text size and UI size, written to <html> by src/utils/displayPrefs.ts.

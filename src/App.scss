@@ -353,6 +353,10 @@ html {
   }
 
   &__body {
+    // The page's scroller holds its absolutely placed children (.sr-only headings, say):
+    // without a positioned box they'd belong to the document, which would then scroll
+    // too and drag the nav and footer with it.
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;

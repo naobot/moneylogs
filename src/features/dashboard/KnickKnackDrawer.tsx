@@ -91,10 +91,10 @@ export const KnickKnackDrawer = () => {
     (givingToProfiles.isLoading ? "…" : "your friend");
   const stopGivingTo = () => navigate({ search: "", hash: "#knickknacks" }, { replace: true });
 
-  // Phones fold the drawer behind [+] (remembered on this device); the side column on
-  // wider screens always has it open.
+  // Phones can fold the drawer behind [+] (open until folded, remembered on this
+  // device); the side column on wider screens always has it open.
   const wide = useMediaQuery(SIDE_COLUMN_QUERY);
-  const [unfolded, toggleFold] = useDisclosure("home-knickknack-drawer", false);
+  const [unfolded, toggleFold] = useDisclosure("home-knickknack-drawer", true);
   const linked = hash === "#knickknacks";
 
   // Gift notifications (and giving from a friend's profile) link to /#knickknacks: the

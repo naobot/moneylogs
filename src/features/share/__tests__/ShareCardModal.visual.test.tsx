@@ -51,6 +51,10 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
     isError: false,
   }),
 }));
+// The log has no sublogs: their entries (develop's share-sublogs) never load.
+vi.mock("@/features/share/useSublogShareEntries", () => ({
+  useSublogShareEntries: () => ({ entries: [], isLoading: false, isError: false }),
+}));
 vi.mock("@/hooks/useNoSpendDays", () => ({
   useNoSpendDays: () => ({ days: new Set(), isSuccess: true, isError: false }),
 }));

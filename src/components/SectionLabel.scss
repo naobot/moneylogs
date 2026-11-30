@@ -44,13 +44,14 @@
     }
   }
 
-  // 44px tall to tap, with its word on the name's baseline above the rule.
+  // 44px tall to tap, with its word on the name's baseline above the rule and flush with
+  // the rule's end. Pressed, the black reaches past that end by a box-shadow, not a
+  // negative margin: a shadow never makes the page or a scrolling column scroll sideways.
   &__action {
     display: inline-flex;
     align-items: flex-end;
     min-height: var(--tap-target);
-    padding: 0 var(--gap-between) var(--gap-inside);
-    margin-right: calc(-1 * var(--gap-between));
+    padding: 0 0 var(--gap-inside) var(--gap-between);
     font: inherit;
     font-size: var(--phone-caption);
     line-height: 1.4;
@@ -66,6 +67,7 @@
 
     @include hover('&:focus-visible, &:active, &[aria-expanded="true"]') {
       background: var(--inverse-surface);
+      box-shadow: var(--gap-between) 0 0 var(--inverse-surface);
       color: var(--inverse-ink);
       outline: none;
 

@@ -11,6 +11,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 
 - The knick-knack drawer shows real pixel art (see S12).
 - The friends strip opens poke · cheer · profile per avatar, and shows the `!` nudge badge (see S14).
+- On phones the knick-knack drawer starts open and folds away on request (PR #298 review, 2026-11-30).
 
 ## Canvas notes
 

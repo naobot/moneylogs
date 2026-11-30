@@ -281,6 +281,43 @@ describe("social log screen (visual)", () => {
     await v.sizes("social log phone");
   });
 
+  it("on a phone, a post in many currencies scrolls its own row, not the feed", async () => {
+    // A day abroad: one post, six currencies, so its amount line and the day's total
+    // are wider than the phone.
+    const many = { JPY: 70000, USD: 1234.5, EUR: 987.65, GBP: 456.78, KRW: 1234567, CAD: 321.09 };
+    const saved = POSTS[3];
+    POSTS[3] = { ...saved, amounts: many } as (typeof POSTS)[number];
+    try {
+      await v.viewport(PHONE);
+      v.render(screen());
+      await v.settled();
+      const c = v.container;
+      const card = [...c.querySelectorAll<HTMLElement>(".Post")].find((p) =>
+        p.textContent?.includes("melon pan"),
+      )!;
+      const amount = card.querySelector<HTMLElement>(".Post__amount")!;
+      const dayTotal = c.querySelector<HTMLElement>(".SectionLabel--today .SectionLabel__aside")!;
+      // Each long line scrolls sideways on its own...
+      for (const row of [amount, dayTotal]) {
+        expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+        expect(getComputedStyle(row).overflowX).toBe("auto");
+      }
+      // ...while the card's actions stay on screen and nothing else scrolls sideways.
+      const comments = card.querySelector(".Post__comments")!.getBoundingClientRect();
+      expect(comments.right).toBeLessThanOrEqual(PHONE.width);
+      for (const el of c.querySelectorAll<HTMLElement>("*")) {
+        if (el === amount || el === dayTotal) continue;
+        const { overflowX } = getComputedStyle(el);
+        if (overflowX === "auto" || overflowX === "scroll")
+          expect(el.scrollWidth, el.className).toBeLessThanOrEqual(el.clientWidth);
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(PHONE.width);
+      await v.sizes("social log phone · many currencies");
+    } finally {
+      POSTS[3] = saved;
+    }
+  });
+
   it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {
     await v.viewport(PHONE);
     v.render(screen());

@@ -2,3 +2,8 @@ $breakpoint-sm: 600px;
 $breakpoint-md: 768px;
 $breakpoint-lg: 1024px;
 $breakpoint-xl: 1300px;
+
+// Wide screens worked with a mouse (PR #298 review, 2026-11-30): tighter than phones,
+// whose roominess is for fingers. Touch screens of any width keep the phone sizes.
+// Mirrored for components by WIDE_MOUSE_QUERY in src/utils/mediaQueries.ts.
+$wide-mouse: "(min-width: #{$breakpoint-md}) and (pointer: fine)";

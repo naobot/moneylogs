@@ -10,6 +10,7 @@ import {
   shareLines,
   shareDayOf,
   shareMonths,
+  sublogShareEntries,
   usualDayLine,
 } from "../shareLines";
 
@@ -351,6 +352,84 @@ describe("breakdownSlices for a day", () => {
         categories,
       }).map((s) => s.id),
     ).toEqual(["housing", "food"]);
+  });
+});
+
+describe("sublog spending on the parent's cards", () => {
+  const LINE = "sublog-L1";
+  const parentCategories = [
+    { id: "food", name: "Food", order: 0 },
+    { id: LINE, name: "Bali", order: 1, sublog: { linkId: "L1" } },
+  ] as LedgerCategory[];
+  const sublogCategories = [
+    { id: "villa", name: "Villa", order: 0, fixed: true },
+    { id: "eats", name: "Eats", order: 1 },
+  ] as LedgerCategory[];
+
+  it("files my sublog entries under the linked line, from the link's month on", () => {
+    const rows = sublogShareEntries({
+      entries: [
+        e(SAT, 40, { id: "a", categoryId: "eats" }),
+        e(SAT, 500, { id: "b", categoryId: "villa" }),
+        e(SAT, 7, { id: "c", categoryId: "eats", authorUid: "friend" }),
+        e("2026-10-20", 9, { id: "d", categoryId: "eats" }),
+      ],
+      myUid: ME,
+      categoryId: LINE,
+      since: "2026-11",
+      sublogCategories,
+    });
+    expect(rows.map((r) => [r.id, r.categoryId, r.fixed])).toEqual([
+      [`${LINE}:a`, LINE, false],
+      [`${LINE}:b`, LINE, true],
+    ]);
+  });
+
+  it("puts a sublog's day spending in the day pie, without its fixed costs", () => {
+    const fromSublog = sublogShareEntries({
+      entries: [
+        e(SAT, 30, { id: "a", categoryId: "eats" }),
+        e(SAT, 500, { id: "b", categoryId: "villa" }),
+      ],
+      myUid: ME,
+      categoryId: LINE,
+      since: "2026-11",
+      sublogCategories,
+    });
+    const slices = breakdownSlices({
+      entries: [e(SAT, 10, { categoryId: "food" }), ...fromSublog],
+      myUid: ME,
+      period: { day: SAT },
+      currency: "CAD",
+      categories: parentCategories,
+    });
+    expect(slices).toEqual([
+      { id: LINE, name: "Bali", share: 0.75, amount: 30 },
+      { id: "food", name: "Food", share: 0.25, amount: 10 },
+    ]);
+  });
+
+  it("adds my part of the month's roll-ups to the month pie", () => {
+    const rollup = (month: string, byMember: Record<string, Record<string, number>>) => ({
+      month,
+      categoryId: LINE,
+      byMember,
+    });
+    const slices = breakdownSlices({
+      entries: [e(SAT, 25, { categoryId: "food" })],
+      myUid: ME,
+      period: { month: "2026-11" },
+      currency: "CAD",
+      categories: parentCategories,
+      rollups: [
+        rollup("2026-11", { [ME]: { CAD: 75, USD: 999 }, friend: { CAD: 1000 } }),
+        rollup("2026-10", { [ME]: { CAD: 1000 } }),
+      ],
+    });
+    expect(slices).toEqual([
+      { id: LINE, name: "Bali", share: 0.75, amount: 75 },
+      { id: "food", name: "Food", share: 0.25, amount: 25 },
+    ]);
   });
 });
 

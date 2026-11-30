@@ -33,7 +33,7 @@ type DashboardProps = {
  * Home (2026-11 audit, S5): what's busy. Logs happening now are cards whose number is this
  * month's spending; new activity since your last visit gives a card its 4px frame and a
  * tag. Coming up and recently ended are list rows. Friends are one row of avatars, and the
- * knick-knack drawer folds behind [+] on phones. On wide screens the cards run three to a
+ * knick-knack drawer is a [-] disclosure on phones (open until folded). On wide screens the cards run three to a
  * row, the two lists sit side by side, and friends and the drawer (open) take the side
  * column.
  */

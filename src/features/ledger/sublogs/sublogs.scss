@@ -97,6 +97,17 @@
     grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
   }
 
+  // With a mouse: as tight as the entry rows (Ledger.scss), on their columns.
+  @media #{constants.$wide-mouse} {
+    grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 64px;
+    margin-top: var(--gap-inside);
+    padding-block: 4px;
+  }
+
+  @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
+    grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 64px;
+  }
+
   &__name {
     display: inline-flex;
     align-items: center;

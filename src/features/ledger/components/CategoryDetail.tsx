@@ -14,7 +14,6 @@ import {
   isFixedCategory,
 } from "@/utils/ledgerCategories";
 import CategoryBudget from "./CategoryBudget";
-import { Link } from "react-router-dom";
 import { isActiveSublog } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 
@@ -106,6 +105,29 @@ export const CategoryDetail = ({
         </form>
       </Section>
 
+      {/* A sublog says so first, with the way into its log (PR #298 review). */}
+      {linked && (
+        <Section help="To stop counting it here, unlink it in that log's actions; past months keep their totals.">
+          <SectionLabel
+            as="h3"
+            aside={
+              sublogId && (
+                <SectionLabel.Action to={`/l/${sublogId}`} aria-label={`Open the ${name} log`}>
+                  open ›
+                </SectionLabel.Action>
+              )
+            }
+          >
+            sublog
+          </SectionLabel>
+          <p className="CategoryDetail__sublog">
+            This line is the <strong className="keep-case">{name}</strong> log&apos;s spending:
+            entries by people who are in both logs. You log them there, and this line shows their
+            total.
+          </p>
+        </Section>
+      )}
+
       {!archived && (
         <Section>
           <SectionLabel as="h3">spending</SectionLabel>
@@ -131,23 +153,7 @@ export const CategoryDetail = ({
         />
       )}
 
-      {linked ? (
-        <Section>
-          <p className="CategoryDetail__help">
-            Spending here comes from the{" "}
-            {sublogId ? (
-              <Link to={`/l/${sublogId}`} className="keep-case">
-                {name} ›
-              </Link>
-            ) : (
-              <strong className="keep-case">{name}</strong>
-            )}{" "}
-            log: entries by people who are in both logs. You log it there, and this line shows its
-            total. To stop counting it here, unlink it in that log&apos;s actions; past months keep
-            their totals.
-          </p>
-        </Section>
-      ) : (
+      {!linked && (
         <Section
           help={
             lastActive
