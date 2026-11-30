@@ -16,8 +16,11 @@ import dayjs from "./configuredDayjs";
 import { partitionByTime, personalEnd, personalStart } from "./groupBoundaries";
 import { ArchivedLogsMap, partitionArchived } from "./archivedLogs";
 import { formatDate } from "./dateFormat";
-import type { Group } from "@/types/user";
-import type { Ledger } from "@/types/ledger";
+import { socialLogDay } from "./socialStatus";
+import { budgetSummary } from "./ledgerStats";
+import { orderedCurrencies } from "./ledgerEntries";
+import type { Currency, Group } from "@/types/user";
+import type { CurrencyAmounts, Ledger } from "@/types/ledger";
 
 export const RECENT_LIMIT = 3;
 
@@ -121,6 +124,69 @@ export const groupTiming = (
     return `ended ${formatDate(personalEnd(group, timezone), { weekday: false })}`;
   const end = personalEnd(group, timezone);
   return end.isAfter(now) ? `ends ${end.from(now)}` : "posting closed";
+};
+
+/**
+ * The small line over an ongoing social log's card (2026-11 audit, S5): "social · day 3
+ * of 7", in the viewer's own days; "social · posting closed" once their window is over
+ * while later timezones are still logging.
+ */
+export const socialCardKind = (
+  group: Group,
+  timezone: string | null | undefined,
+  now: Dayjs = dayjs(),
+): string => {
+  // All three in the viewer's zone, so the days are theirs.
+  const here = (d: Dayjs) => (timezone ? d.tz(timezone) : d);
+  const start = here(personalStart(group, timezone));
+  const end = here(personalEnd(group, timezone));
+  if (!end.isAfter(now)) return "social · posting closed";
+  const { day, total } = socialLogDay({ start, end, now: here(now) });
+  return `social · day ${day} of ${total}`;
+};
+
+/**
+ * The currency a financial log's month is told in on Home: its default currency when it
+ * was used (or nothing was), else the first one spent.
+ */
+export const mainCurrency = (
+  ledger: Pick<Ledger, "defaultCurrency">,
+  totals: CurrencyAmounts,
+): Currency => {
+  const spentIn = orderedCurrencies(totals);
+  return spentIn.length === 0 || spentIn.includes(ledger.defaultCurrency)
+    ? ledger.defaultCurrency
+    : spentIn[0];
+};
+
+/**
+ * The fact beside a financial log's month total on Home: "62% of budget", "over budget",
+ * or null without a budget in the month's main currency (mainCurrency).
+ */
+export const budgetFact = ({
+  ledger,
+  month,
+  today,
+  totals,
+  byCategory,
+}: {
+  ledger: Pick<Ledger, "categories" | "monthlyBudget" | "defaultCurrency">;
+  month: string;
+  today: string;
+  totals: CurrencyAmounts;
+  byCategory: Record<string, CurrencyAmounts>;
+}): string | null => {
+  const currency = mainCurrency(ledger, totals);
+  const budget = budgetSummary({
+    month,
+    today,
+    currency,
+    agg: { byCategory },
+    categories: ledger.categories ?? [],
+    totals: ledger.monthlyBudget,
+  });
+  if (!budget) return null;
+  return budget.over ? "over budget" : `${Math.round(budget.used * 100)}% of budget`;
 };
 
 export const memberLabel = (count: number): string =>

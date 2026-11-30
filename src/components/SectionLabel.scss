@@ -62,10 +62,26 @@
     border: 0;
     cursor: pointer;
 
+    text-decoration: none;
+
     @include hover('&:focus-visible, &:active, &[aria-expanded="true"]') {
       background: var(--inverse-surface);
       color: var(--inverse-ink);
       outline: none;
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
+    }
+
+    // Icon-led (Home's "+ new log", "folder 9 ›"): body case, icon and words in a row.
+    &--icon {
+      align-items: center;
+      gap: var(--gap-inside);
+      padding-bottom: 0;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
     }
   }
 

@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vite-plus/test";
 import {
   arrangeDashboard,
+  budgetFact,
   groupTiming,
   memberLabel,
   navLedgers,
   nestSublogs,
   RECENT_LIMIT,
+  socialCardKind,
 } from "@/utils/dashboard";
 import dayjs from "@/utils/configuredDayjs";
 import type { Group } from "@/types/user";
@@ -176,5 +178,62 @@ describe("navLedgers", () => {
       ["pip", true],
       ["home", false],
     ]);
+  });
+});
+
+describe("socialCardKind", () => {
+  const trip = group("trip", "2024-06-13T00:00:00Z", "2024-06-20T00:00:00Z");
+
+  it("counts the viewer's days", () => {
+    expect(socialCardKind(trip, "UTC", now)).toBe("social · day 3 of 7");
+  });
+
+  it("says posting closed once the viewer's window is over", () => {
+    expect(socialCardKind(trip, "UTC", dayjs("2024-06-20T01:00:00Z"))).toBe(
+      "social · posting closed",
+    );
+  });
+});
+
+describe("budgetFact", () => {
+  const base = {
+    month: "2024-06",
+    today: "2024-06-15",
+    totals: { JPY: 6200 },
+    byCategory: { food: { JPY: 6200 } },
+  };
+  const household = {
+    defaultCurrency: "JPY" as const,
+    categories: [{ id: "food", name: "food", order: 0, budget: { JPY: 10000 } }],
+  } as unknown as Ledger;
+
+  it("gives the share of the budget spent", () => {
+    expect(budgetFact({ ...base, ledger: household })).toBe("62% of budget");
+  });
+
+  it("says over budget past it", () => {
+    expect(
+      budgetFact({
+        ...base,
+        ledger: household,
+        totals: { JPY: 12000 },
+        byCategory: { food: { JPY: 12000 } },
+      }),
+    ).toBe("over budget");
+  });
+
+  it("is null without a budget", () => {
+    expect(
+      budgetFact({ ...base, ledger: { ...household, categories: [] } as unknown as Ledger }),
+    ).toBeNull();
+  });
+
+  it("uses the monthly total when there is one", () => {
+    expect(
+      budgetFact({
+        ...base,
+        ledger: { ...household, monthlyBudget: { JPY: 20000 } } as unknown as Ledger,
+      }),
+    ).toBe("31% of budget");
   });
 });

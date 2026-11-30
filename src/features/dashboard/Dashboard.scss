@@ -2,24 +2,39 @@
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
-// Home dashboard. Monochrome, square corners, no shadows — cards are ruled boxes, and
-// new activity is the inverted black block.
+// Home (2026-11 audit, S5). Monochrome, square corners, no shadows. Logs happening now
+// are sheet cards (1px; 4px when there's something new); the rest are list rows. Wide
+// screens: the striped title bar, then logs at the left (2fr) and friends + the drawer
+// in the side column (1fr).
 .Dashboard {
   display: flex;
   flex-direction: column;
-  gap: ui(2em);
-  padding-bottom: ui(1em);
-  // Fill the page's height, so the knick-knack drawer can run to the bottom.
+  gap: var(--gap-section);
+  padding-bottom: var(--gap-section);
+  // Fill the page's height, so the side column can run to the bottom.
   flex: 1 0 auto;
 
-  // Wider screens: logs on the left, the knick-knack drawer in a thinner column on
-  // the right (2:1), running the full height. Narrow screens stack them, drawer last,
-  // filling whatever height is left.
-  &--split {
+  // Home's own layout (the landing page's preview is a plain column).
+  &--home {
     @media (min-width: constants.$breakpoint-md) {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-      gap: ui(2em);
+      grid-template-rows: auto 1fr;
+      gap: var(--gap-group) var(--gap-section);
+    }
+
+    @media (min-width: constants.$breakpoint-xl) {
+      column-gap: 40px;
+    }
+  }
+
+  // The striped "home" bar: wide screens only (phones have the nav's home icon lit).
+  &__title {
+    display: none;
+
+    @media (min-width: constants.$breakpoint-md) {
+      display: block;
+      grid-column: 1 / -1;
     }
   }
 
@@ -27,24 +42,121 @@
   &__side {
     display: flex;
     flex-direction: column;
-    gap: ui(2em);
+    gap: var(--gap-section);
     min-width: 0;
   }
 
-  &__side {
-    flex: 1 0 auto;
+  // Side by side, every section's label is as tall as one with an action, so the rules
+  // line up across the columns.
+  @media (min-width: constants.$breakpoint-md) {
+    .SectionLabel {
+      box-sizing: border-box;
+      min-height: var(--tap-target);
+    }
+  }
+
+  // "see all 9 in my logs": the caret points on, not down (it isn't a menu).
+  &__seeAll .Icon:last-child {
+    transform: rotate(-90deg);
   }
 
   &__section {
     display: flex;
     flex-direction: column;
-    gap: ui(0.75em);
+    gap: var(--gap-between);
+    min-width: 0;
 
     h3 {
       margin: 0;
     }
   }
 
+  &__empty {
+    margin: 0;
+    color: var(--ink-muted);
+  }
+
+  // Now: one column on phones; as many 260px+ cards a row as fit (three on wide).
+  &__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    align-items: start;
+    gap: var(--gap-between);
+
+    @media (min-width: constants.$breakpoint-md) {
+      gap: 14px;
+    }
+  }
+
+  // Coming up and recently ended: stacked on phones, side by side on wide screens.
+  &__lists {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-section);
+
+    @media (min-width: constants.$breakpoint-lg) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 32px;
+    }
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  // "see all 9 in my logs" as folder · 9 · ›.
+  &__seeAll {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-inside);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // A financial log with its sublogs: the parent's card, the sublogs hung under it on a
+  // text-mode tree line (a 1px rule down from the card, a tick into each row).
+  &__family {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    &__kids {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-between);
+      margin: 0;
+      padding: 10px 0 0 22px;
+      list-style: none;
+
+      // The trunk: from the card down to the middle of the last row.
+      &::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 20px;
+        border-left: var(--border-hairline) solid var(--ink);
+      }
+    }
+
+    &__kid {
+      position: relative;
+
+      // The branch into each row.
+      &::before {
+        content: "";
+        position: absolute;
+        left: -22px;
+        top: 20px;
+        width: 16px;
+        border-top: var(--border-hairline) solid var(--ink);
+      }
+    }
+  }
+
+  // ---- the landing page's preview of Home (restyled with S11) ----
   &__heading {
     display: flex;
     flex-wrap: wrap;
@@ -53,8 +165,6 @@
     gap: ui(0.25em) ui(1em);
   }
 
-  // Section actions ("+ start a new log", "see all N in my logs"): lighter than the
-  // headings they sit beside, with the destination in bold.
   &__action {
     font-size: type-floor(0.9em);
     font-weight: 400;
@@ -84,211 +194,347 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-
-  // A financial log with its sublogs: the parent's card across the row, the sublogs
-  // hung under it on a text-mode tree line (a 1px rule down, a tick into each card).
-  &__family {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-
-    &__kids {
-      position: relative;
-      display: flex;
-      flex-wrap: wrap;
-      gap: ui(0.5em);
-      margin: 0;
-      padding: ui(0.5em) 0 0 ui(1.2em);
-      list-style: none;
-
-      // The trunk: from the parent's card down to the last row of sublogs.
-      &::before {
-        content: "";
-        position: absolute;
-        left: 0.5em;
-        top: 0;
-        bottom: 1.6em;
-        border-left: var(--border-hairline) solid var(--ink);
-      }
-    }
-
-    &__kid {
-      position: relative;
-      display: flex;
-      flex: 1 1 160px;
-      max-width: 260px;
-
-      > .LogCard {
-        flex: 1;
-      }
-
-      // The branch into each card.
-      &::before {
-        content: "";
-        position: absolute;
-        left: -0.7em;
-        top: 1.6em;
-        width: 0.7em;
-        border-top: var(--border-hairline) solid var(--ink);
-      }
-    }
-  }
 }
 
+// A log happening now. Padding comes off the frame, so a 4px fresh frame doesn't move
+// what's inside.
 .LogCard {
+  --card-pad-y: 14px;
+  --card-pad-x: 16px;
+  --card-frame: var(--border-hairline);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: ui(0.4em);
+  gap: var(--gap-inside);
   min-width: 0;
-  padding: ui(0.8em);
-  border: var(--border-rule) solid var(--ink);
-  background-color: var(--paper);
+  padding: calc(var(--card-pad-y) - var(--card-frame)) calc(var(--card-pad-x) - var(--card-frame));
+  border: var(--card-frame) solid var(--ink);
+  background-color: var(--sheet);
   color: var(--ink);
+  font-weight: 400;
   text-decoration: none;
 
+  @media (min-width: constants.$breakpoint-md) {
+    gap: 6px;
+
+    &--large {
+      min-height: 130px;
+    }
+  }
+
   @include hover("&:focus-visible, &:active") {
-    background-color: var(--ink);
-    color: var(--paper);
+    background-color: var(--inverse-surface);
+    color: var(--inverse-ink);
     outline: none;
 
+    .LogCard__kind,
+    .LogCard__fact,
+    .LogCard__also,
+    .LogCard__details {
+      color: inherit;
+    }
+
     .LogCard__badge {
-      background-color: var(--paper);
-      color: var(--ink);
+      background-color: var(--inverse-ink);
+      color: var(--inverse-surface);
+
+      .Icon img {
+        filter: var(--icon-filter);
+      }
     }
   }
 
-  &--large {
-    min-height: 8.5em;
-  }
-
-  &--small {
-    min-height: 5em;
-    padding: ui(0.6em);
-  }
-
-  &--compact {
-    gap: ui(0.2em);
-    padding: ui(0.4em) ui(0.6em);
-    border-width: var(--border-hairline);
-    font-size: type-floor(0.9em);
-    opacity: 0.75;
-
-    @include hover("&:focus-visible") {
-      opacity: 1;
-    }
-  }
-
-  // Something new since your last visit: a heavier frame plus the badge.
+  // Something new since your last visit: the 4px frame (plus the tag).
   &--fresh {
-    border-width: var(--border-fresh);
+    --card-frame: var(--border-fresh);
   }
 
   &__top {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: ui(0.4em);
+    gap: var(--gap-between);
   }
 
   &__kind {
-    font-size: type-floor(0.75em);
-    text-transform: lowercase;
-    opacity: 0.7;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
   }
 
   &__badge {
     margin-left: auto;
-    padding: ui(0.1em) ui(0.4em);
-    font-size: type-floor(0.8em);
+    padding: 1px 6px;
+    font-size: var(--phone-caption);
     font-weight: 700;
-    background-color: var(--ink);
-    color: var(--paper);
+    background-color: var(--inverse-surface);
+    color: var(--inverse-ink);
     white-space: nowrap;
-  }
+    font-variant-numeric: tabular-nums;
 
-  &__title {
-    overflow-wrap: anywhere;
-
-    .LogCard--large & {
-      font-size: 1.2em;
+    &--icon {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-inside);
+      padding-left: 3px;
     }
   }
 
+  &__title {
+    font-size: var(--phone-body);
+    overflow-wrap: anywhere;
+
+    .LogCard--large & {
+      font-size: 1rem;
+    }
+  }
+
+  // The number and its one fact, on a shared baseline.
+  &__figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--gap-inside) var(--gap-between);
+    margin-top: auto;
+  }
+
+  &__amount {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+
+    @media (min-width: constants.$breakpoint-md) {
+      font-size: 1.375rem;
+    }
+  }
+
+  &__when {
+    font-size: var(--phone-small);
+  }
+
+  &__also {
+    margin-top: calc(-1 * var(--gap-inside));
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__fact {
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  // The landing page's sample cards (S11 restyles them).
   &__details {
     display: flex;
     flex-direction: column;
     gap: ui(0.15em);
     margin-top: auto;
-    font-size: type-floor(0.85em);
-    opacity: 0.8;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  &--small {
+    min-height: 5em;
+  }
+
+  &--compact {
+    gap: ui(0.2em);
   }
 }
 
-// Everything the budget buddies have found: a framed drawer of one-ink pixel art.
-// Your friends: avatar and name, one per row, wrapping into columns when there's room.
-.DashboardFriends {
-  &__list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10em, 1fr));
-    gap: var(--space-3) var(--space-5);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+// A log that isn't happening now: title at the left, when at the right, 44px tall.
+.LogRow {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-between);
+  min-height: var(--tap-target);
+  padding: var(--gap-inside) 0;
+  color: var(--ink);
+  font-weight: 400;
+  text-decoration: none;
 
-    li {
-      display: flex;
-      min-width: 0;
+  & + & {
+    border-top: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  @include hover("&:focus-visible, &:active") {
+    background-color: var(--inverse-surface);
+    color: var(--inverse-ink);
+    outline: none;
+
+    .LogRow__detail {
+      color: inherit;
     }
   }
 
-  // Positions the "!" over the avatar's top-right corner.
-  &__friend {
-    position: relative;
-    display: flex;
+  &__title {
     min-width: 0;
+    font-weight: 700;
+    overflow-wrap: anywhere;
   }
 
-  // Avatar and name: one button that opens the friend's menu.
-  &__person {
-    display: inline-flex;
+  &__detail {
+    flex-shrink: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+
+    @media (min-width: constants.$breakpoint-md) {
+      font-size: var(--phone-small);
+    }
+  }
+
+  // Ended: plain titles on dotted separators (dotted = past).
+  &--past {
+    .LogRow__title {
+      font-weight: 400;
+    }
+
+    & + & {
+      border-top: var(--border-hairline) dotted var(--ink);
+    }
+  }
+
+  // A sublog under its parent's card: a framed sheet row, "↳ title" and its spending.
+  &--sublog {
+    --row-frame: var(--border-hairline);
+    min-height: 40px;
+    padding: 0 calc(12px - var(--row-frame));
+    border: var(--row-frame) solid var(--ink);
+    background-color: var(--sheet);
+
+    .LogRow__detail {
+      font-size: var(--phone-body);
+      font-weight: 700;
+      color: var(--ink);
+    }
+  }
+
+  &--sublog.LogRow--fresh {
+    --row-frame: var(--border-fresh);
+  }
+
+  &__mark {
+    margin-right: 6px;
+    font-weight: 400;
+  }
+}
+
+// Your friends: one row of framed faces with the names under them, ending on a dashed
+// "add". It scrolls sideways when it's longer than the screen.
+.DashboardFriends {
+  &__list {
+    display: flex;
+    gap: 12px;
+    margin: 0;
+    // Room for the "!" over the first and last faces' corners.
+    padding: 8px 8px var(--gap-inside) 0;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    li {
+      flex-shrink: 0;
+    }
+
+    @media (min-width: constants.$breakpoint-md) {
+      flex-wrap: wrap;
+      gap: 14px;
+      overflow: visible;
+    }
+  }
+
+  // Positions the "!" over the face's top-right corner.
+  &__friend {
+    position: relative;
+  }
+
+  // Face and name: one button (or link) to tap.
+  &__tile {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
+    gap: 2px;
+    width: 48px;
     padding: 0;
     font: inherit;
+    font-weight: 400;
     color: var(--ink);
-    text-align: left;
+    text-decoration: none;
     background: none;
     border: none;
     cursor: pointer;
 
     @include hover(
-      '&:focus-visible .DashboardFriends__name, &[aria-expanded="true"] .DashboardFriends__name',
-      "&:hover .DashboardFriends__name"
+      '&:focus-visible .DashboardFriends__face, &:active .DashboardFriends__face, &[aria-expanded="true"] .DashboardFriends__face',
+      "&:hover .DashboardFriends__face"
     ) {
-      text-decoration: underline;
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
     }
 
     &:focus-visible {
-      outline: var(--border-hairline) dashed var(--ink);
-      outline-offset: 2px;
+      outline: none;
+    }
+
+    &--add .DashboardFriends__face {
+      border-style: dashed;
+      background: none;
+      font-size: 1rem;
+      font-weight: 400;
+    }
+  }
+
+  &__face {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    font-size: var(--phone-small);
+    font-weight: 700;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+
+    @media (min-width: constants.$breakpoint-md) {
+      width: 48px;
+      height: 48px;
     }
   }
 
   &__name {
+    max-width: 100%;
+    font-size: var(--phone-micro);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    @media (min-width: constants.$breakpoint-md) {
+      font-size: var(--phone-caption);
+    }
   }
 
-  // The NudgeBadge (22px) centred on the avatar's (30px) top-right corner.
+  // The NudgeBadge (22px) over the face's top-right corner.
   &__nudge {
     position: absolute;
-    top: -11px;
-    left: calc(30px - 11px);
+    top: -6px;
+    left: calc(var(--tap-target) - 14px);
     line-height: 0;
+
+    @media (min-width: constants.$breakpoint-md) {
+      left: calc(48px - 14px);
+    }
   }
 
   &__menu {
@@ -310,46 +556,49 @@
   }
 }
 
+// Everything the budget buddies have found. Phones: behind [+] on a rule; the side
+// column on wider screens: open.
 .KnickKnackDrawer {
-  // Takes all the height it's given; its contents stay at the top.
-  flex: 1 0 auto;
+  &__fold {
+    border-top: var(--border-hairline) solid var(--ink);
 
-  &__heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: ui(0.3em);
-  }
-
-  // How lucky you are right now, in words; sits at the far end of the heading.
-  &__luck {
-    margin-left: auto;
-    font-size: type-floor(0.8em);
-    color: var(--ink-muted);
-
-    strong {
-      color: var(--ink);
+    .Disclosure__note {
+      font-variant-numeric: tabular-nums;
     }
   }
 
   &__box {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: var(--border-rule) solid var(--ink);
-    background-color: var(--paper);
-    flex: 1 0 auto;
+    gap: var(--gap-between);
   }
 
   &__items {
     display: grid;
     align-content: start;
     grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-    gap: var(--space-3);
+    gap: var(--gap-between);
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  // The hint, your luck in words and what the drawer is, under the things.
+  &__about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-inside) var(--gap-between);
+  }
+
+  &__luck {
+    margin-left: auto;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+
+    strong {
+      color: var(--ink);
+    }
   }
 
   // Fresh news (FreshNotice rows), stacked: what the buddies found, gifts from friends.
@@ -367,20 +616,20 @@
     padding: ui(0.3em) ui(0.6em);
     background: var(--inverse-surface);
     color: var(--inverse-ink);
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-caption);
     // Its RowButton keeps its own paper fill and ink, like those on the ledger stats
     // strip: inheriting the banner's inverse ink painted paper text on paper (blank).
   }
 
   &__hint {
     margin: 0;
-    font-size: type-floor(0.8em);
+    font-size: var(--phone-caption);
     color: var(--ink-muted);
   }
 
   &__empty {
     margin: 0;
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-small);
     color: var(--ink-muted);
   }
 }
