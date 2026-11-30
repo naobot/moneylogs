@@ -1,6 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import cx from "classnames";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate, formatTime } from "@/utils/dateFormat";
 
@@ -28,7 +27,9 @@ import { parentChoices, shouldAutoOpenSublogIntro } from "@/utils/sublogs";
 import SublogIntro from "@/features/ledger/sublogs/SublogIntro";
 import { linkSublog, sublogErrorMessage } from "@/features/ledger/sublogs/sublogApi";
 
-import ControlledInput from "@/components/ControlledInput";
+import ChoiceCards from "@/components/ChoiceCards";
+import Field from "@/components/Field";
+import SectionLabel from "@/components/SectionLabel";
 import Wizard from "@/components/Wizard/Wizard";
 import CurrencySelect from "@/components/CurrencySelect";
 
@@ -39,6 +40,7 @@ import {
   MAX_PARTICIPANTS,
   participantsError,
   reachableStepIndex,
+  runLength,
   scheduleError,
   STEP_LABELS,
   stepsFor,
@@ -50,6 +52,8 @@ import {
   WizardState,
 } from "./wizardSteps";
 import { track } from "@/utils/analytics";
+
+import "./CreateLogWizard.scss";
 
 const initialState = (defaultCurrency: Currency): WizardState => ({
   mode: null,
@@ -68,7 +72,7 @@ const initialState = (defaultCurrency: Currency): WizardState => ({
 const MODE_OPTIONS: Array<{ mode: LogMode; title: string; lines: string[] }> = [
   {
     mode: "social",
-    title: "Social",
+    title: "social",
     lines: [
       "A time-boxed log group, up to a month long.",
       "Everyone posts about their day's spending; insights unlock when it ends.",
@@ -76,13 +80,23 @@ const MODE_OPTIONS: Array<{ mode: LogMode; title: string; lines: string[] }> = [
   },
   {
     mode: "financial",
-    title: "Financial",
+    title: "financial",
     lines: [
       "An ongoing spending tracker with no end date.",
       "One entry per purchase, by category, with stats that are always on.",
     ],
   },
 ];
+
+/** The "part of" choice for a log that stands alone. */
+const NO_PARENT = "~none";
+
+/** "2 picked · 3 spots left", for the friends step's label. */
+const spotsNote = (picked: number, spots: number) => {
+  const left = Math.max(0, spots - picked);
+  const leftNote = `${left} spot${left === 1 ? "" : "s"} left`;
+  return picked ? `${picked} picked · ${leftNote}` : leftNote;
+};
 
 const fmtDateTime = (date: string, time: string) => {
   const at = dayjs(`${date}T${time}`);
@@ -265,11 +279,8 @@ export const CreateLogWizard = () => {
     else goTo(stepIndex + 1);
   };
 
-  const chooseMode = (mode: LogMode) => {
-    update({ mode });
-    // Picking a type is the whole step, so move straight on.
-    setSearchParams({ step: "1" });
-  };
+  // Picking a type changes the steps ahead (financial has more); next moves on.
+  const chooseMode = (mode: LogMode) => update({ mode });
 
   const scheduleMessage = scheduleError(state.startDate, state.endDate);
   // New users already have a solo "personal" financial log (made at sign-up), and some
@@ -282,36 +293,26 @@ export const CreateLogWizard = () => {
     case "type":
       body = (
         <>
-          <h3 className="Wizard__question">What kind of log are you starting?</h3>
+          <h3 className="Wizard__question">what kind of log are you starting?</h3>
+          <ChoiceCards
+            aria-label="Log type"
+            value={state.mode}
+            onChange={chooseMode}
+            options={MODE_OPTIONS.map((option) => ({
+              id: option.mode,
+              title: option.title,
+              lines: option.lines,
+            }))}
+          />
           {personal.ledger && (
             <p className="Wizard__note">
               You already have a financial log just for you:{" "}
               <Link to={`/l/${personal.ledger.id}`} className="keep-case">
                 {personal.ledger.title}
               </Link>
-              , for everyday spending. Another one can be handy to keep something separate, like a
-              trip, a household budget shared with a partner, or a side project.
+              . Another can keep something separate, like a trip or a side project.
             </p>
           )}
-          <div className="Wizard__choices" role="radiogroup" aria-label="Log type">
-            {MODE_OPTIONS.map((option) => (
-              <button
-                key={option.mode}
-                type="button"
-                role="radio"
-                aria-checked={state.mode === option.mode}
-                className={cx("Wizard__choice", {
-                  "Wizard__choice--selected": state.mode === option.mode,
-                })}
-                onClick={() => chooseMode(option.mode)}
-              >
-                <strong>{option.title}</strong>
-                {option.lines.map((line) => (
-                  <span key={line}>{line}</span>
-                ))}
-              </button>
-            ))}
-          </div>
         </>
       );
       break;
@@ -319,23 +320,22 @@ export const CreateLogWizard = () => {
     case "basics":
       body = (
         <>
-          <h3 className="Wizard__question">Give it a name</h3>
-          <ControlledInput
-            label="Title"
+          <h3 className="Wizard__question">give it a name</h3>
+          <Field
+            label="title"
             value={state.title}
             onChange={(e) => update({ title: e.target.value })}
-            isError={!!titleError(state.title)}
-            errorMessage={titleError(state.title)}
+            error={titleError(state.title)}
           />
-          <ControlledInput
-            label="Max no. of participants"
+          <Field
+            label="up to how many people, you included"
             type="number"
+            inputMode="numeric"
             min={1}
             max={MAX_PARTICIPANTS}
             value={state.maxParticipants}
             onChange={(e) => update({ maxParticipants: Number(e.target.value) })}
-            isError={!!participantsError(state.maxParticipants)}
-            errorMessage={participantsError(state.maxParticipants)}
+            error={participantsError(state.maxParticipants)}
           />
           <p className="Wizard__hint">
             {state.mode === "financial"
@@ -349,34 +349,61 @@ export const CreateLogWizard = () => {
     case "schedule":
       body = (
         <>
-          <h3 className="Wizard__question">When does it run?</h3>
-          <ControlledInput
-            label="Start date"
-            type="date"
-            value={state.startDate}
-            onChange={(e) => update({ startDate: e.target.value })}
-          />
-          <ControlledInput
-            label="Start time (your local time)"
-            type="time"
-            value={state.startTime}
-            onChange={(e) => update({ startTime: e.target.value })}
-          />
-          <ControlledInput
-            label="End date"
-            type="date"
-            value={state.endDate}
-            onChange={(e) => update({ endDate: e.target.value })}
-            isError={!!scheduleMessage}
-            errorMessage={scheduleMessage}
-          />
-          <ControlledInput
-            label="End time (your local time)"
-            type="time"
-            value={state.endTime}
-            onChange={(e) => update({ endTime: e.target.value })}
-          />
-          <p className="Wizard__hint">Log groups can run for up to a month.</p>
+          <h3 className="Wizard__question">when does it run?</h3>
+          <section className="CreateLogWizard__when" aria-labelledby="create-starts">
+            <SectionLabel as="h4" id="create-starts">
+              starts
+            </SectionLabel>
+            <div className="CreateLogWizard__dateTime">
+              <Field
+                label="date"
+                type="date"
+                value={state.startDate}
+                onChange={(e) => update({ startDate: e.target.value })}
+              />
+              <Field
+                label="time"
+                type="time"
+                value={state.startTime}
+                onChange={(e) => update({ startTime: e.target.value })}
+              />
+            </div>
+          </section>
+          <section className="CreateLogWizard__when" aria-labelledby="create-ends">
+            <SectionLabel as="h4" id="create-ends">
+              ends
+            </SectionLabel>
+            <div className="CreateLogWizard__dateTime">
+              <Field
+                label="date"
+                type="date"
+                value={state.endDate}
+                onChange={(e) => update({ endDate: e.target.value })}
+                error={scheduleMessage}
+              />
+              <Field
+                label="time"
+                type="time"
+                value={state.endTime}
+                onChange={(e) => update({ endTime: e.target.value })}
+              />
+            </div>
+          </section>
+          {runLength(state) && (
+            <p className="CreateLogWizard__runs">
+              <strong>{runLength(state)}</strong>
+              <span>up to a month</span>
+            </p>
+          )}
+          <p className="Wizard__hint">
+            Times are in your time zone
+            {user?.timezone ? (
+              <>
+                , <span className="keep-case">{user.timezone}</span>
+              </>
+            ) : null}
+            .
+          </p>
         </>
       );
       break;
@@ -393,52 +420,36 @@ export const CreateLogWizard = () => {
               what&apos;s a sublog?
             </button>
           </p>
-          <div className="Wizard__choices" role="radiogroup" aria-label="Part of">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={state.parentId === null}
-              className={cx("Wizard__choice", {
-                "Wizard__choice--selected": state.parentId === null,
-              })}
-              onClick={() => update({ parentId: null })}
-            >
-              <strong>no, it stands alone</strong>
-            </button>
-            {parents.map(({ ledger, disabledReason }) => {
-              const others = (ledger.memberUids?.length ?? 1) - 1;
-              return (
-                <button
-                  key={ledger.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={state.parentId === ledger.id}
-                  disabled={!!disabledReason}
-                  className={cx("Wizard__choice", {
-                    "Wizard__choice--selected": state.parentId === ledger.id,
-                  })}
-                  onClick={() => update({ parentId: ledger.id })}
-                >
-                  <strong className="keep-case">{ledger.title}</strong>
-                  <span>
-                    {disabledReason ??
+          <ChoiceCards
+            aria-label="Part of"
+            value={state.parentId ?? NO_PARENT}
+            onChange={(id) => update({ parentId: id === NO_PARENT ? null : id })}
+            options={[
+              { id: NO_PARENT, title: "no, it stands alone" },
+              ...parents.map(({ ledger, disabledReason }) => {
+                const others = (ledger.memberUids?.length ?? 1) - 1;
+                return {
+                  id: ledger.id,
+                  title: <span className="keep-case">{ledger.title}</span>,
+                  disabled: !!disabledReason,
+                  lines: [
+                    disabledReason ??
                       (others > 0
                         ? `shared with ${others} other${others > 1 ? "s" : ""}`
-                        : "just you")}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                        : "just you"),
+                  ],
+                };
+              }),
+            ]}
+          />
           {parent && (
             <>
-              <ControlledInput
-                label="Counts as"
+              <Field
+                label="counts as"
                 value={state.sublogName}
                 placeholder={state.title.trim()}
                 onChange={(e) => update({ sublogName: e.target.value })}
-                isError={!!sublogNameError(state.sublogName)}
-                errorMessage={sublogNameError(state.sublogName)}
+                error={sublogNameError(state.sublogName)}
               />
               <p className="Wizard__hint">
                 Its total shows as one line in <span className="keep-case">{parent.title}</span>,
@@ -456,7 +467,7 @@ export const CreateLogWizard = () => {
     case "currency":
       body = (
         <>
-          <h3 className="Wizard__question">What currency do you usually spend in?</h3>
+          <h3 className="Wizard__question">what currency do you usually spend in?</h3>
           <CurrencySelect
             id="wizard-default-currency"
             label="Default currency"
@@ -474,17 +485,30 @@ export const CreateLogWizard = () => {
     case "friends":
       body = (
         <>
-          <h3 className="Wizard__question">Invite friends?</h3>
+          <h3 className="Wizard__question">invite friends?</h3>
           {confirmed ? (
             <>
-              <FriendPicker
-                selected={state.inviteFriendIds}
-                onChange={(inviteFriendIds) => update({ inviteFriendIds })}
-                max={state.maxParticipants - 1}
-              />
+              <section className="CreateLogWizard__friends" aria-labelledby="create-friends">
+                <SectionLabel
+                  as="h4"
+                  id="create-friends"
+                  aside={
+                    <span className="CreateLogWizard__aside">
+                      {spotsNote(state.inviteFriendIds.length, state.maxParticipants - 1)}
+                    </span>
+                  }
+                >
+                  friends
+                </SectionLabel>
+                <FriendPicker
+                  selected={state.inviteFriendIds}
+                  onChange={(inviteFriendIds) => update({ inviteFriendIds })}
+                  max={state.maxParticipants - 1}
+                />
+              </section>
               <p className="Wizard__hint">
-                Optional. Each friend you pick gets an invite in their notifications once the log is
-                created. You can also share a link from inside the log.
+                Invites go out when the log is created. You can also share a link from the log
+                later.
               </p>
             </>
           ) : !user ? (
@@ -519,7 +543,7 @@ export const CreateLogWizard = () => {
     case "review":
       body = (
         <>
-          <h3 className="Wizard__question">Ready to go?</h3>
+          <h3 className="Wizard__question">ready to go?</h3>
           <dl className="Wizard__review">
             <dt>Type</dt>
             <dd>{state.mode === "social" ? "Social log group" : "Financial log"}</dd>
@@ -573,7 +597,7 @@ export const CreateLogWizard = () => {
   }
 
   const labels = (state.mode ? steps : stepsFor("social", true)).map((s, i) =>
-    i === 2 && !state.mode ? "Details" : STEP_LABELS[s],
+    i === 2 && !state.mode ? "details" : STEP_LABELS[s],
   );
 
   const introAuto = step === "parent" && shouldAutoOpenSublogIntro(user) && !introClosed;
@@ -590,13 +614,20 @@ export const CreateLogWizard = () => {
       />
       <Wizard
         className="CreateNewLog CreateLogWizard"
+        title="new log"
         labels={labels}
         stepIndex={stepIndex}
         onBack={() => goTo(stepIndex - 1)}
         onNext={handleNext}
-        showNext={step !== "type"}
         nextText={
-          isLast ? (state.mode === "social" ? "Start log group" : "Start financial log") : "Next"
+          // Before a type is picked, its step is the only one: still "next".
+          isLast && state.mode
+            ? state.mode === "social"
+              ? "start log group"
+              : "start financial log"
+            : steps[stepIndex + 1] === "review"
+              ? "next · review"
+              : "next"
         }
         nextDisabled={!canAdvance || (isLast && !user?.userId)}
         busy={isSubmitting}

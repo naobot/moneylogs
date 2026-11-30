@@ -3,12 +3,15 @@ import cx from "classnames";
 
 import Button from "@/components/Button";
 import Steps from "@/components/Steps";
+import TitleBar from "@/components/TitleBar";
 
 import "./Wizard.scss";
 
 type WizardProps = {
   /** Extra classes for the flow, e.g. "CreateLogWizard". */
   className?: string;
+  /** The page's striped title bar ("new log"); none inside a modal. */
+  title?: ReactNode;
   /** Progress labels, in order. */
   labels: string[];
   stepIndex: number;
@@ -28,12 +31,16 @@ type WizardProps = {
 };
 
 /**
- * A step-by-step form: progress list, the current step's body, and Back/Next. The
+ * A step-by-step form (2026-11 audit): the striped title bar when it's a page, numbered
+ * step squares, the current step's body, and a back / next bar pinned to the bottom of
+ * the screen like a sheet's footer (back 1px at the left, the main action filling the
+ * rest). The
  * flow owns its steps and state (usually with the step index in the URL, so the
  * browser back button walks back through it); this owns the chrome and keyboard.
  */
 export const Wizard = ({
   className,
+  title,
   labels,
   stepIndex,
   children,
@@ -62,18 +69,19 @@ export const Wizard = ({
 
   return (
     <form
-      className={cx("Window Wizard", className)}
+      className={cx("Wizard", className)}
       onSubmit={handleSubmit}
       onKeyDown={handleKeyDown}
       noValidate
     >
+      {title && <TitleBar title={title} />}
       <Steps labels={labels} current={stepIndex} className="Wizard__progress" />
 
       <div className="Wizard__body">{children}</div>
 
       <div className="ButtonRow Wizard__actions">
         {stepIndex > 0 ? (
-          <Button text="Back" variant="secondary" disabled={busy} onClick={onBack} />
+          <Button text="back" variant="secondary" disabled={busy} onClick={onBack} />
         ) : (
           onCancel && (
             <Button text={cancelText} variant="secondary" disabled={busy} onClick={onCancel} />

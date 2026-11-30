@@ -3,39 +3,15 @@
 
 // The budget helper, shown inside the Budgets modal. Shared chrome is in
 // components/Wizard/Wizard.scss; this drops the page-level frame and lays out the plan.
-.BudgetWizard.Window {
-  margin: 0;
-  padding: 0;
-  border: none;
+.BudgetWizard.Wizard {
   max-width: none;
-  // The modal scrolls it, not the page-level height cap.
+  // The modal scrolls it (and its actions stick to the bottom of the modal's body).
   max-height: none;
+  overflow: visible;
 }
 
 .BudgetWizard {
   gap: 22px;
-
-  // Back (1px) at the left, the main action (2px) filling the rest; both 44px, on a 1px
-  // rule like a sheet's footer.
-  .Wizard__actions {
-    padding-top: 12px;
-    border-top: var(--border-hairline) solid var(--ink);
-
-    .Button {
-      justify-content: center;
-      min-height: var(--tap-target);
-      padding: 0 16px;
-    }
-
-    .Button--primary {
-      flex: 1;
-    }
-
-    // The first step has no back: the main action still fills the row.
-    .Button:only-child {
-      margin-left: 0;
-    }
-  }
 
   p {
     margin: 0;
