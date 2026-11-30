@@ -1,5 +1,4 @@
 @use "@/constants.scss";
-@use "@/surfaces.scss";
 @use "@/charts.scss";
 @use "@/features/ledger/sublogs/mark";
 @use "@/ui-size" as *;
@@ -243,21 +242,9 @@
   }
 }
 
-// On the entries view, above the list: where a sublog counts (left) and the no-spend
-// button (right), sharing one row.
-.Ledger__dayBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-
-  &:empty {
-    display: none;
-  }
-
-  > .NoSpendDay {
-    margin-left: auto;
-  }
+// On the entries view, above the list: where to log a sublog's spending.
+.Ledger__dayBar:empty {
+  display: none;
 }
 
 // In a sublog: where its spending counts, pinned to the bottom of the scrolling column.
@@ -272,30 +259,26 @@
   background: var(--paper);
 }
 
-// The buddy's month-start review, above last month's stats: a 2px frame with an
-// inverted header, like a tool modal.
+// The buddy's month-start review, above last month's stats (S14): a FreshCard, since it's
+// fresh news waiting on an answer. The main answer takes the room; the other sits beside it.
 .MonthReview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 var(--space-4) var(--space-4);
-  border: var(--border-rule) solid var(--ink);
-  background-color: var(--sheet);
-
-  &__header {
-    @include surfaces.strip(var(--space-2) var(--space-4));
-    margin: 0 calc(-1 * var(--space-4));
-    font-size: type-floor(0.9em);
-  }
-
   &__text {
     margin: 0;
   }
 
   &__actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--gap-between);
+
+    > .Button {
+      justify-content: center;
+      min-height: var(--tap-target);
+      box-sizing: border-box;
+    }
+
+    > :first-child {
+      flex-grow: 1;
+    }
   }
 }
 
@@ -498,6 +481,11 @@
       margin: 0;
       padding: 0;
     }
+  }
+
+  // Under today's header: the no-spend check (S14).
+  &__todayNote {
+    padding: var(--gap-between) 0 var(--gap-inside);
   }
 
   // Phones: what (category, the note under it) · amount · ⋯.

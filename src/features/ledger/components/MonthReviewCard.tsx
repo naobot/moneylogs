@@ -1,5 +1,6 @@
 import { useCurrentUser } from "@/contexts";
 import Button from "@/components/Button";
+import { FreshCard } from "@/components/FreshNotice";
 import { saveMonthReview, useMonthReview } from "@/hooks/useMonthReview";
 import { Ledger } from "@/types/ledger";
 import { monthKeyOf } from "@/utils/ledger";
@@ -71,36 +72,34 @@ export const MonthReviewCard = ({
     if (action === "adjust") onEditBudget();
   };
 
+  const [main, other] = offer
+    ? [
+        { text: "keep", action: "keep" as const },
+        { text: "change", action: "adjust" as const },
+      ]
+    : [
+        { text: hasBudgets ? "adjust budgets" : "set a budget", action: "adjust" as const },
+        { text: hasBudgets ? "keep them" : "not now", action: "keep" as const },
+      ];
+
+  // Fresh news that needs an answer: the 4px edge, the main answer taking the room.
   return (
-    <section className="MonthReview" aria-label={`${monthName(month)} in review`}>
-      <h4 className="MonthReview__header">{monthName(month)} in review</h4>
+    <FreshCard
+      className="MonthReview"
+      title={`${monthName(month)} in review`}
+      aria-label={`${monthName(month)} in review`}
+    >
       <p className="MonthReview__text keep-case">
         {offer ??
           (hasBudgets
             ? `here's how ${monthName(month)} went. want to change the budgets for ${thisMonth}?`
             : `here's how ${monthName(month)} went. want to set a budget for ${thisMonth}?`)}
       </p>
-      {offer ? (
-        <div className="MonthReview__actions">
-          <Button text="keep" size="sm" onClick={() => answer("keep")} />
-          <Button text="change" size="sm" variant="secondary" onClick={() => answer("adjust")} />
-        </div>
-      ) : (
-        <div className="MonthReview__actions">
-          <Button
-            text={hasBudgets ? "adjust budgets" : "set a budget"}
-            size="sm"
-            onClick={() => answer("adjust")}
-          />
-          <Button
-            text={hasBudgets ? "keep them" : "not now"}
-            size="sm"
-            variant="secondary"
-            onClick={() => answer("keep")}
-          />
-        </div>
-      )}
-    </section>
+      <div className="MonthReview__actions">
+        <Button text={main.text} variant="primary" onClick={() => answer(main.action)} />
+        <Button text={other.text} variant="secondary" onClick={() => answer(other.action)} />
+      </div>
+    </FreshCard>
   );
 };
 

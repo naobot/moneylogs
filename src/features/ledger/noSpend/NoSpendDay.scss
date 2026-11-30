@@ -1,18 +1,50 @@
-@use "@/ui-size" as *;
+@use "@/states" as *;
 
-// Under the add form, right-aligned like a small row action: tokens only.
+// Under today's header in the entry list (S14): a full-width 1px row. Unticked it's a
+// solid frame (you choose); confirmed, it settles into a dotted line.
 .NoSpendDay {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--gap-between);
+  width: 100%;
+  min-height: var(--tap-target);
+  box-sizing: border-box;
   margin: 0;
-  font-size: type-floor(0.85em);
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--phone-small);
+  text-align: left;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--border-hairline) solid var(--ink);
+  border-radius: var(--radius-none);
 
-  &--confirmed {
-    color: var(--ink-muted);
+  &--ask {
+    cursor: pointer;
+
+    @include hover("&:active:not(:disabled)", "&:hover:not(:disabled)") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
   }
 
-  // Hack has no ✓, so a fallback glyph draws it and eats the space before it.
-  &__tick {
-    margin-left: ui(0.5em);
+  &--confirmed {
+    border-style: dotted;
+  }
+
+  // "[ ]" or "✓", bold (Hack has no ✓, so a fallback glyph draws it).
+  &__mark {
+    flex-shrink: 0;
+    font-weight: 700;
   }
 }
