@@ -47,7 +47,7 @@ export const provenanceLabel = (
   formatDay: (ms: number) => string,
 ): string => {
   const when = p.atMs != null ? formatDay(p.atMs) : null;
-  if (p.kind !== "gift") return when ? `${p.kind} ${when}` : p.kind;
+  if (p.kind !== "gift") return when ? `${p.kind} · ${when}` : p.kind;
   const from = `gift from ${giverName(p.fromId, nameOf, "someone")}`;
   return when ? `${from} · ${when}` : from;
 };

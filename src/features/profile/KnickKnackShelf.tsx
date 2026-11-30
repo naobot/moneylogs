@@ -21,6 +21,8 @@ import { useGiftsInTransit } from "./useGiftsInTransit";
  *
  * Gifts the viewer sent that are still wrapped show after it, dotted: only the viewer's
  * own, never anyone else's (firestore.rules).
+ *
+ * 2026-11 audit (S12): rows on dotted rules on phones, tiles on wider screens.
  */
 export const KnickKnackShelf = ({ userDocId }: { userDocId: string }) => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -49,6 +51,7 @@ export const KnickKnackShelf = ({ userDocId }: { userDocId: string }) => {
       item={item}
       note={note}
       state={wrapped ? "wrapped" : undefined}
+      layout="shelf"
       className="KnickKnackShelf__button"
       onClick={() => setViewing(item)}
     />

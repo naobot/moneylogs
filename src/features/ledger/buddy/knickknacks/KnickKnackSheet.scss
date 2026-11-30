@@ -1,0 +1,70 @@
+@use "/src/constants.scss";
+
+// The parts the knick-knack sheets share (2026-11 audit, S12): reveal, details, gift.
+// The art sits in a 1px frame on paper; under it the name and its rarity tag; then the
+// found line in a speech bubble from the buddy's face.
+.KnickKnackSheet {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 22px 14px 20px;
+  }
+
+  &__art {
+    display: flex;
+    padding: 14px;
+    background: var(--paper);
+    border: var(--border-hairline) solid var(--ink);
+
+    &--small {
+      padding: 8px;
+    }
+  }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-inside) 10px;
+  }
+
+  &__name {
+    font-size: var(--phone-heading);
+    font-weight: 700;
+    text-transform: lowercase;
+  }
+
+  &__line {
+    align-self: stretch;
+    padding-top: 6px;
+
+    .Bubble__face {
+      padding-top: 6px;
+      font-size: var(--phone-small);
+    }
+
+    .Bubble {
+      flex-grow: 1;
+      font-size: var(--phone-small);
+    }
+
+    // A gift's line is plain text, centred: it's not the buddy talking.
+    &--plain {
+      margin: 0;
+      font-size: var(--phone-small);
+      text-align: center;
+    }
+  }
+
+  // Beside close: why there's no give button.
+  &__note {
+    flex-grow: 1;
+    align-self: center;
+    margin: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+}

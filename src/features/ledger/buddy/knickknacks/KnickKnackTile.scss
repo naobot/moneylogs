@@ -1,3 +1,4 @@
+@use "/src/constants.scss";
 @use "@/states" as *;
 
 // KnickKnack tile (design-system KnickKnack, 2026-11 audit): sheet in a 1px frame, the
@@ -62,6 +63,70 @@
 
   &--wrapped {
     border-style: dotted;
+  }
+}
+
+// On a profile's shelf. Wide: the tile, its words in a column. Phones: a row on a dotted
+// rule, the art in a small frame (dotted while it's a gift still wrapped).
+.KnickKnack.KnickKnack--shelf {
+  .KnickKnack__words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .KnickKnack__frame {
+    display: flex;
+  }
+
+  @media (max-width: calc(constants.$breakpoint-md - 1px)) {
+    flex-direction: row;
+    gap: 12px;
+    min-height: 64px;
+    padding: 6px 0;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: var(--border-hairline) dotted var(--ink);
+    font-size: var(--phone-body);
+
+    @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {
+      padding: 6px 0;
+      border-width: 0 0 var(--border-hairline);
+
+      .KnickKnack__name {
+        text-decoration: underline;
+      }
+    }
+
+    .KnickKnack__frame {
+      flex-shrink: 0;
+      padding: 4px;
+      border: var(--border-hairline) solid var(--ink);
+    }
+
+    .KnickKnack__art {
+      width: 44px;
+      height: 44px;
+    }
+
+    .KnickKnack__words {
+      align-items: flex-start;
+      min-width: 0;
+    }
+
+    .KnickKnack__note {
+      font-size: var(--phone-caption);
+    }
+
+    &.KnickKnack--wrapped {
+      border-style: dotted;
+
+      .KnickKnack__frame {
+        border-style: dotted;
+      }
+    }
   }
 }
 

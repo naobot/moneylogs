@@ -1,49 +1,50 @@
-@use "@/ui-size" as *;
-@keyframes knickknack-details-enter {
-  from {
-    transform: scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
+@use "/src/constants.scss";
 
-// Looks like a toast (Snackbar.scss): a small framed card on sheet, no title bar.
-// Clicking the dimmed page behind it closes it.
-.Modal__content.KnickKnackDetails {
-  width: auto;
-  max-width: min(var(--modal-width), calc(100% - 2em));
-  background-color: var(--sheet);
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: knickknack-details-enter 0.18s ease-out;
-  }
-}
-
+// Phones: the shared sheet column (KnickKnackSheet). Wide: the art at the left and the
+// rarity and the buddy's quote beside it, in the 450px box.
 .KnickKnackDetails {
-  &__card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-5) var(--space-6);
-    text-align: center;
-  }
-
-  &__name {
-    margin: 0;
-    font-size: 1.1em;
-  }
-
   &__count {
     font-variant-numeric: tabular-nums;
   }
 
-  &__found {
-    max-width: 32ch;
+  &__words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    align-self: stretch;
+  }
+
+  &__quote {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     margin: 0;
-    line-height: 1.4;
+
+    blockquote {
+      margin: 0;
+      font-size: var(--phone-small);
+    }
+
+    figcaption {
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+    }
+  }
+
+  @media (min-width: constants.$breakpoint-md) {
+    &__body {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 20px;
+    }
+
+    &__words {
+      align-items: flex-start;
+      align-self: auto;
+      flex: 1;
+      min-width: 0;
+    }
   }
 }

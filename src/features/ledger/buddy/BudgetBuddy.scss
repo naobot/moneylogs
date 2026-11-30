@@ -29,10 +29,16 @@
     }
   }
 
-  // It found something: the NudgeBadge's "!" beside the face, bouncing until it's heard.
+  // It found something: the warning icon beside the face, bouncing until it's heard
+  // (the drawer's alerts use the same).
   &__found {
+    display: inline-flex;
     margin-left: ui(0.3em);
     vertical-align: middle;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: buddy-bounce 0.9s ease-out infinite;
+    }
   }
 
   &[aria-expanded="true"] &__found {
@@ -60,8 +66,7 @@
 }
 
 // What it says: a Bubble with its tail under the cat (wherever the cat is: Popover aims
-// it). Saying it has a find to show, it's inverted, and the words are the button that
-// opens the reveal pop-up.
+// it). Saying it has a find to show, the words are a row with a › that opens the reveal.
 .BuddyBubble {
   max-width: min(18em, calc(100vw - 32px));
 
@@ -74,21 +79,34 @@
   }
 
   &__teaser {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--tap-target);
     padding: 0;
     border: none;
+    border-radius: var(--radius-none);
     background: none;
     color: inherit;
     font: inherit;
     text-align: left;
-    text-decoration: underline dashed;
-    text-underline-offset: 0.2em;
     cursor: pointer;
 
-    @include hover("&:focus-visible") {
-      text-decoration-style: solid;
-      outline: none;
+    @include hover("&:active span:first-child", "&:hover span:first-child") {
+      text-decoration: underline;
     }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  &__go {
+    flex-shrink: 0;
+    font-weight: 700;
   }
 }
 

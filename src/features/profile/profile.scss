@@ -1,3 +1,4 @@
+@use "/src/constants.scss";
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
@@ -54,16 +55,20 @@
   }
 }
 
-// A profile's kept knick-knacks: the drawer's slots, plus where each copy came from.
-// Dotted frame: things from the past, not editable here.
+// A profile's kept knick-knacks, each with where it came from. Phones: rows (the tile's
+// shelf layout). Wider: tiles, five or so across.
 .KnickKnackShelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
   margin: 0;
-  padding: var(--space-3);
+  padding: 0;
   list-style: none;
-  border: var(--border-rule) dotted var(--ink);
+
+  @media (min-width: constants.$breakpoint-md) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+  }
 
   &__item {
     display: flex;

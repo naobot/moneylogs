@@ -1,18 +1,25 @@
 import { useEffect } from "react";
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
+import { BubbleSpeaker } from "@/components/Bubble";
 import { reportError } from "@/utils/reportError";
+import { KNICK_KNACK_FACE } from "../faces";
 import { KNICK_KNACKS } from "./catalog";
 import KnickKnack from "./KnickKnack";
+import { Rarity } from "./KnickKnackTile";
 import { KnickKnackFind, markFindSeen } from "./useUnseenFinds";
 
-import "./KnickKnackReveal.scss";
+import "./KnickKnackSheet.scss";
 
 /**
  * The pop-up that reveals a knick-knack: a find your budget buddy wants to show you, or
  * a gift from a friend. Showing it is what completes the event: the find is marked seen
  * as soon as it appears, and joins the drawer. Opened from the drawer's alerts, or from
  * the speech bubble of the buddy in the log a find came from.
+ *
+ * A sheet (2026-11 audit, S12): the art in a frame, its name and rarity, and the found
+ * line in a bubble from the buddy's face (a gift's line is plain: the buddy isn't the
+ * one giving it).
  */
 export const KnickKnackReveal = ({
   userDocId,
@@ -46,7 +53,7 @@ export const KnickKnackReveal = ({
     );
   }, [userDocId, findId, isGift, alreadySeen]);
 
-  const { name, found } = KNICK_KNACKS[find.item];
+  const { name, found, rarity } = KNICK_KNACKS[find.item];
   const from = fromName ?? "a friend";
   const more = remaining > 0 && onNext;
 
@@ -55,13 +62,25 @@ export const KnickKnackReveal = ({
       <Modal.Header
         title={isGift ? `a gift from ${from}` : "your budget buddy found something!"}
         className="keep-case"
+        showCloseButton
       />
-      <Modal.Body className="KnickKnackReveal__body">
-        <KnickKnack id={find.item} size={64} />
-        <strong className="KnickKnackReveal__name">{name}</strong>
-        <p className="KnickKnackReveal__line keep-case">
-          {isGift ? `${from} sent you a ${name}!` : found}
-        </p>
+      <Modal.Body className="KnickKnackSheet__body">
+        <span className="KnickKnackSheet__art">
+          <KnickKnack id={find.item} size={64} />
+        </span>
+        <div className="KnickKnackSheet__title">
+          <strong className="KnickKnackSheet__name">{name}</strong>
+          <Rarity rarity={rarity} />
+        </div>
+        {isGift ? (
+          <p className="KnickKnackSheet__line KnickKnackSheet__line--plain keep-case">
+            {`${from} sent you a ${name}!`}
+          </p>
+        ) : (
+          <BubbleSpeaker face={KNICK_KNACK_FACE} className="KnickKnackSheet__line">
+            {found}
+          </BubbleSpeaker>
+        )}
       </Modal.Body>
       <Modal.Actions>
         {more ? (

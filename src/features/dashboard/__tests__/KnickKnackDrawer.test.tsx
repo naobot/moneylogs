@@ -129,22 +129,29 @@ describe("KnickKnackDrawer", () => {
     expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
   });
 
-  it("is there even when empty, with a note and a help tip", () => {
+  it("is there even when empty, with a note and a ? that says what it is in place", () => {
     render();
     expect(container.querySelector("#dashboard-drawer")!.textContent).toBe("knick-knack drawer");
     expect(container.querySelector(".KnickKnackDrawer__empty")).not.toBeNull();
-    act(() => container.querySelector<HTMLButtonElement>(".HelpTip")!.focus());
-    expect(document.querySelector('[role="tooltip"]')!.textContent).toBe(KNICK_KNACK_HELP);
+    const help = container.querySelector<HTMLButtonElement>('[aria-label="About the drawer"]')!;
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    act(() => help.click());
+    expect(help).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(help.getAttribute("aria-controls")!)!.textContent).toBe(
+      KNICK_KNACK_HELP,
+    );
+    act(() => help.click());
+    expect(container.querySelector(".KnickKnackDrawer__help")).toBeNull();
   });
 
-  it("shows your luck in words, once there is some", () => {
+  it("shows your luck in words and on a five-step meter, once there is some", () => {
     render();
     expect(container.querySelector(".KnickKnackDrawer__luck")).toBeNull();
     state.luck = "pretty_lucky";
     render();
-    expect(container.querySelector(".KnickKnackDrawer__luck")!.textContent).toBe(
-      "luck: pretty lucky",
-    );
+    const luck = container.querySelector(".KnickKnackDrawer__luck")!;
+    expect(luck.querySelector("span:not([aria-hidden])")!.textContent).toBe("luck: pretty lucky");
+    expect(luck.querySelector(".KnickKnackDrawer__meter")!.textContent).toBe("■■■■□");
   });
 
   it("holds back the empty note while loading", () => {
@@ -268,27 +275,31 @@ describe("KnickKnackDrawer", () => {
 
     act(() => item("copper coin").click());
     expect(giveButton()).toBeUndefined();
+    expect(details()!.textContent).toContain("earned with an achievement, so it stays with you.");
     // A click away closes it.
     act(() => document.querySelector<HTMLElement>(".Modal__backdrop")!.click());
     expect(details()).toBeNull();
 
     act(() => item("holly").click());
     expect(giveButton()).toBeDefined();
+    expect(details()!.textContent).not.toContain("stays with you");
     act(() => item("acorn").click());
     act(() => giveButton()!.click());
     expect(details()).toBeNull();
     expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give acorn to anyone");
   });
 
-  it("preselects the friend from a profile's send-a-gift link", () => {
+  it("from a profile's send-a-gift link, goes straight to giving what you pick", () => {
     state.friends = ["mina"];
-    state.finds = [find("f1", "acorn", true)];
+    state.finds = [find("f1", "acorn", true), find("f2", "tulip", false)];
     render("/?giftTo=mina#knickknacks");
     expect(container.querySelector(".KnickKnackDrawer__givingTo")!.textContent).toContain(
       "pick something to give to Mina",
     );
+    // The alerts wait while giving.
+    expect(alerts()).toHaveLength(0);
     act(() => item("acorn").click());
-    act(() => giveButton()!.click());
+    expect(details()).toBeNull();
     expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give acorn to mina");
   });
 
