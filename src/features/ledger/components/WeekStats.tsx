@@ -22,6 +22,9 @@ import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import { CategorySection, ShareRows } from "./LedgerStats";
 import StatsInsights from "./StatsInsights";
+import FixedCostsSwitch from "./FixedCostsSwitch";
+import { useChartFixed } from "./useChartFixed";
+import { fixedIdsOf, withoutFixed } from "@/utils/fixedCosts";
 import StatsSummary from "./StatsSummary";
 import Totals from "./Totals";
 
@@ -96,6 +99,7 @@ export const WeekStats = ({
 
   const [picked, setPicked] = useState<Currency | null>(null);
   const [chartMode, setChartMode] = useState<"bars" | "cumulative">("bars");
+  const [fixedShown, setFixedShown] = useChartFixed();
   const currencies = currenciesInMonth(entries, []);
   const currency: Currency =
     picked && currencies.includes(picked) ? picked : (currencies[0] ?? ledger.defaultCurrency);
@@ -105,8 +109,14 @@ export const WeekStats = ({
   const catShares = categoryShares(agg, currency, categories);
   const catRows = categoryBudgetRows(agg, currency, categories);
   const hasEntries = hasSpending(agg);
+  // The graphs (day by day, by person) can leave fixed costs out.
+  const fixed = fixedIdsOf(categories);
+  const chartAgg =
+    fixedShown || !fixed.size
+      ? agg
+      : aggregateWeek(days, withoutFixed(entries, fixed), withoutFixed(rollups, fixed));
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
-  const people = isShared ? memberShares(agg, currency, memberNames(entries, rollups)) : [];
+  const people = isShared ? memberShares(chartAgg, currency, memberNames(entries, rollups)) : [];
 
   const total = agg.totals[currency] ?? 0;
   const previous = monthsLoading ? 0 : weekTotalFromMonths(lastWeek, byMonth, currency);
@@ -172,6 +182,8 @@ export const WeekStats = ({
             onManage={onManageCategories}
           />
 
+          {fixed.size > 0 && <FixedCostsSwitch checked={fixedShown} onChange={setFixedShown} />}
+
           <section className="LedgerStats__section" aria-label="Day by day">
             <SectionLabel
               count={<span className="keep-case">{currency}</span>}
@@ -191,7 +203,7 @@ export const WeekStats = ({
               day by day
             </SectionLabel>
             <SpendingChart
-              series={weekSeries(days, agg.byDay, currency, today)}
+              series={weekSeries(days, chartAgg.byDay, currency, today)}
               mode={chartMode}
               currency={currency}
               barRadius={0}

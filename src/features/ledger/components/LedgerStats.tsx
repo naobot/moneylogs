@@ -49,9 +49,13 @@ import { monthName } from "@/features/ledger/buddy/monthReview";
 import { tightestBudget, weekendShare } from "@/utils/weekStats";
 import LedgerSummary from "./LedgerSummary";
 import StatsInsights from "./StatsInsights";
+import FixedCostsSwitch from "./FixedCostsSwitch";
+import { useChartFixed } from "./useChartFixed";
+import { fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
 
 const TREND_MONTHS = 6;
 const NO_ROLLUPS: ReadonlyArray<LedgerRollup> = [];
+const NO_IDS: ReadonlySet<string> = new Set();
 
 type LedgerStatsProps = {
   ledger: Ledger;
@@ -98,6 +102,7 @@ export const LedgerStatsPanel = ({
   onManageCategories,
 }: LedgerStatsProps) => {
   const [chartMode, setChartMode] = useState<"bars" | "cumulative">("bars");
+  const [fixedShown, setFixedShown] = useChartFixed();
   const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
   const { currency, currencies, setPicked } = useStatsCurrency(ledger, month, entries, rollups);
   const sublogLinks = useSublogLinks(ledger.categories ?? []);
@@ -122,8 +127,19 @@ export const LedgerStatsPanel = ({
   const budget = budgetSummary({ month, today, currency, agg, categories, totals });
   const editTotal =
     onEditTotal && canEditTotal(month, today) ? () => onEditTotal(currency) : undefined;
+  // The graphs (day by day, by person, the trend) can leave fixed costs out.
+  const fixed = fixedIdsOf(categories);
+  const hidden = fixedShown ? NO_IDS : fixed;
+  const hiddenKey = [...hidden].join();
+  const chartAgg = useMemo(
+    () =>
+      hiddenKey ? mergeMonth(withoutFixed(entries, hidden), withoutFixed(rollups, hidden)) : agg,
+    // hidden is rebuilt each render; its ids (hiddenKey) are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [agg, entries, rollups, hiddenKey],
+  );
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
-  const people = isShared ? memberShares(agg, currency, memberNames(entries, rollups)) : [];
+  const people = isShared ? memberShares(chartAgg, currency, memberNames(entries, rollups)) : [];
 
   const insights = buildInsights({
     month,
@@ -135,7 +151,9 @@ export const LedgerStatsPanel = ({
   });
 
   const totalsByMonth: Record<string, CurrencyAmounts | undefined> = {};
-  for (const m of trend) totalsByMonth[m] = m === month ? agg.totals : byMonth[m]?.totals;
+  for (const m of trend) {
+    totalsByMonth[m] = m === month ? chartAgg.totals : totalsWithoutFixed(byMonth[m], hidden);
+  }
 
   const hasEntries = hasSpending(agg);
   const segmentOf = categoryBarSegments(catShares, categories).segmentOf;
@@ -247,6 +265,10 @@ export const LedgerStatsPanel = ({
             />
           )}
 
+          {hasEntries && fixed.size > 0 && (
+            <FixedCostsSwitch checked={fixedShown} onChange={setFixedShown} />
+          )}
+
           {hasEntries && (
             <section className="LedgerStats__section" aria-label="Day by day">
               <SectionLabel
@@ -267,7 +289,7 @@ export const LedgerStatsPanel = ({
                 day by day
               </SectionLabel>
               <SpendingChart
-                series={dailySeries(month, agg.byDay, currency, today)}
+                series={dailySeries(month, chartAgg.byDay, currency, today)}
                 mode={chartMode}
                 currency={currency}
                 barRadius={0}

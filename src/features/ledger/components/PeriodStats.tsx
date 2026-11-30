@@ -38,6 +38,9 @@ import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingCh
 import Totals from "./Totals";
 import { CategorySection } from "./LedgerStats";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
+import FixedCostsSwitch from "./FixedCostsSwitch";
+import { useChartFixed } from "./useChartFixed";
+import { fixedIdsOf, totalsWithoutFixed } from "@/utils/fixedCosts";
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
 
@@ -94,6 +97,7 @@ export const PeriodStats = ({
     [...sublogLinks].map(([id, childId]) => [id, childId ? `/l/${childId}/stats${search}` : null]),
   );
   const [picked, setPicked] = useState<Currency | null>(null);
+  const [fixedShown, setFixedShown] = useChartFixed();
   const currencies = periodCurrencies(months, byMonth);
   const currency: Currency =
     picked && currencies.includes(picked) ? picked : (currencies[0] ?? ledger.defaultCurrency);
@@ -126,8 +130,12 @@ export const PeriodStats = ({
   const catShares = categoryShares(agg, currency, categories);
   const catRows = categoryBudgetRows(agg, currency, categories);
 
+  // The month-by-month graph can leave fixed costs out.
+  const fixed = fixedIdsOf(categories);
   const totalsByMonth: Record<string, CurrencyAmounts | undefined> = {};
-  for (const m of months) totalsByMonth[m] = byMonth[m]?.totals;
+  for (const m of months) {
+    totalsByMonth[m] = totalsWithoutFixed(byMonth[m], fixedShown ? new Set() : fixed);
+  }
 
   const insights: string[] = [];
   if (catShares[0]) {
@@ -203,6 +211,8 @@ export const PeriodStats = ({
           )}
 
           <StatsInsights items={insights} aside={aside} />
+
+          {fixed.size > 0 && <FixedCostsSwitch checked={fixedShown} onChange={setFixedShown} />}
 
           <section className="LedgerStats__section" aria-label="Month by month">
             <SectionLabel count={<span className="keep-case">{currency}</span>}>

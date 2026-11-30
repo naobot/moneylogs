@@ -56,6 +56,8 @@ export type AnalyticsEvents = {
   monthly_total: { action: "set" | "remove" };
   stats_period: { period: "week" | "month" | "quarter" | "year" };
   stats_sort: { sort: "order" | "amount" | "pace" };
+  /** Fixed costs (rent, bills) put back into, or left out of, the stats graphs. */
+  stats_fixed: { shown: boolean };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
   /** The categories window opened: from the header's pencil, the entry form's picker or stats. */
   categories_opened: { from: "header" | "entry_picker" | "stats" };
