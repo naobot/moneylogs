@@ -3,7 +3,8 @@ import { LoadingDots } from "@/components/LoadingDots";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
 
-import Button from "@/components/Button";
+import SectionLabel from "@/components/SectionLabel";
+import TitleBar from "@/components/TitleBar";
 import { useCurrentUser } from "@/contexts";
 import {
   markAllNotificationsRead,
@@ -20,7 +21,8 @@ import "@/features/notifications/notifications.scss";
 import { reportError } from "@/utils/reportError";
 
 /**
- * Every notification, newest first. Arriving here marks them all read, but whatever was
+ * Every notification, newest first (2026-11 audit, S7): the striped title bar, then what's
+ * new since your last visit (new · 3) and everything earlier, each a section label. Arriving here marks them all read, but whatever was
  * unread on arrival keeps its "new" frame until you leave, so you can still see what
  * changed.
  */
@@ -83,11 +85,27 @@ export const Notifications = () => {
     if (userDocId) markNotificationRead(userDocId, n).catch(() => {});
   };
 
+  const isFresh = (n: AppNotification) => !n.readAt || freshIds.has(n.id);
+  const fresh = items.filter(isFresh);
+  const earlier = items.filter((n) => !isFresh(n));
+  const list = (shown: AppNotification[]) => (
+    <ul className="Notifications__list">
+      {shown.map((n) => (
+        <li key={n.id}>
+          <NotificationItem
+            notification={n}
+            fresh={isFresh(n)}
+            onOpen={openNotification}
+            now={now}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="Window Notifications">
-      <div className="Window__heading">
-        <h2>notifications</h2>
-      </div>
+    <div className="Notifications">
+      <TitleBar title="notifications" />
 
       {isLoading && (
         <p className="Notifications__status">
@@ -102,35 +120,35 @@ export const Notifications = () => {
         </p>
       )}
 
-      {items.length > 0 && (
-        <ul className="Notifications__list">
-          {items.map((n) => (
-            <li key={n.id}>
-              <NotificationItem
-                notification={n}
-                fresh={!n.readAt || freshIds.has(n.id)}
-                onOpen={openNotification}
-                now={now}
-              />
-            </li>
-          ))}
-        </ul>
+      {fresh.length > 0 && (
+        <section className="Notifications__section" aria-labelledby="notifications-new">
+          <SectionLabel id="notifications-new" aside={fresh.length.toLocaleString()}>
+            new
+          </SectionLabel>
+          {list(fresh)}
+        </section>
+      )}
+
+      {earlier.length > 0 && (
+        <section className="Notifications__section" aria-labelledby="notifications-earlier">
+          <SectionLabel id="notifications-earlier">earlier</SectionLabel>
+          {list(earlier)}
+        </section>
       )}
 
       {hasMore && (
-        <div className="Notifications__more">
-          <Button
-            text="Load more"
-            variant="secondary"
-            size="sm"
-            loading={isLoadingMore}
-            onClick={() => {
-              loadMore().catch((error) =>
-                reportError(error, { feature: "notifications", action: "load_more" }),
-              );
-            }}
-          />
-        </div>
+        <button
+          type="button"
+          className="Notifications__more"
+          disabled={isLoadingMore}
+          onClick={() => {
+            loadMore().catch((error) =>
+              reportError(error, { feature: "notifications", action: "load_more" }),
+            );
+          }}
+        >
+          {isLoadingMore ? <LoadingDots label="loading" /> : "load older"}
+        </button>
       )}
     </div>
   );

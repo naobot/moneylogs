@@ -1,23 +1,25 @@
+@use "/src/constants.scss";
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
-// The nav bell, its hover pop-up, and the /notifications page.
+// The nav bell, its hover pop-up, and the /notifications page (2026-11 audit, S7).
 
 .NotificationBell {
   position: relative;
   display: inline-flex;
 
-  // Unread count: an inverted tab hung off the bell's top-right corner.
+  // Unread count: an 11px inverted tab hung off the bell's top-right corner, clear of
+  // the bell itself.
   &__badge {
     position: absolute;
     top: 0;
-    right: -0.3em;
-    min-width: 1.4em;
-    padding: 0 ui(0.2em);
+    right: -8px;
+    min-width: 16px;
+    padding: 0 3px;
     box-sizing: border-box;
-    font-size: type-floor(0.75em);
+    font-size: var(--phone-micro);
     font-weight: 700;
-    line-height: 1.4em;
+    line-height: 16px;
     text-align: center;
     color: var(--inverse-ink);
     background-color: var(--inverse-surface);
@@ -25,68 +27,110 @@
   }
 }
 
+// The pop-up is an overlay: a 2px frame, a black header bar and a "see all" footer.
 .NotificationPopup {
-  width: 22em;
-  padding: var(--space-3);
-  font-size: type-floor(0.85em);
+  width: 400px;
+  border-width: var(--border-rule);
+  font-size: var(--phone-body);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: 40px;
+    padding: 0 14px;
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
 
   &__title {
-    padding: 0 var(--space-2) var(--space-2);
     font-weight: 700;
-    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  // "bell 3": paper on the black bar, the bell in ink.
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-inside);
+    padding: 1px 6px 1px 3px;
+    font-size: var(--phone-caption);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: var(--inverse-ink);
+    color: var(--inverse-surface);
   }
 
   &__list {
     margin: 0;
-    padding: 0;
+    padding: var(--gap-inside) var(--gap-between);
     list-style: none;
   }
 
   &__empty {
-    margin: var(--space-4) var(--space-2);
+    margin: var(--gap-group) 14px;
     color: var(--ink-muted);
   }
 
   &__all {
-    display: block;
-    padding: var(--space-2);
-    border-top: var(--border-hairline) dotted var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap-inside);
+    min-height: 40px;
+    padding: 0 14px;
+    border-top: var(--border-hairline) solid var(--ink);
     color: var(--ink);
-    font-size: type-floor(0.85em);
+    font-size: var(--phone-caption);
     font-weight: 700;
-    text-align: right;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     text-decoration: none;
+
+    // "›", not a menu's "▾".
+    .Icon:last-child {
+      transform: rotate(-90deg);
+    }
 
     @include hover("&:focus-visible, &:active") {
       color: var(--inverse-ink);
       background-color: var(--inverse-surface);
+      outline: none;
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
     }
   }
 }
 
-// One notification. New ones carry the 4px "new activity" rule on the left; read
-// ones keep a transparent rule of the same width so text doesn't shift when it clears.
+// One notification: icon, the sentence over a muted detail line, the time at the top
+// right. New ones carry the 4px "new since your last visit" rule on the left; read ones
+// keep a transparent rule of the same width so the text doesn't shift when it clears.
 .NotificationItem {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-2);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  min-height: var(--tap-target);
+  padding: 10px 8px;
   border-left: var(--border-fresh) solid transparent;
   color: var(--ink);
+  font-size: var(--phone-body);
+  font-weight: 400;
   text-decoration: none;
-
-  .Icon {
-    flex-shrink: 0;
-  }
 
   @include hover("&:focus-visible, &:active") {
     color: var(--inverse-ink);
     background-color: var(--inverse-surface);
+    outline: none;
 
     .Icon img {
       filter: var(--icon-filter-inverse);
+    }
+
+    .NotificationItem__detail,
+    .NotificationItem__time {
+      color: inherit;
     }
   }
 
@@ -94,10 +138,15 @@
     border-left-color: var(--ink);
   }
 
+  &--compact {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
   &__body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 2px;
     min-width: 0;
   }
 
@@ -110,39 +159,44 @@
   }
 
   &__detail {
-    font-size: type-floor(0.9em);
-    color: inherit;
-    opacity: 0.7; // muted text floor
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   &__time {
-    font-size: type-floor(0.8em);
-    opacity: 0.7; // muted text floor
-  }
-
-  &--compact {
-    padding-top: var(--space-2);
-    padding-bottom: var(--space-2);
+    padding-top: 2px;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    white-space: nowrap;
   }
 }
 
 li + li > .NotificationItem {
-  border-top: var(--border-hairline) dotted var(--ink);
+  border-top: var(--border-hairline) dashed var(--ink-faint);
 }
 
+// The page: the striped title bar, then new · 3 and earlier. No Window frame.
 .Notifications {
   display: flex;
   flex-direction: column;
-  grid-gap: ui(1em);
+  gap: 22px;
+  width: 100%;
   max-width: var(--main-width);
-  // A direct child of .Content: scroll inside so the Window frame stays put.
+  // A direct child of .Content: scroll inside.
   min-height: 0;
   overflow-y: auto;
 
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
   &__status {
+    margin: 0;
     color: var(--ink-muted);
   }
 
@@ -152,8 +206,27 @@ li + li > .NotificationItem {
     list-style: none;
   }
 
+  // "load older": a full-width 1px button at the foot.
   &__more {
-    display: flex;
-    justify-content: center;
+    flex-shrink: 0;
+    min-height: var(--tap-target);
+    padding: 0 var(--gap-between);
+    font: inherit;
+    font-size: var(--phone-caption);
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--paper);
+    border: var(--border-hairline) solid var(--ink);
+    cursor: pointer;
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
   }
 }
