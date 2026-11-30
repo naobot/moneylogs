@@ -3,6 +3,20 @@
 @use "@/states" as *;
 @use "@/speech" as speech;
 
+// A line that's too long for its row (amounts in many currencies) scrolls sideways on
+// its own, its scrollbar hidden like the nav's log row, rather than widening the feed.
+@mixin scrolls-sideways {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 // The social log (2026-11 audit, screen S4). Phones: the striped title bar with digest |
 // summary flush under it, then one column: where the log is, the members as avatar
 // buttons, "[+] new post", the days. Medium and wide: sidebar (views, members) · feed ·
@@ -497,6 +511,19 @@
   margin-top: var(--gap-between);
 }
 
+// A day's total in many currencies can outgrow the phone: it scrolls sideways on its own
+// line, the day's name kept whole, instead of the whole feed scrolling.
+.LogPosts__day {
+  .SectionLabel__name {
+    flex-shrink: 0;
+  }
+
+  .SectionLabel__aside {
+    @include scrolls-sideways;
+    flex-shrink: 1;
+  }
+}
+
 // A post (2026-11 audit, S4): a card, sheet + 1px. The top and right padding are small so
 // the 44px pin and ⋯ sit in the corner without making the card tall.
 .Post {
@@ -656,7 +683,11 @@
     gap: var(--gap-between);
   }
 
+  // One line: in many currencies it scrolls sideways on its own, shrinking before the
+  // reactions and comments beside it do.
   &__amount {
+    @include scrolls-sideways;
+    flex-shrink: 100;
     font-size: 16px;
     font-variant-numeric: tabular-nums;
   }
