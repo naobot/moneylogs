@@ -1,250 +1,368 @@
 @use "/src/constants.scss";
-@use "@/texture.scss" as tex;
-@use "@/ui-size" as *;
+@use "@/states" as *;
 
-// Logged-out landing page. Example screens sit in striped window frames (the tool-modal
-// chrome) so they read as "a look at the app", not as the visitor's own logs.
+// Logged-out landing page (2026-11 audit, S11). Left-aligned and on the ground: the hero
+// with one main action, example screens in striped windows, feature points as rows on
+// dashed rules, how it works on numbered squares. One column, capped at the main width.
 .Landing {
-  align-items: center;
-  gap: var(--space-7);
-  padding-bottom: var(--space-7);
+  gap: 36px;
+  padding: 24px 8px 32px;
+  box-sizing: border-box;
 
   > * {
     width: 100%;
     max-width: var(--main-width);
+    margin-inline: auto;
     flex-shrink: 0;
-    // The hero is a <header>, which the base styles don't make border-box: without this
-    // its padding sat on top of the full width and the page scrolled sideways on phones.
     box-sizing: border-box;
   }
 
+  h2,
+  h3 {
+    margin: 0;
+  }
+
+  // The pitch: the wordmark, one line that sells, one quieter line, then the actions.
   &__hero {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-6) var(--space-5);
-    text-align: center;
+    gap: 14px;
 
     h1 {
       margin: 0;
+      font-size: 40px; // the spec's wordmark, as on /login
+      line-height: 1.1;
     }
   }
 
   &__pitch {
-    max-width: 34em;
+    max-width: 36em;
     margin: 0;
+    font-size: var(--phone-body);
     line-height: 1.5;
+
+    &--more {
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
+    }
   }
 
+  // Create an account fills the row; sign in · try without an account split the next.
   &__actions {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-4);
+    flex-direction: column;
+    gap: var(--gap-between);
+    max-width: 420px;
+    padding-top: var(--gap-inside);
+
+    // Border-box: a Button's padding and frame would otherwise sit outside its 100%
+    // and push the page sideways on phones.
+    .Button {
+      justify-content: center;
+      width: 100%;
+      min-height: var(--tap-target);
+      box-sizing: border-box;
+    }
   }
 
-  &__window {
-    border: var(--border-rule) solid var(--ink);
-    background-color: var(--paper);
+  &__main.Button {
+    min-height: 48px;
+  }
 
-    // The striped window chrome the tool modals used to have: the title on a paper
-    // label over 1-bit stripes. Modals have a black bar now; S11 redraws these windows.
+  // Side by side while both fit; stacked when large text would push one into the other.
+  &__also {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    gap: var(--gap-between);
+
+    .Button {
+      min-width: 0;
+      white-space: normal;
+      text-align: center;
+    }
+  }
+
+  // An example screen: 2px frame, the striped title bar with the title at the left and
+  // an "example" tag at the right, both on paper labels.
+  &__window {
+    display: flex;
+    flex-direction: column;
+    border: var(--border-rule) solid var(--ink);
+
     &__header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      width: 100%;
-      padding: ui(2px 8px);
-      font-size: type-floor(0.8em);
-      background-color: var(--paper);
-      color: var(--ink);
+      gap: var(--gap-between);
+      height: 40px;
+      box-sizing: border-box;
+      padding: 5px 4px;
       border-bottom: var(--border-rule) solid var(--ink);
+      background: repeating-linear-gradient(180deg, var(--ink) 0 1px, transparent 1px 4px);
+      background-clip: content-box;
     }
 
     &__title {
       min-width: 0;
-      margin: ui-soft(0.2em) 0;
-      padding: 0 6px;
-      font-size: 1em;
-      color: var(--ink);
+      margin-left: 8px;
+      padding: 0 8px;
+      background: var(--paper);
+      font-size: var(--phone-body);
+      line-height: 26px;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
 
-    &__fill {
-      flex: 1;
-      align-self: stretch;
-      margin: 5px 0;
-    }
-
     &__tag {
-      padding: 0 6px;
-      font-size: type-floor(0.85em);
-      text-transform: lowercase;
+      flex-shrink: 0;
+      margin-right: 6px;
+      padding: 0 8px;
+      background: var(--paper);
+      font-size: var(--phone-micro);
+      line-height: 26px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
 
     &__body {
-      padding: var(--space-5);
-      @include tex.texture(grid);
-
-      // Graph paper is a background, so it sits faint (as .tex-grid does).
-      &::before {
-        opacity: 0.15;
-      }
-
-      @media (max-width: constants.$breakpoint-sm) {
-        padding: var(--space-4);
-      }
-    }
-
-    // The dashboard's own bottom padding is for the scrolling page; here the frame pads.
-    .Dashboard {
-      padding-bottom: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 14px 12px;
     }
   }
 
+  // Home, cut to now and coming up.
+  &__home {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+
+    section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-between);
+    }
+  }
+
+  // A day of the trip: the day on a section label, then two posts.
   &__posts {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
-    max-width: 36em;
-    margin: 0 auto;
-    text-align: center;
+    gap: var(--gap-between);
 
-    .LogPosts__posts__item__body p {
-      margin: ui(0.5em) 0;
+    .Post__content {
+      margin: 0;
     }
   }
 
-  &__post__author {
-    font-weight: 700;
-    text-align: left;
+  &__reaction,
+  &__comments {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-inside);
+    min-height: var(--tap-target);
+    font-size: var(--phone-small);
   }
 
-  &__steps {
+  &__reaction {
+    margin-right: 14px;
+  }
+
+  // Feature points: an 18px heading, then rows on dashed rules under a 1px one.
+  &__points {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+
     h2 {
-      margin: 0 0 var(--space-5);
+      margin-bottom: 6px;
+      font-size: var(--phone-heading);
     }
 
-    .Landing__note {
-      margin: var(--space-5) 0 0;
-      line-height: 1.5;
-    }
-
-    ol,
     ul {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: var(--space-4);
       margin: 0;
       padding: 0;
       list-style: none;
-      counter-reset: step;
+      border-top: var(--border-hairline) solid var(--ink);
     }
 
     li {
-      counter-increment: step;
-      padding: var(--space-4);
-      border: var(--border-hairline) solid var(--ink);
-      background-color: var(--sheet);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 0;
 
-      // Text-mode step numbers: [1], [2], …
-      &::before {
-        content: "[" counter(step) "]";
-        font-weight: 700;
-      }
-
-      .Landing__steps--points & {
-        // Points, not steps: a text-mode bullet instead of a number.
-        &::before {
-          content: "[+]";
-        }
-      }
-
-      h3 {
-        margin: var(--space-2) 0;
-        font-size: 1em;
-      }
-
-      p {
-        margin: 0;
-        font-size: type-floor(0.9em);
-        color: var(--ink-muted);
+      & + li {
+        border-top: var(--border-hairline) dashed var(--ink-faint);
       }
     }
-  }
 
-  &__cta {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-    padding-top: var(--space-5);
-    border-top: var(--border-hairline) dotted var(--ink);
-    text-align: center;
+    h3 {
+      font-size: var(--phone-body);
+    }
 
     p {
       margin: 0;
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
     }
   }
 
-  // Leave room at the bottom so the fixed invite bar never covers the footer.
-  &--invited {
-    padding-bottom: calc(ui(6em) + var(--safe-bottom));
+  &__note {
+    margin: var(--gap-between) 0 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+    line-height: 1.5;
   }
 
-  // Fixed sign-up prompt for visitors who arrived from an invite link. Inverted, like other
-  // emphasis, and pinned to the bottom edge above the page but below modals.
-  &__invite {
-    position: fixed;
-    bottom: calc(var(--space-5) + var(--safe-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: var(--z-overlay);
+  // How it works: each step on a numbered square, like the wizard's steps.
+  &__how {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3) var(--space-5);
-    width: calc(100% - 2 * var(--space-5));
-    max-width: var(--main-width);
-    box-sizing: border-box;
-    padding: var(--space-4) var(--space-5);
-    border: var(--border-rule) solid var(--ink);
-    background-color: var(--inverse-surface);
-    color: var(--inverse-ink);
+    flex-direction: column;
+    gap: 14px;
 
-    // It bobs gently in place to catch the eye. `translate` is separate from the
-    // centring `transform` above, so the two don't fight.
-    @media (prefers-reduced-motion: no-preference) {
-      animation: Landing__invite-float 3s ease-in-out infinite alternate;
+    h2 {
+      font-size: var(--phone-heading);
+    }
+
+    ol {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+
+    &__number {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      box-sizing: border-box;
+      border: var(--border-hairline) solid var(--ink);
+      font-size: var(--phone-caption);
+      font-weight: 700;
     }
 
     &__text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    h3 {
+      font-size: var(--phone-body);
+    }
+
+    p {
       margin: 0;
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
+    }
+  }
+
+  // The end of the page: a dotted rule (it's an afterword), create an account and about.
+  &__cta {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: var(--border-hairline) dotted var(--ink);
+
+    p {
+      margin: 0;
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
+    }
+
+    &__actions {
+      display: flex;
+      gap: var(--gap-between);
+      max-width: 420px;
+
+      .Button {
+        justify-content: center;
+        min-height: 48px;
+        box-sizing: border-box;
+      }
+
+      .Button--primary {
+        flex: 1;
+      }
+    }
+  }
+
+  // Leave room at the bottom so the pinned invite bar never covers the footer.
+  &--invited {
+    padding-bottom: calc(140px + var(--safe-bottom));
+  }
+
+  // The invite: pinned to the bottom edge, above the page but below modals. The message
+  // is a black bar (it's on top of the page); the actions sit on paper under it.
+  &__invite {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    margin: 0;
+    padding-bottom: var(--safe-bottom);
+    border-top: var(--border-rule) solid var(--ink);
+    background: var(--paper);
+
+    &__text {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      margin: 0;
+      padding: 0 14px;
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      font-size: var(--phone-body);
       font-weight: 700;
     }
 
     &__actions {
       display: flex;
       align-items: center;
-      gap: var(--space-4);
+      gap: 10px;
+      width: 100%;
+      max-width: var(--main-width);
+      margin: 0 auto;
+      padding: 12px 14px 16px;
+      box-sizing: border-box;
+
+      .Button {
+        flex: 1;
+        justify-content: center;
+        min-height: 48px;
+        box-sizing: border-box;
+      }
     }
 
     &__login {
-      color: var(--inverse-ink);
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 0 6px;
+      color: var(--ink);
+      font-size: var(--phone-caption);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
-  }
-}
-
-@keyframes Landing__invite-float {
-  from {
-    translate: 0 0;
-  }
-  to {
-    translate: 0 -6px;
   }
 }

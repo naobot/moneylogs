@@ -97,6 +97,7 @@ export const LogCard = ({
  */
 export const LogRow = ({
   to,
+  state,
   title,
   detail,
   past = false,
@@ -104,6 +105,8 @@ export const LogRow = ({
   badge,
 }: {
   to: string;
+  /** Router state for the link (the landing page's samples open registration). */
+  state?: unknown;
   title: string;
   detail: ReactNode;
   past?: boolean;
@@ -113,6 +116,7 @@ export const LogRow = ({
 }) => (
   <Link
     to={to}
+    state={state}
     className={cx("LogRow", {
       "LogRow--past": past,
       "LogRow--sublog": sublog,

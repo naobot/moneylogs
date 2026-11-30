@@ -7,7 +7,6 @@ import { INVITE_MESSAGES, Landing } from "@/features/landing/Landing";
 import { EXTERNAL_LINKS } from "@/config/links";
 import {
   SAMPLE_NOW,
-  SAMPLE_RECENT,
   SAMPLE_UPCOMING,
   TRACKING,
   WITH_FRIENDS,
@@ -59,15 +58,16 @@ describe("Landing", () => {
     );
   const authView = () => container.querySelector('[data-testid="auth-view"]')?.textContent;
 
-  it("lays out the example dashboard with the real card sizes", () => {
+  it("lays out the example Home with the real cards and rows, cut to a few", () => {
     expect(cards("large").map((c) => c.textContent)).toEqual(
       SAMPLE_NOW.map((s) => expect.stringContaining(s.title)),
     );
-    expect(cards("small")).toHaveLength(SAMPLE_UPCOMING.length);
-    expect(cards("compact")).toHaveLength(SAMPLE_RECENT.length);
-    // New activity on an example reads like the real thing.
-    const fresh = Array.from(container.querySelectorAll(".LogCard--fresh")).map(
-      (c) => c.textContent,
+    expect(container.querySelectorAll(".Landing__home .LogRow")).toHaveLength(
+      SAMPLE_UPCOMING.length,
+    );
+    // New activity on an example reads like the real thing: an icon and count, said in full.
+    const fresh = Array.from(container.querySelectorAll(".LogCard--fresh")).map((c) =>
+      c.getAttribute("aria-label"),
     );
     expect(fresh).toContainEqual(expect.stringContaining("5 new posts"));
   });
@@ -79,17 +79,16 @@ describe("Landing", () => {
     expect(tracking.nextElementSibling).toBe(ledger);
     expect(ledger.querySelector<HTMLElement>(".Landing__ledger")!.inert).toBe(true);
 
-    // The whole month's total, matching the "My spending" card, and the latest days' entries.
+    // The whole month's total, matching the "My spending" card, and today's entries only.
     expect(ledger.querySelector(".LedgerSummary__amount")!.textContent).toContain("642.18");
     const notes = Array.from(ledger.querySelectorAll(".EntryList__note")).map((n) => n.textContent);
-    expect(notes[0]).toBe("Oat latte and a croissant");
-    expect(notes).not.toContain("Pharmacy");
+    expect(notes).toEqual(["Oat latte and a croissant", "Weekly shop"]);
     // Nothing to edit or delete in a picture.
     expect(ledger.querySelectorAll(".EntryList__actions button")).toHaveLength(0);
   });
 
-  it("points every example card at /login", () => {
-    const all = Array.from(container.querySelectorAll<HTMLAnchorElement>(".LogCard"));
+  it("points every example card and row at /login", () => {
+    const all = Array.from(container.querySelectorAll<HTMLAnchorElement>(".LogCard, .LogRow"));
     expect(all.length).toBeGreaterThan(0);
     expect(all.every((a) => a.getAttribute("href") === "/login")).toBe(true);
   });
