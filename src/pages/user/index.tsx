@@ -12,7 +12,7 @@ import Button from "@/components/Button";
 import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
-import FriendControls from "@/features/profile/FriendControls";
+import FriendControls, { FriendMenu, FriendStatus } from "@/features/profile/FriendControls";
 import KnickKnackShelf from "@/features/profile/KnickKnackShelf";
 import ProfileFriends from "@/features/profile/ProfileFriends";
 import { sharedGroups } from "@/features/profile/sharedLogs";
@@ -63,7 +63,9 @@ export const UserProfilePage = () => {
       <TitleBar
         title={<span className="keep-case">{profile.displayName}</span>}
         titleText={profile.displayName}
-      />
+      >
+        {!isMe && <FriendMenu userDocId={userDocId} name={profile.displayName} />}
+      </TitleBar>
       <div className="ProfilePage__layout">
         {/* Who they are and the one control row for where you stand with them. Wide
             screens: a column of its own beside the sections. */}
@@ -86,6 +88,7 @@ export const UserProfilePage = () => {
                   </span>
                 </span>
               )}
+              {!isMe && <FriendStatus userDocId={userDocId} />}
             </div>
           </header>
           {isMe ? (

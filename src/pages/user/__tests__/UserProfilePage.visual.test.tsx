@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
+import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import dayjs from "@/utils/configuredDayjs";
 
@@ -124,9 +125,33 @@ describe("profile page (visual)", () => {
       v.render(page());
       await v.settled();
       expect(v.container.querySelector(`.FriendControls--${friend}`)).not.toBeNull();
+      // Only friends get the title bar's ⋯ (unfriend) and "✓ friends" by the avatar.
+      const isFriend = friend === "friends";
+      expect(!!v.container.querySelector(".TitleBar .FriendMenu")).toBe(isFriend);
+      expect(v.container.querySelector(".ProfilePage__identity .FriendStatus")?.textContent).toBe(
+        isFriend ? "✓ friends" : undefined,
+      );
       await v.sizes(`profile ${friend}`);
     });
   }
+
+  it("phone: a friend's ⋯ open, and the unfriend sheet", async () => {
+    await v.viewport(PHONE);
+    v.render(page());
+    await v.settled();
+    const more = v.container.querySelector<HTMLElement>(".TitleBar .FriendMenu")!;
+    act(() => more.click());
+    await v.snapshot("profile friends · ⋯ open");
+    const unfriend = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (b) => b.textContent?.trim() === "unfriend",
+    )!;
+    act(() => unfriend.click());
+    await v.settled();
+    const sheet = document.querySelector("#modal-root .Modal__content")!;
+    expect(sheet.textContent).toContain("Stop being friends with mika?");
+    expect(getComputedStyle(sheet.querySelector(".Button--danger")!).borderTopWidth).toBe("3px");
+    await v.snapshot("profile friends · unfriend sheet");
+  });
 
   it("wide: a friend's, who they are in a column beside the sections", async () => {
     await v.viewport(WIDE);
@@ -136,6 +161,9 @@ describe("profile page (visual)", () => {
     const main = v.container.querySelector(".ProfilePage__main")!.getBoundingClientRect();
     expect(Math.round(aside.width)).toBe(300);
     expect(main.left).toBeGreaterThan(aside.right);
+    // The ⋯ stays a lone glyph on wide screens too; its word is only its name.
+    const word = v.container.querySelector(".FriendMenu .TitleBar__word")!;
+    expect(word.getBoundingClientRect().width).toBeLessThanOrEqual(1);
     await v.snapshot("profile friends wide");
   });
 });

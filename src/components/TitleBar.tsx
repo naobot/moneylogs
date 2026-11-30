@@ -45,6 +45,8 @@ type TitleBarActionProps = {
   "aria-haspopup"?: "menu" | "dialog";
   "aria-controls"?: string;
   className?: string;
+  /** Glyph only at every width, the word kept as its name (a lone ⋯ on a profile). */
+  wordless?: boolean;
 };
 
 /**
@@ -58,6 +60,7 @@ const TitleBarAction = ({
   onClick,
   to,
   className,
+  wordless = false,
   ...aria
 }: TitleBarActionProps) => {
   const content = (
@@ -72,7 +75,9 @@ const TitleBarAction = ({
     </>
   );
   const shared = {
-    className: ["TitleBar__action", className].filter(Boolean).join(" "),
+    className: ["TitleBar__action", wordless && "TitleBar__action--wordless", className]
+      .filter(Boolean)
+      .join(" "),
     title: label,
     "aria-label": label,
     ...aria,
