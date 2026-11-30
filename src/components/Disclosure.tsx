@@ -11,6 +11,9 @@ type DisclosureProps = {
   id?: string;
   /** Open until the person folds it (a wide screen may start the breakdown open). */
   defaultOpen?: boolean;
+  /** Controlled: the open state and its toggle, from the consumer's own useDisclosure. */
+  open?: boolean;
+  onToggle?: () => void;
   children: ReactNode;
   className?: string;
 };
@@ -25,10 +28,14 @@ const Disclosure = ({
   note,
   id,
   defaultOpen = false,
+  open: controlledOpen,
+  onToggle,
   children,
   className,
 }: DisclosureProps) => {
-  const [open, toggle] = useDisclosure(id, defaultOpen);
+  const [ownOpen, ownToggle] = useDisclosure(id, defaultOpen);
+  const open = controlledOpen ?? ownOpen;
+  const toggle = onToggle ?? ownToggle;
   const contentId = useId();
   return (
     <div className={["Disclosure", className].filter(Boolean).join(" ")}>

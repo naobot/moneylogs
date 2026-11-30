@@ -47,10 +47,28 @@ export const socialLogStatus = ({
     case "ended":
       return `ended ${day(lastDay)}`;
     case "running": {
-      const first = start.startOf("day");
-      const total = lastDay.startOf("day").diff(first, "day") + 1;
-      const today = Math.min(Math.max(now.startOf("day").diff(first, "day") + 1, 1), total);
+      const { day: today, total } = socialLogDay({ start, end, now });
       return `day ${today} of ${total} · ends ${day(lastDay)}`;
     }
   }
+};
+
+/**
+ * Which of a social log's days `now` is, in the viewer's own window: day 3 of 7. An end
+ * on the stroke of midnight belongs to the day before; before the start it's day 1, after
+ * the end the last day.
+ */
+export const socialLogDay = ({
+  start,
+  end,
+  now,
+}: {
+  start: Dayjs;
+  end: Dayjs;
+  now: Dayjs;
+}): { day: number; total: number } => {
+  const first = start.startOf("day");
+  const total = end.subtract(1, "minute").startOf("day").diff(first, "day") + 1;
+  const day = Math.min(Math.max(now.startOf("day").diff(first, "day") + 1, 1), total);
+  return { day, total };
 };

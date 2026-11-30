@@ -9,6 +9,12 @@ const state = vi.hoisted(() => ({
   friends: [] as string[],
   markFindSeen: vi.fn((..._args: unknown[]) => Promise.resolve()),
   luck: null as string | null,
+  // The side column (always open) unless a test says it's a phone.
+  wide: true,
+}));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  default: () => state.wide,
+  useMediaQuery: () => state.wide,
 }));
 vi.mock("@/features/ledger/buddy/knickknacks/luck", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/ledger/buddy/knickknacks/luck")>()),
@@ -64,6 +70,8 @@ describe("KnickKnackDrawer", () => {
     state.isLoading = false;
     state.friends = [];
     state.luck = null;
+    state.wide = true;
+    localStorage.clear();
     state.markFindSeen.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -91,9 +99,39 @@ describe("KnickKnackDrawer", () => {
   const reveal = () => document.querySelector(".KnickKnackReveal");
   const revealButton = () => reveal()!.querySelector<HTMLButtonElement>(".Modal__footer button")!;
 
+  it("folds behind [+] on phones, with how many are in it, and remembers it open", () => {
+    state.wide = false;
+    state.finds = [find("f1", "acorn", true), find("f2", "pebble", true)];
+    render();
+    const toggle = container.querySelector<HTMLButtonElement>(".Disclosure__toggle")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("knick-knack drawer");
+    expect(toggle.textContent).toContain("2 found");
+    expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+
+    act(() => toggle.click());
+    expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
+    expect(localStorage.getItem("ML__disclosures")).toContain('"home-knickknack-drawer":true');
+  });
+
+  it("keeps fresh news out of the fold on phones", () => {
+    state.wide = false;
+    state.finds = [find("f1", "acorn", false)];
+    render();
+    expect(alerts()).toHaveLength(1);
+    expect(container.querySelector(".KnickKnackDrawer__items")).toBeNull();
+  });
+
+  it("opens on phones when a link points at it", () => {
+    state.wide = false;
+    state.finds = [find("f1", "acorn", true)];
+    render("/#knickknacks");
+    expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
+  });
+
   it("is there even when empty, with a note and a help tip", () => {
     render();
-    expect(container.querySelector("h3")!.textContent).toBe("knick-knack drawer");
+    expect(container.querySelector("#dashboard-drawer")!.textContent).toBe("knick-knack drawer");
     expect(container.querySelector(".KnickKnackDrawer__empty")).not.toBeNull();
     act(() => container.querySelector<HTMLButtonElement>(".HelpTip")!.focus());
     expect(document.querySelector('[role="tooltip"]')!.textContent).toBe(KNICK_KNACK_HELP);

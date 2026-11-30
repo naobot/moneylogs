@@ -3,6 +3,7 @@ import { LoadingDots } from "@/components/LoadingDots";
 import { Link } from "react-router-dom";
 
 import Avatar from "@/components/Avatar";
+import SectionLabel from "@/components/SectionLabel";
 import Popover from "@/components/Popover";
 import { useProfiles } from "@/hooks/useProfiles";
 import {
@@ -21,7 +22,8 @@ import { useFriendsByActivity } from "./useFriendsByActivity";
 export const DASHBOARD_FRIENDS = 12;
 
 /**
- * Your friends on the dashboard, avatar and name. Tapping one opens a little menu to
+ * Your friends on the dashboard (2026-11 audit, S5): one row of avatars, each name under
+ * its framed face, ending on a dashed "add". Tapping one opens a little menu to
  * poke them, cheer them on or visit their profile; anything they've sent you shows as
  * a bouncing "!" over their avatar. They're ordered by who was around most recently,
  * which the page deliberately doesn't spell out (anyone with something waiting for you
@@ -41,39 +43,59 @@ export const DashboardFriends = () => {
     [profiles],
   );
 
+  // The row ends on a dashed "add" tile (dashed: you add here), into /me's friends, where
+  // the invite link and the full list are.
+  const addTile = (
+    <li>
+      <Link to="/me#friends" className="DashboardFriends__tile DashboardFriends__tile--add">
+        <span className="DashboardFriends__face" aria-hidden="true">
+          +
+        </span>
+        <span className="DashboardFriends__name">add</span>
+      </Link>
+    </li>
+  );
+
   return (
     <section className="Dashboard__section DashboardFriends" aria-labelledby="dashboard-friends">
-      <div className="Dashboard__heading">
-        <h3 id="dashboard-friends">friends</h3>
-        {friends.length > 0 && (
-          <Link to="/me#friends" className="Dashboard__action">
-            see <strong>all friends</strong>
-          </Link>
-        )}
-      </div>
+      <SectionLabel
+        id="dashboard-friends"
+        aside={friends.length > 0 ? friends.length.toLocaleString() : undefined}
+      >
+        friends
+      </SectionLabel>
       {isLoading || (shown.length > 0 && profilesLoading) ? (
         <p className="DashboardFriends__muted">
           <LoadingDots />
         </p>
-      ) : shown.length === 0 ? (
-        <p className="DashboardFriends__muted">
-          no friends yet. <Link to="/me#friends">invite someone</Link>, or add people from your
-          logs.
-        </p>
       ) : (
         <MemberProfilesContext.Provider value={memberProfiles}>
+          {shown.length === 0 && (
+            <p className="DashboardFriends__muted">
+              no friends yet. invite someone, or add people from your logs.
+            </p>
+          )}
           <ul className="DashboardFriends__list" aria-label="friends">
             {shown.map((id) => (
               <li key={id}>
                 <DashboardFriend userDocId={id} uid={uidOf(id)} nudge={nudges.get(id)} />
               </li>
             ))}
+            {friends.length > shown.length && (
+              <li>
+                <Link to="/me#friends" className="DashboardFriends__tile">
+                  <span className="DashboardFriends__face" aria-hidden="true">
+                    +{friends.length - shown.length}
+                  </span>
+                  <span className="DashboardFriends__name" aria-hidden="true">
+                    more
+                  </span>
+                  <span className="sr-only">and {friends.length - shown.length} more</span>
+                </Link>
+              </li>
+            )}
+            {addTile}
           </ul>
-          {friends.length > shown.length && (
-            <p className="DashboardFriends__muted">
-              <Link to="/me#friends">and {friends.length - shown.length} more</Link>
-            </p>
-          )}
         </MemberProfilesContext.Provider>
       )}
     </section>
@@ -100,12 +122,14 @@ const DashboardFriend = ({
       <button
         ref={setAnchor}
         type="button"
-        className="DashboardFriends__person"
+        className="DashboardFriends__tile"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <Avatar avatar={profile?.avatar} name={name} size={30} />
+        <span className="DashboardFriends__face">
+          <Avatar avatar={profile?.avatar} name={name} size={30} />
+        </span>
         <span className="DashboardFriends__name keep-case">{name}</span>
       </button>
       {nudge && (
