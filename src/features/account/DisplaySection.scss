@@ -292,8 +292,8 @@
   }
 }
 
-// The nav menu's quick display (S13): theme, then the sizes under a ruled "sizes", as
-// labelled rows of 2px choices with a 64px label column; the hint under a dotted rule.
+// The nav menu's quick display (S13): the theme choice, then the sizes as labelled rows
+// of 2px choices with a 64px label column; the hint under a dotted rule.
 .QuickDisplay {
   .Modal__body {
     display: flex;
@@ -315,14 +315,6 @@
   .SettingRow__label {
     font-size: var(--phone-caption);
     font-weight: 700;
-  }
-
-  &__group {
-    margin: 0;
-    padding-top: var(--gap-inside);
-    font-size: var(--phone-small);
-    font-weight: 700;
-    border-top: var(--border-hairline) solid var(--ink);
   }
 
   &__hint {

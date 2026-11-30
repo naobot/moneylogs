@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import Button from "@/components/Button";
 import Menu, { MenuItem } from "@/components/Menu";
 import Modal from "@/components/Modal";
-import { SettingRow, SizeRows, ThemeRow } from "@/features/account/DisplaySection";
+import { SizeRows, ThemeRow } from "@/features/account/DisplaySection";
 import { useSignOut } from "@/features/auth/hooks/useSignOut";
 import { track } from "@/utils/analytics";
 import { setTheme, THEME_LABELS } from "@/utils/theme";
@@ -26,10 +26,7 @@ export const QuickDisplay = ({
   <Modal isOpen={isOpen} onClose={onClose} className="QuickDisplay">
     <Modal.Header title="display" showCloseButton />
     <Modal.Body>
-      <SettingRow label="theme">
-        <ThemeRow short />
-      </SettingRow>
-      <h3 className="QuickDisplay__group">sizes</h3>
+      <ThemeRow />
       <SizeRows from="nav" weight="primary" />
     </Modal.Body>
     <p className="QuickDisplay__hint">

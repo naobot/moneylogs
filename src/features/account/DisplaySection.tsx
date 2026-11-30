@@ -65,7 +65,7 @@ const SAMPLE_MOMENT = dayjs("2026-11-24T19:40:00");
 const SAMPLE_ENTRY = "tofu, rice, eggs, and a bag of mandarins that won't last the week.";
 
 /** A setting with its label on the left and its control on the right. */
-export const SettingRow = ({ label, children }: { label: string; children: ReactNode }) => (
+const SettingRow = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="SettingRow">
     <span className="SettingRow__label" aria-hidden="true">
       {label}
@@ -120,9 +120,8 @@ const themeLabel = (icon: IconType, text: string) => (
 /**
  * Paper, colour or night shift: one segmented control. Colour goes back to the last colour
  * theme (the first one, the first time); /me shows the swatches to pick another.
- * `short` says "night" for night shift, where the row is narrow (the quick display).
  */
-export const ThemeRow = ({ short = false }: { short?: boolean }) => {
+export const ThemeRow = () => {
   const theme = useTheme();
   const lastColour = useLastColourTheme();
   const value: ThemeChoice = isColourTheme(theme)
@@ -141,11 +140,7 @@ export const ThemeRow = ({ short = false }: { short?: boolean }) => {
       options={[
         { id: "paper", label: themeLabel("sun", "paper"), ariaLabel: "paper" },
         { id: "colour", label: themeLabel("star", "colour"), ariaLabel: "colour" },
-        {
-          id: "night",
-          label: themeLabel("moon", short ? "night" : "night shift"),
-          ariaLabel: "night shift",
-        },
+        { id: "night", label: themeLabel("moon", "night shift"), ariaLabel: "night shift" },
       ]}
     />
   );
