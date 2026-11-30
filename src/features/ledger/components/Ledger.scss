@@ -440,6 +440,54 @@
     padding: 12px;
   }
 
+  // With a mouse (PR #330 review): smaller controls. Every field, the date stepper and
+  // the buttons size off --tap-target, so the form sets its own; buttons drop to the
+  // small size, Close is a bare ×, and the one-row columns may shrink to fit the column
+  // (they ran Close and Save off the entry's edge).
+  @media #{constants.$wide-mouse} {
+    --tap-target: 30px;
+    gap: var(--gap-inside);
+    padding: 10px 12px;
+
+    &--edit {
+      padding: 8px 10px;
+    }
+
+    .DateStepper__step {
+      width: 28px;
+      font-size: var(--phone-body);
+    }
+
+    .EntryForm__fields {
+      gap: 8px 10px;
+    }
+
+    .EntryForm__actions {
+      gap: var(--gap-inside);
+
+      > .Button {
+        padding: 0 10px;
+        font-size: type-floor(0.75em);
+      }
+
+      > .EntryForm__close {
+        justify-content: center;
+        width: var(--tap-target);
+        padding: 0;
+        font-size: var(--phone-heading);
+        line-height: 1;
+      }
+    }
+  }
+
+  @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
+    .EntryForm__fields {
+      grid-template-columns:
+        minmax(0, 9em) minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
+        auto;
+    }
+  }
+
   // Visually hidden (not display:none) so Enter triggers implicit submission everywhere.
   &__submit {
     position: absolute;

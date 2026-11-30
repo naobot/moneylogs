@@ -17,6 +17,7 @@ import Select from "@/components/Select";
 import { useDisclosure } from "@/hooks/useDisclosure";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
+import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import type { LedgerTourTarget } from "@/features/ledger/tour/tourRules";
 
@@ -118,6 +119,7 @@ const EntryFormFields = ({
   const [values, setValues] = useState<EntryFormValues>(initial);
   const [failed, setFailed] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const wideMouse = useMediaQuery(WIDE_MOUSE_QUERY);
   const tour = useLedgerTour();
   // The first-run tour only walks through the add form.
   const tip = (target: LedgerTourTarget, pointAt?: string) =>
@@ -270,10 +272,13 @@ const EntryFormFields = ({
         </div>
         <div className="EntryForm__actions">
           {onCancel && (
+            // With a mouse, a bare × (PR #330 review); phones keep the word to tap.
             <Button
               variant="secondary"
-              text="Close"
+              text={wideMouse ? "×" : "Close"}
               title="Close"
+              aria-label="Close"
+              className="EntryForm__close"
               disabled={isSaving}
               onClick={onCancel}
             />

@@ -560,6 +560,29 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log wide");
   });
 
+  it("wide: editing an entry keeps × and save inside it, controls at 30px", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    act(() => c.querySelector<HTMLButtonElement>('[aria-label="Edit groceries"]')!.click());
+    await v.settled();
+    const form = c.querySelector(".EntryList__row--editing .EntryForm")!;
+    const box = form.getBoundingClientRect();
+    const buttons = [...form.querySelectorAll<HTMLElement>(".EntryForm__actions .Button")];
+    // With a mouse, Close is a bare × (still named "Close"); both stay inside the entry.
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["×", "Save"]);
+    expect(buttons[0]).toHaveAttribute("aria-label", "Close");
+    for (const b of buttons) expect(b.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    expect(form.querySelector(".EntryForm__fields")!.scrollWidth).toBeLessThanOrEqual(
+      form.querySelector(".EntryForm__fields")!.clientWidth,
+    );
+    // Smaller fields, stepper and buttons: 30px instead of the page's 36.
+    expect(buttons[1].getBoundingClientRect().height).toBe(30);
+    expect(form.querySelector(".DateStepper__step")!.getBoundingClientRect().width).toBe(28);
+    await v.snapshot("financial log wide · editing an entry");
+  });
+
   it("themes in night shift", async () => {
     await v.viewport(WIDE);
     v.night();
