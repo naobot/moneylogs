@@ -90,6 +90,21 @@ export const KnickKnackDrawer = () => {
     }
   }, [hash]);
 
+  // A gift notification (inbox, push or email) links to /?unwrap=<findId>#knickknacks:
+  // that gift opens straight away, then any others still wrapped (a forest spirit's
+  // bundle shares one notification). If it's already open, the drawer is enough.
+  const unwrap = searchParams.get("unwrap");
+  useEffect(() => {
+    if (!unwrap || isLoading || givingTo) return;
+    const linked = gifts.find((g) => g.id === unwrap);
+    if (linked && !reveal) {
+      setReveal({ queue: [linked, ...gifts.filter((g) => g !== linked)], at: 0 });
+    }
+    void navigate({ search: "", hash: "#knickknacks" }, { replace: true });
+    // Once per link, once the finds are in: `gifts` changes as each one is marked seen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unwrap, isLoading]);
+
   return (
     <section
       id="knickknacks"

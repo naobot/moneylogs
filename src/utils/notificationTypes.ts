@@ -52,6 +52,9 @@ type Specs = { [T in NotificationType]: TypeSpec<NotificationOf<T>> };
 const logHref = (n: AppNotification) =>
   !n.groupId ? "/notifications" : n.logKind === "ledger" ? `/l/${n.groupId}` : `/g/${n.groupId}`;
 
+/** A gift's own link: the drawer opens it straight away (KnickKnackDrawer). */
+export const giftHref = (findId: string) => `/?unwrap=${encodeURIComponent(findId)}#knickknacks`;
+
 const amount = (value: number, currency: string) => formatAmount(value, currency as Currency);
 
 const budgetSubject = (n: BudgetNotification): CopyPart[] =>
@@ -213,7 +216,8 @@ export const NOTIFICATION_TYPES: Specs = {
     icon: "gift",
     describe: (n) => [{ keep: n.actorName }, " sent you a gift"],
     detail: () => "it's waiting, wrapped, in your knick-knack drawer",
-    href: () => "/#knickknacks",
+    // Opens the gift itself (KnickKnackDrawer), not just the drawer it's waiting in.
+    href: (n) => giftHref(n.findId),
   },
   milestone_earned: {
     label: "Achievements that come with a knick-knack",

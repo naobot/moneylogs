@@ -3,6 +3,7 @@ import {
   DIGEST_LINES,
   DIGEST_MAX_ITEMS,
   DigestNotification,
+  WaitingGift,
   digestDate,
   digestLine,
   escapeHtml,
@@ -11,6 +12,7 @@ import {
   nextDigestAt,
   renderDigest,
   selectDigestItems,
+  waitingGiftLines,
 } from "./digest";
 import { NOTIFICATION_TYPES } from "../../../src/utils/notificationTypes";
 
@@ -158,6 +160,40 @@ describe("digest copy", () => {
   });
 });
 
+const gift = (over: Partial<WaitingGift> = {}): WaitingGift => ({
+  findId: "f1",
+  giverId: "mina",
+  giverName: "Mina",
+  giftedAtMs: ms("2026-11-15T10:00:00Z"),
+  ...over,
+});
+
+describe("waitingGiftLines", () => {
+  it("has one line per giver, linking to unwrap their oldest gift", () => {
+    const lines = waitingGiftLines([
+      gift({ findId: "f3", giftedAtMs: ms("2026-11-16T10:00:00Z") }),
+      gift({ findId: "f2", giverId: "~forest-spirit", giverName: "a forest spirit" }),
+      gift({ findId: "f1", giftedAtMs: ms("2026-11-14T10:00:00Z") }),
+      gift({ findId: "f4", giverId: "gone", giverName: null }),
+    ]);
+    expect(lines.map((l) => [lineText(l.parts), l.href])).toEqual([
+      ["Mina sent you 2 gifts", "/?unwrap=f1#knickknacks"],
+      ["a forest spirit sent you a gift", "/?unwrap=f2#knickknacks"],
+      ["someone sent you a gift", "/?unwrap=f4#knickknacks"],
+    ]);
+    expect(lines[0].parts[0]).toEqual({ name: "Mina" });
+    expect(lines[0].detail).toBe("they're still wrapped: open them from your knick-knack drawer");
+    expect(lines[1].detail).toBe("it's still wrapped: open it from your knick-knack drawer");
+    expect(lines.every((l) => l.section === "still wrapped")).toBe(true);
+  });
+
+  it("links a gift notification to unwrapping it", () => {
+    expect(digestLine(item({ type: "gift_received", actorName: "Mina", findId: "f9" })).href).toBe(
+      "/?unwrap=f9#knickknacks",
+    );
+  });
+});
+
 describe("renderDigest", () => {
   const render = (over: Partial<Parameters<typeof renderDigest>[0]> = {}) =>
     renderDigest({
@@ -173,6 +209,30 @@ describe("renderDigest", () => {
     expect(render({ items: [item(), item({ id: "n2" })] }).subject).toBe(
       "moneylogs: 2 new notifications",
     );
+  });
+
+  it("lists unopened gifts first, in place of their own notifications", () => {
+    const { subject, text } = render({
+      items: [item(), item({ id: "n2", type: "gift_received", actorName: "Mina", findId: "f1" })],
+      gifts: [gift()],
+    });
+    expect(subject).toBe("moneylogs: 1 new notification");
+    expect(text).toContain(
+      "1 thing happened since your last digest, and you have a gift waiting to be unwrapped.",
+    );
+    expect(text.indexOf("== still wrapped ==")).toBeLessThan(text.indexOf("== logs =="));
+    expect(text.match(/Mina sent you a gift/g)).toHaveLength(1);
+    expect(text).toContain("https://app.test/?unwrap=f1#knickknacks");
+  });
+
+  it("can be only about unopened gifts", () => {
+    const { subject, text } = render({
+      items: [],
+      gifts: [gift(), gift({ findId: "f2", giverId: "ben", giverName: "Ben" })],
+    });
+    expect(subject).toBe("moneylogs: you have 2 gifts waiting to be unwrapped");
+    expect(text).toContain("you have 2 gifts waiting to be unwrapped.");
+    expect(text).not.toContain("happened since");
   });
 
   it("links every line into the app, plus the settings drawer", () => {
