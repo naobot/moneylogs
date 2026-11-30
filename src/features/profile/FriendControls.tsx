@@ -7,6 +7,7 @@ import Icon from "@/components/Icon";
 import Modal from "@/components/Modal";
 import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
+import TitleBar from "@/components/TitleBar";
 import NudgeActions from "@/features/nudges/NudgeActions";
 
 import { useFriendAction } from "./useFriendAction";
@@ -17,8 +18,6 @@ type FriendControlsProps = { userDocId: string; name: string };
 export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
   const { stateWith, uidOf, isLoading } = useFriendships();
   const { run, pending } = useFriendAction();
-  const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
-  // "friends ▾" tucks unfriend away in a menu, so it's never one stray tap away.
   const state = stateWith(userDocId);
   const friendUid = uidOf(userDocId);
 
@@ -76,25 +75,11 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
         </FreshCard>
       )}
 
+      {/* Friends: the one main action; poke · cheer, light and repeatable, as a pair under
+          it. "✓ friends" is status text by the avatar, and unfriend is in the title bar's ⋯
+          (FriendStatus, FriendMenu). */}
       {state === "friends" && (
         <>
-          <Menu
-            aria-label={`Friends with ${name}`}
-            trigger={(trigger) => (
-              <button
-                type="button"
-                {...trigger}
-                className={`FriendControls__friends ${trigger.className}`}
-              >
-                ✓ friends ▾
-              </button>
-            )}
-          >
-            <MenuItem disabled={!!pending} onSelect={() => setConfirmingUnfriend(true)}>
-              unfriend
-            </MenuItem>
-          </Menu>
-          {/* The one main action; poke · cheer, light and repeatable, as a pair under it. */}
           <Button
             text="Send a gift"
             variant="primary"
@@ -104,6 +89,47 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
           {friendUid && <NudgeActions userDocId={userDocId} toUid={friendUid} name={name} />}
         </>
       )}
+    </div>
+  );
+};
+
+/** "✓ friends", beside the avatar: where you stand, as plain text. Nothing otherwise. */
+export const FriendStatus = ({ userDocId }: { userDocId: string }) => {
+  const { stateWith, isLoading } = useFriendships();
+  if (isLoading || stateWith(userDocId) !== "friends") return null;
+  return <span className="ProfilePage__fact FriendStatus">✓ friends</span>;
+};
+
+/**
+ * The title bar's ⋯ on a friend's profile, like a log's own actions: unfriend, which
+ * confirms in a sheet, so it's never one stray tap away. Nothing unless you're friends.
+ */
+export const FriendMenu = ({ userDocId, name }: FriendControlsProps) => {
+  const { stateWith, isLoading } = useFriendships();
+  const { run, pending } = useFriendAction();
+  const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
+
+  if (isLoading || stateWith(userDocId) !== "friends") return null;
+
+  return (
+    <>
+      <Menu
+        aria-label={`More for ${name}`}
+        align="end"
+        trigger={(trigger) => (
+          <TitleBar.Action
+            {...trigger}
+            label={`more for ${name}`}
+            glyph="⋯"
+            wordless
+            className={`${trigger.className} FriendMenu`}
+          />
+        )}
+      >
+        <MenuItem disabled={!!pending} onSelect={() => setConfirmingUnfriend(true)}>
+          unfriend
+        </MenuItem>
+      </Menu>
 
       {confirmingUnfriend && (
         <Modal isOpen onClose={() => setConfirmingUnfriend(false)} disabled={!!pending}>
@@ -130,7 +156,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
           </Modal.Actions>
         </Modal>
       )}
-    </div>
+    </>
   );
 };
 

@@ -1,6 +1,15 @@
 @use "/src/constants.scss";
 @use "@/states" as *;
 
+@mixin word-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 // The page title bar (design-system TitleBar, 2026-11 audit). Window chrome: a 2px
 // frame, 1px ink stripes with 3px gaps inset 6px top and bottom and 4px at the sides,
 // the title and the actions on paper labels. 44px on phones, 48px from medium up. The
@@ -143,16 +152,16 @@
     }
   }
 
-  // The word is the button's name everywhere; it shows only on wide screens.
+  // The word is the button's name everywhere; it shows only on wide screens (never on a
+  // wordless action).
   &__word {
     @media (max-width: calc(constants.$breakpoint-xl - 1px)) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
+      @include word-hidden;
     }
+  }
+
+  &__action--wordless &__word {
+    @include word-hidden;
   }
 
   &__glyph {

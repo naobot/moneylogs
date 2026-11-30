@@ -177,7 +177,8 @@
 
 // Where you stand with someone, as one control row (S13): add friend (2px), a dotted
 // "request sent" row with cancel, their request on a fresh card (accept · decline), or
-// friends: the status (its menu holds unfriend), send a gift, and poke · cheer under it.
+// friends: send a gift, and poke · cheer under it ("✓ friends" sits by the avatar and
+// unfriend in the title bar's ⋯).
 .FriendControls {
   display: flex;
   flex-direction: column;
@@ -217,26 +218,6 @@
 
     > :first-child {
       flex-grow: 1;
-    }
-  }
-
-  // A status that happens to open a menu: unframed, so it reads as a label rather than
-  // another action.
-  &__friends {
-    align-self: flex-start;
-    min-height: var(--tap-target);
-    padding: 0;
-    font: inherit;
-    font-size: var(--phone-small);
-    font-weight: 700;
-    text-transform: lowercase;
-    color: var(--ink);
-    background: none;
-    border: none;
-    cursor: pointer;
-
-    @include hover('&:focus-visible, &[aria-expanded="true"]') {
-      text-decoration: underline;
     }
   }
 }

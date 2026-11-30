@@ -21,7 +21,7 @@ vi.mock("@/features/account/confirmEmail/confirmEmailContext", () => ({
   }),
 }));
 
-import { FriendControls } from "../FriendControls";
+import { FriendControls, FriendMenu, FriendStatus } from "../FriendControls";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,6 +37,8 @@ describe("FriendControls (friends)", () => {
     act(() =>
       root.render(
         <MemoryRouter>
+          <FriendMenu userDocId="mina" name="Mina" />
+          <FriendStatus userDocId="mina" />
           <FriendControls userDocId="mina" name="Mina" />
         </MemoryRouter>,
       ),
@@ -58,13 +60,18 @@ describe("FriendControls (friends)", () => {
 
   it("keeps unfriend out of sight and links the gift button to the gift picker", () => {
     expect(buttons("unfriend")).toHaveLength(0);
-    const gift = container.querySelector("a.Button");
+    // Where you stand is plain text, not a control.
+    const status = container.querySelector(".FriendStatus")!;
+    expect(status.tagName).toBe("SPAN");
+    expect(status.textContent).toBe("✓ friends");
+    const gift = container.querySelector(".FriendControls a.Button");
     expect(gift?.getAttribute("href")).toBe("/?giftTo=mina#knickknacks");
     expect(gift?.querySelector(".Icon")).not.toBeNull();
   });
 
-  it("unfriends only after the menu and the confirm modal", async () => {
-    const trigger = container.querySelector(".FriendControls__friends")!;
+  it("unfriends only after the title bar's ⋯ and the confirm sheet", async () => {
+    const trigger = container.querySelector(".FriendMenu")!;
+    expect(trigger.getAttribute("aria-label")).toBe("more for Mina");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
