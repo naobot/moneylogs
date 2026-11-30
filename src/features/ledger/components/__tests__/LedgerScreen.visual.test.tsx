@@ -116,8 +116,11 @@ vi.mock("@/hooks/useLedgerSchedules", () => ({ useLedgerSchedules: () => ({ sche
 vi.mock("@/features/ledger/buddy/BudgetBuddy", () => ({
   BudgetBuddy: () => <button className="BudgetBuddy BudgetBuddy--happy">ฅ^•ω•^ฅ</button>,
 }));
-// The no-spend check reads the log's no-spend days (S14 restyles it).
-vi.mock("@/features/ledger/noSpend/NoSpendDay", () => ({ NoSpendDay: () => null }));
+// Today's no-spend check reads the person's no-spend days: hidden unless a test says so.
+const noSpend = vi.hoisted(() => ({ status: "hidden" as "hidden" | "ask" | "confirmed" }));
+vi.mock("@/features/ledger/noSpend/useNoSpendToday", () => ({
+  useNoSpendToday: () => ({ status: noSpend.status, saving: false, confirm: async () => {} }),
+}));
 vi.mock("@/features/logActions/LogActionsModal", () => ({ default: () => null }));
 vi.mock("@/features/ledger/import/ImportModal", () => ({ default: () => null }));
 vi.mock("@/features/ledger/sublogs/SublogIntro", () => ({ default: () => null }));
@@ -235,6 +238,32 @@ describe("financial log screen (visual)", () => {
     );
     await v.sizes("financial log phone");
   });
+
+  for (const status of ["ask", "confirmed"] as const) {
+    it(`on a phone in the evening, nothing logged today: the no-spend check (${status})`, async () => {
+      // 27 Nov, 19:00 in Tokyo: today has nothing in it yet.
+      vi.setSystemTime(new Date("2026-11-27T10:00:00Z"));
+      noSpend.status = status;
+      try {
+        await v.viewport(PHONE);
+        v.render(screen());
+        const c = v.container;
+        const today = c.querySelector(".EntryList__day")!;
+        expect(today.querySelector(".SectionLabel--today")!.textContent).toBe(
+          "today · Fri 27 Nov0 JPY",
+        );
+        const check = today.querySelector(".EntryList__todayNote .NoSpendDay")!;
+        expect(check.textContent).toBe(
+          status === "ask" ? "[ ]nothing spent today" : "✓no-spend day",
+        );
+        // Solid while it asks, dotted once it's settled.
+        expect(getComputedStyle(check).borderTopStyle).toBe(status === "ask" ? "solid" : "dotted");
+        await v.sizes(`financial log phone · no-spend ${status}`);
+      } finally {
+        noSpend.status = "hidden";
+      }
+    });
+  }
 
   it("on a phone with the form, the breakdown and a row's menu open", async () => {
     await v.viewport(PHONE);
@@ -421,7 +450,7 @@ describe("financial log screen (visual)", () => {
         "keep",
         "change",
       ]);
-      await v.snapshot("financial log stats phone · month review");
+      await v.sizes("financial log stats phone · month review");
     } finally {
       review.status = null;
     }

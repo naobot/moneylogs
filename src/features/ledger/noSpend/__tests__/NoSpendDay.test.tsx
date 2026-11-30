@@ -39,6 +39,11 @@ vi.mock("../noSpendDays", async (importOriginal) => ({
 }));
 
 import { NoSpendDay } from "../NoSpendDay";
+import { useNoSpendToday } from "../useNoSpendToday";
+
+const Harness = (props: Parameters<typeof useNoSpendToday>[0]) => (
+  <NoSpendDay offer={useNoSpendToday(props)} />
+);
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,12 +71,12 @@ describe("NoSpendDay", () => {
   });
 
   const render = (loggedToday = false) =>
-    act(() => root.render(<NoSpendDay ledgerId="here" today={TODAY} loggedToday={loggedToday} />));
+    act(() => root.render(<Harness ledgerId="here" today={TODAY} loggedToday={loggedToday} />));
   const button = () => container.querySelector("button");
 
   it("offers to confirm a day with nothing logged", async () => {
     render();
-    expect(button()!.textContent).toBe("nothing spent today");
+    expect(button()!.textContent).toBe("[ ]nothing spent today");
     await act(async () => button()!.click());
     expect(state.confirm).toHaveBeenCalledTimes(1);
     expect(state.showToast).not.toHaveBeenCalled();
@@ -83,21 +88,21 @@ describe("NoSpendDay", () => {
     expect(button()).toBeNull();
     state.now = "2026-11-18T17:00:00Z";
     render();
-    expect(button()!.textContent).toBe("nothing spent today");
+    expect(button()!.textContent).toBe("[ ]nothing spent today");
   });
 
   it("still shows a confirmed day before 17:00", () => {
     state.now = "2026-11-18T09:00:00Z";
     state.days = new Set([TODAY]);
     render();
-    expect(container.textContent).toContain("today's a no-spend day");
+    expect(container.textContent).toBe("✓no-spend day");
   });
 
   it("shows a confirmed day instead of the button", () => {
     state.days = new Set([TODAY]);
     render();
     expect(button()).toBeNull();
-    expect(container.textContent).toContain("today's a no-spend day");
+    expect(container.textContent).toBe("✓no-spend day");
   });
 
   it("stays out of the way once something's logged today, or while loading", () => {

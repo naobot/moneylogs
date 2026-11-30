@@ -14,6 +14,7 @@ import LedgerSummary from "./LedgerSummary";
 import { sublogPaths } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import { NoSpendDay } from "@/features/ledger/noSpend/NoSpendDay";
+import { useNoSpendToday } from "@/features/ledger/noSpend/useNoSpendToday";
 import SublogCrumb from "@/features/ledger/sublogs/SublogCrumb";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import { track } from "@/utils/analytics";
@@ -56,6 +57,19 @@ const LedgerEntries = ({
   const sublogLinks = useSublogLinks(categories);
   const sublogs = sublogPaths(sublogLinks, month, monthKeyOf(today));
   const openableSublogs = categories.filter((c) => sublogs.get(c.id));
+
+  // Today's no-spend check, under today's header: today gets its place in the list for it
+  // even before anything's logged.
+  const noSpend = useNoSpendToday({
+    ledgerId: ledger.id,
+    today,
+    loggedToday: entries.some((e) => e.authorUid === user?.userId && e.date === today),
+    enabled: month === monthKeyOf(today) && !isLoading,
+  });
+  const todayNote =
+    noSpend.status === "hidden"
+      ? undefined
+      : { node: <NoSpendDay offer={noSpend} />, currency: ledger.defaultCurrency };
 
   const handleAdd = async (input: LedgerEntryInput) => {
     if (!user) throw new Error("Not signed in");
@@ -101,10 +115,8 @@ const LedgerEntries = ({
         onEditCategories={openCategories}
       />
 
-      {/* One row: where to log its sublogs' spending on the left, the no-spend button on
-          the right. Either can be absent; an empty row takes no space. */}
-      <div className="Ledger__dayBar">
-        {openableSublogs.length > 0 && (
+      {openableSublogs.length > 0 && (
+        <div className="Ledger__dayBar">
           <p className="SublogHint">
             For{" "}
             {openableSublogs.map((c, i) => (
@@ -115,15 +127,8 @@ const LedgerEntries = ({
             ))}
             , add it in that log.
           </p>
-        )}
-        {month === monthKeyOf(today) && !isLoading && (
-          <NoSpendDay
-            ledgerId={ledger.id}
-            today={today}
-            loggedToday={entries.some((e) => e.authorUid === user?.userId && e.date === today)}
-          />
-        )}
-      </div>
+        </div>
+      )}
 
       {isLoading && (
         <p className="Ledger__empty">
@@ -131,10 +136,10 @@ const LedgerEntries = ({
         </p>
       )}
       {isError && <p className="error-message">Couldn't load entries for {formatMonth(month)}.</p>}
-      {!isLoading && !isError && entries.length === 0 && rollups.length === 0 && (
+      {!isLoading && !isError && entries.length === 0 && rollups.length === 0 && !todayNote && (
         <p className="Ledger__empty">No entries in {formatMonth(month)} yet.</p>
       )}
-      {!isLoading && (entries.length > 0 || rollups.length > 0) && (
+      {!isLoading && (entries.length > 0 || rollups.length > 0 || todayNote) && (
         <EntryList
           entries={entries}
           categories={categories}
@@ -142,6 +147,7 @@ const LedgerEntries = ({
           sublogs={sublogs}
           currentUid={user?.userId}
           today={today}
+          todayNote={todayNote}
           showAuthors={isShared}
           isSavingEdit={editEntry.isLoading}
           isDeleting={deleteEntry.isLoading}

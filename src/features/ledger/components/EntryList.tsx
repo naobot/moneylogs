@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 
 import { Link } from "react-router-dom";
 import { LedgerCategory, LedgerEntry, LedgerEntryInput, LedgerRollup } from "@/types/ledger";
 import { resolveCategory } from "@/utils/ledger";
+import { Currency } from "@/types/user";
+import dayjs from "@/utils/configuredDayjs";
+import { formatDate } from "@/utils/dateFormat";
 import { formatAmount, groupEntriesByDay } from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 
@@ -26,6 +29,11 @@ type EntryListProps = {
   currentUid?: string;
   /** Today (YYYY-MM-DD): its day header is the list's one black bar. */
   today?: string;
+  /**
+   * Something for under today's header (the no-spend check). Today gets its place in the
+   * list for it even with nothing logged, at 0 in `currency`.
+   */
+  todayNote?: { node: ReactNode; currency: Currency };
   showAuthors: boolean;
   isSavingEdit: boolean;
   isDeleting: boolean;
@@ -40,6 +48,7 @@ export const EntryList = ({
   sublogs,
   currentUid,
   today,
+  todayNote,
   showAuthors,
   isSavingEdit,
   isDeleting,
@@ -62,6 +71,16 @@ export const EntryList = ({
   }, [editingId]);
 
   const days = withSublogDays(groupEntriesByDay([...entries]), rollups, categories);
+  if (todayNote && today && !days.some((d) => d.date === today)) {
+    const at = days.findIndex((d) => d.date < today);
+    days.splice(at === -1 ? days.length : at, 0, {
+      date: today,
+      label: formatDate(dayjs(today), { year: false }),
+      entries: [],
+      subtotals: { [todayNote.currency]: 0 },
+      sublogs: [],
+    });
+  }
 
   const confirmDelete = async () => {
     if (!deletingEntry) return;
@@ -97,6 +116,7 @@ export const EntryList = ({
               >
                 {isToday ? `today · ${day.label}` : day.label}
               </SectionLabel>
+              {isToday && todayNote && <div className="EntryList__todayNote">{todayNote.node}</div>}
               <ul>
                 {day.entries.map((entry) => {
                   const isMine = !!currentUid && entry.authorUid === currentUid;

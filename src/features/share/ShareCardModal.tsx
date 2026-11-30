@@ -515,13 +515,11 @@ const ShareCardFrame = ({
             </div>
             <div className="ShareCardModal__choices">
               <div className="ShareCardModal__options">{options}</div>
-              <p className="ShareCardModal__note">
-                {amounts
-                  ? "Only your own entries, with the amounts you chose to show."
-                  : "Only your own entries, and never an amount."}
-                {photos.length > 0 &&
-                  " Photos are only drawn into the image, never uploaded to moneylogs."}
-              </p>
+              {photos.length > 0 && (
+                <p className="ShareCardModal__note">
+                  Photos are only drawn into the image, never uploaded to moneylogs.
+                </p>
+              )}
             </div>
           </>
         )}

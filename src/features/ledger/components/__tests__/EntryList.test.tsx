@@ -140,4 +140,35 @@ describe("EntryList day headers", () => {
     expect(container.querySelector(".EntryList__actions")!.childElementCount).toBe(0);
     act(() => root.unmount());
   });
+
+  it("gives today a place for its note before anything's logged, at 0", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const list = (today: string) => (
+      <EntryList
+        entries={ENTRIES}
+        categories={CATEGORIES}
+        today={today}
+        todayNote={{ node: <p className="note">nothing spent today</p>, currency: "JPY" }}
+        showAuthors={false}
+        isSavingEdit={false}
+        isDeleting={false}
+        onEdit={async () => {}}
+        onDelete={async () => {}}
+      />
+    );
+    act(() => root.render(list("2026-11-04")));
+    const days = [...container.querySelectorAll(".EntryList__day")];
+    expect(days.map((d) => d.querySelector(".SectionLabel")!.textContent)).toEqual([
+      "today · Wed 4 Nov0 JPY",
+      "Tue 3 Nov1,200 JPY",
+    ]);
+    expect(days[0]!.querySelector(".EntryList__todayNote .note")).not.toBeNull();
+    // Today with entries: the note sits under its header, above the rows.
+    act(() => root.render(list("2026-11-03")));
+    const today = container.querySelector(".EntryList__day")!;
+    expect(container.querySelectorAll(".EntryList__day")).toHaveLength(1);
+    expect(today.children[1]!.className).toBe("EntryList__todayNote");
+    act(() => root.unmount());
+  });
 });

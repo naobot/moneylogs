@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vite-plus/test";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
 import { act } from "react";
 
 // S13: the share card sheet, phone and wide (640px, card beside the options).
@@ -61,6 +61,7 @@ vi.mock("@/features/ledger/buddy/useBuddyMood", () => ({
 vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/ledger/buddy/knickknacks/useUnseenFinds")>()),
   useKnickKnackFinds: () => ({
+    // Two kept things, so there's something to re-roll to.
     data: ["acorn", "persimmon"].map((item, i) => ({
       id: `f${i}`,
       item,
@@ -101,6 +102,14 @@ const drawn = async () => {
 describe("share card sheet (visual)", () => {
   const v = useVisualHarness();
 
+  // The card's knick-knack is a random pick: the same one every run.
+  beforeEach(() => {
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+  });
+  afterEach(() => {
+    vi.mocked(Math.random).mockRestore();
+  });
+
   it("phone: shape, the card on its stage, names and amounts under the pie", async () => {
     await v.viewport(PHONE);
     v.render(sheet());
@@ -113,6 +122,9 @@ describe("share card sheet (visual)", () => {
       Math.abs(nested.getBoundingClientRect().left - pie.getBoundingClientRect().left),
     ).toBeLessThan(1.5);
     expect(document.querySelector(".ShareCardModal .Modal__button--close")).not.toBeNull();
+    expect(document.querySelector(".ShareCardModal__reroll")!.textContent).toBe(
+      "re-roll knick-knack",
+    );
     await v.sizes("share card sheet");
   });
 
