@@ -296,8 +296,9 @@ describe("KnickKnackDrawer", () => {
     expect(container.querySelector(".KnickKnackDrawer__givingTo")!.textContent).toContain(
       "pick something to give to Mina",
     );
-    // The alerts wait while giving.
+    // The alerts wait while giving, and the banner says what to do instead of the hint.
     expect(alerts()).toHaveLength(0);
+    expect(container.querySelector(".KnickKnackDrawer__hint")).toBeNull();
     act(() => item("acorn").click());
     expect(details()).toBeNull();
     expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give acorn to mina");
@@ -316,6 +317,16 @@ describe("KnickKnackDrawer", () => {
     expect(coin.title).toMatch(/stay with whoever earned them/);
     act(() => coin.click());
     expect(details()).toBeNull();
+  });
+
+  it("says what tapping does under the things, mentioning gifts once there's a friend", () => {
+    state.finds = [find("f1", "acorn", true)];
+    render();
+    const hint = () => container.querySelector(".KnickKnackDrawer__hint")?.textContent;
+    expect(hint()).toBe("tap a knick-knack to look closer");
+    state.friends = ["mina"];
+    render();
+    expect(hint()).toBe("tap a knick-knack to look closer, or to give one to a friend");
   });
 
   it("ignores a giftTo that isn't a friend", () => {

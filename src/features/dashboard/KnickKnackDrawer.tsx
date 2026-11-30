@@ -45,8 +45,8 @@ export const KNICK_KNACK_HELP =
  * is giving mode: a black banner says who it's for, the alerts step aside, and picking
  * something goes straight to giving it.
  *
- * 2026-11 audit (S12): your luck in words with a five-step meter, and what the drawer is
- * behind a ? that opens it in place, both above the things.
+ * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
+ * five-step meter, and a ? that opens what the drawer is in place.
  */
 export const KnickKnackDrawer = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -143,8 +143,6 @@ export const KnickKnackDrawer = () => {
 
   const contents = (
     <div className="KnickKnackDrawer__box">
-      {!wide && luckRow}
-      {!wide && help}
       {kept.length > 0 ? (
         <ul className="KnickKnackDrawer__items">
           {kept.map(({ item, count }) => {
@@ -173,6 +171,15 @@ export const KnickKnackDrawer = () => {
           </p>
         )
       )}
+      {kept.length > 0 && !givingTo && (
+        <p className="KnickKnackDrawer__hint">
+          {giftable.size > 0
+            ? "tap a knick-knack to look closer, or to give one to a friend"
+            : "tap a knick-knack to look closer"}
+        </p>
+      )}
+      {luckRow}
+      {help}
     </div>
   );
 
@@ -183,7 +190,7 @@ export const KnickKnackDrawer = () => {
       aria-labelledby="dashboard-drawer"
     >
       {wide ? (
-        <SectionLabel id="dashboard-drawer" aside={luckRow}>
+        <SectionLabel id="dashboard-drawer" aside={found}>
           knick-knack drawer
         </SectionLabel>
       ) : (
@@ -191,7 +198,6 @@ export const KnickKnackDrawer = () => {
           knick-knack drawer
         </h2>
       )}
-      {wide && help}
       {givingTo && (
         <div className="KnickKnackDrawer__givingTo" role="status">
           <Icon type="gift" size={16} />
