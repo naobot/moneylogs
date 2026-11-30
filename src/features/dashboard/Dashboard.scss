@@ -14,15 +14,18 @@
   // Fill the page's height, so the side column can run to the bottom.
   flex: 1 0 auto;
 
-  @media (min-width: constants.$breakpoint-md) {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    gap: var(--gap-group) var(--gap-section);
-  }
+  // Home's own layout (the landing page's preview is a plain column).
+  &--home {
+    @media (min-width: constants.$breakpoint-md) {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      gap: var(--gap-group) var(--gap-section);
+    }
 
-  @media (min-width: constants.$breakpoint-xl) {
-    column-gap: 40px;
+    @media (min-width: constants.$breakpoint-xl) {
+      column-gap: 40px;
+    }
   }
 
   // The striped "home" bar: wide screens only (phones have the nav's home icon lit).
@@ -212,8 +215,11 @@
   text-decoration: none;
 
   @media (min-width: constants.$breakpoint-md) {
-    min-height: 130px;
     gap: 6px;
+
+    &--large {
+      min-height: 130px;
+    }
   }
 
   @include hover("&:focus-visible, &:active") {

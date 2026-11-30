@@ -100,7 +100,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
   const seeAll = `see all ${pastCount} in my logs`;
 
   return (
-    <div className="Dashboard">
+    <div className="Dashboard Dashboard--home">
       <div className="Dashboard__title">
         <TitleBar title="home" />
       </div>
