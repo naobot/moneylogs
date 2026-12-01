@@ -97,6 +97,39 @@
     height: 64px;
   }
 
+  // Small (the whole collection): 32px art, micro names on one line (long ones end in
+  // "…", the full name in the tooltip and the art's label), tight padding.
+  &--sm {
+    gap: 2px;
+    padding: 8px 2px 6px;
+    font-size: var(--phone-micro);
+
+    .KnickKnack__name {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {
+      padding: 7px 1px 5px;
+    }
+
+    .KnickKnack__mystery {
+      width: 32px;
+      height: 32px;
+    }
+
+    .KnickKnack__mysteryMark {
+      padding: 2px;
+    }
+
+    .KnickKnack__count {
+      top: 2px;
+      right: 3px;
+    }
+  }
+
   // The ? on a square of sheet in a hairline, so it reads clear of the dots.
   &__mysteryMark {
     display: flex;

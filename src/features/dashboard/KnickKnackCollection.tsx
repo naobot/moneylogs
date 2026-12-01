@@ -4,8 +4,6 @@ import { KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
 import { CollectionSlot } from "@/features/ledger/buddy/knickknacks/drawer";
 import KnickKnackTile, { MysteryTile } from "@/features/ledger/buddy/knickknacks/KnickKnackTile";
 
-// The drawer's grid (KnickKnackDrawer__items) lives with the rest of the dashboard.
-import "./Dashboard.scss";
 import "./KnickKnackCollection.scss";
 
 /** "12 of 31 found · 19 still out there": how far along the collection is. */
@@ -40,17 +38,17 @@ export const KnickKnackCollection = ({
     <Modal.Header title="The whole collection" showCloseButton />
     <Modal.Body className="KnickKnackCollection__body">
       <p className="KnickKnackCollection__progress">{collectionProgress(foundCount, total)}</p>
-      <ul className="KnickKnackDrawer__items KnickKnackCollection__items">
+      <ul className="KnickKnackCollection__items">
         {slots.map((slot) => (
           <li key={slot.item}>
             {slot.state === "unknown" ? (
-              <MysteryTile className="KnickKnackDrawer__item" />
+              <MysteryTile size="sm" />
             ) : (
               <KnickKnackTile
                 item={slot.item}
                 count={slot.state === "kept" ? slot.count : undefined}
                 state={slot.state === "hadOnce" ? "hadOnce" : undefined}
-                className="KnickKnackDrawer__item"
+                size="sm"
                 onClick={() => onView(slot.item, slot)}
               />
             )}
