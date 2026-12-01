@@ -105,12 +105,16 @@
   }
 
   // The inline city search that sets a travelling post's timezone.
+  // The city search and Done on one line. The search's list hangs off the whole line,
+  // so it's as wide as the form and drops below Done rather than over it.
   &__place {
+    position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: var(--gap-between);
 
     .PlacePicker {
+      position: static;
       flex: 1;
       min-width: 0;
     }

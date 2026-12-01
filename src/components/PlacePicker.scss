@@ -94,14 +94,6 @@
     font-size: type-floor(0.8em);
     color: var(--ink-muted);
   }
-
-  &--compact {
-    padding: 0;
-
-    .PlacePicker__combo {
-      max-width: none;
-    }
-  }
 }
 
 // The searchable listbox (2026-11 audit): the label as a section label, then a 2px
@@ -239,6 +231,101 @@
 
   .PlacePicker__zone {
     margin: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+}
+
+// The post editor's (compact): a design-system Field on one line, its caption label
+// beside the box rather than above it. The list floats under the picker on the floating
+// layer (a parent with more room can anchor it instead, by being the positioned one);
+// 44px options, the active one inverted.
+.PlacePicker--compact {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gap-between);
+
+  .Field__label {
+    flex-shrink: 0;
+  }
+
+  .PlacePicker__combo {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .PlacePicker__list {
+    position: absolute;
+    top: calc(100% + var(--gap-inside));
+    left: 0;
+    right: 0;
+    z-index: var(--z-overlay);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: calc(var(--tap-target) * 5);
+    overflow-y: auto;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+    box-shadow: var(--shadow-float);
+  }
+
+  .PlacePicker__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    box-sizing: border-box;
+    padding: var(--gap-inside) 12px;
+    cursor: pointer;
+
+    & + & {
+      border-top: var(--border-hairline) dashed var(--ink-faint);
+    }
+
+    &--active {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+
+      .PlacePicker__optionDetail,
+      .PlacePicker__optionTime {
+        color: var(--inverse-ink);
+      }
+    }
+  }
+
+  .PlacePicker__optionText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .PlacePicker__optionName,
+  .PlacePicker__optionDetail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .PlacePicker__optionName {
+    font-weight: 700;
+  }
+
+  .PlacePicker__optionDetail,
+  .PlacePicker__optionTime {
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  .PlacePicker__optionTime {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .PlacePicker__status {
+    padding: 12px;
     font-size: var(--phone-caption);
     color: var(--ink-muted);
   }

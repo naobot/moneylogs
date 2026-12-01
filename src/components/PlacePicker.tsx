@@ -19,7 +19,10 @@ type PlacePickerProps = {
   place?: string | null;
   onChange: (place: Place) => void;
   placeholder?: string;
-  /** Single line with no "there now" footer, for the post editor. */
+  /**
+   * The post editor's: a design-system field (caption label, 44px dashed box) whose list
+   * floats under the box, no wider than it, and no "there now" footer.
+   */
   compact?: boolean;
   /**
    * The searchable listbox (2026-11 audit), for a page with room: the label as a section
@@ -27,6 +30,8 @@ type PlacePickerProps = {
    * under it, the chosen place inverted. Without it, a field whose list drops down.
    */
   listbox?: boolean;
+  /** The person's profile zone: offered before typing, when it isn't the chosen one. */
+  profileTimezone?: string | null;
   autoFocus?: boolean;
 };
 
@@ -54,6 +59,7 @@ export const PlacePicker = ({
   placeholder = "Type your city",
   compact,
   listbox = false,
+  profileTimezone,
   autoFocus,
 }: PlacePickerProps) => {
   const { status, index } = usePlaceIndex();
@@ -93,18 +99,22 @@ export const PlacePicker = ({
   const typed = draft !== null && (listbox || draft !== shown);
   const options: Option[] = useMemo(() => {
     if (!typed || !query.trim()) {
-      // Before typing, offer this device's zone when it isn't the chosen one already.
+      // Before typing, offer the profile's zone and this device's, when they aren't the
+      // chosen one already (the device's once, if it's the profile's too).
       const device = guessZone();
-      const suggestion: Option[] =
-        device && device !== timezone
-          ? [
-              {
-                place: { kind: "zone", name: device, timezone: device },
-                label: "Use this device's timezone",
-                detail: device,
-              },
-            ]
-          : [];
+      const zoneOption = (tz: string, label: string): Option => ({
+        place: { kind: "zone", name: tz, timezone: tz },
+        label,
+        detail: tz,
+      });
+      const suggestion: Option[] = [
+        ...(profileTimezone && profileTimezone !== timezone && profileTimezone !== device
+          ? [zoneOption(profileTimezone, "Use my profile timezone")]
+          : []),
+        ...(device && device !== timezone
+          ? [zoneOption(device, "Use this device's timezone")]
+          : []),
+      ];
       // The listbox always shows what's chosen, as its first (inverted) row.
       const current: Option[] =
         listbox && timezone
@@ -125,7 +135,7 @@ export const PlacePicker = ({
       detail: placeDetail(p),
       chosen: listbox && p.timezone === timezone && placeLabel(p) === place,
     }));
-  }, [typed, query, index, timezone, place, listbox]);
+  }, [typed, query, index, timezone, place, listbox, profileTimezone]);
 
   const zoneTime = (tz: string) => {
     try {
@@ -207,6 +217,57 @@ export const PlacePicker = ({
     </li>
   );
 
+  const comboInput = (
+    <input
+      id={inputId}
+      className={cx("keep-case", { Field__input: compact })}
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={showList}
+      aria-controls={listId}
+      aria-activedescendant={showList && options[active] ? `${id}-opt-${active}` : undefined}
+      autoComplete="off"
+      spellCheck={false}
+      autoFocus={autoFocus}
+      placeholder={placeholder}
+      value={query}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        setActive(0);
+        setOpen(true);
+      }}
+      onFocus={(e) => {
+        e.currentTarget.select();
+        setNow(Date.now());
+        setOpen(true);
+      }}
+      onKeyDown={onKeyDown}
+    />
+  );
+
+  const comboList = showList && (
+    <ul id={listId} role="listbox" className="PlacePicker__list">
+      {loadingRow}
+      {optionRows}
+      {noMatchRow}
+    </ul>
+  );
+
+  if (compact) {
+    return (
+      <div ref={rootRef} className="Field PlacePicker PlacePicker--compact">
+        <label htmlFor={inputId} className="Field__label">
+          {label}
+        </label>
+        <div className="Field__box PlacePicker__combo">
+          {comboInput}
+          {comboList}
+        </div>
+      </div>
+    );
+  }
+
   if (listbox) {
     const labelId = `${id}-label`;
     return (
@@ -270,58 +331,24 @@ export const PlacePicker = ({
       ref={rootRef}
       className={cx("ControlledInput", "PlacePicker", {
         "ControlledInput--warning": !timezone,
-        "PlacePicker--compact": compact,
       })}
     >
       <div className="ControlledInput__input PlacePicker__field">
         <label htmlFor={inputId}>{label}</label>
         <div className="PlacePicker__combo">
-          <input
-            id={inputId}
-            className="keep-case"
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={showList}
-            aria-controls={listId}
-            aria-activedescendant={showList && options[active] ? `${id}-opt-${active}` : undefined}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus={autoFocus}
-            placeholder={placeholder}
-            value={query}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              setActive(0);
-              setOpen(true);
-            }}
-            onFocus={(e) => {
-              e.currentTarget.select();
-              setNow(Date.now());
-              setOpen(true);
-            }}
-            onKeyDown={onKeyDown}
-          />
-          {showList && (
-            <ul id={listId} role="listbox" className="PlacePicker__list">
-              {loadingRow}
-              {optionRows}
-              {noMatchRow}
-            </ul>
-          )}
+          {comboInput}
+          {comboList}
         </div>
       </div>
-      {!compact && (
-        <p className="PlacePicker__zone">
-          {timezone ? (
-            <>
-              <span className="keep-case">{timezone}</span> · {zoneTime(timezone)} there now
-            </>
-          ) : (
-            "pick a place to set your timezone"
-          )}
-        </p>
-      )}
+      <p className="PlacePicker__zone">
+        {timezone ? (
+          <>
+            <span className="keep-case">{timezone}</span> · {zoneTime(timezone)} there now
+          </>
+        ) : (
+          "pick a place to set your timezone"
+        )}
+      </p>
     </div>
   );
 };

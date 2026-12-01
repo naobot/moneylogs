@@ -315,15 +315,6 @@ const LogPostEditor = forwardRef(
       setPickingPlace(false);
     };
 
-    // Back to the profile's zone (offered while the post is somewhere else).
-    const handleUseProfileZone = () => {
-      if (profileTimezone) setNewTimezone(profileTimezone);
-      setNewTimezonePlace(null);
-      setPickingPlace(false);
-    };
-    const awayFromProfile =
-      !!profileTimezone && (newTimezone !== profileTimezone || !!newTimezonePlace);
-
     useEffect(() => {
       // New posts start on this device's last-used currency, else the user's default,
       // unless they're a restored draft's.
@@ -379,6 +370,8 @@ const LogPostEditor = forwardRef(
                 text="Travelling? Posts start on this device's timezone. Tap here to set the city this one was written in."
                 onDismiss={dismissTip}
                 position="bottom"
+                // The anchor spans the row's middle; the tip is about the icon.
+                pointAt=".LogPostEditor__zoneButton .Icon"
               />
             )}
             <button
@@ -419,17 +412,13 @@ const LogPostEditor = forwardRef(
             <PlacePicker
               compact
               autoFocus
-              label="Written in"
-              placeholder="Type a city"
+              label="written in"
+              placeholder="type a city"
+              profileTimezone={profileTimezone}
               timezone={newTimezone}
               place={newTimezonePlace ?? cityFromZone(newTimezone)}
               onChange={handlePickPlace}
             />
-            {awayFromProfile && (
-              <RowButton title="Use my profile timezone" onClick={handleUseProfileZone}>
-                profile zone
-              </RowButton>
-            )}
             <RowButton onClick={() => setPickingPlace(false)}>Done</RowButton>
           </div>
         )}

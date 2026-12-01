@@ -27,6 +27,7 @@ const fixtures = vi.hoisted(() => ({
   posts: [] as Array<Record<string, unknown>>,
   users: [] as Array<Record<string, unknown>>,
   viewer: {} as Record<string, unknown>,
+  editorTip: null as string | null,
 }));
 
 vi.mock("@/contexts", () => ({
@@ -34,6 +35,9 @@ vi.mock("@/contexts", () => ({
 }));
 vi.mock("@/contexts/TutorialContext", () => ({
   useTutorial: () => ({
+    activeEditorTip: fixtures.editorTip,
+    dismissTip: () => {},
+    completeTutorial: () => {},
     showNewEntryTip: false,
     dismissNewEntryTip: () => {},
     onNewEntryClicked: () => {},
@@ -224,6 +228,28 @@ const screen = (group = RUNNING) => (
   </MemoryRouter>
 );
 
+const type = (input: HTMLInputElement, value: string) => {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  act(() => {
+    set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+const travellingEditor = () => (
+  <div className="LogPosts">
+    <LogPostEditor
+      type="new"
+      groupId="g1"
+      userId="u-me"
+      isCreateNewEntrySet={() => {}}
+      setCurrentlyEditingPostId={() => {}}
+      timezone="Europe/Lisbon"
+      timezonePlace="Vila Nova de Gaia"
+    />
+  </div>
+);
+
 const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim();
 
@@ -236,6 +262,7 @@ describe("social log screen (visual)", () => {
     fixtures.viewer = ME;
     fixtures.users = MEMBERS;
     fixtures.posts = POSTS;
+    fixtures.editorTip = null;
   });
 
   afterEach(() => {
@@ -356,19 +383,7 @@ describe("social log screen (visual)", () => {
 
   it("on a phone, a travelling post: its zone right of the title, on the place button", async () => {
     await v.viewport(PHONE);
-    v.render(
-      <div className="LogPosts">
-        <LogPostEditor
-          type="new"
-          groupId="g1"
-          userId="u-me"
-          isCreateNewEntrySet={() => {}}
-          setCurrentlyEditingPostId={() => {}}
-          timezone="Europe/Lisbon"
-          timezonePlace="Vila Nova de Gaia"
-        />
-      </div>,
-    );
+    v.render(travellingEditor());
     await v.settled();
     const head = v.container.querySelector(".LogPostEditor__head")!;
     expect(text(head.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/^Vila Nova de Gaia · /);
@@ -381,6 +396,54 @@ describe("social log screen (visual)", () => {
     // A long place name ellipsises; nothing pushes the buttons off the row.
     expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     await v.sizes("social log phone · travelling post");
+  });
+
+  it("on a phone, the place search: a one-line boxed field, its list under the line", async () => {
+    await v.viewport(PHONE);
+    v.render(travellingEditor());
+    click(v.container.querySelector(".LogPostEditor__zoneButton"));
+    await v.settled();
+    const row = v.container.querySelector<HTMLElement>(".LogPostEditor__place")!;
+    const input = row.querySelector<HTMLInputElement>(".PlacePicker input")!;
+    expect(input.closest(".Field__box"), "the search sits in a design-system box").not.toBeNull();
+    type(input, "kyo");
+    await v.settled();
+    // The city list loads on first use.
+    await vi.waitFor(
+      () => expect(row.querySelector(".PlacePicker__list")?.textContent).toContain("Kyoto"),
+      { timeout: 10_000 },
+    );
+    await v.settled();
+    const list = row.querySelector<HTMLElement>(".PlacePicker__list")!;
+    // The list drops below the whole line, Done included, as wide as the form.
+    const done = [...row.querySelectorAll("button")].find((b) => b.textContent === "Done")!;
+    expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      done.getBoundingClientRect().bottom,
+    );
+    expect(list.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+      row.getBoundingClientRect().width - 1,
+    );
+    await v.sizes("social log phone · place search");
+  });
+
+  it("on a phone, the timezone tip points at the place icon", async () => {
+    await v.viewport(PHONE);
+    fixtures.editorTip = "timezone";
+    v.render(travellingEditor());
+    await v.settled();
+    const bubble = document.querySelector<HTMLElement>(".TutorialTooltip")!;
+    const arrowX = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.left + r.width / 2;
+    };
+    const icon = v.container.querySelector(".LogPostEditor__zoneButton .Icon")!;
+    // The arrow sits --tooltip-arrow-x into the bubble (its middle when unset).
+    const offset = parseFloat(bubble.style.getPropertyValue("--tooltip-arrow-x"));
+    const box = bubble.getBoundingClientRect();
+    const arrow = box.left + (Number.isNaN(offset) ? box.width / 2 : offset);
+    expect(Math.abs(arrow - arrowX(icon))).toBeLessThan(12);
+    // A single shot: the bubble covers the buttons under it, as tips do.
+    await v.snapshot("social log phone · timezone tip", { phoneRules: false });
   });
 
   it("wide: the new post form", async () => {
