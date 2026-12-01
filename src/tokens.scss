@@ -526,12 +526,12 @@
   @include two-inks(
     #c6c5e5,
     #d3d3e7,
-    #a0041b,
+    #861a1f,
     rgba(0, 0, 0, 0.2),
-    brightness(0) saturate(100%) invert(18%) sepia(69%) saturate(2993%) hue-rotate(335deg)
-      brightness(78%) contrast(119%),
-    brightness(0) saturate(100%) invert(83%) sepia(21%) saturate(317%) hue-rotate(202deg)
-      brightness(96%) contrast(87%),
+    brightness(0) saturate(100%) invert(12%) sepia(38%) saturate(6593%) hue-rotate(346deg)
+      brightness(93%) contrast(92%),
+    brightness(0) saturate(100%) invert(85%) sepia(7%) saturate(815%) hue-rotate(202deg)
+      brightness(94%) contrast(91%),
     light
   );
   @include chart-palette(
@@ -545,20 +545,20 @@
     #904e37,
     #58565f
   );
-  @include accent(#ad272d, #bcb8ff);
+  @include accent(#ad272d, #b0a9ff);
 }
 
 // Coral: kasane. Coral on umber.
 [data-theme="coral"] {
   @include two-inks(
-    #413325,
-    #473a2b,
+    #362c23,
+    #3c3329,
     #ff9d7e,
     rgba(0, 0, 0, 0.5),
-    brightness(0) saturate(100%) invert(67%) sepia(44%) saturate(686%) hue-rotate(320deg)
-      brightness(104%) contrast(101%),
-    brightness(0) saturate(100%) invert(15%) sepia(6%) saturate(3353%) hue-rotate(349deg)
-      brightness(96%) contrast(83%),
+    brightness(0) saturate(100%) invert(61%) sepia(68%) saturate(337%) hue-rotate(324deg)
+      brightness(100%) contrast(104%),
+    brightness(0) saturate(100%) invert(14%) sepia(15%) saturate(849%) hue-rotate(346deg)
+      brightness(102%) contrast(91%),
     dark
   );
   @include chart-palette(
@@ -572,7 +572,7 @@
     #348f94,
     #c7c7c7
   );
-  @include accent(#ff825a, #744401);
+  @include accent(#ff7c52, #764301);
 }
 
 // Ochre: kasane. Yellow ochre on dusky plum.
@@ -605,14 +605,14 @@
 // Persimmon: kasane. Persimmon orange on celadon green.
 [data-theme="persimmon"] {
   @include two-inks(
-    #33523c,
-    #395943,
+    #395040,
+    #405746,
     #ffce92,
     rgba(0, 0, 0, 0.5),
-    brightness(0) saturate(100%) invert(69%) sepia(99%) saturate(181%) hue-rotate(342deg)
+    brightness(0) saturate(100%) invert(82%) sepia(26%) saturate(684%) hue-rotate(335deg)
       brightness(101%) contrast(103%),
-    brightness(0) saturate(100%) invert(24%) sepia(60%) saturate(279%) hue-rotate(86deg)
-      brightness(96%) contrast(87%),
+    brightness(0) saturate(100%) invert(28%) sepia(13%) saturate(807%) hue-rotate(86deg)
+      brightness(93%) contrast(89%),
     dark
   );
   @include chart-palette(
@@ -626,7 +626,7 @@
     #9c834b,
     #c4c4c4
   );
-  @include accent(#ffb755, #05753c);
+  @include accent(#ffb652, #02753f);
 }
 
 // Phosphor: soft green P1 phosphor on a terminal black.
