@@ -47,12 +47,10 @@ import InviteSheet from "@/features/invites/InviteSheet";
 import { parseReferenceArray } from "@/utils/helpers";
 
 import "./Group.scss";
+import { COLUMNS_QUERY } from "@/utils/mediaQueries";
 
-/**
- * When the sidebar and the comments column show (Group.scss stacks the page at max-width:
- * md, 768px). One pixel past md so the two never disagree at exactly 768px.
- */
-const COLUMNS_QUERY = "(min-width: 769px)";
+// When the sidebar and the comments column show (Group.scss stacks the page at
+// max-width: md): COLUMNS_QUERY, one pixel past md.
 
 const agreeWarningKey = (groupId: string) => `ML__${groupId}__agreeWarning`;
 const agreedToEndWarning = (groupId: string) => storage.get(agreeWarningKey(groupId)) === "1";

@@ -129,7 +129,7 @@ Rules: at most one texture per component; never under text unless the text sits 
 ## Layout (2026-11)
 
 - **Phones (≤ 600px):** no `Window` frame around pages — the title bar is the header and content runs edge to edge inside 12px. One column. Every modal is a **bottom sheet** (see Modal). The entry form folds into a dashed `[+] add entry` bar. Row actions sit behind one 44px `⋯`.
-- **Medium (768–1300px):** three columns (sidebar · main · aside), the aside 200px. Month nav and the total (with "62% of budget") share a row; the budget meter takes its own row below.
+- **Medium (1000–1300px):** three columns (sidebar · main · aside), the aside 200px. Month nav and the total (with "62% of budget") share a row; the budget meter takes its own row below.
 - **Wide (1300px and up):** the same three columns. Month nav, total and budget meter share one row. The entry form stays open in one row. Row actions are visible icon buttons on hover.
 - **The aside** holds the budget buddy (unframed) and, below it, the category **breakdown** list, open by default.
 - **The sidebar** stacks its groups (views, periods, sublogs) with no headings: each group is one joined stack, groups 18px apart, the first flush with the top of the main column.
@@ -172,7 +172,7 @@ Menus, popovers and toasts float above the page without blocking it, so they get
 - **(2026-11) Rhythm:** `gap-inside` 4 < `gap-between` 8 < `gap-group` 18 < `gap-section` 28. UI size scales the two inner steps only, so S never runs sections together.
 - **(2026-11) Tap targets:** `tap-target` 44px for anything tappable on a phone, at every UI size. The drawn control can be smaller; its hit area can't.
 - Content column caps at `main-width` (800px), the log menu at `sidebar-width` (420px), modals at `modal-width` (450px). **(2026-11)** One exception: the share card box is 640px on wide screens, so the preview and its options sit side by side.
-- Breakpoints `bp-sm` 600px, `bp-md` 768px, `bp-xl` 1300px.
+- Breakpoints `bp-sm` 600px, `bp-md` 1000px, `bp-xl` 1300px. (`bp-md` was 768px; the three columns were too squeezed below about 1000px, so those screens get the smaller layouts.)
 - Each page scrolls its own body; the nav and footer stay put.
 
 ## Controls (2026-11)

@@ -215,6 +215,10 @@ describe("home screen (visual)", () => {
     const sublog = c.querySelector(".LogRow--sublog");
     expect(text(sublog?.querySelector(".LogRow__title"))).toBe("↳coffee fund");
     expect(text(sublog?.querySelector(".LogRow__detail"))).toBe("1,900 JPY");
+    // Its title a little smaller than its parent card's.
+    const sublogTitle = getComputedStyle(sublog!.querySelector(".LogRow__title")!).fontSize;
+    const cardTitle = getComputedStyle(household.querySelector(".LogCard__title")!).fontSize;
+    expect(parseFloat(sublogTitle)).toBeLessThan(parseFloat(cardTitle));
 
     const ended = [...c.querySelectorAll(".LogRow--past")];
     expect(ended).toHaveLength(3);

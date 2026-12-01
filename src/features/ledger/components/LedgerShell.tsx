@@ -50,12 +50,10 @@ import ShareCardModal from "@/features/share/ShareCardModal";
 import { shareDayOf } from "@/features/share/shareLines";
 
 import "./Ledger.scss";
+import { COLUMNS_QUERY } from "@/utils/mediaQueries";
 
-/**
- * When the right-hand column shows (Ledger.scss hides it at max-width: md, 768px, where
- * the layout stacks). One pixel past md so the two never disagree at exactly 768px.
- */
-const ASIDE_QUERY = "(min-width: 769px)";
+/** When the right-hand column shows (Ledger.scss stacks the layout at max-width: md). */
+const ASIDE_QUERY = COLUMNS_QUERY;
 
 export type LedgerShellContext = {
   /** The month shown on the entries view, or the month within the stats period. */
