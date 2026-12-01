@@ -11,6 +11,8 @@ import { budgetFieldError, roundBudget } from "@/utils/ledgerCategories";
 import { formatAmount, parseAmount } from "@/utils/ledgerEntries";
 import { allocationOf, TotalOp } from "@/utils/monthlyBudget";
 import { reportError } from "@/utils/reportError";
+import { monthName } from "@/features/ledger/buddy/monthReview";
+import { LastMonthSpent, spentIn } from "./lastMonthSpent";
 
 type MonthlyTotalModalProps = {
   isOpen: boolean;
@@ -25,6 +27,8 @@ type MonthlyTotalModalProps = {
   onEditCategories: () => void;
   /** Which months an edit touches, when opened from a finished month (budgetChangeNote). */
   note?: string | null;
+  /** Last month's spending, for reference; null until read. */
+  lastMonth?: LastMonthSpent | null;
 };
 
 /**
@@ -44,6 +48,7 @@ const MonthlyTotalDialog = ({
   onSave,
   onEditCategories,
   note,
+  lastMonth,
 }: MonthlyTotalModalProps) => {
   const [currency, setCurrency] = useState(initialCurrency);
   const saved = totals?.[currency];
@@ -128,6 +133,11 @@ const MonthlyTotalDialog = ({
             </span>
           </div>
 
+          {lastMonth && (
+            <p className="CategoryDetail__help keep-case">
+              Spent in {monthName(lastMonth.month)}: {spentIn(lastMonth.summary.totals, currency)}.
+            </p>
+          )}
           <p className="CategoryDetail__help" role="status">
             {allocationLine({ amount, allocated, unallocated, over, currency })}{" "}
             <RowButton
