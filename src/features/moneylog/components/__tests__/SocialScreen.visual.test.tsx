@@ -504,6 +504,24 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log medium · new post");
   });
 
+  it("on a phone, a member with no posts: a small centred line", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const sora = [...v.container.querySelectorAll(".LogsMenu--strip > button")].find(
+      (b) => text(b.querySelector(".LogsMenu__item__title")) === "sora",
+    );
+    click(sora!);
+    await v.settled();
+    const empty = v.container.querySelector<HTMLElement>(".LogPosts__empty")!;
+    expect(text(empty)).toBe("No log entries yet");
+    expect(getComputedStyle(empty).textAlign).toBe("center");
+    expect(parseFloat(getComputedStyle(empty).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(empty.parentElement!).fontSize),
+    );
+    await v.snapshot("social log phone · no posts yet");
+  });
+
   it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {
     await v.viewport(PHONE);
     v.render(screen());

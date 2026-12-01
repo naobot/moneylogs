@@ -272,7 +272,7 @@ const AllLogsDigest = ({
             ></div>
           )}
           {visibleLogs.length == 0 && (
-            <div className="LogPosts__error">No log entries to display!</div>
+            <div className="LogPosts__error LogPosts__empty">No log entries yet</div>
           )}
         </div>
       </div>

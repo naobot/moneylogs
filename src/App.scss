@@ -872,6 +872,12 @@ input[type="search"] {
     padding: ui(1em);
   }
 
+  // Nothing posted yet (PR #336 review): a quiet, centred line, a little smaller.
+  &__empty {
+    font-size: type-floor(0.9em);
+    text-align: center;
+  }
+
   &__loadMore {
     display: flex;
     align-items: center;
