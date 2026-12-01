@@ -4,16 +4,15 @@
 
 // Home (2026-11 audit, S5). Monochrome, square corners, no shadows. Logs happening now
 // are sheet cards (1px; 4px when there's something new); the rest are list rows. Wide
-// screens: the striped title bar, then the logs happening now with the knick-knack drawer
-// under them at the left (2fr), and coming up, recently ended and friends in the side
-// column (1fr). The side column spans both rows, so a long one doesn't push the drawer
-// down (its extra height goes to the drawer's 1fr row, under the drawer).
+// screens: the striped title bar, then two rows of two columns (2fr | 1fr): the logs
+// (now | coming up and recently ended), then the knick-knack drawer | friends. The second
+// row starts under the taller of the first, so its two labels line up.
 .Dashboard {
   display: flex;
   flex-direction: column;
   gap: var(--gap-section);
   padding-bottom: var(--gap-section);
-  // Fill the page's height, so the side column can run to the bottom.
+  // Fill the page's height (on wide screens the last row takes what's left).
   flex: 1 0 auto;
 
   // Home's own layout (the landing page's preview is a plain column).
@@ -24,8 +23,8 @@
       grid-template-rows: auto auto 1fr;
       grid-template-areas:
         "title title"
-        "now side"
-        "drawer side";
+        "now lists"
+        "drawer friends";
       gap: var(--gap-section);
     }
 
@@ -41,14 +40,26 @@
       grid-area: now;
     }
 
-    .Dashboard__side {
-      grid-area: side;
+    .Dashboard__lists {
+      grid-area: lists;
+    }
+
+    .Dashboard__friends {
+      grid-area: friends;
     }
 
     .Dashboard__drawer {
       grid-area: drawer;
-      align-self: start;
-      min-width: 0;
+    }
+
+    // Grid only: in the phones' flex column, start would shrink-wrap them.
+    @media (min-width: constants.$breakpoint-md) {
+      .Dashboard__lists,
+      .Dashboard__friends,
+      .Dashboard__drawer {
+        align-self: start;
+        min-width: 0;
+      }
     }
   }
 
@@ -61,13 +72,6 @@
       // Closer to what it titles than the sections are to each other.
       margin-bottom: calc(var(--gap-group) - var(--gap-section));
     }
-  }
-
-  &__side {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gap-section);
-    min-width: 0;
   }
 
   // Side by side, every section's label is as tall as one with an action, so the rules
@@ -112,7 +116,7 @@
     }
   }
 
-  // Coming up and recently ended, stacked (the side column on wide screens).
+  // Coming up and recently ended, stacked (beside the now cards on wide screens).
   &__lists {
     display: flex;
     flex-direction: column;

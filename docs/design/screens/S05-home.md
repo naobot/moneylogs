@@ -12,7 +12,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - The knick-knack drawer shows real pixel art (see S12).
 - The friends strip opens poke · cheer · profile per avatar, and shows the `!` nudge badge (see S14).
 - On phones the knick-knack drawer starts open and folds away on request (PR #298 review, 2026-11-30).
-- Wide screens: the knick-knack drawer sits under the now cards in the wide column; coming up and recently ended (stacked) then friends take the side column. Phones keep now · coming up · recently ended · friends · drawer (2026-12-01).
+- Wide screens: two rows of two columns (2fr | 1fr). The logs first (now cards | coming up and recently ended, stacked), then the knick-knack drawer (open) | friends. Phones keep now · coming up · recently ended · friends · drawer (PR #341 review, 2026-12-01).
 
 ## Canvas notes
 

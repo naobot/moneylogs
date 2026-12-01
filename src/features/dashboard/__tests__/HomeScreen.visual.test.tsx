@@ -337,20 +337,22 @@ describe("home screen (visual)", () => {
     await v.snapshot("home phone · quiet");
   });
 
-  it("medium: the drawer open under the logs, lists and friends beside", async () => {
+  it("medium: logs | lists, then the drawer (open) | friends", async () => {
     await v.viewport(MEDIUM);
     v.render(screen());
     await v.settled();
     const c = v.container;
     expect(c.querySelector(".Dashboard__drawer .KnickKnackDrawer__items")).not.toBeNull();
     expect(c.querySelector(".KnickKnackDrawer .Disclosure")).toBeNull();
-    const now = c.querySelector(".Dashboard__now")!.getBoundingClientRect();
-    const drawer = c.querySelector(".Dashboard__drawer")!.getBoundingClientRect();
-    const side = c.querySelector(".Dashboard__side")!.getBoundingClientRect();
+    const box = (name: string) => c.querySelector(`.Dashboard__${name}`)!.getBoundingClientRect();
+    const [now, lists, drawer, friends] = ["now", "lists", "drawer", "friends"].map(box);
+    // Two rows of two columns: the second row starts under the taller of the first.
+    expect(lists.top).toBe(now.top);
+    expect(lists.left).toBeGreaterThan(now.right);
     expect(drawer.left).toBe(now.left);
-    expect(drawer.top).toBeGreaterThan(now.bottom);
-    expect(side.left).toBeGreaterThan(now.right);
-    expect(side.top).toBe(now.top);
+    expect(friends.left).toBe(lists.left);
+    expect(friends.top).toBe(drawer.top);
+    expect(drawer.top).toBeGreaterThan(Math.max(now.bottom, lists.bottom));
     await v.snapshot("home medium");
   });
 

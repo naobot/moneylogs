@@ -33,10 +33,10 @@ type DashboardProps = {
  * Home (2026-11 audit, S5): what's busy. Logs happening now are cards whose number is this
  * month's spending; new activity since your last visit gives a card its 4px frame and a
  * tag. Coming up and recently ended are list rows. Friends are one row of avatars, and the
- * knick-knack drawer is a [-] disclosure on phones (open until folded). On wide screens the cards run three to a
- * row with the drawer (open) under them, and coming up, recently ended and friends take the
- * side column. In the markup the drawer comes last, so phones read now · lists · friends ·
- * drawer.
+ * knick-knack drawer is a [-] disclosure on phones (open until folded). On wide screens it's
+ * two rows of two columns: the logs (cards three to a row | coming up and recently ended),
+ * then the drawer (open) | friends. In the markup the drawer comes last, so phones read
+ * now · lists · friends · drawer.
  */
 export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
   const { user } = useCurrentUser();
@@ -162,58 +162,58 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
         )}
       </section>
 
-      <aside className="Dashboard__side">
-        {(upcoming.length > 0 || recent.length > 0) && (
-          <div className="Dashboard__lists">
-            {upcoming.length > 0 && (
-              <section className="Dashboard__section" aria-labelledby="dashboard-upcoming">
-                <SectionLabel id="dashboard-upcoming">coming up</SectionLabel>
-                <div className="Dashboard__rows">
-                  {upcoming.map((group) => (
-                    <LogRow
-                      key={group.id}
-                      to={`/g/${group.id}`}
-                      title={group.title}
-                      detail={groupTiming(group, "upcoming", user?.timezone)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+      {(upcoming.length > 0 || recent.length > 0) && (
+        <div className="Dashboard__lists">
+          {upcoming.length > 0 && (
+            <section className="Dashboard__section" aria-labelledby="dashboard-upcoming">
+              <SectionLabel id="dashboard-upcoming">coming up</SectionLabel>
+              <div className="Dashboard__rows">
+                {upcoming.map((group) => (
+                  <LogRow
+                    key={group.id}
+                    to={`/g/${group.id}`}
+                    title={group.title}
+                    detail={groupTiming(group, "upcoming", user?.timezone)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
-            {recent.length > 0 && (
-              <section className="Dashboard__section" aria-labelledby="dashboard-recent">
-                <SectionLabel
-                  id="dashboard-recent"
-                  aside={
-                    <SectionLabel.Action to="/me#logs" withIcon aria-label={seeAll}>
-                      <span className="Dashboard__seeAll" title={seeAll}>
-                        <Icon type="folder" size={18} />
-                        {pastCount}
-                        <Icon type="caret" size={14} />
-                      </span>
-                    </SectionLabel.Action>
-                  }
-                >
-                  recently ended
-                </SectionLabel>
-                <div className="Dashboard__rows">
-                  {recent.map((group) => (
-                    <LogRow
-                      key={group.id}
-                      to={`/g/${group.id}`}
-                      title={group.title}
-                      detail={groupTiming(group, "past", user?.timezone)}
-                      past
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-        )}
+          {recent.length > 0 && (
+            <section className="Dashboard__section" aria-labelledby="dashboard-recent">
+              <SectionLabel
+                id="dashboard-recent"
+                aside={
+                  <SectionLabel.Action to="/me#logs" withIcon aria-label={seeAll}>
+                    <span className="Dashboard__seeAll" title={seeAll}>
+                      <Icon type="folder" size={18} />
+                      {pastCount}
+                      <Icon type="caret" size={14} />
+                    </span>
+                  </SectionLabel.Action>
+                }
+              >
+                recently ended
+              </SectionLabel>
+              <div className="Dashboard__rows">
+                {recent.map((group) => (
+                  <LogRow
+                    key={group.id}
+                    to={`/g/${group.id}`}
+                    title={group.title}
+                    detail={groupTiming(group, "past", user?.timezone)}
+                    past
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+      <div className="Dashboard__friends">
         <DashboardFriends />
-      </aside>
+      </div>
 
       <div className="Dashboard__drawer">
         <KnickKnackDrawer />
