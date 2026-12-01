@@ -504,6 +504,17 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log medium · new post");
   });
 
+  it("an upright tablet (820px): one column, the member strip, nothing off the edge", async () => {
+    await v.viewport({ width: 820, height: 1180 });
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".GroupSidebar")).toBeNull();
+    expect(c.querySelector(".LogsMenu--strip")).not.toBeNull();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(820);
+    await v.snapshot("social log tablet");
+  });
+
   it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {
     await v.viewport(PHONE);
     v.render(screen());

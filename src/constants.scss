@@ -1,9 +1,13 @@
 $breakpoint-sm: 600px;
-$breakpoint-md: 768px;
+// Where the medium layouts (sidebar · main · aside) begin. 768px squeezed them (PR #336
+// review: ~820px broke); below 1000px screens get the smaller layouts. Mirrored by
+// BREAKPOINT_MD in src/utils/mediaQueries.ts.
+$breakpoint-md: 1000px;
 $breakpoint-lg: 1024px;
 $breakpoint-xl: 1300px;
 
 // Wide screens worked with a mouse (PR #298 review, 2026-11-30): tighter than phones,
 // whose roominess is for fingers. Touch screens of any width keep the phone sizes.
 // Mirrored for components by WIDE_MOUSE_QUERY in src/utils/mediaQueries.ts.
-$wide-mouse: "(min-width: #{$breakpoint-md}) and (pointer: fine)";
+// Stays at 768px: it's about the pointer, not the layout.
+$wide-mouse: "(min-width: 768px) and (pointer: fine)";

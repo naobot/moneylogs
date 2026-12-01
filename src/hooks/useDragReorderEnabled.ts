@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { BREAKPOINT_MD } from "@/utils/mediaQueries";
 
-// Keep in sync with $breakpoint-md in constants.scss — at or below this width the
-// LogsMenu renders as a horizontal bar, where drag-to-reorder doesn't make sense.
-const HORIZONTAL_NAV_MAX_WIDTH = 768;
+// At or below md the LogsMenu renders as a horizontal bar, where drag-to-reorder
+// doesn't make sense.
+const HORIZONTAL_NAV_MAX_WIDTH = BREAKPOINT_MD;
 
 const HORIZONTAL_NAV_QUERY = `(max-width: ${HORIZONTAL_NAV_MAX_WIDTH}px)`;
 const COARSE_POINTER_QUERY = "(any-pointer: coarse)";

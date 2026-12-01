@@ -2,8 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import useDragReorderEnabled from "@/hooks/useDragReorderEnabled";
+import { BREAKPOINT_MD } from "@/utils/mediaQueries";
 
-const HORIZONTAL_NAV_QUERY = "(max-width: 768px)";
+const HORIZONTAL_NAV_QUERY = `(max-width: ${BREAKPOINT_MD}px)`;
 const COARSE_POINTER_QUERY = "(any-pointer: coarse)";
 const FINE_POINTER_QUERY = "(any-pointer: fine)";
 
