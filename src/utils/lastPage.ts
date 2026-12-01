@@ -2,13 +2,11 @@ import { storage } from "@/platform";
 
 /**
  * Opening the app (`/`, signed in) goes back to where the user last was: the dashboard or
- * one of their logs. Kept per device, with the uid, so someone else signing in on the same
- * device starts on their own dashboard.
+ * one of their logs. Kept per device and per account, so each account signing in on the
+ * same device reopens its own page and never another's.
  */
-export const LAST_PAGE_KEY = "ML__last_page";
+export const lastPageKey = (uid: string) => `ML__last_page_${uid}`;
 export const DASHBOARD_PATH = "/dashboard";
-
-type Stored = { uid: string; path: string };
 
 /**
  * The page worth reopening for `pathname`, or null when it isn't one. A log's stats
@@ -25,18 +23,18 @@ export const reopenablePath = (pathname: string): string | null => {
 
 export const rememberLastPage = (uid: string, pathname: string): void => {
   const path = reopenablePath(pathname);
-  if (path) storage.setJSON(LAST_PAGE_KEY, { uid, path } satisfies Stored);
+  if (path) storage.set(lastPageKey(uid), path);
 };
 
 /** Where `/` sends this user: their last page on this device, or else the dashboard. */
 export const startPage = (uid: string | undefined): string => {
-  const stored = storage.getJSON<Partial<Stored>>(LAST_PAGE_KEY);
-  if (!uid || stored?.uid !== uid || typeof stored.path !== "string") return DASHBOARD_PATH;
-  return reopenablePath(stored.path) ?? DASHBOARD_PATH;
+  const stored = uid ? storage.get(lastPageKey(uid)) : null;
+  return (stored && reopenablePath(stored)) ?? DASHBOARD_PATH;
 };
 
 /** A log that's gone or out of reach shouldn't be reopened every time the app starts. */
-export const forgetLastPage = (pathname: string): void => {
-  const stored = storage.getJSON<Partial<Stored>>(LAST_PAGE_KEY);
-  if (stored?.path && stored.path === reopenablePath(pathname)) storage.remove(LAST_PAGE_KEY);
+export const forgetLastPage = (uid: string, pathname: string): void => {
+  const key = lastPageKey(uid);
+  const stored = storage.get(key);
+  if (stored && stored === reopenablePath(pathname)) storage.remove(key);
 };

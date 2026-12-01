@@ -30,7 +30,9 @@ export const LastPageTracker = () => {
 /** For a log page that turned out missing or private: don't reopen it on the next start. */
 export const useForgetLastPage = (forget: boolean) => {
   const { pathname } = useLocation();
+  const [user] = useAuthState(auth);
+  const uid = user?.uid;
   useEffect(() => {
-    if (forget) forgetLastPage(pathname);
-  }, [forget, pathname]);
+    if (forget && uid) forgetLastPage(uid, pathname);
+  }, [forget, uid, pathname]);
 };

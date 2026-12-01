@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
-  LAST_PAGE_KEY,
   forgetLastPage,
+  lastPageKey,
   rememberLastPage,
   reopenablePath,
   startPage,
@@ -46,18 +46,25 @@ describe("start page", () => {
     expect(startPage("u2")).toBe("/dashboard");
   });
 
+  it("keeps each account's page when accounts take turns on the device", () => {
+    rememberLastPage("alice", "/g/trip");
+    rememberLastPage("bob", "/dashboard");
+    expect(startPage("alice")).toBe("/g/trip");
+    expect(startPage("bob")).toBe("/dashboard");
+  });
+
   it("ignores a malformed stored value", () => {
-    localStorage.setItem(LAST_PAGE_KEY, JSON.stringify({ uid: "u1", path: "https://evil.com" }));
-    expect(startPage("u1")).toBe("/dashboard");
-    localStorage.setItem(LAST_PAGE_KEY, "not json");
+    localStorage.setItem(lastPageKey("u1"), "https://evil.com");
     expect(startPage("u1")).toBe("/dashboard");
   });
 
-  it("forgets a log that turned out missing, but not another one", () => {
+  it("forgets a log that turned out missing, but not another one or another account's", () => {
     rememberLastPage("u1", "/l/gone");
-    forgetLastPage("/l/other");
+    rememberLastPage("u2", "/l/gone");
+    forgetLastPage("u1", "/l/other");
     expect(startPage("u1")).toBe("/l/gone");
-    forgetLastPage("/l/gone/stats");
+    forgetLastPage("u1", "/l/gone/stats");
     expect(startPage("u1")).toBe("/dashboard");
+    expect(startPage("u2")).toBe("/l/gone");
   });
 });
