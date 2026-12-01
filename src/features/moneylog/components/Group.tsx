@@ -341,7 +341,8 @@ export const Group = ({
     : `The summary opens once the log has ended for everyone, in every timezone: ${formatDateTime(
         inZone(absoluteEnd(group).valueOf(), userTz),
       )}.`;
-  const view = displaySummary ? "summary" : "digest";
+  // Neither while reading one member's log, so "digest" stays a way back to everyone's.
+  const view = displaySummary ? "summary" : displayAll ? "digest" : null;
   const views = [
     { id: "digest" as const, label: "digest" },
     {

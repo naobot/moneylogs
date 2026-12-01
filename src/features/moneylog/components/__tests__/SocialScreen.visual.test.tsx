@@ -327,6 +327,8 @@ describe("social log screen (visual)", () => {
     expect(text(ken.querySelector(".LogsMenu__item__badge"))).toBe("new posts");
     // Your own log by default: "[+] new post", today's date and where you are.
     expect(strip[1].getAttribute("aria-pressed")).toBe("true");
+    // Neither view is chosen on a member's log, so "digest" can take you to everyone's.
+    expect(c.querySelector(".Segmented__option--selected")).toBeNull();
     expect(text(c.querySelector(".Group__new__bar strong"))).toBe("[+] new post");
     expect(text(c.querySelector(".Group__new__where"))).toBe("thu 26 nov · osaka");
     // Your pinned post leads with its pin pressed; then today's black bar, once.
@@ -544,10 +546,22 @@ describe("social log screen (visual)", () => {
       "The summary opens once the log has ended for everyone, in every timezone: Mon 30 Nov 2026 19:00.",
     );
     expect(summary.getAttribute("aria-describedby")).toBe(tip.querySelector("p")!.id);
-    // Still the digest: the greyed option explains, it doesn't switch.
-    expect(text(v.container.querySelector(".Segmented__option--selected"))).toBe("digest");
+    // Still your own log: the greyed option explains, it doesn't switch.
+    expect(v.container.querySelector(".Segmented__option--selected")).toBeNull();
     expect(v.container.querySelector(".LogsSummary")).toBeNull();
     await v.snapshot("social log phone · summary not open yet");
+  });
+
+  it("on a phone, digest from a member's log opens everyone's", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    click(c.querySelector(".Segmented__option:first-child"));
+    await v.settled();
+    expect(text(c.querySelector(".Segmented__option--selected"))).toBe("digest");
+    expect(c.querySelector(".LogsMenu__item--all")!.getAttribute("aria-pressed")).toBe("true");
+    expect(c.querySelector(".PeriodNav__label")).not.toBeNull();
   });
 
   it("on a phone, everyone's day: the stepper, today's bar, everyone's posts", async () => {
