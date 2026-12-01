@@ -34,8 +34,9 @@ type DashboardProps = {
  * month's spending; new activity since your last visit gives a card its 4px frame and a
  * tag. Coming up and recently ended are list rows. Friends are one row of avatars, and the
  * knick-knack drawer is a [-] disclosure on phones (open until folded). On wide screens the cards run three to a
- * row, the two lists sit side by side, and friends and the drawer (open) take the side
- * column.
+ * row with the drawer (open) under them, and coming up, recently ended and friends take the
+ * side column. In the markup the drawer comes last, so phones read now · lists · friends ·
+ * drawer.
  */
 export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
   const { user } = useCurrentUser();
@@ -104,64 +105,64 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
       <div className="Dashboard__title">
         <TitleBar title="home" />
       </div>
-      <div className="Dashboard__main">
-        <section className="Dashboard__section" aria-labelledby="dashboard-now">
-          <SectionLabel
-            id="dashboard-now"
-            aside={
-              <SectionLabel.Action to="/create" withIcon>
-                <Icon type="plus" size={16} />
-                new log
-              </SectionLabel.Action>
-            }
-          >
-            now
-          </SectionLabel>
-          {now.length > 0 ? (
-            <div className="Dashboard__cards">
-              {now.map((item) =>
-                item.kind === "social" ? (
-                  <LogCard
-                    key={item.id}
-                    to={`/g/${item.id}`}
-                    title={item.group.title}
-                    size="large"
-                    kind={socialCardKind(item.group, user?.timezone)}
-                    when={groupTiming(item.group, "ongoing", user?.timezone)}
-                    fact={memberLabel(item.group.members?.length ?? 0)}
-                    badge={badgeFor(item.id, "social")}
-                  />
-                ) : item.sublogs.length > 0 ? (
-                  // A parent with its sublogs hung under it on a tree line.
-                  <div key={item.id} className="Dashboard__family">
-                    {ledgerCard(item.ledger)}
-                    <ul
-                      className="Dashboard__family__kids"
-                      aria-label={`${item.ledger.title}'s sublogs`}
-                    >
-                      {item.sublogs.map((sublog) => (
-                        <li key={sublog.id} className="Dashboard__family__kid">
-                          <LogRow
-                            to={`/l/${sublog.id}`}
-                            title={sublog.title}
-                            detail={spendingOf(sublog).amount}
-                            sublog
-                            badge={badgeFor(sublog.id, "financial")?.label}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  ledgerCard(item.ledger)
-                ),
-              )}
-            </div>
-          ) : (
-            <p className="Dashboard__empty">Nothing ongoing right now.</p>
-          )}
-        </section>
+      <section className="Dashboard__section Dashboard__now" aria-labelledby="dashboard-now">
+        <SectionLabel
+          id="dashboard-now"
+          aside={
+            <SectionLabel.Action to="/create" withIcon>
+              <Icon type="plus" size={16} />
+              new log
+            </SectionLabel.Action>
+          }
+        >
+          now
+        </SectionLabel>
+        {now.length > 0 ? (
+          <div className="Dashboard__cards">
+            {now.map((item) =>
+              item.kind === "social" ? (
+                <LogCard
+                  key={item.id}
+                  to={`/g/${item.id}`}
+                  title={item.group.title}
+                  size="large"
+                  kind={socialCardKind(item.group, user?.timezone)}
+                  when={groupTiming(item.group, "ongoing", user?.timezone)}
+                  fact={memberLabel(item.group.members?.length ?? 0)}
+                  badge={badgeFor(item.id, "social")}
+                />
+              ) : item.sublogs.length > 0 ? (
+                // A parent with its sublogs hung under it on a tree line.
+                <div key={item.id} className="Dashboard__family">
+                  {ledgerCard(item.ledger)}
+                  <ul
+                    className="Dashboard__family__kids"
+                    aria-label={`${item.ledger.title}'s sublogs`}
+                  >
+                    {item.sublogs.map((sublog) => (
+                      <li key={sublog.id} className="Dashboard__family__kid">
+                        <LogRow
+                          to={`/l/${sublog.id}`}
+                          title={sublog.title}
+                          detail={spendingOf(sublog).amount}
+                          sublog
+                          badge={badgeFor(sublog.id, "financial")?.label}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                ledgerCard(item.ledger)
+              ),
+            )}
+          </div>
+        ) : (
+          <p className="Dashboard__empty">Nothing ongoing right now.</p>
+        )}
+      </section>
 
+      <aside className="Dashboard__side">
         {(upcoming.length > 0 || recent.length > 0) && (
           <div className="Dashboard__lists">
             {upcoming.length > 0 && (
@@ -211,12 +212,12 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
             )}
           </div>
         )}
-      </div>
-
-      <aside className="Dashboard__side">
         <DashboardFriends />
-        <KnickKnackDrawer />
       </aside>
+
+      <div className="Dashboard__drawer">
+        <KnickKnackDrawer />
+      </div>
     </div>
   );
 };

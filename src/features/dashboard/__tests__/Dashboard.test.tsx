@@ -78,11 +78,15 @@ describe("Dashboard", () => {
   const cards = (size: string) =>
     Array.from(container.querySelectorAll<HTMLAnchorElement>(`.LogCard--${size}`));
 
-  it("puts the knick-knack drawer in the side column, apart from the logs", () => {
-    render([], [ledger]);
-    expect(container.querySelector(".Dashboard__side .KnickKnackDrawer")).not.toBeNull();
-    expect(container.querySelector(".Dashboard__main .KnickKnackDrawer")).toBeNull();
-    expect(container.querySelector(".Dashboard__main .LogCard")).not.toBeNull();
+  it("puts the lists and friends in the side column, and the drawer last", () => {
+    render([group("seoul", 10, 20)], [ledger]);
+    expect(container.querySelector(".Dashboard__side .Dashboard__lists")).not.toBeNull();
+    expect(container.querySelector(".Dashboard__side .KnickKnackDrawer")).toBeNull();
+    expect(container.querySelector(".Dashboard__now .LogCard")).not.toBeNull();
+    // Last in the markup, so phones keep now · lists · friends · drawer.
+    expect(
+      container.querySelector(".Dashboard--home > :last-child .KnickKnackDrawer"),
+    ).not.toBeNull();
   });
 
   it("makes what's on now cards, and the rest rows", () => {

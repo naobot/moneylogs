@@ -4,8 +4,10 @@
 
 // Home (2026-11 audit, S5). Monochrome, square corners, no shadows. Logs happening now
 // are sheet cards (1px; 4px when there's something new); the rest are list rows. Wide
-// screens: the striped title bar, then logs at the left (2fr) and friends + the drawer
-// in the side column (1fr).
+// screens: the striped title bar, then the logs happening now with the knick-knack drawer
+// under them at the left (2fr), and coming up, recently ended and friends in the side
+// column (1fr). The side column spans both rows, so a long one doesn't push the drawer
+// down (its extra height goes to the drawer's 1fr row, under the drawer).
 .Dashboard {
   display: flex;
   flex-direction: column;
@@ -19,12 +21,34 @@
     @media (min-width: constants.$breakpoint-md) {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
-      gap: var(--gap-group) var(--gap-section);
+      grid-template-rows: auto auto 1fr;
+      grid-template-areas:
+        "title title"
+        "now side"
+        "drawer side";
+      gap: var(--gap-section);
     }
 
     @media (min-width: constants.$breakpoint-xl) {
       column-gap: 40px;
+    }
+
+    .Dashboard__title {
+      grid-area: title;
+    }
+
+    .Dashboard__now {
+      grid-area: now;
+    }
+
+    .Dashboard__side {
+      grid-area: side;
+    }
+
+    .Dashboard__drawer {
+      grid-area: drawer;
+      align-self: start;
+      min-width: 0;
     }
   }
 
@@ -34,11 +58,11 @@
 
     @media (min-width: constants.$breakpoint-md) {
       display: block;
-      grid-column: 1 / -1;
+      // Closer to what it titles than the sections are to each other.
+      margin-bottom: calc(var(--gap-group) - var(--gap-section));
     }
   }
 
-  &__main,
   &__side {
     display: flex;
     flex-direction: column;
@@ -88,17 +112,11 @@
     }
   }
 
-  // Coming up and recently ended: stacked on phones, side by side on wide screens.
+  // Coming up and recently ended, stacked (the side column on wide screens).
   &__lists {
     display: flex;
     flex-direction: column;
     gap: var(--gap-section);
-
-    @media (min-width: constants.$breakpoint-lg) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 32px;
-    }
   }
 
   &__rows {
@@ -602,8 +620,8 @@
   }
 }
 
-// Everything the budget buddies have found. Phones: behind [+] on a rule; the side
-// column on wider screens: open.
+// Everything the budget buddies have found. Phones: behind [+] on a rule; under the logs
+// happening now on wider screens: open.
 .KnickKnackDrawer {
   &__fold {
     border-top: var(--border-hairline) solid var(--ink);
