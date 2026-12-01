@@ -15,8 +15,8 @@ android {
         applicationId "app.moneylogs"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 51903
-        versionName "5.19.3"
+        versionCode 51904
+        versionName "5.19.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
