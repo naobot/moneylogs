@@ -669,6 +669,25 @@ describe("social log screen (visual)", () => {
     for (const prop of ["borderTopWidth", "backgroundColor", "height", "paddingLeft"] as const)
       expect(getComputedStyle(invite)[prop], prop).toBe(getComputedStyle(manage)[prop]);
     expect([...c.querySelectorAll(".GroupSidebar__item")].map(text)).toEqual(["digest", "summary"]);
+    // Members: plain names; the one you're viewing is the whole row inverted.
+    const rows = [...c.querySelectorAll<HTMLElement>(".LogsMenu__item--list")];
+    for (const row of rows)
+      expect(
+        getComputedStyle(row.querySelector(".LogsMenu__item__title")!).textDecorationLine,
+      ).toBe("none");
+    const idle = {
+      bg: getComputedStyle(rows[1]).backgroundColor,
+      ink: getComputedStyle(rows[1]).color,
+    };
+    click(rows[0]);
+    await v.settled();
+    const active = c.querySelector<HTMLElement>('.LogsMenu__item--list[aria-pressed="true"]')!;
+    expect(getComputedStyle(active).backgroundColor).not.toBe(idle.bg);
+    expect(getComputedStyle(active).color).not.toBe(idle.ink);
+    await v.snapshot("social log wide · a member's log");
+    click(c.querySelector(".GroupSidebar__item"));
+    click(c.querySelector(".Post__comments"));
+    await v.settled();
     // The open post scrolls to the top of its column, lined up with its thread.
     await new Promise((resolve) => setTimeout(resolve, 1200));
     const postTop = c.querySelector(".Post--selected")!.getBoundingClientRect().top;
