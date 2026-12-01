@@ -409,6 +409,11 @@
     border: var(--row-frame) solid var(--ink);
     background-color: var(--sheet);
 
+    // A little smaller than its parent card's title (PR review, 2026-12-01).
+    .LogRow__title {
+      font-size: var(--phone-small);
+    }
+
     .LogRow__detail {
       font-size: var(--phone-body);
       font-weight: 700;
