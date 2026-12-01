@@ -6,7 +6,7 @@ import { isNotificationEnabled } from "./notificationPrefs";
 import {
   dueDays,
   dueInstant,
-  nextOccurrence,
+  firstBooking,
   parseSchedule,
   scheduleCategoryState,
   scheduleEntryId,
@@ -25,9 +25,9 @@ const sameRepeat = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JS
  * hourly run picks it up) whenever it's created, its repeat changes or it's unpaused, and
  * clears the booking while it's paused. Clients never write these fields (rules).
  *
- * A new or changed booking starts from tomorrow in the owner's zone, never today: someone
- * setting up rent on the day it's due has usually paid (and logged) it already. Days spent
- * paused aren't caught up either.
+ * A new schedule due today in the owner's zone is booked for today (firstBooking), so its
+ * first entry isn't skipped. A changed repeat or an unpause books from tomorrow, and days
+ * spent paused aren't caught up.
  *
  * The run's own writes (nextDue moving on) change neither repeat nor paused, so they don't
  * come back through here.
@@ -61,7 +61,8 @@ export const bookSchedule = onDocumentWritten(
     const db = getFirestore();
     const owner = await db.collection("users").doc(schedule.ownerDocId).get();
     const timezone = zoneOrUtc(owner.get("timezone"));
-    const nextDue = nextOccurrence(schedule.repeat, dayIn(Date.now(), timezone));
+    const isNew = !before?.exists;
+    const nextDue = firstBooking(schedule.repeat, dayIn(Date.now(), timezone), isNew);
     await after.ref.update({
       nextDue,
       nextDueAt: Timestamp.fromMillis(dueInstant(nextDue, timezone)),

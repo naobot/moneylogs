@@ -5,6 +5,7 @@ import {
   dueInstant,
   firstDue,
   isScheduledEntry,
+  firstBooking,
   nextOccurrence,
   occurrenceOn,
   parseSchedule,
@@ -55,6 +56,23 @@ describe("firstDue / nextOccurrence", () => {
   it("finds a yearly day up to a year ahead", () => {
     expect(firstDue(yearly(3, 12), "2026-11-24")).toBe("2027-03-12");
     expect(nextOccurrence(yearly(3, 12), "2027-03-12")).toBe("2028-03-12");
+  });
+});
+
+describe("firstBooking", () => {
+  it("counts today for a new schedule due today", () => {
+    expect(firstBooking(monthly(1), "2026-12-01", true)).toBe("2026-12-01");
+    expect(firstBooking(yearly(12, 1), "2026-12-01", true)).toBe("2026-12-01");
+  });
+
+  it("books the next occurrence for a new schedule not due today", () => {
+    expect(firstBooking(monthly(5), "2026-12-01", true)).toBe("2026-12-05");
+    expect(firstBooking(monthly(1), "2026-12-02", true)).toBe("2027-01-01");
+  });
+
+  it("starts from tomorrow for a changed or unpaused schedule", () => {
+    expect(firstBooking(monthly(1), "2026-12-01", false)).toBe("2027-01-01");
+    expect(firstBooking(monthly(5), "2026-12-01", false)).toBe("2026-12-05");
   });
 });
 
