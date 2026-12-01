@@ -109,6 +109,14 @@ import { PHONE, useVisualHarness } from "@/test/visual";
 
 const MEDIUM = { width: 1024, height: 900 };
 
+/** Wider than a phone: the amount field and its tools keep to a width, centred. */
+const expectAmountsCentred = (form: HTMLElement) => {
+  const fields = form.querySelector(".LogPostEditor__fields")!.getBoundingClientRect();
+  const amounts = form.querySelector(".LogPostEditor__cell--amounts")!.getBoundingClientRect();
+  expect(amounts.width).toBeLessThan(fields.width);
+  expect(Math.abs(amounts.left - fields.left - (fields.right - amounts.right))).toBeLessThan(2);
+};
+
 /** The post form's amount tools: three named icons, at the right of the "amount" line. */
 const expectToolsOnAmountLine = (form: HTMLElement) => {
   const line = form.querySelector(".LogPostEditor__amountHead")!;
@@ -480,21 +488,18 @@ describe("social log screen (visual)", () => {
     await v.settled();
     const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
     expectToolsOnAmountLine(form);
-    // The amount field is centred in the form.
-    const fields = form.querySelector(".LogPostEditor__fields")!.getBoundingClientRect();
-    const amounts = form.querySelector(".LogPostEditor__cell--amounts")!.getBoundingClientRect();
-    expect(amounts.width).toBeLessThan(fields.width);
-    expect(Math.abs(amounts.left - fields.left - (fields.right - amounts.right))).toBeLessThan(2);
+    expectAmountsCentred(form);
     await v.snapshot("social log wide · new post");
   });
 
-  it("medium (an upright tablet): the tools on the amount line", async () => {
+  it("medium (an upright tablet): the tools on the amount line, the amount field centred", async () => {
     await v.viewport({ width: 768, height: 1024 });
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
     await v.settled();
     const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
     expectToolsOnAmountLine(form);
+    expectAmountsCentred(form);
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.snapshot("social log medium · new post");
   });

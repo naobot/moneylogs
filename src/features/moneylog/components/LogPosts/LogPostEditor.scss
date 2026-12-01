@@ -152,18 +152,15 @@
     font-weight: 400;
   }
 
-  // The amounts: "amount", then the rows, kept to a readable width on wider screens
-  // and centred under the top row's actions on the widest.
+  // The amounts: "amount" and its tools, then the rows. Wider than a phone, kept to a
+  // readable width and centred in the form.
   &__cell--amounts {
     display: flex;
     flex-direction: column;
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-      max-width: 26em;
-    }
-
-    @media (min-width: constants.$breakpoint-xl) {
       width: 100%;
+      max-width: 26em;
       margin-inline: auto;
     }
   }
