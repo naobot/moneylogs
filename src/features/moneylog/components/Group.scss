@@ -55,16 +55,6 @@
     display: flex;
   }
 
-  // Invite keeps its word on wide screens, framed as the action that brings people in.
-  &__invite {
-    @media (min-width: constants.$breakpoint-xl) {
-      height: 32px;
-      padding: 0 12px 0 8px;
-      background: var(--sheet);
-      border: var(--border-hairline) solid var(--ink);
-    }
-  }
-
   // Sidebar · feed · comments. The side columns are fixed; the feed takes the rest, up
   // to the content width. Below md it's one column.
   &__layout {

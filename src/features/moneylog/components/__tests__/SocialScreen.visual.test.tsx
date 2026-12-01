@@ -661,8 +661,13 @@ describe("social log screen (visual)", () => {
     click(v.container.querySelector(".Post__comments"));
     await v.settled();
     const c = v.container;
-    // Invite keeps its word; the views are a joined stack.
-    expect(text(c.querySelector(".Group__invite"))).toContain("invite");
+    // Invite keeps its word, styled like manage beside it (no frame of its own, PR #336
+    // review); the views are a joined stack.
+    const actions = [...c.querySelectorAll<HTMLElement>(".TitleBar__actions > button")];
+    const invite = actions.find((b) => b.textContent?.includes("invite"))!;
+    const manage = actions.find((b) => b.textContent?.includes("manage"))!;
+    for (const prop of ["borderTopWidth", "backgroundColor", "height", "paddingLeft"] as const)
+      expect(getComputedStyle(invite)[prop], prop).toBe(getComputedStyle(manage)[prop]);
     expect([...c.querySelectorAll(".GroupSidebar__item")].map(text)).toEqual(["digest", "summary"]);
     // The open post scrolls to the top of its column, lined up with its thread.
     await new Promise((resolve) => setTimeout(resolve, 1200));
