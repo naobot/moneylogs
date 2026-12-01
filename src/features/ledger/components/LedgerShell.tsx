@@ -11,7 +11,8 @@ import { useCurrentUser } from "@/contexts";
 import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
 import { Ledger } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { hourInTz, LedgerView, monthKeyOf, spotsLeft, todayInTz } from "@/utils/ledger";
+import { hourInTz, LedgerView, monthKeyOf, shiftMonth, spotsLeft, todayInTz } from "@/utils/ledger";
+import { useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
 import {
   currentPeriodLabel,
   formatPeriod,
@@ -161,6 +162,13 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const currentPeriod = periodOf(period.kind === "week" ? today : currentMonth, period.kind);
   const setPeriod = (next: Period) => setSearchParams(periodSearchParams(next, currentMonth));
   const setMonth = (next: string) => setPeriod({ kind: "month", key: next });
+  // Last month's spending, for reference while setting budgets: read on opening an editor.
+  const lastMonth = shiftMonth(currentMonth, -1);
+  const editingBudgets = showBudgets || totalCurrency !== null;
+  const lastMonthSummary = useLedgerMonthSummaries(editingBudgets ? [ledger.id] : [], lastMonth)[
+    ledger.id
+  ];
+  const lastMonthSpent = lastMonthSummary ? { month: lastMonth, summary: lastMonthSummary } : null;
   // Budget edits from a finished month's page say they apply from this month on.
   const budgetNote = period.kind === "month" ? budgetChangeNote(month, currentMonth) : null;
 
@@ -407,6 +415,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         }
         totals={ledger.monthlyBudget}
         note={budgetNote}
+        lastMonth={lastMonthSpent}
         onEditTotal={(currency) => {
           setShowBudgets(false);
           setTotalCurrency(currency);
@@ -425,6 +434,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         }
         onEditCategories={() => setShowBudgets(true)}
         note={budgetNote}
+        lastMonth={lastMonthSpent}
       />
       <ImportModal isOpen={showImport} ledger={ledger} onClose={() => setShowImport(false)} />
       {showInviteModal && (

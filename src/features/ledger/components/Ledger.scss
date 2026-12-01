@@ -1170,6 +1170,30 @@
     border-bottom: var(--border-hairline) dashed var(--ink);
   }
 
+  // The total's label, with last month's spending under it.
+  &__label {
+    display: flex;
+    flex-direction: column;
+    gap: ui(0.15em);
+  }
+
+  // A row's budget, with last month's spending under it.
+  &__tags {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: ui(0.15em);
+  }
+
+  // Last month's spending: a reference, so muted.
+  &__ref {
+    margin: 0;
+    font-size: type-floor(0.75em);
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
   // Entry to the budget helper: a quiet, centred text link, not a framed button.
   &__helper {
     display: block;

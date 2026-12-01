@@ -20,6 +20,8 @@ import CategoryBudget from "./CategoryBudget";
 import { SelectButton } from "./CategoryList";
 import { AutosaveActions, ListDetail, WIDE_QUERY } from "./ListDetail";
 import { useCategoryEdits } from "./useCategoryEdits";
+import { LastMonthSpent, shortMonthName, spentText } from "./lastMonthSpent";
+import { monthName } from "@/features/ledger/buddy/monthReview";
 
 /** The budget helper's steps: start, income, housing, saving, plan. */
 const WIZARD_STEPS = 5;
@@ -38,12 +40,15 @@ type BudgetManagerProps = {
   onEditTotal?: (currency: Currency) => void;
   /** Which months an edit touches, when opened from a finished month (budgetChangeNote). */
   note?: string | null;
+  /** Last month's spending, shown beside each budget for reference; null until read. */
+  lastMonth?: LastMonthSpent | null;
 };
 
 /**
  * Monthly budgets per category: the Categories window pared down to the budget part.
  * A list showing each budget, and one category's budget lines (one per currency, each
- * removable); side by side on wide screens, drill-in on phones. Saves as you go, like
+ * removable); side by side on wide screens, drill-in on phones. Last month's spending
+ * shows beside each budget and the total, to set them against. Saves as you go, like
  * Categories (see useCategoryEdits), and leads into the budget helper.
  */
 export const BudgetManager = (props: BudgetManagerProps) =>
@@ -58,6 +63,7 @@ const BudgetManagerDialog = ({
   totals,
   onEditTotal,
   note,
+  lastMonth,
 }: BudgetManagerProps) => {
   const wide = useMediaQuery(WIDE_QUERY);
   const edits = useCategoryEdits(categories, onSave);
@@ -119,7 +125,14 @@ const BudgetManagerDialog = ({
       {note && <p className="BudgetNote">{note}</p>}
       {onEditTotal && (
         <div className="BudgetManager__total">
-          <span className="CategoryDetail__label">monthly total</span>
+          <span className="BudgetManager__label">
+            <span className="CategoryDetail__label">monthly total</span>
+            {lastMonth && (
+              <small className="BudgetManager__ref keep-case">
+                {monthName(lastMonth.month)}: {spentText(lastMonth.summary.totals)} spent
+              </small>
+            )}
+          </span>
           <RowButton
             className="keep-case"
             aria-label="edit the monthly total"
@@ -164,11 +177,20 @@ const BudgetManagerDialog = ({
               })}
             >
               <SelectButton category={category} selected={isSelected} onSelect={select}>
-                <small className="CategoryManager__tag keep-case">
-                  {budget && Object.keys(budget).length > 0
-                    ? `${formatTotals(budget)}/mo`
-                    : "no budget"}
-                </small>
+                <span className="BudgetManager__tags">
+                  <small className="CategoryManager__tag keep-case">
+                    {budget && Object.keys(budget).length > 0
+                      ? `${formatTotals(budget)}/mo`
+                      : "no budget"}
+                  </small>
+                  {lastMonth && (
+                    <small className="BudgetManager__ref keep-case">
+                      <span aria-hidden="true">{shortMonthName(lastMonth.month)}:</span>
+                      <span className="sr-only">spent in {monthName(lastMonth.month)}:</span>{" "}
+                      {spentText(lastMonth.summary.byCategory[category.id])}
+                    </small>
+                  )}
+                </span>
               </SelectButton>
             </li>
           );
@@ -194,6 +216,12 @@ const BudgetManagerDialog = ({
             selected && (
               <div className="CategoryDetail" key={selected.id}>
                 <h3 className="CategoryDetail__title keep-case">{selected.name}</h3>
+                {lastMonth && (
+                  <p className="CategoryDetail__help keep-case">
+                    spent in {monthName(lastMonth.month)}:{" "}
+                    {spentText(lastMonth.summary.byCategory[selected.id])}
+                  </p>
+                )}
                 <CategoryBudget
                   category={selected}
                   defaultCurrency={budgetCurrency}
