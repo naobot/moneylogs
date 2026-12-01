@@ -354,7 +354,7 @@ describe("financial log screen (visual)", () => {
     await v.sizes("financial log phone · new entry");
   });
 
-  it("wide: the add form folds into its bar too, and opens with the note on its own row", async () => {
+  it("wide: the add form folds into its bar too, and opens with Add right of the note", async () => {
     await v.viewport(WIDE);
     v.render(screen());
     const c = v.container;
@@ -362,10 +362,15 @@ describe("financial log screen (visual)", () => {
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
-    const fields = form.querySelector(".EntryForm__fields")!.getBoundingClientRect();
+    const box = form.getBoundingClientRect();
     const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
-    expect(note.width).toBeCloseTo(fields.width, 0);
-    expect(form.querySelector(".EntryForm__fold")).not.toBeNull();
+    const add = form.querySelector(".EntryForm__actions .Button")!.getBoundingClientRect();
+    // Add shares the note's row, at the far right.
+    expect(Math.abs(add.bottom - note.bottom)).toBeLessThan(2);
+    expect(add.left).toBeGreaterThan(note.right);
+    // [-] keeps the form's padding between it and the edge.
+    const fold = form.querySelector(".EntryForm__fold")!.getBoundingClientRect();
+    expect(box.right - fold.right).toBeGreaterThanOrEqual(10);
     await v.snapshot("financial log wide · new entry");
   });
 
