@@ -38,7 +38,7 @@ describe.each(VARIANTS)("F1 sign up ($id)", (variant) => {
         currency: "CAD",
         finish: "Take me home",
       });
-      await waitForPath(page, /^\/$/);
+      await waitForPath(page, /^\/dashboard$/);
       await page.locator(".Home").waitFor();
       // The nudge waits on the personal log's entries query.
       await page.getByRole("complementary", { name: "Your personal log" }).waitFor();
