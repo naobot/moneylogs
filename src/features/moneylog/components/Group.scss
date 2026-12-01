@@ -401,7 +401,8 @@
   &__item--list {
     width: 100%;
     min-height: 52px;
-    padding: 6px 8px;
+    // Flush with the column, like the views stack above: the inverted row spans it.
+    padding: 6px 0;
     font-weight: 700;
 
     .LogsMenu__item__name {
