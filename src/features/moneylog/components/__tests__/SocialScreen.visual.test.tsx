@@ -504,6 +504,24 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log medium · new post");
   });
 
+  it("on a phone, a member with no posts: a small centred line", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const sora = [...v.container.querySelectorAll(".LogsMenu--strip > button")].find(
+      (b) => text(b.querySelector(".LogsMenu__item__title")) === "sora",
+    );
+    click(sora!);
+    await v.settled();
+    const empty = v.container.querySelector<HTMLElement>(".LogPosts__empty")!;
+    expect(text(empty)).toBe("No log entries yet");
+    expect(getComputedStyle(empty).textAlign).toBe("center");
+    expect(parseFloat(getComputedStyle(empty).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(empty.parentElement!).fontSize),
+    );
+    await v.snapshot("social log phone · no posts yet");
+  });
+
   it("an upright tablet (820px): one column, the member strip, nothing off the edge", async () => {
     await v.viewport({ width: 820, height: 1180 });
     v.render(screen());
@@ -654,9 +672,33 @@ describe("social log screen (visual)", () => {
     click(v.container.querySelector(".Post__comments"));
     await v.settled();
     const c = v.container;
-    // Invite keeps its word; the views are a joined stack.
-    expect(text(c.querySelector(".Group__invite"))).toContain("invite");
+    // Invite keeps its word, styled like manage beside it (no frame of its own, PR #336
+    // review); the views are a joined stack.
+    const actions = [...c.querySelectorAll<HTMLElement>(".TitleBar__actions > button")];
+    const invite = actions.find((b) => b.textContent?.includes("invite"))!;
+    const manage = actions.find((b) => b.textContent?.includes("manage"))!;
+    for (const prop of ["borderTopWidth", "backgroundColor", "height", "paddingLeft"] as const)
+      expect(getComputedStyle(invite)[prop], prop).toBe(getComputedStyle(manage)[prop]);
     expect([...c.querySelectorAll(".GroupSidebar__item")].map(text)).toEqual(["digest", "summary"]);
+    // Members: plain names; the one you're viewing is the whole row inverted.
+    const rows = [...c.querySelectorAll<HTMLElement>(".LogsMenu__item--list")];
+    for (const row of rows)
+      expect(
+        getComputedStyle(row.querySelector(".LogsMenu__item__title")!).textDecorationLine,
+      ).toBe("none");
+    const idle = {
+      bg: getComputedStyle(rows[1]).backgroundColor,
+      ink: getComputedStyle(rows[1]).color,
+    };
+    click(rows[0]);
+    await v.settled();
+    const active = c.querySelector<HTMLElement>('.LogsMenu__item--list[aria-pressed="true"]')!;
+    expect(getComputedStyle(active).backgroundColor).not.toBe(idle.bg);
+    expect(getComputedStyle(active).color).not.toBe(idle.ink);
+    await v.snapshot("social log wide · a member's log");
+    click(c.querySelector(".GroupSidebar__item"));
+    click(c.querySelector(".Post__comments"));
+    await v.settled();
     // The open post scrolls to the top of its column, lined up with its thread.
     await new Promise((resolve) => setTimeout(resolve, 1200));
     const postTop = c.querySelector(".Post--selected")!.getBoundingClientRect().top;

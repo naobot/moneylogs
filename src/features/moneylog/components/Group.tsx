@@ -378,12 +378,7 @@ export const Group = ({
     />
   );
   const invite = canInvite && (
-    <TitleBar.Action
-      label="invite"
-      icon="plus"
-      className="Group__invite"
-      onClick={() => setShowInviteModal(true)}
-    />
+    <TitleBar.Action label="invite" icon="plus" onClick={() => setShowInviteModal(true)} />
   );
 
   const ready = logPostRes.isSuccess && !isLoadingMembers && !!groupId;
