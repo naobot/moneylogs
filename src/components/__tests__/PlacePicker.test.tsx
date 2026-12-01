@@ -31,13 +31,16 @@ describe("PlacePicker", () => {
   let root: Root;
   const onChange = vi.fn<(place: Place) => void>();
 
-  const render = (props: { timezone?: string; place?: string } = {}) =>
+  const render = (
+    props: { timezone?: string; place?: string; profileTimezone?: string | null } = {},
+  ) =>
     act(() =>
       root.render(
         <PlacePicker
           label="I'm based in"
           timezone={props.timezone}
           place={props.place}
+          profileTimezone={props.profileTimezone}
           onChange={onChange}
         />,
       ),
@@ -141,5 +144,44 @@ describe("PlacePicker", () => {
     type("utc");
     key("Enter");
     expect(onChange).toHaveBeenCalledWith({ kind: "zone", name: "UTC", timezone: "UTC" });
+  });
+
+  describe("the zones offered before typing", () => {
+    const openList = () =>
+      act(() => {
+        input().focus();
+        input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      });
+    const zones = () =>
+      Array.from(container.querySelectorAll("[role=option]")).map((el) => el.textContent);
+    let guess: ReturnType<typeof vi.spyOn>;
+
+    afterEach(() => guess.mockRestore());
+
+    it("offers the profile's zone for a named city in that same zone (PR #336 review)", async () => {
+      const dayjs = (await import("@/utils/configuredDayjs")).default;
+      guess = vi.spyOn(dayjs.tz, "guess").mockReturnValue("America/Chicago");
+      render({ timezone: "Asia/Tokyo", place: "Kyoto", profileTimezone: "Asia/Tokyo" });
+      openList();
+      expect(zones().some((z) => z?.includes("Use my profile timezone"))).toBe(true);
+      act(() =>
+        Array.from(container.querySelectorAll<HTMLElement>("[role=option]"))
+          .find((el) => el.textContent?.includes("Use my profile timezone"))!
+          .dispatchEvent(new MouseEvent("mousedown", { bubbles: true })),
+      );
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "zone", timezone: "Asia/Tokyo" }),
+      );
+    });
+
+    it("offers a device on the profile's zone once, as the profile's", async () => {
+      const dayjs = (await import("@/utils/configuredDayjs")).default;
+      guess = vi.spyOn(dayjs.tz, "guess").mockReturnValue("Asia/Tokyo");
+      render({ timezone: "America/Chicago", place: "Springfield", profileTimezone: "Asia/Tokyo" });
+      openList();
+      const offered = zones();
+      expect(offered.filter((z) => z?.includes("Use my profile timezone"))).toHaveLength(1);
+      expect(offered.some((z) => z?.includes("device"))).toBe(false);
+    });
   });
 });

@@ -27,6 +27,7 @@ const fixtures = vi.hoisted(() => ({
   posts: [] as Array<Record<string, unknown>>,
   users: [] as Array<Record<string, unknown>>,
   viewer: {} as Record<string, unknown>,
+  editorTip: null as string | null,
 }));
 
 vi.mock("@/contexts", () => ({
@@ -34,6 +35,9 @@ vi.mock("@/contexts", () => ({
 }));
 vi.mock("@/contexts/TutorialContext", () => ({
   useTutorial: () => ({
+    activeEditorTip: fixtures.editorTip,
+    dismissTip: () => {},
+    completeTutorial: () => {},
     showNewEntryTip: false,
     dismissNewEntryTip: () => {},
     onNewEntryClicked: () => {},
@@ -49,9 +53,18 @@ vi.mock("@/hooks/useUserQuery", () => ({
 vi.mock("@/hooks/useLogPostQuery", () => ({
   useLogPostQuery: () => ({
     deleteLogPost: { mutate: async () => {}, isLoading: false },
+    addNewLogPost: { mutate: async () => {}, isLoading: false },
+    editLogPost: { mutate: async () => {}, isLoading: false },
     addComment: { mutate: async () => {}, isLoading: false },
     toggleReactionFn: async () => {},
   }),
+}));
+vi.mock("@/hooks/useGetMyLedgers", () => ({
+  useGetMyLedgers: () => ({ ledgers: [{ id: "l1", title: "personal" }] }),
+}));
+vi.mock("@/hooks/useImageUpload", () => ({
+  ImageValidationError: class extends Error {},
+  useImageUpload: () => ({ uploadInlineImage: async () => "", isUploading: false }),
 }));
 vi.mock("@/hooks/useToastContext", () => ({
   useToastContext: () => ({ showToast: () => {} }),
@@ -91,9 +104,39 @@ vi.mock("@/features/logActions/LogActionsModal", () => ({ default: () => null })
 vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
 
 import { Group } from "../Group";
+import LogPostEditor from "../LogPosts/LogPostEditor";
 import { PHONE, useVisualHarness } from "@/test/visual";
 
 const MEDIUM = { width: 1024, height: 900 };
+
+/** Wider than a phone: the amount field and its tools keep to a width, centred. */
+const expectAmountsCentred = (form: HTMLElement) => {
+  const fields = form.querySelector(".LogPostEditor__fields")!.getBoundingClientRect();
+  const amounts = form.querySelector(".LogPostEditor__cell--amounts")!.getBoundingClientRect();
+  expect(amounts.width).toBeLessThan(fields.width);
+  expect(Math.abs(amounts.left - fields.left - (fields.right - amounts.right))).toBeLessThan(2);
+};
+
+/** The post form's amount tools: three named icons, at the right of the "amount" line. */
+const expectToolsOnAmountLine = (form: HTMLElement) => {
+  const line = form.querySelector(".LogPostEditor__amountHead")!;
+  const label = line.querySelector(".LogPostEditor__amountLabel")!.getBoundingClientRect();
+  const tools = line.querySelector(".LogPostEditor__amountActions")!;
+  const buttons = [...tools.querySelectorAll("button")];
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+    "add up the amounts in this post",
+    "add a currency",
+    "pull from your financial logs",
+  ]);
+  const box = tools.getBoundingClientRect();
+  expect(box.left).toBeGreaterThan(label.right);
+  // At the right, level with the boxes' right edge.
+  const amount = form.querySelector(".LogPostEditor__amountRow")!.getBoundingClientRect();
+  expect(Math.abs(box.right - amount.right)).toBeLessThan(2);
+  for (const b of buttons) expect(b.getBoundingClientRect().height).toBe(34);
+  // Bigger icons than the form's other buttons (24px).
+  expect(buttons[0].querySelector("img")!.getBoundingClientRect().width).toBe(30);
+};
 const WIDE = { width: 1440, height: 900 };
 const TZ = "Asia/Tokyo";
 
@@ -214,6 +257,28 @@ const screen = (group = RUNNING) => (
   </MemoryRouter>
 );
 
+const type = (input: HTMLInputElement, value: string) => {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  act(() => {
+    set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+const travellingEditor = () => (
+  <div className="LogPosts">
+    <LogPostEditor
+      type="new"
+      groupId="g1"
+      userId="u-me"
+      isCreateNewEntrySet={() => {}}
+      setCurrentlyEditingPostId={() => {}}
+      timezone="Europe/Lisbon"
+      timezonePlace="Vila Nova de Gaia"
+    />
+  </div>
+);
+
 const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim();
 
@@ -226,6 +291,7 @@ describe("social log screen (visual)", () => {
     fixtures.viewer = ME;
     fixtures.users = MEMBERS;
     fixtures.posts = POSTS;
+    fixtures.editorTip = null;
   });
 
   afterEach(() => {
@@ -316,6 +382,126 @@ describe("social log screen (visual)", () => {
     } finally {
       POSTS[3] = saved;
     }
+  });
+
+  it("on a phone, the new post form: date and time as text up top, boxed amounts", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".Group__new__bar"));
+    await v.settled();
+    const c = v.container;
+    const form = c.querySelector<HTMLElement>(".LogPostEditor")!;
+    // No bare native inputs: every control sits in a design-system box, or is the date
+    // or time drawn as text.
+    for (const input of form.querySelectorAll("input:not([type=file]), select")) {
+      if (input.closest(".w-md-editor")) continue;
+      expect(input.closest(".Field__box, .PickerText"), input.outerHTML).not.toBeNull();
+    }
+    // A new post starts on this device's zone, shown beside the place icon.
+    expect(text(form.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/ · GMT/);
+    // The date and time are text in the top row, no labels.
+    const head = form.querySelector(".LogPostEditor__head")!;
+    expect(head.querySelector("input[type=date]")).not.toBeNull();
+    // The amounts' tools: icons named for screen readers, on the "amount" line.
+    expectToolsOnAmountLine(form);
+    expect(head.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    expect(form.querySelectorAll(".Amount")).toHaveLength(1);
+    // Two currencies: a second amount row with its remove button.
+    click(form.querySelector('[aria-label="add a currency"]'));
+    expect(form.querySelectorAll(".Amount")).toHaveLength(2);
+    expect(form.querySelector('[aria-label="remove USD"]')).not.toBeNull();
+    await v.settled();
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("social log phone · new post");
+  });
+
+  it("on a phone, a travelling post: its zone right of the title, on the place button", async () => {
+    await v.viewport(PHONE);
+    v.render(travellingEditor());
+    await v.settled();
+    const head = v.container.querySelector(".LogPostEditor__head")!;
+    expect(text(head.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/^Vila Nova de Gaia · /);
+    // The zone is the place button's label, right up against its icon.
+    const zoneButton = head.querySelector(".LogPostEditor__zoneButton")!;
+    expect(zoneButton.lastElementChild?.classList.contains("Icon")).toBe(true);
+    expect(zoneButton.getBoundingClientRect().right).toBeGreaterThan(
+      head.getBoundingClientRect().right - 2 * 44 - 1,
+    );
+    // A long place name ellipsises; nothing pushes the buttons off the row.
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    await v.sizes("social log phone · travelling post");
+  });
+
+  it("on a phone, the place search: a one-line boxed field, its list under the line", async () => {
+    await v.viewport(PHONE);
+    v.render(travellingEditor());
+    click(v.container.querySelector(".LogPostEditor__zoneButton"));
+    await v.settled();
+    const row = v.container.querySelector<HTMLElement>(".LogPostEditor__place")!;
+    const input = row.querySelector<HTMLInputElement>(".PlacePicker input")!;
+    expect(input.closest(".Field__box"), "the search sits in a design-system box").not.toBeNull();
+    type(input, "kyo");
+    await v.settled();
+    // The city list loads on first use.
+    await vi.waitFor(
+      () => expect(row.querySelector(".PlacePicker__list")?.textContent).toContain("Kyoto"),
+      { timeout: 10_000 },
+    );
+    await v.settled();
+    const list = row.querySelector<HTMLElement>(".PlacePicker__list")!;
+    // The list drops below the whole line, Done included, as wide as the form.
+    const done = [...row.querySelectorAll("button")].find((b) => b.textContent === "Done")!;
+    expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      done.getBoundingClientRect().bottom,
+    );
+    expect(list.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+      row.getBoundingClientRect().width - 1,
+    );
+    await v.sizes("social log phone · place search");
+  });
+
+  it("on a phone, the timezone tip points at the place icon", async () => {
+    await v.viewport(PHONE);
+    fixtures.editorTip = "timezone";
+    v.render(travellingEditor());
+    await v.settled();
+    const bubble = document.querySelector<HTMLElement>(".TutorialTooltip")!;
+    const arrowX = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.left + r.width / 2;
+    };
+    const icon = v.container.querySelector(".LogPostEditor__zoneButton .Icon")!;
+    // The arrow sits --tooltip-arrow-x into the bubble (its middle when unset).
+    const offset = parseFloat(bubble.style.getPropertyValue("--tooltip-arrow-x"));
+    const box = bubble.getBoundingClientRect();
+    const arrow = box.left + (Number.isNaN(offset) ? box.width / 2 : offset);
+    expect(Math.abs(arrow - arrowX(icon))).toBeLessThan(12);
+    // A single shot: the bubble covers the buttons under it, as tips do.
+    await v.snapshot("social log phone · timezone tip", { phoneRules: false });
+  });
+
+  it("wide: the new post form, its tools on the amount line, the amount field centred", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    click(v.container.querySelector(".Group__new__bar"));
+    await v.settled();
+    const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
+    expectToolsOnAmountLine(form);
+    expectAmountsCentred(form);
+    await v.snapshot("social log wide · new post");
+  });
+
+  it("medium (an upright tablet): the tools on the amount line, the amount field centred", async () => {
+    await v.viewport({ width: 768, height: 1024 });
+    v.render(screen());
+    click(v.container.querySelector(".Group__new__bar"));
+    await v.settled();
+    const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
+    expectToolsOnAmountLine(form);
+    expectAmountsCentred(form);
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.snapshot("social log medium · new post");
   });
 
   it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {

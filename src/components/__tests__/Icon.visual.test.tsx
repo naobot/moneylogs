@@ -19,6 +19,8 @@ const ALL_ICONS: IconType[] = [
   "pencil",
   "speech-filled",
   "calculator",
+  "currency",
+  "pull",
   "pin",
   "gear",
   "sun",

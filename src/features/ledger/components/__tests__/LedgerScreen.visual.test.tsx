@@ -333,6 +333,47 @@ describe("financial log screen (visual)", () => {
     }
   });
 
+  it("on a phone, the opened form: the date as text with [-] across, then boxes", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = v.container.querySelector<HTMLElement>("form.EntryForm")!;
+    const date = form.querySelector(".PickerText")!.getBoundingClientRect();
+    const fold = form.querySelector(".EntryForm__fold")!.getBoundingClientRect();
+    // One line: the date on the left, [-] on the right, no "date" label.
+    expect(Math.abs(date.top + date.height / 2 - (fold.top + fold.height / 2))).toBeLessThan(2);
+    expect(form.querySelector("input[type=date]")).toHaveAttribute("aria-label", "date");
+    // The note has its row to itself; Add fills its row, label centred.
+    const fields = form.querySelector(".EntryForm__fields")!.getBoundingClientRect();
+    const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
+    expect(note.width).toBeCloseTo(fields.width, 0);
+    const add = form.querySelector<HTMLElement>(".EntryForm__actions .Button")!;
+    expect(getComputedStyle(add).justifyContent).toBe("center");
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("financial log phone · new entry");
+  });
+
+  it("wide: the add form folds into its bar too, and opens with Add right of the note", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    const c = v.container;
+    expect(c.querySelector("form.EntryForm")).toBeNull();
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    const box = form.getBoundingClientRect();
+    const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
+    const add = form.querySelector(".EntryForm__actions .Button")!.getBoundingClientRect();
+    // Add shares the note's row, at the far right.
+    expect(Math.abs(add.bottom - note.bottom)).toBeLessThan(2);
+    expect(add.left).toBeGreaterThan(note.right);
+    // [-] keeps the form's padding between it and the edge.
+    const fold = form.querySelector(".EntryForm__fold")!.getBoundingClientRect();
+    expect(box.right - fold.right).toBeGreaterThanOrEqual(10);
+    await v.snapshot("financial log wide · new entry");
+  });
+
   it("on a phone with the form, the breakdown and a row's menu open", async () => {
     await v.viewport(PHONE);
     v.render(screen());
@@ -549,8 +590,8 @@ describe("financial log screen (visual)", () => {
     const c = v.container;
     expect(c.querySelector(".LedgerSidebar")).not.toBeNull();
     expect(c.querySelector(".Ledger__views")).toBeNull();
-    // The form stays open; the breakdown is open in the aside, under the buddy.
-    expect(c.querySelector("form.EntryForm")).not.toBeNull();
+    // The form folds into its bar here too; the breakdown is open in the aside.
+    expect(c.querySelector(".EntryForm__bar")).not.toBeNull();
     expect(c.querySelector(".Ledger__aside .Breakdown__list")).not.toBeNull();
     const nav = c.querySelector(".LedgerSummary__nav")!.getBoundingClientRect();
     const total = c.querySelector(".LedgerSummary__total")!.getBoundingClientRect();
@@ -608,9 +649,9 @@ describe("financial log screen (visual)", () => {
     expect(form.querySelector(".EntryForm__fields")!.scrollWidth).toBeLessThanOrEqual(
       form.querySelector(".EntryForm__fields")!.clientWidth,
     );
-    // Smaller fields, stepper and buttons: 30px instead of the page's 36.
+    // Smaller fields, date and buttons: 30px instead of the page's 36.
     expect(buttons[1].getBoundingClientRect().height).toBe(30);
-    expect(form.querySelector(".DateStepper__step")!.getBoundingClientRect().width).toBe(28);
+    expect(form.querySelector(".PickerText")!.getBoundingClientRect().height).toBe(30);
     await v.snapshot("financial log wide · editing an entry");
   });
 

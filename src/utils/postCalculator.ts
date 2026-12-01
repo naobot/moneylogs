@@ -124,3 +124,27 @@ export const sumAmountsIn = (
   if (valid.length === 0) return undefined;
   return Math.round(valid.reduce((a, b) => a + b, 0) * 100) / 100;
 };
+
+/**
+ * The calculator's one press (PR #336 review): every currency's total at once. Each row
+ * gets its currency's total, or keeps its amount when the text has none for it. A
+ * currency the text names that has no row yet gets one, after the others, when it's
+ * unmistakable: the code form ("5 EUR"), or a symbol no other currency uses ("€5").
+ * "$5" or "¥500" alone never adds a row: they could be any of several currencies.
+ */
+export const sumAllAmountsIn = <R extends { currency: Currency; amount: number }>(
+  text: string,
+  rows: ReadonlyArray<R>,
+): { currency: Currency; amount: number }[] => {
+  const rowCurrencies = rows.map((r) => r.currency);
+  const updated = rows.map((r) => ({
+    ...r,
+    amount: sumAmountsIn(text, r.currency, rowCurrencies) ?? r.amount,
+  }));
+  const added = CURRENCIES.filter((c) => !rowCurrencies.includes(c)).flatMap((currency) => {
+    // Every currency counts as present here, so a shared symbol never decides it.
+    const amount = sumAmountsIn(text, currency, CURRENCIES);
+    return amount === undefined ? [] : [{ currency, amount }];
+  });
+  return [...updated, ...added];
+};

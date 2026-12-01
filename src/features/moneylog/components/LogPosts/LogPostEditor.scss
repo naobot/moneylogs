@@ -1,0 +1,235 @@
+@use "@/constants.scss";
+@use "@/states" as *;
+
+// The social log's post form (design-system container, 2026-11 audit), built like the
+// financial log's entry form. The top row says when and where: the date and time as
+// text (a tap opens the OS picker, PR #336 review), the zone on the place button, then
+// close. Then the boxed amounts, the text, and Submit across the bottom on phones.
+.LogPostEditor {
+  // The amounts' tool buttons.
+  --tool-button: 34px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+
+  &__file-input {
+    display: none;
+  }
+
+  // The head row is a 44px line of its own, so the card's padding above it goes.
+  &.LogPosts__posts__item {
+    padding-top: 0;
+  }
+
+  &--uploading {
+    pointer-events: none;
+    opacity: var(--opacity-dragging);
+  }
+
+  // Date and time, then the post's zone and the place icon as one button, then close.
+  &__head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "when zone actions";
+    align-items: center;
+    column-gap: var(--gap-between);
+    min-height: var(--tap-target);
+  }
+
+  &__when {
+    grid-area: when;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+  }
+
+  &__headActions {
+    grid-area: actions;
+    display: flex;
+    justify-self: end;
+  }
+
+  // Tour tips are placed against their cell.
+  &__anchor,
+  &__cell {
+    position: relative;
+    min-width: 0;
+  }
+
+  // 44px icon and glyph buttons (place, close, the amounts' tools, remove): unframed, invert
+  // when pressed, like the post card's own actions.
+  &__iconButton {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
+    }
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+
+      .Icon img {
+        filter: var(--icon-filter-inverse);
+      }
+    }
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
+  }
+
+  // With a remove button on any row, the first row keeps its slot so the boxes line up.
+  &__removeSlot {
+    flex-shrink: 0;
+    width: var(--tap-target);
+  }
+
+  &__close,
+  &__remove {
+    font-size: var(--phone-heading);
+  }
+
+  // The inline city search that sets a travelling post's timezone.
+  // The city search and Done on one line. The search's list hangs off the whole line,
+  // so it's as wide as the form and drops below Done rather than over it.
+  &__place {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+
+    .PlacePicker {
+      position: static;
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  // The zone gives way first on a narrow phone: its name ellipsises, the × stays.
+  // The zone sits against the place icon, at the row's right; a long name ellipsises.
+  &__zone {
+    grid-area: zone;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  &__zoneButton {
+    gap: var(--gap-inside);
+    max-width: 100%;
+    padding-left: var(--gap-between);
+
+    .Icon {
+      flex-shrink: 0;
+    }
+  }
+
+  &__zoneLabel {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--phone-caption);
+    font-weight: 400;
+  }
+
+  // The amounts: "amount" and its tools, then the rows. Wider than a phone, kept to a
+  // readable width and centred in the form.
+  &__cell--amounts {
+    display: flex;
+    flex-direction: column;
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      width: 100%;
+      max-width: 26em;
+      margin-inline: auto;
+    }
+  }
+
+  // "amount" on the left, the amounts' tools at the right of the same line.
+  &__amountHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--gap-between);
+    padding-bottom: var(--gap-inside);
+  }
+
+  // One row per currency: amount (with its currency cell), calculator, remove. The
+  // first row is the post's primary currency and has no remove button. Capped at about
+  // three rows and scrolled beyond that, so a post in many currencies can't squeeze the
+  // writing area of the height-capped editor (keyboard open).
+  &__amounts {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+    max-height: calc(4 * var(--tap-target) + 3 * var(--gap-inside) + 1.5em);
+    overflow-y: auto;
+  }
+
+  &__amountRow {
+    display: flex;
+    align-items: flex-end;
+
+    .Field {
+      flex: 1;
+    }
+  }
+
+  // The rows' own labels are for screen readers, so no gap above the box.
+  &__amount {
+    gap: 0;
+  }
+
+  // The amounts' tools: calculator, add a currency, pull from logs. Smaller than the
+  // form's 44px buttons, with bigger icons (PR #336 review), so they fit the label's line.
+  &__amountActions {
+    display: flex;
+    align-items: center;
+
+    .LogPostEditor__iconButton {
+      min-width: var(--tool-button);
+      height: var(--tool-button);
+    }
+  }
+
+  // Submit fills the row on phones; on wider screens it sits at the right.
+  &__actions {
+    position: relative;
+    display: flex;
+
+    > .Button {
+      flex: 1;
+      justify-content: center;
+      min-height: var(--tap-target);
+    }
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      justify-content: flex-end;
+
+      > .Button {
+        flex: 0 0 auto;
+      }
+    }
+  }
+}

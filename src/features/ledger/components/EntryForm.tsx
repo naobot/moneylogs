@@ -11,8 +11,8 @@ import { useDateFormat } from "@/utils/dateFormat";
 
 import Amount from "@/components/Amount";
 import Button from "@/components/Button";
-import DateStepper from "@/components/DateStepper";
 import Field from "@/components/Field";
+import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import { useDisclosure } from "@/hooks/useDisclosure";
 import useMediaQuery from "@/hooks/useMediaQuery";
@@ -40,9 +40,6 @@ export const EDIT_CATEGORIES = "__edit_categories";
 /** Where the add form's open state is remembered on phones (see useDisclosure). */
 export const ENTRY_FORM_DISCLOSURE = "ledger-entry-form";
 
-/** Phones fold the add form into a bar (2026-11 audit); wider screens keep it open. */
-const FOLD_QUERY = "(max-width: 600px)";
-
 /** Tour steps that point into the add form, which has to be open for them. */
 const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
   "amount",
@@ -55,11 +52,13 @@ const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
 /**
  * Compact, keyboard-first form for one entry. In "add" mode, a successful save clears the
  * amount and note but keeps currency/category/date, and refocuses the amount, so a run of
- * purchases can be logged quickly. On phones the add form folds into a dashed "[+] add
- * entry" bar (dashed: you type here) and remembers whether it was left open.
+ * purchases can be logged quickly. The add form folds into a dashed "[+] add entry" bar
+ * (dashed: you type here) and remembers whether it was left open.
  */
 export const EntryForm = (props: EntryFormProps) => {
-  const folds = useMediaQuery(FOLD_QUERY) && props.mode === "add";
+  // Every width folds the add form into its bar (PR #336 review: smaller while closed,
+  // and the same step as the social log's "new post").
+  const folds = props.mode === "add";
   const [open, toggle] = useDisclosure(ENTRY_FORM_DISCLOSURE);
   const { activeTarget } = useLedgerTour();
   const { formatDate } = useDateFormat();
@@ -215,9 +214,19 @@ const EntryFormFields = ({
       }}
       noValidate
     >
-      {onFold && (
-        <div className="EntryForm__head">
-          <strong>new entry</strong>
+      <div className="EntryForm__fields">
+        {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
+            leads the add form, with [-] across from it. */}
+        <div className="EntryForm__cell EntryForm__cell--date">
+          {tip("date")}
+          <PickerText
+            type="date"
+            aria-label="date"
+            value={values.date}
+            onChange={(date) => set({ date })}
+          />
+        </div>
+        {onFold && (
           <button
             type="button"
             className="EntryForm__fold"
@@ -227,13 +236,7 @@ const EntryFormFields = ({
           >
             [-]
           </button>
-        </div>
-      )}
-      <div className="EntryForm__fields">
-        <div className="EntryForm__cell EntryForm__cell--date">
-          {tip("date")}
-          <DateStepper label="date" value={values.date} onChange={(date) => set({ date })} />
-        </div>
+        )}
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}
           <Select

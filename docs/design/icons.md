@@ -69,4 +69,6 @@ The boards and the design-system previews reference icons as `/_blob/<id>` (wher
 | `f02a1efabc9725f5a3bc4af6acaddc69` | `reandra-khansa-speech.svg`        |
 | `cc73a0ec8c8973c88929804b17f17a25` | `reandra-khansa-user.svg`          |
 
+In-house icons added after the boards (no board id): `moneylogs-currency.svg` (a coin and a plus: add a currency) and `moneylogs-pull.svg` (an arrow into a tray: pull from your financial logs), both from the social post form (PR #336).
+
 Pixel art for knick-knacks and avatars is drawn inline from `src/features/ledger/buddy/knickknacks/art.ts` and `src/features/account/avatar/presets.ts`; boards inline it as SVG paths, sometimes as `<symbol>` + `<use>` to stay small.

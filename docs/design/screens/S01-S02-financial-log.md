@@ -19,6 +19,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - Both medium and wide: the aside holds the buddy and, under it, the breakdown pane (open by default).
 - Sidebar: views, periods and sublogs as joined stacks with no headings, 18px apart, the first flush with the main column's top.
 - Wide rows: edit (pencil) and delete (bin) icon buttons on hover. Entry rows: `min-height: 44px; padding: 10px 12px; line-height: 1.4` so multi-line notes don't crowd the borders.
+- Entry form (PR #336 review): folds into the "[+] add entry" bar at every width, like the social log's "new post". Opened: the date as text (a tap opens the OS calendar, no label) with [-] across, category | amount, the note on its own row, then add (full width with its label centred on phones). Editing an entry on a wide screen keeps one row.
 - Sublogs: nav chip `↳ coffee fund`; the sublog line in the parent is framed with the nested-frame mark; inside a sublog the crumb "counts as coffee fund in household ›" is a fixed footer.
 
 ## Canvas notes
@@ -69,7 +70,7 @@ Stays as it is on wide screens
 
 2. Views live in the sidebar, not a segmented toggle.
 
-3. The entry form stays open: there is room for it in one row.
+3. ~~The entry form stays open: there is room for it in one row.~~ Superseded: it folds at every width (see decisions).
 
 4. Row actions are icon buttons (edit, delete) shown on hover instead of a ⋯ menu.
 

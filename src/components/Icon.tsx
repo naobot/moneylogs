@@ -37,7 +37,9 @@ export type IconType =
   | "wallet"
   | "gift"
   | "eye"
-  | "caret";
+  | "caret"
+  | "currency"
+  | "pull";
 
 const Icon = ({ type, size = 24, fill, onClick }: IconProps) => {
   const rkIcons = ["exit", "document", "user", "speech", "speech-filled", "plus"];
@@ -54,6 +56,8 @@ const Icon = ({ type, size = 24, fill, onClick }: IconProps) => {
     "star",
     "eye",
     "caret",
+    "currency",
+    "pull",
   ]; // drawn in-house
 
   const iconSet = rkIcons.includes(type)

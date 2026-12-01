@@ -1,0 +1,6 @@
+// A press and hold shows the tip: no text selection or iOS callout in the way.
+.TipButton {
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+}

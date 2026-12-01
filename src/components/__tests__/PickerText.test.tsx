@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import DateStepper from "../DateStepper";
+import PickerText from "../PickerText";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("DateStepper", () => {
+describe("PickerText", () => {
   let container: HTMLDivElement;
   let root: Root;
   let onChange: ReturnType<typeof vi.fn<(value: string) => void>>;
@@ -15,7 +15,11 @@ describe("DateStepper", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     onChange = vi.fn<(value: string) => void>();
-    act(() => root.render(<DateStepper label="date" value="2026-11-30" onChange={onChange} />));
+    act(() =>
+      root.render(
+        <PickerText type="date" aria-label="date" value="2026-11-30" onChange={onChange} />,
+      ),
+    );
   });
 
   afterEach(() => {
@@ -24,19 +28,24 @@ describe("DateStepper", () => {
   });
 
   const native = () => container.querySelector<HTMLInputElement>('input[type="date"]')!;
-  const button = (label: string) =>
-    container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
-
-  it("steps a day either way, across a month's end", () => {
-    act(() => button("Next day").click());
-    expect(onChange).toHaveBeenLastCalledWith("2026-12-01");
-    act(() => button("Previous day").click());
-    expect(onChange).toHaveBeenLastCalledWith("2026-11-29");
+  it("is a named native date input drawn as text, so the OS picker opens on a tap", () => {
+    expect(native()).toHaveAttribute("aria-label", "date");
+    expect(native().value).toBe("2026-11-30");
+    expect(container.querySelector(".PickerText__text")!.textContent).toMatch(/30/);
   });
 
-  it("is a labelled native date input, so the OS picker and typing both work", () => {
-    expect(native().labels?.[0]?.textContent).toBe("date");
-    expect(native().value).toBe("2026-11-30");
+  it("draws a time as text in the display format, and passes a picked one on", () => {
+    act(() =>
+      root.render(<PickerText type="time" aria-label="time" value="14:05" onChange={onChange} />),
+    );
+    const time = container.querySelector<HTMLInputElement>('input[type="time"]')!;
+    expect(container.querySelector(".PickerText__text")!.textContent).toMatch(/05/);
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
+    act(() => {
+      descriptor.set?.call(time, "09:30");
+      time.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith("09:30");
   });
 
   it("opens the picker from anywhere on the date where the browser can", () => {

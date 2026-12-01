@@ -282,9 +282,10 @@
   }
 }
 
-// The entry form (2026-11 audit): the one container per view (2px on sheet). Phones fold
-// it into a dashed bar and open it as a 2×2 grid with the action under it; medium is three
-// columns; wide puts everything in one row.
+// The entry form (2026-11 audit): the one container per view (2px on sheet). Every width
+// folds it into a dashed bar and opens it with the date (as text, PR #336 review) and [-]
+// on top, category | amount, then the note with the action under it on phones and at its
+// right on wider screens. Editing an entry on a wide screen puts everything in one row.
 .EntryForm {
   position: relative;
   display: flex;
@@ -294,7 +295,7 @@
   border: var(--border-rule) solid var(--ink);
   background-color: var(--sheet);
 
-  // Opened from its bar: "new entry" and [-] on top, so the padding above goes.
+  // Opened from its bar: the date and [-] on a 44px line on top, so the padding above goes.
   &--unfolded {
     padding-top: 0;
   }
@@ -338,14 +339,17 @@
     text-transform: lowercase;
   }
 
-  &__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-right: -14px;
-  }
-
   &__fold {
+    grid-area: fold;
+    justify-self: end;
+    // Phones pull its tap area into the padding so [-] lines up with the edge of the
+    // boxes; wider screens leave it the padding (PR #336 review: too close to the edge).
+    margin-right: -14px;
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      margin-right: 0;
+    }
+
     width: var(--tap-target);
     height: var(--tap-target);
     padding: 0;
@@ -363,29 +367,33 @@
     }
   }
 
-  // Phones: category | date, amount | note, then the action across.
+  // The date (and [-]), category | amount, the note across, then the action.
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "category date"
-      "amount note"
+      "date fold"
+      "category amount"
+      "note note"
       "actions actions";
     gap: 10px;
     align-items: end;
 
-    // Medium: date | category | amount, then the note (two columns) and the action.
+    // Wider than a phone: the action at the far right of the note's row.
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       grid-template-areas:
-        "date category amount"
+        "date date fold"
+        "category amount amount"
         "note note actions";
       gap: 10px 12px;
     }
+  }
 
-    // Wide: one row.
-    @media (min-width: constants.$breakpoint-xl) {
-      grid-template-columns: 12em 9.5em 10.5em minmax(8em, 1fr) auto;
+  // Editing an entry in a wide list: one row, like the row it replaces.
+  @media (min-width: constants.$breakpoint-xl) {
+    &--edit .EntryForm__fields {
+      grid-template-columns: auto 9.5em 10.5em minmax(8em, 1fr) auto;
       grid-template-areas: "date category amount note actions";
     }
   }
@@ -397,6 +405,7 @@
 
     &--date {
       grid-area: date;
+      display: flex;
     }
 
     &--category {
@@ -417,12 +426,14 @@
     display: flex;
     gap: var(--gap-between);
 
-    // The main action fills the row on phones (cancel, when there is one, first).
+    // The main action fills the row on phones (cancel, when there is one, first), its
+    // label centred.
     > .Button {
       min-height: var(--tap-target);
 
       &:last-child {
         flex: 1;
+        justify-content: center;
       }
     }
 
@@ -453,11 +464,6 @@
       padding: 8px 10px;
     }
 
-    .DateStepper__step {
-      width: 28px;
-      font-size: var(--phone-body);
-    }
-
     .EntryForm__fields {
       gap: 8px 10px;
     }
@@ -481,9 +487,9 @@
   }
 
   @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
-    .EntryForm__fields {
+    &--edit .EntryForm__fields {
       grid-template-columns:
-        minmax(0, 9em) minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
+        auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
         auto;
     }
   }
