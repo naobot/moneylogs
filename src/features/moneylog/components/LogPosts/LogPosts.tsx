@@ -721,7 +721,7 @@ const LogPosts = memo(
               ></div>
             )}
             {calendarMarkedPosts.length === 0 && !pinnedPost && (
-              <div className="LogPosts__error">No log entries to display!</div>
+              <div className="LogPosts__error LogPosts__empty">No log entries yet</div>
             )}
             {showLoadMore && (
               <div className="LogPosts__loadMore" ref={loadMoreSentinelRef}>
