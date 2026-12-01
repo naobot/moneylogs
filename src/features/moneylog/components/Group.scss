@@ -395,11 +395,13 @@
     font-weight: 700;
   }
 
-  // The sidebar: one row per member, 52px, dashed separators (itemised).
+  // The sidebar: one row per member, 52px, dashed separators (itemised). Names plain
+  // (PR #336 review): hover inverts the avatar, and the member you're viewing is the
+  // whole row inverted.
   &__item--list {
     width: 100%;
     min-height: 52px;
-    padding: 6px 0;
+    padding: 6px 8px;
     font-weight: 700;
 
     .LogsMenu__item__name {
@@ -407,34 +409,42 @@
       gap: var(--gap-between);
     }
 
-    .LogsMenu__item__title {
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-
     .LogsMenu__item__badge {
       margin-left: auto;
       padding: 3px;
     }
 
-    &.LogsMenu__item--active {
-      cursor: default;
+    @include hover("&:focus-visible", "&:hover") {
+      outline: none;
 
       .LogsMenu__face {
         background: var(--inverse-surface);
         color: var(--inverse-ink);
       }
-
-      .LogsMenu__item__title {
-        text-decoration: none;
-      }
     }
 
-    @include hover("&:focus-visible", "&:hover") {
-      outline: none;
+    &.LogsMenu__item--active {
+      cursor: default;
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
 
-      .LogsMenu__item__title {
-        text-decoration-thickness: 2px;
+      .LogsMenu__face {
+        background: var(--inverse-surface);
+        color: var(--inverse-ink);
+        border-color: var(--inverse-ink);
+      }
+
+      .LogsMenu__item__you {
+        color: var(--inverse-ink);
+      }
+
+      // The tag turns back to paper on the black row.
+      .LogsMenu__item__badge {
+        background: var(--sheet);
+
+        .Icon img {
+          filter: var(--icon-filter);
+        }
       }
     }
   }
