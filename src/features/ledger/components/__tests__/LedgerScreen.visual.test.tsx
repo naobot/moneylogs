@@ -344,8 +344,29 @@ describe("financial log screen (visual)", () => {
     // One line: the date on the left, [-] on the right, no "date" label.
     expect(Math.abs(date.top + date.height / 2 - (fold.top + fold.height / 2))).toBeLessThan(2);
     expect(form.querySelector("input[type=date]")).toHaveAttribute("aria-label", "date");
+    // The note has its row to itself; Add fills its row, label centred.
+    const fields = form.querySelector(".EntryForm__fields")!.getBoundingClientRect();
+    const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
+    expect(note.width).toBeCloseTo(fields.width, 0);
+    const add = form.querySelector<HTMLElement>(".EntryForm__actions .Button")!;
+    expect(getComputedStyle(add).justifyContent).toBe("center");
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · new entry");
+  });
+
+  it("wide: the add form folds into its bar too, and opens with the note on its own row", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    const c = v.container;
+    expect(c.querySelector("form.EntryForm")).toBeNull();
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    const fields = form.querySelector(".EntryForm__fields")!.getBoundingClientRect();
+    const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
+    expect(note.width).toBeCloseTo(fields.width, 0);
+    expect(form.querySelector(".EntryForm__fold")).not.toBeNull();
+    await v.snapshot("financial log wide · new entry");
   });
 
   it("on a phone with the form, the breakdown and a row's menu open", async () => {
@@ -564,8 +585,8 @@ describe("financial log screen (visual)", () => {
     const c = v.container;
     expect(c.querySelector(".LedgerSidebar")).not.toBeNull();
     expect(c.querySelector(".Ledger__views")).toBeNull();
-    // The form stays open; the breakdown is open in the aside, under the buddy.
-    expect(c.querySelector("form.EntryForm")).not.toBeNull();
+    // The form folds into its bar here too; the breakdown is open in the aside.
+    expect(c.querySelector(".EntryForm__bar")).not.toBeNull();
     expect(c.querySelector(".Ledger__aside .Breakdown__list")).not.toBeNull();
     const nav = c.querySelector(".LedgerSummary__nav")!.getBoundingClientRect();
     const total = c.querySelector(".LedgerSummary__total")!.getBoundingClientRect();

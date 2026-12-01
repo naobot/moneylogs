@@ -282,10 +282,10 @@
   }
 }
 
-// The entry form (2026-11 audit): the one container per view (2px on sheet). Phones fold
-// it into a dashed bar and open it with the date (as text, PR #336 review) and [-] on top,
-// category | amount, the note, then the action; medium is three columns; wide puts
-// everything in one row.
+// The entry form (2026-11 audit): the one container per view (2px on sheet). Every width
+// folds it into a dashed bar and opens it with the date (as text, PR #336 review) and [-]
+// on top, category | amount, the note on its own row, then the action. Editing an entry
+// on a wide screen puts everything in one row.
 .EntryForm {
   position: relative;
   display: flex;
@@ -360,7 +360,7 @@
     }
   }
 
-  // Phones: the date (and [-]), category | amount, the note, then the action across.
+  // The date (and [-]), category | amount, the note across, then the action.
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -372,17 +372,14 @@
     gap: 10px;
     align-items: end;
 
-    // Medium: date | category | amount, then the note (two columns) and the action.
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-areas:
-        "date category amount"
-        "note note actions";
       gap: 10px 12px;
     }
+  }
 
-    // Wide: one row.
-    @media (min-width: constants.$breakpoint-xl) {
+  // Editing an entry in a wide list: one row, like the row it replaces.
+  @media (min-width: constants.$breakpoint-xl) {
+    &--edit .EntryForm__fields {
       grid-template-columns: auto 9.5em 10.5em minmax(8em, 1fr) auto;
       grid-template-areas: "date category amount note actions";
     }
@@ -416,12 +413,14 @@
     display: flex;
     gap: var(--gap-between);
 
-    // The main action fills the row on phones (cancel, when there is one, first).
+    // The main action fills the row on phones (cancel, when there is one, first), its
+    // label centred.
     > .Button {
       min-height: var(--tap-target);
 
       &:last-child {
         flex: 1;
+        justify-content: center;
       }
     }
 
@@ -475,7 +474,7 @@
   }
 
   @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
-    .EntryForm__fields {
+    &--edit .EntryForm__fields {
       grid-template-columns:
         auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
         auto;

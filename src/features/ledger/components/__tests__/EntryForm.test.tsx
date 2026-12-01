@@ -52,6 +52,9 @@ describe("EntryForm", () => {
         />,
       ),
     );
+    // The add form starts folded into its bar (unless left open): open it.
+    const bar = container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+    if (bar) act(() => bar.click());
     return onSubmit;
   };
 
