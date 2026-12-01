@@ -373,9 +373,15 @@ describe("social log screen (visual)", () => {
     // The date and time are text in the top row, no labels.
     const head = form.querySelector(".LogPostEditor__head")!;
     expect(head.querySelector("input[type=date]")).not.toBeNull();
-    // + currency and pull from logs: a centred row of their own under the top row.
+    // The amounts' tools: icons, named for screen readers, centred on a row of their own
+    // under the top row.
     const extras = form.querySelector<HTMLElement>(":scope > .LogPostEditor__amountActions")!;
     expect(getComputedStyle(extras).justifyContent).toBe("center");
+    expect([...extras.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(
+      ["add up the amounts in this post", "add a currency", "pull from your financial logs"],
+    );
+    for (const b of extras.querySelectorAll("button"))
+      expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(extras.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       head.getBoundingClientRect().bottom,
     );
@@ -383,7 +389,7 @@ describe("social log screen (visual)", () => {
     expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     expect(form.querySelectorAll(".Amount")).toHaveLength(1);
     // Two currencies: a second amount row with its remove button.
-    click([...form.querySelectorAll("button")].find((b) => b.textContent === "+ currency"));
+    click(form.querySelector('[aria-label="add a currency"]'));
     expect(form.querySelectorAll(".Amount")).toHaveLength(2);
     expect(form.querySelector('[aria-label="remove USD"]')).not.toBeNull();
     await v.settled();
@@ -456,7 +462,7 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log phone · timezone tip", { phoneRules: false });
   });
 
-  it("wide: the new post form, + currency and pull from logs centred in the top row", async () => {
+  it("wide: the new post form, the amounts' tools centred in the top row", async () => {
     await v.viewport(WIDE);
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
@@ -480,7 +486,7 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log wide · new post");
   });
 
-  it("medium (an upright tablet): + currency and pull from logs on a centred row", async () => {
+  it("medium (an upright tablet): the amounts' tools on a centred row", async () => {
     await v.viewport({ width: 768, height: 1024 });
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));

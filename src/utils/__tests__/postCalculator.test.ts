@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { sumAmountsIn } from "../postCalculator";
+import { sumAllAmountsIn, sumAmountsIn } from "../postCalculator";
 
 describe("sumAmountsIn", () => {
   it("sums symbol amounts for a lone currency, as before", () => {
@@ -77,5 +77,45 @@ describe("sumAmountsIn", () => {
 
   it("returns undefined when nothing matches", () => {
     expect(sumAmountsIn("a quiet day", "JPY")).toBeUndefined();
+  });
+});
+
+describe("sumAllAmountsIn", () => {
+  it("totals every row's currency at once", () => {
+    const rows = [
+      { currency: "JPY" as const, amount: 0 },
+      { currency: "USD" as const, amount: 0 },
+    ];
+    expect(sumAllAmountsIn("ramen 1,200 JPY, taxi 12.50 USD, tea 300 JPY", rows)).toEqual([
+      { currency: "JPY", amount: 1500 },
+      { currency: "USD", amount: 12.5 },
+    ]);
+  });
+
+  it("keeps a row's amount when the text has none for it", () => {
+    const rows = [
+      { currency: "JPY" as const, amount: 800 },
+      { currency: "EUR" as const, amount: 4 },
+    ];
+    expect(sumAllAmountsIn("coffee €3.50", rows)).toEqual([
+      { currency: "JPY", amount: 800 },
+      { currency: "EUR", amount: 3.5 },
+    ]);
+  });
+
+  it("adds a row for a currency the text names unmistakably, after the others", () => {
+    const rows = [{ currency: "JPY" as const, amount: 0 }];
+    expect(sumAllAmountsIn("¥1,000 lunch, then 5 EUR and £2 at the airport", rows)).toEqual([
+      { currency: "JPY", amount: 1000 },
+      { currency: "EUR", amount: 5 },
+      { currency: "GBP", amount: 2 },
+    ]);
+  });
+
+  it("never adds a row from a symbol several currencies share", () => {
+    const rows = [{ currency: "EUR" as const, amount: 0 }];
+    expect(sumAllAmountsIn("taxi $12 and ramen ¥900", rows)).toEqual([
+      { currency: "EUR", amount: 0 },
+    ]);
   });
 });

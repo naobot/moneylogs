@@ -32,10 +32,11 @@ import Icon from "@/components/Icon";
 import PickerText from "@/components/PickerText";
 import PlacePicker from "@/components/PlacePicker";
 import RowButton from "@/components/RowButton";
+import TipButton from "@/components/TipButton";
 
 import { CURRENCIES, LAST_CURRENCY_KEY, postStartCurrency } from "@/utils/currency";
 import { AmountRow, amountRows, normaliseAmounts, sameRows } from "@/utils/postAmounts";
-import { sumAmountsIn } from "@/utils/postCalculator";
+import { sumAllAmountsIn } from "@/utils/postCalculator";
 import { parseAmount } from "@/utils/ledgerEntries";
 import { appendPulled, mergeIntoRows } from "@/utils/pullLines";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
@@ -295,15 +296,12 @@ const LogPostEditor = forwardRef(
     // The post's day where it's filed: its own zone, else the profile's, else this device's.
     const pickerDay = dayjs(newEntryDate).tz(newTimezone).format("YYYY-MM-DD");
 
-    const handleClickCalculator = (index: number) => {
+    // Every currency at once: each row gets its total from the text, and a currency the
+    // text names unmistakably gets a row of its own.
+    const handleClickCalculator = () => {
       if (!newEntryContent) return;
-      const total = sumAmountsIn(newEntryContent, rows[index].currency, rowCurrencies);
-      if (total === undefined) return;
-      setAmountDrafts((prev) => {
-        const { [index]: _, ...rest } = prev;
-        return rest;
-      });
-      updateRow(index, { amount: total });
+      const next = sumAllAmountsIn(newEntryContent, rows);
+      if (!sameRows(next, rows)) setRowsFromOutside(next);
     };
 
     const handleEditorChange = (value?: string) => {
@@ -335,24 +333,38 @@ const LogPostEditor = forwardRef(
       }
     }, [newEntryContent, rows, pulledIds, type, authUid]);
 
-    // + currency and pull from logs: centred in the top row on the widest screens, else
-    // centred on a row of their own under it (PR #336 review).
-    const amountActions = (hasLedgers || unusedCurrency) && (
+    // The amounts' tools, as icons that explain themselves: add up the text, add a
+    // currency, pull from your financial logs. Centred in the top row on the widest
+    // screens, else centred on a row of their own under it (PR #336 review).
+    const amountActions = (
       <div className="LogPostEditor__amountActions">
+        <TipButton
+          className="LogPostEditor__iconButton"
+          label="add up the amounts in this post"
+          tip="Add up the amounts written in this post (like ¥1,200 or 1,200 JPY), for every currency at once."
+          onClick={handleClickCalculator}
+        >
+          <Icon type="calculator" />
+        </TipButton>
         {unusedCurrency && (
-          <span>
-            <RowButton onClick={handleAddRow}>+ currency</RowButton>
-          </span>
+          <TipButton
+            className="LogPostEditor__iconButton"
+            label="add a currency"
+            tip="Add a row for another currency you spent in."
+            onClick={handleAddRow}
+          >
+            <Icon type="currency" />
+          </TipButton>
         )}
         {hasLedgers && (
-          <span>
-            <RowButton
-              onClick={() => setIsPulling(true)}
-              title="copy your spending from your financial logs into this post"
-            >
-              pull from logs
-            </RowButton>
-          </span>
+          <TipButton
+            className="LogPostEditor__iconButton"
+            label="pull from your financial logs"
+            tip="Copy your spending from your financial logs into this post."
+            onClick={() => setIsPulling(true)}
+          >
+            <Icon type="pull" />
+          </TipButton>
         )}
       </div>
     );
@@ -473,7 +485,7 @@ const LogPostEditor = forwardRef(
           <div className="LogPostEditor__cell LogPostEditor__cell--amounts">
             {activeEditorTip === "currency" && (
               <TutorialTooltip
-                text="Enter your total amount spent in this entry here. You can adjust the currency, and add a row for each other currency you spent in. Hint: If you've consistently formatted expense amounts in your entry (like ¥1,200 or 1,200 JPY), the calculator icon may sum it up for you automatically!"
+                text="Enter your total amount spent in this entry here. You can change the currency, and add a row for each other currency you spent in. Hint: if you write amounts in your entry (like ¥1,200 or 1,200 JPY), the calculator adds them all up for you! Press and hold any icon to see what it does."
                 onDismiss={dismissTip}
                 position="bottom"
               />
@@ -498,15 +510,6 @@ const LogPostEditor = forwardRef(
                     )}
                     onCurrencyChange={handleSelectCurrency(i)}
                   />
-                  <button
-                    type="button"
-                    className="LogPostEditor__iconButton"
-                    aria-label={`add up the ${row.currency} amounts in this post`}
-                    title={`add up the ${row.currency} amounts in this post`}
-                    onClick={() => handleClickCalculator(i)}
-                  >
-                    <Icon type={"calculator"} />
-                  </button>
                   {i === 0 && rows.length > 1 && (
                     <span className="LogPostEditor__removeSlot" aria-hidden="true" />
                   )}

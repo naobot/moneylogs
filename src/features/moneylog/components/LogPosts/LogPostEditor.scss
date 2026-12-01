@@ -31,7 +31,7 @@
     grid-template-areas: "when zone actions";
     align-items: center;
 
-    // Widest: + currency and pull from logs centred between the time and the zone.
+    // Widest: the amounts' tools centred between the time and the zone.
     @media (min-width: constants.$breakpoint-xl) {
       grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
       grid-template-areas: "when extras zone actions";
@@ -65,7 +65,7 @@
     min-width: 0;
   }
 
-  // 44px icon and glyph buttons (place, close, calculator, remove): unframed, invert
+  // 44px icon and glyph buttons (place, close, the amounts' tools, remove): unframed, invert
   // when pressed, like the post card's own actions.
   &__iconButton {
     display: inline-flex;
@@ -207,20 +207,14 @@
     gap: 0;
   }
 
-  // + currency and pull from logs (each a 44px tap area): a centred row of their own
-  // under the top row, or centred in it on the widest screens (see __head).
+  // The amounts' tools: calculator, add a currency, pull from logs, as 44px icon
+  // buttons. A centred row of their own under the top row, or centred in it on the
+  // widest screens (see __head).
   &__amountActions {
     display: flex;
-    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
-    gap: 0 var(--gap-group);
-
-    > * {
-      display: flex;
-      align-items: center;
-      min-height: var(--tap-target);
-    }
+    gap: var(--gap-between);
   }
 
   // Submit fills the row on phones; on wider screens it sits at the right.
