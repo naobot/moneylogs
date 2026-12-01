@@ -284,6 +284,26 @@ describe("home screen (visual)", () => {
     await v.sizes("home phone · friend menu, cheers");
   });
 
+  it("on a phone: more friends than the row shows don't widen the page", async () => {
+    // Past 12 friends the row ends on "+N more", whose sr-only label is absolutely placed.
+    // The page's scroller (.Content__body) is positioned, so unless the row is too, the
+    // label escapes the row's clip and the whole page drags sideways onto blank space.
+    fixtures.friends = Array.from({ length: 14 }, (_, i) => `friend${i + 1}`);
+    await v.viewport(PHONE);
+    v.render(
+      <div className="Content" style={{ height: PHONE.height }}>
+        <div className="Content__body Home">{screen()}</div>
+      </div>,
+    );
+    await v.settled();
+    const page = v.container.querySelector<HTMLElement>(".Content__body")!;
+    const row = v.container.querySelector<HTMLElement>(".DashboardFriends__list")!;
+    expect(text(row.querySelector(".sr-only"))).toBe("and 2 more");
+    // The row itself scrolls sideways; the page doesn't.
+    expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    expect(page.scrollWidth).toBe(page.clientWidth);
+  });
+
   it("on a phone: the drawer folded away", async () => {
     await v.viewport(PHONE);
     v.render(screen());

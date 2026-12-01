@@ -435,6 +435,10 @@
 // "add". It scrolls sideways when it's longer than the screen.
 .DashboardFriends {
   &__list {
+    // Positioned, so its absolutely placed children (the "+N more" tile's sr-only label)
+    // are clipped by its scroll. Otherwise they belong to the page's scroller, which then
+    // drags sideways onto blank space as far as the row runs past the screen.
+    position: relative;
     display: flex;
     gap: 12px;
     margin: 0;
