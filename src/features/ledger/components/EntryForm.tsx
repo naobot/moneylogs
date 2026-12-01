@@ -14,7 +14,6 @@ import Button from "@/components/Button";
 import Field from "@/components/Field";
 import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
-import { useDisclosure } from "@/hooks/useDisclosure";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
@@ -37,9 +36,6 @@ type EntryFormProps = {
 /** The picker's "edit categories…" option: never a category id. */
 export const EDIT_CATEGORIES = "__edit_categories";
 
-/** Where the add form's open state is remembered on phones (see useDisclosure). */
-export const ENTRY_FORM_DISCLOSURE = "ledger-entry-form";
-
 /** Tour steps that point into the add form, which has to be open for them. */
 const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
   "amount",
@@ -53,31 +49,23 @@ const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
  * Compact, keyboard-first form for one entry. In "add" mode, a successful save clears the
  * amount and note but keeps currency/category/date, and refocuses the amount, so a run of
  * purchases can be logged quickly. The add form folds into a dashed "[+] add entry" bar
- * (dashed: you type here) and remembers whether it was left open.
+ * (dashed: you type here), closed on every visit like the social log's "new post".
  */
 export const EntryForm = (props: EntryFormProps) => {
   // Every width folds the add form into its bar (PR #336 review: smaller while closed,
   // and the same step as the social log's "new post").
   const folds = props.mode === "add";
-  const [open, toggle] = useDisclosure(ENTRY_FORM_DISCLOSURE);
+  // Not remembered: a log always opens on its entries, the form a tap away.
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen((o) => !o);
   const { activeTarget } = useLedgerTour();
   const { formatDate } = useDateFormat();
-  // Opened by a tap on the bar (not open from a visit before): go straight to the amount.
-  const [openedHere, setOpenedHere] = useState(false);
   // The tour walks through the form's fields, so it opens the form while it does.
   const touring = !!activeTarget && FORM_TARGETS.has(activeTarget);
 
   if (folds && !open && !touring) {
     return (
-      <button
-        type="button"
-        className="EntryForm__bar"
-        aria-expanded={false}
-        onClick={() => {
-          setOpenedHere(true);
-          toggle();
-        }}
-      >
+      <button type="button" className="EntryForm__bar" aria-expanded={false} onClick={toggle}>
         <strong className="EntryForm__barTitle">
           <span aria-hidden="true">[+]</span> add entry
         </strong>
@@ -94,7 +82,8 @@ export const EntryForm = (props: EntryFormProps) => {
     <EntryFormFields
       {...props}
       onFold={folds && !touring ? toggle : undefined}
-      focusAmount={openedHere || props.mode === "edit"}
+      // Opened by a tap on the bar (not by the tour): go straight to the amount.
+      focusAmount={open || props.mode === "edit"}
     />
   );
 };
