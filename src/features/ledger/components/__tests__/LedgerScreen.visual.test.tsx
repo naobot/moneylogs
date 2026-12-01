@@ -584,6 +584,17 @@ describe("financial log screen (visual)", () => {
     }
   });
 
+  it("an upright tablet (820px): one column, no sidebar, nothing off the edge", async () => {
+    await v.viewport({ width: 820, height: 1180 });
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".LedgerSidebar")).toBeNull();
+    expect(c.querySelector(".Ledger__views")).not.toBeNull();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(820);
+    await v.snapshot("financial log tablet");
+  });
+
   it("at medium width: three columns, total and its share beside the stepper, meter below", async () => {
     await v.viewport(MEDIUM);
     v.render(screen());

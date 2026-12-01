@@ -7,7 +7,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - `boards/LedgerProposed.dc.html` — financial log · proposed
 - `boards/SublogLedger.dc.html` — sublog · coffee fund (inside household)
 - `boards/DesktopLedger.dc.html` — financial log · wide (1300px and up)
-- `boards/DesktopLedgerMedium.dc.html` — financial log · medium (768–1300px)
+- `boards/DesktopLedgerMedium.dc.html` — financial log · medium (1000–1300px; was 768, moved up in the PR #336 review)
 
 ## Decisions made in review (these win over the notes below)
 
@@ -15,7 +15,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - Keep one black bar: **today's** day header. Earlier days use a section label.
 - Phone: month nav stays centred; the total is left-aligned (28px) and shares its row with the budget buddy (no frame or dotted line around the buddy).
 - Budget meter is colour-coded by category by default, with the category on hover/focus; category names never appear as a legend (they're user-named, any length).
-- Wide (≥1300px): month nav, total and budget meter in one row. Medium (768–1300px): total + its caption ("62% of ¥ 78,000 · 4 days left") in one row, the meter on its own row below. Only one spending meter per layout.
+- Wide (≥1300px): month nav, total and budget meter in one row. Medium (1000–1300px): total + its caption ("62% of ¥ 78,000 · 4 days left") in one row, the meter on its own row below. Only one spending meter per layout.
 - Both medium and wide: the aside holds the buddy and, under it, the breakdown pane (open by default).
 - Sidebar: views, periods and sublogs as joined stacks with no headings, 18px apart, the first flush with the main column's top.
 - Wide rows: edit (pencil) and delete (bin) icon buttons on hover. Entry rows: `min-height: 44px; padding: 10px 12px; line-height: 1.4` so multi-line notes don't crowd the borders.
