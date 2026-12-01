@@ -1,4 +1,4 @@
-import { describe, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { MemoryRouter } from "react-router-dom";
 
 // These ledger components import the Firebase config, which starts Firebase on import
@@ -19,7 +19,8 @@ import EntryForm from "../EntryForm";
 import EntryList from "../EntryList";
 import LedgerSidebar from "../LedgerSidebar";
 import { LedgerCategory, LedgerEntry } from "@/types/ledger";
-import { useVisualHarness } from "@/test/visual";
+import { PHONE, useVisualHarness } from "@/test/visual";
+import { ENTRY_SIZES, setDisplayPrefs } from "@/utils/displayPrefs";
 import "../Ledger.scss";
 
 const CATEGORIES: LedgerCategory[] = [
@@ -106,5 +107,46 @@ describe("ledger parts at each size (visual)", () => {
     );
 
     await v.sizes("ledger parts");
+  });
+});
+
+// Display → entries sizes a financial entry's note too, as it does post text.
+describe("entry notes at each entry size (visual)", () => {
+  const v = useVisualHarness();
+
+  it("scales the note with the entry size, on a phone and wider", async () => {
+    v.render(
+      <MemoryRouter>
+        <div className="Ledger">
+          <EntryList
+            entries={ENTRIES}
+            categories={CATEGORIES}
+            currentUid="u1"
+            today="2026-11-25"
+            showAuthors={false}
+            isSavingEdit={false}
+            isDeleting={false}
+            onEdit={noop}
+            onDelete={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+
+    for (const [width, viewport] of [
+      ["phone", PHONE],
+      ["wide", { width: 1024, height: 768 }],
+    ] as const) {
+      await v.viewport(viewport);
+      const noteSize: Partial<Record<(typeof ENTRY_SIZES)[number], number>> = {};
+      for (const entrySize of ENTRY_SIZES) {
+        setDisplayPrefs({ entrySize });
+        await v.snapshot(`entry notes, ${width}, entries ${entrySize}`);
+        const note = v.container.querySelector(".EntryList__note")!;
+        noteSize[entrySize] = parseFloat(getComputedStyle(note).fontSize);
+      }
+      expect(noteSize.s! / noteSize.m!).toBeCloseTo(0.85, 2);
+      expect(noteSize.xl! / noteSize.m!).toBeCloseTo(1.3, 2);
+    }
   });
 });
