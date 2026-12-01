@@ -133,6 +133,8 @@ const LogsMenu = ({
     storage.setJSON(MEMBER_ORDER_KEY(groupId), newIds);
   };
 
+  const everyoneActive = displayAll && !displaySummary;
+
   const skeletonCount = Math.min(Math.max(0, loadingMemberCount), MAX_MEMBER_SKELETONS);
 
   const memberButton = (member: SerializedMember) => (
@@ -179,7 +181,7 @@ const LogsMenu = ({
         <button
           type="button"
           className="LogsMenu__item LogsMenu__item--all"
-          aria-pressed={displayAll && !displaySummary}
+          aria-pressed={everyoneActive}
           onClick={() => onChangeUser()}
         >
           <span className="LogsMenu__face">all</span>
@@ -213,6 +215,20 @@ const LogsMenu = ({
           strategy={verticalListSortingStrategy}
         >
           <div className="LogsMenu__rows">
+            {/* Everyone's posts first, as on the phone strip: the way back from a member's log. */}
+            <button
+              type="button"
+              className={cx("LogsMenu__item LogsMenu__item--list LogsMenu__item--all", {
+                "LogsMenu__item--active": everyoneActive,
+              })}
+              aria-pressed={everyoneActive}
+              onClick={() => onChangeUser()}
+            >
+              <span className="LogsMenu__face">all</span>
+              <span className="LogsMenu__item__name">
+                <span className="LogsMenu__item__title">everyone</span>
+              </span>
+            </button>
             {orderedMembers.map((member) => (
               <SortableMemberItem key={member.id} id={member.id} disabled={!dragEnabled}>
                 {memberButton(member)}
