@@ -149,24 +149,33 @@
     font-weight: 400;
   }
 
-  // The amounts: "amount" shares its line with + currency and pull from logs (each a
-  // 44px tap area), then the rows. Wider screens keep the boxes to a readable width.
-  &__fields {
-    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-      max-width: 32em;
-    }
-  }
-
+  // The amounts. Phones: "amount" shares its line with + currency and pull from logs
+  // (each a 44px tap area), then the rows. Wider (PR #336 review): the rows keep to a
+  // readable width and the two actions sit to their right, level with the first box.
   &__cell--amounts {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     column-gap: var(--gap-between);
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      display: grid;
+      grid-template-columns: minmax(0, 26em) auto;
+      grid-template-areas:
+        "label ."
+        "rows actions";
+      align-items: start;
+      column-gap: var(--gap-between);
+    }
   }
 
   &__amountLabel {
     flex: 1 0 auto;
     padding-bottom: var(--gap-inside);
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-area: label;
+    }
   }
 
   // One row per currency: amount (with its currency cell), calculator, remove. The
@@ -180,6 +189,10 @@
     gap: var(--gap-inside);
     max-height: calc(4 * var(--tap-target) + 3 * var(--gap-inside) + 1.5em);
     overflow-y: auto;
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-area: rows;
+    }
   }
 
   &__amountRow {
@@ -197,14 +210,19 @@
   }
 
   // Each small action's 44px tap area fits inside its own line, clear of the boxes.
-  // The two actions move as one: beside "amount" when they fit, else on their own line
-  // under it.
+  // Phones: the two move as one, beside "amount" when they fit, else on their own line
+  // under it. Wider: right of the first amount row.
   &__amountActions {
     display: flex;
     flex-shrink: 0;
     margin-left: auto;
     align-items: center;
     gap: 0 var(--gap-between);
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-area: actions;
+      margin-left: 0;
+    }
 
     > * {
       display: flex;

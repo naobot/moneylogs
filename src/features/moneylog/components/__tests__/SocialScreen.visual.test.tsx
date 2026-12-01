@@ -450,11 +450,19 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log phone · timezone tip", { phoneRules: false });
   });
 
-  it("wide: the new post form", async () => {
+  it("wide: the new post form, + currency and pull from logs right of the first amount", async () => {
     await v.viewport(WIDE);
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
     await v.settled();
+    const form = v.container.querySelector(".LogPostEditor")!;
+    const box = form
+      .querySelector(".LogPostEditor__amountRow .Field__box")!
+      .getBoundingClientRect();
+    const row = form.querySelector(".LogPostEditor__amountRow")!.getBoundingClientRect();
+    const actions = form.querySelector(".LogPostEditor__amountActions")!.getBoundingClientRect();
+    expect(actions.left).toBeGreaterThanOrEqual(row.right);
+    expect(Math.abs(actions.top + actions.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
     await v.snapshot("social log wide · new post");
   });
 
