@@ -72,8 +72,8 @@ const MainNav = () => {
             <Button
               variant="icon"
               className="MainNav__item--icon"
-              to="/"
-              title="Home"
+              to="/dashboard"
+              title="Dashboard"
               icon="home"
             />
             <Button

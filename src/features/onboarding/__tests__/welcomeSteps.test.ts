@@ -69,6 +69,7 @@ describe("onboardingRedirect", () => {
 
   it("sends a pending user to the wizard", () => {
     expect(onboardingRedirect(pending, { pathname: "/" })).toBe("/welcome");
+    expect(onboardingRedirect(pending, { pathname: "/dashboard" })).toBe("/welcome");
     expect(onboardingRedirect(pending, { pathname: "/me" })).toBe("/welcome?next=%2Fme");
   });
 
@@ -88,13 +89,13 @@ describe("onboardingRedirect", () => {
 
 describe("welcomeDestination", () => {
   it("lands on Home by default", () => {
-    expect(welcomeDestination(undefined)).toBe("/");
+    expect(welcomeDestination(undefined)).toBe("/dashboard");
   });
 
   it("lands on Home instead of settings", () => {
-    expect(welcomeDestination("/me")).toBe("/");
-    expect(welcomeDestination("/me#logs")).toBe("/");
-    expect(welcomeDestination("/me?x=1")).toBe("/");
+    expect(welcomeDestination("/me")).toBe("/dashboard");
+    expect(welcomeDestination("/me#logs")).toBe("/dashboard");
+    expect(welcomeDestination("/me?x=1")).toBe("/dashboard");
   });
 
   it("carries on to anywhere else", () => {

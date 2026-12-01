@@ -49,7 +49,7 @@ describe.each(VARIANTS)("F1 sign up ($id)", (variant) => {
 
       await page.reload();
       await page.locator(".Home").waitFor();
-      expect(new URL(page.url()).pathname).toBe("/");
+      expect(new URL(page.url()).pathname).toBe("/dashboard");
       await w.step("home-after-reload");
       w.done();
     } finally {

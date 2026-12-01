@@ -153,6 +153,7 @@ export const track = <E extends AnalyticsEvent>(event: E, ...[params]: ParamArgs
  */
 export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/", title: "home" },
+  { pattern: "/dashboard", title: "dashboard" },
   { pattern: "/login", title: "login" },
   { pattern: "/auth/action", title: "auth action" },
   { pattern: "/about", title: "about" },

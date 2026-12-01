@@ -298,7 +298,7 @@ describe("LogActionsModal", () => {
       type("Tokyo");
       await act(async () => deleteButton().click());
       expect(deleteCall).toHaveBeenCalledWith({ kind: "social", id: "g1" });
-      expect(navigate).toHaveBeenCalledWith("/", { replace: true });
+      expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true });
     });
 
     it("calls onDeleted instead of going home when managed from a list", async () => {

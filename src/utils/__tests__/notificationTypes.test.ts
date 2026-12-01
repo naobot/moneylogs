@@ -136,7 +136,7 @@ describe("describeNotification", () => {
     expect(describeNotification(n, NOW)).toEqual(["achievement unlocked: ", { keep: "Off We Go" }]);
     expect(notificationText(n, NOW)).not.toContain("leaf");
     expect(notificationDetail(n)).toBe("your budget buddy has something for you");
-    expect(notificationHref(n)).toBe("/#knickknacks");
+    expect(notificationHref(n)).toBe("/dashboard#knickknacks");
     expect(notificationText({ ...n, item: "from_the_future" } as AppNotification, NOW)).toBe(
       "achievement unlocked: something new",
     );
@@ -153,7 +153,7 @@ describe("describeNotification", () => {
       readAt: null,
     } as AppNotification;
     expect(describeNotification(n, NOW)).toEqual([{ keep: "Mina" }, " sent you a gift"]);
-    expect(notificationHref(n)).toBe("/?unwrap=f9#knickknacks");
+    expect(notificationHref(n)).toBe("/dashboard?unwrap=f9#knickknacks");
   });
 
   it("names an engagement achievement and links to the /me list", () => {

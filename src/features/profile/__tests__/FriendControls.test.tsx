@@ -65,7 +65,7 @@ describe("FriendControls (friends)", () => {
     expect(status.tagName).toBe("SPAN");
     expect(status.textContent).toBe("✓ friends");
     const gift = container.querySelector(".FriendControls a.Button");
-    expect(gift?.getAttribute("href")).toBe("/?giftTo=mina#knickknacks");
+    expect(gift?.getAttribute("href")).toBe("/dashboard?giftTo=mina#knickknacks");
     expect(gift?.querySelector(".Icon")).not.toBeNull();
   });
 

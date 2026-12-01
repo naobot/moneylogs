@@ -105,7 +105,7 @@ export const LedgerInvitePage = () => {
               disabled={joinLedger.isLoading || !user}
             />
           )}
-          <Button onClick={() => navigate("/")} variant="secondary" text="Back" />
+          <Button onClick={() => navigate("/dashboard")} variant="secondary" text="Back" />
         </Modal.Actions>
       </Modal>
       <Modal isOpen={showJoinedModal} onClose={() => navigate(`/l/${ledgerId}`)}>

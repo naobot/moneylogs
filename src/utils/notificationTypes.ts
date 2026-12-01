@@ -53,7 +53,8 @@ const logHref = (n: AppNotification) =>
   !n.groupId ? "/notifications" : n.logKind === "ledger" ? `/l/${n.groupId}` : `/g/${n.groupId}`;
 
 /** A gift's own link: the drawer opens it straight away (KnickKnackDrawer). */
-export const giftHref = (findId: string) => `/?unwrap=${encodeURIComponent(findId)}#knickknacks`;
+export const giftHref = (findId: string) =>
+  `/dashboard?unwrap=${encodeURIComponent(findId)}#knickknacks`;
 
 const amount = (value: number, currency: string) => formatAmount(value, currency as Currency);
 
@@ -232,7 +233,7 @@ export const NOTIFICATION_TYPES: Specs = {
         : "something new",
     ],
     detail: () => "your budget buddy has something for you",
-    href: () => "/#knickknacks",
+    href: () => "/dashboard#knickknacks",
   },
   achievement_earned: {
     label: "Other achievements",

@@ -81,7 +81,9 @@ export const onboardingRedirect = (
   const { pathname, search = "", hash = "" } = location;
   if (ONBOARDING_OPEN_PATHS.includes(pathname)) return null;
   const from = `${pathname}${search}${hash}`;
-  return from === "/" ? "/welcome" : `/welcome?next=${encodeURIComponent(from)}`;
+  return from === "/" || from === "/dashboard"
+    ? "/welcome"
+    : `/welcome?next=${encodeURIComponent(from)}`;
 };
 
 /**
@@ -90,6 +92,6 @@ export const onboardingRedirect = (
  * carrying through — the wizard has just covered it — so it lands on Home too.
  */
 export const welcomeDestination = (next?: string): string => {
-  if (!next || /^\/me(?:[/?#]|$)/.test(next)) return "/";
+  if (!next || next === "/" || /^\/me(?:[/?#]|$)/.test(next)) return "/dashboard";
   return next;
 };

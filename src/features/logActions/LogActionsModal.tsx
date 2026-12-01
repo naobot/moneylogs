@@ -102,7 +102,7 @@ export const LogActionsModal = ({
       track("delete_log", { log_kind: logKindParam(kind) });
       showToast(`Deleted ${logTitle}`, "success");
       if (onDeleted) onDeleted();
-      else void navigate("/", { replace: true });
+      else void navigate("/dashboard", { replace: true });
     } catch (err) {
       // Who may delete, or a log already gone, is explained in the modal; not a bug.
       const code = err instanceof FirebaseError ? err.code.replace("functions/", "") : "";

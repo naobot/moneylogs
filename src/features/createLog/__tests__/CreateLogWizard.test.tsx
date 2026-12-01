@@ -106,7 +106,7 @@ describe("CreateLogWizard", () => {
           <Routes>
             <Route path="/create" element={<CreateLogWizard />} />
             <Route path="/l/:id" element={<div id="landed">ledger</div>} />
-            <Route path="/" element={<div id="landed">home</div>} />
+            <Route path="/dashboard" element={<div id="landed">home</div>} />
           </Routes>
         </MemoryRouter>,
       ),

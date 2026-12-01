@@ -266,7 +266,7 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
       stepIndex={stepIndex}
       onBack={() => goTo(stepIndex - 1)}
       onNext={() => void handleNext()}
-      nextText={isLast ? (destination === "/" ? "Take me home" : "Finish") : "Next"}
+      nextText={isLast ? (destination === "/dashboard" ? "Take me home" : "Finish") : "Next"}
       nextDisabled={!isWelcomeStepValid(step, state)}
       busy={saving}
     >
