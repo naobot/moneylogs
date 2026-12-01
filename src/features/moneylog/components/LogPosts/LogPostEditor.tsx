@@ -44,8 +44,6 @@ import PullSpendingModal, { PulledSpending } from "./PullSpendingModal";
 import { clearPostDraft, readPostDraft, writePostDraft } from "@/utils/postDraft";
 import { markdownColorMode, useTheme } from "@/utils/theme";
 import { storage } from "@/platform";
-import useMediaQuery from "@/hooks/useMediaQuery";
-import { WIDEST_QUERY } from "@/utils/mediaQueries";
 import "./LogPostEditor.scss";
 
 const LogPostEditor = forwardRef(
@@ -112,7 +110,6 @@ const LogPostEditor = forwardRef(
     const [isPulling, setIsPulling] = useState(false);
     const { ledgers } = useGetMyLedgers();
     const hasLedgers = (ledgers?.length ?? 0) > 0;
-    const widest = useMediaQuery(WIDEST_QUERY);
     const pulledAnywhere = useMemo(
       () => new Set([...(alreadyPulled ?? []), ...pulledIds]),
       [alreadyPulled, pulledIds],
@@ -334,8 +331,8 @@ const LogPostEditor = forwardRef(
     }, [newEntryContent, rows, pulledIds, type, authUid]);
 
     // The amounts' tools, as icons that explain themselves: add up the text, add a
-    // currency, pull from your financial logs. Centred in the top row on the widest
-    // screens, else centred on a row of their own under it (PR #336 review).
+    // currency, pull from your financial logs. They share the "amount" label's line at
+    // every width (PR #336 review).
     const amountActions = (
       <div className="LogPostEditor__amountActions">
         <TipButton
@@ -344,7 +341,7 @@ const LogPostEditor = forwardRef(
           tip="Add up the amounts written in this post (like ¥1,200 or 1,200 JPY), for every currency at once."
           onClick={handleClickCalculator}
         >
-          <Icon type="calculator" />
+          <Icon type="calculator" size={30} />
         </TipButton>
         {unusedCurrency && (
           <TipButton
@@ -353,7 +350,7 @@ const LogPostEditor = forwardRef(
             tip="Add a row for another currency you spent in."
             onClick={handleAddRow}
           >
-            <Icon type="currency" />
+            <Icon type="currency" size={30} />
           </TipButton>
         )}
         {hasLedgers && (
@@ -363,7 +360,7 @@ const LogPostEditor = forwardRef(
             tip="Copy your spending from your financial logs into this post."
             onClick={() => setIsPulling(true)}
           >
-            <Icon type="pull" />
+            <Icon type="pull" size={30} />
           </TipButton>
         )}
       </div>
@@ -446,7 +443,6 @@ const LogPostEditor = forwardRef(
               <Icon type={"location"} />
             </button>
           </span>
-          {widest && amountActions}
           <div className="LogPostEditor__headActions">
             {/* A new post folds back into its bar; an edit closes back to the post. */}
             <button
@@ -480,7 +476,6 @@ const LogPostEditor = forwardRef(
             <RowButton onClick={() => setPickingPlace(false)}>Done</RowButton>
           </div>
         )}
-        {!widest && amountActions}
         <div className="LogPostEditor__fields">
           <div className="LogPostEditor__cell LogPostEditor__cell--amounts">
             {activeEditorTip === "currency" && (
@@ -490,9 +485,12 @@ const LogPostEditor = forwardRef(
                 position="bottom"
               />
             )}
-            <span className="Field__label LogPostEditor__amountLabel" aria-hidden="true">
-              amount
-            </span>
+            <div className="LogPostEditor__amountHead">
+              <span className="Field__label LogPostEditor__amountLabel" aria-hidden="true">
+                amount
+              </span>
+              {amountActions}
+            </div>
             <div className="LogPostEditor__amounts">
               {rows.map((row, i) => (
                 <div className="LogPostEditor__amountRow" key={i}>

@@ -6,6 +6,9 @@
 // text (a tap opens the OS picker, PR #336 review), the zone on the place button, then
 // close. Then the boxed amounts, the text, and Submit across the bottom on phones.
 .LogPostEditor {
+  // The amounts' tool buttons.
+  --tool-button: 34px;
+
   display: flex;
   flex-direction: column;
   gap: var(--gap-between);
@@ -30,17 +33,6 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "when zone actions";
     align-items: center;
-
-    // Widest: the amounts' tools centred between the time and the zone.
-    @media (min-width: constants.$breakpoint-xl) {
-      grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
-      grid-template-areas: "when extras zone actions";
-
-      .LogPostEditor__amountActions {
-        grid-area: extras;
-        justify-self: center;
-      }
-    }
     column-gap: var(--gap-between);
     min-height: var(--tap-target);
   }
@@ -176,7 +168,12 @@
     }
   }
 
-  &__amountLabel {
+  // "amount" on the left, the amounts' tools at the right of the same line.
+  &__amountHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--gap-between);
     padding-bottom: var(--gap-inside);
   }
 
@@ -207,14 +204,16 @@
     gap: 0;
   }
 
-  // The amounts' tools: calculator, add a currency, pull from logs, as 44px icon
-  // buttons. A centred row of their own under the top row, or centred in it on the
-  // widest screens (see __head).
+  // The amounts' tools: calculator, add a currency, pull from logs. Smaller than the
+  // form's 44px buttons, with bigger icons (PR #336 review), so they fit the label's line.
   &__amountActions {
     display: flex;
-    justify-content: center;
     align-items: center;
-    gap: var(--gap-between);
+
+    .LogPostEditor__iconButton {
+      min-width: var(--tool-button);
+      height: var(--tool-button);
+    }
   }
 
   // Submit fills the row on phones; on wider screens it sits at the right.

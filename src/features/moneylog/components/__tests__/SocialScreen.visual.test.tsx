@@ -108,6 +108,27 @@ import LogPostEditor from "../LogPosts/LogPostEditor";
 import { PHONE, useVisualHarness } from "@/test/visual";
 
 const MEDIUM = { width: 1024, height: 900 };
+
+/** The post form's amount tools: three named icons, at the right of the "amount" line. */
+const expectToolsOnAmountLine = (form: HTMLElement) => {
+  const line = form.querySelector(".LogPostEditor__amountHead")!;
+  const label = line.querySelector(".LogPostEditor__amountLabel")!.getBoundingClientRect();
+  const tools = line.querySelector(".LogPostEditor__amountActions")!;
+  const buttons = [...tools.querySelectorAll("button")];
+  expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+    "add up the amounts in this post",
+    "add a currency",
+    "pull from your financial logs",
+  ]);
+  const box = tools.getBoundingClientRect();
+  expect(box.left).toBeGreaterThan(label.right);
+  // At the right, level with the boxes' right edge.
+  const amount = form.querySelector(".LogPostEditor__amountRow")!.getBoundingClientRect();
+  expect(Math.abs(box.right - amount.right)).toBeLessThan(2);
+  for (const b of buttons) expect(b.getBoundingClientRect().height).toBe(34);
+  // Bigger icons than the form's other buttons (24px).
+  expect(buttons[0].querySelector("img")!.getBoundingClientRect().width).toBe(30);
+};
 const WIDE = { width: 1440, height: 900 };
 const TZ = "Asia/Tokyo";
 
@@ -373,18 +394,8 @@ describe("social log screen (visual)", () => {
     // The date and time are text in the top row, no labels.
     const head = form.querySelector(".LogPostEditor__head")!;
     expect(head.querySelector("input[type=date]")).not.toBeNull();
-    // The amounts' tools: icons, named for screen readers, centred on a row of their own
-    // under the top row.
-    const extras = form.querySelector<HTMLElement>(":scope > .LogPostEditor__amountActions")!;
-    expect(getComputedStyle(extras).justifyContent).toBe("center");
-    expect([...extras.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(
-      ["add up the amounts in this post", "add a currency", "pull from your financial logs"],
-    );
-    for (const b of extras.querySelectorAll("button"))
-      expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    expect(extras.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      head.getBoundingClientRect().bottom,
-    );
+    // The amounts' tools: icons named for screen readers, on the "amount" line.
+    expectToolsOnAmountLine(form);
     expect(head.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
     expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     expect(form.querySelectorAll(".Amount")).toHaveLength(1);
@@ -462,22 +473,13 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log phone · timezone tip", { phoneRules: false });
   });
 
-  it("wide: the new post form, the amounts' tools centred in the top row", async () => {
+  it("wide: the new post form, its tools on the amount line, the amount field centred", async () => {
     await v.viewport(WIDE);
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
     await v.settled();
-    const form = v.container.querySelector(".LogPostEditor")!;
-    const head = form.querySelector(".LogPostEditor__head")!;
-    const actions = head.querySelector(".LogPostEditor__amountActions")!.getBoundingClientRect();
-    const when = head.querySelector(".LogPostEditor__when")!.getBoundingClientRect();
-    const zone = head.querySelector(".LogPostEditor__zone")!.getBoundingClientRect();
-    // Between the time and the zone, centred in the space they leave.
-    expect(actions.left).toBeGreaterThan(when.right);
-    expect(actions.right).toBeLessThan(zone.left);
-    const spaceMid = (when.right + zone.left) / 2;
-    expect(Math.abs(actions.left + actions.width / 2 - spaceMid)).toBeLessThan(30);
-    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
+    expectToolsOnAmountLine(form);
     // The amount field is centred in the form.
     const fields = form.querySelector(".LogPostEditor__fields")!.getBoundingClientRect();
     const amounts = form.querySelector(".LogPostEditor__cell--amounts")!.getBoundingClientRect();
@@ -486,15 +488,13 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log wide · new post");
   });
 
-  it("medium (an upright tablet): the amounts' tools on a centred row", async () => {
+  it("medium (an upright tablet): the tools on the amount line", async () => {
     await v.viewport({ width: 768, height: 1024 });
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
     await v.settled();
     const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
-    expect(form.querySelector(".LogPostEditor__head .LogPostEditor__amountActions")).toBeNull();
-    const row = form.querySelector<HTMLElement>(":scope > .LogPostEditor__amountActions")!;
-    expect(getComputedStyle(row).justifyContent).toBe("center");
+    expectToolsOnAmountLine(form);
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.snapshot("social log medium · new post");
   });
