@@ -102,7 +102,7 @@
     font-size: var(--phone-small);
   }
 
-  // Names and amounts under the pie: they start exactly under its words, with a 1px
+  // Names and figures (% | amounts) under the pie: they start exactly under its words, with a 1px
   // rule down their left (the mark is 3ch, then the Check's 10px gap).
   &__nested {
     display: flex;
@@ -110,6 +110,14 @@
     margin-left: 1ch;
     padding-left: calc(2ch + 10px - var(--border-hairline));
     border-left: var(--border-hairline) solid var(--ink);
+  }
+
+  // % | amounts for the pie's key: two short words, so it doesn't run the column's width.
+  &__figures {
+    align-self: flex-start;
+    width: 12rem;
+    max-width: 100%;
+    margin-block: var(--gap-between);
   }
 
   // Picked photos: 44px framed thumbnails, each with a black × on its corner, then

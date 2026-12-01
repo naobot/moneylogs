@@ -365,14 +365,14 @@ describe.each(FORMATS)("layoutCard with photos (%s)", (format) => {
 });
 
 describe.each(FORMATS)("layoutCard with amounts (%s)", (format) => {
-  const withAmounts = slices.map((sl, i) => ({ ...sl, amountLabel: `${(6 - i) * 100} JPY` }));
+  const withAmounts = slices.map((sl, i) => ({ ...sl, figure: `${(6 - i) * 100} JPY` }));
 
   it("shows the total by the title and each amount on its key row", () => {
     for (const photos of [[], [photo(0), photo(1), photo(2)]]) {
       const ops = layoutCard(spec({ slices: withAmounts, total: "2,100 JPY", photos }), format);
       const all = texts(ops);
       expect(all).toContain("2,100 JPY");
-      for (const sl of withAmounts) expect(all).toContain(sl.amountLabel);
+      for (const sl of withAmounts) expect(all).toContain(sl.figure);
       expect(all).toEqual(expect.arrayContaining(["FOOD", "OTHER"]));
       const total = ops.find((o) => o.op === "text" && o.text === "2,100 JPY");
       const title = ops.find((o) => o.op === "text" && o.text === "WHERE MY MONEY WENT");
@@ -390,10 +390,31 @@ describe.each(FORMATS)("layoutCard with amounts (%s)", (format) => {
   });
 
   it("cuts a long name before its amount", () => {
-    const long = [{ id: "x", name: "A".repeat(80), share: 1, amountLabel: "12,345 JPY" }];
+    const long = [{ id: "x", name: "A".repeat(80), share: 1, figure: "12,345 JPY" }];
     const ops = layoutCard(spec({ slices: long }), format);
     expect(texts(ops)).toContain("12,345 JPY");
     expect(texts(ops).some((t) => t.endsWith("…"))).toBe(true);
+  });
+
+  it("keeps three key columns for short percentages, two for amounts", () => {
+    const nine = Array.from({ length: 9 }, (_, i) => ({
+      id: `c${i}`,
+      name: `c${i}`,
+      share: 1 / 9,
+    }));
+    const columns = (figure: string) => {
+      const ops = layoutCard(
+        spec({ slices: nine.map((sl) => ({ ...sl, figure })), photos: [] }),
+        format,
+      );
+      return new Set(ops.flatMap((o) => (o.op === "swatch" ? [Math.round(o.x)] : []))).size;
+    };
+    const stacked = columns("11%");
+    // Side by side (the square without photos) is one column either way.
+    if (stacked > 1) {
+      expect(stacked).toBe(3);
+      expect(columns("1,111 JPY")).toBe(2);
+    }
   });
 
   it("shows no amounts unless given", () => {

@@ -31,7 +31,10 @@ import { CardFormat, CardSpec, MAX_CARD_PHOTOS, renderCard } from "./renderCard"
 import { SharePhoto, useSharePhotos } from "./sharePhotos";
 import { useSublogShareEntries } from "./useSublogShareEntries";
 import {
+  BreakdownSlice,
   breakdownSlices,
+  percentLabels,
+  PieFigures,
   pickShareKnickKnack,
   ShareDayWord,
   shareDayOf,
@@ -54,7 +57,7 @@ type ShareCardModalProps = {
 
 /**
  * Make an image card to post elsewhere (stories, timelines): today's brags or a month's
- * spending by category. Never an amount (unless asked for), only the sharer's own entries
+ * spending by category. Percentages, never an amount unless asked for; only the sharer's own entries
  * in this log and its sublogs (what the parent counts as theirs). Render
  * it only while open, so each opening rolls a fresh knick-knack.
  */
@@ -125,8 +128,8 @@ const DailyShare = ({
   const keepsakes = useKeepsakes(ledger);
   const [showPie, setShowPie] = useState(true);
   const [showNames, setShowNames] = useState(true);
-  // Off unless asked for: by default a card never shows an amount.
-  const [showAmounts, setShowAmounts] = useState(false);
+  // Percentages unless asked for: by default a card never shows an amount.
+  const [figures, setFigures] = useState<PieFigures>("percent");
   const photos = useSharePhotos();
 
   const myUid = user?.userId ?? "";
@@ -158,7 +161,7 @@ const DailyShare = ({
     categories,
   });
   const pieShown = showPie && todaySlices.length > 0;
-  const amountsShown = pieShown && showAmounts;
+  const amountsShown = pieShown && figures === "amounts";
   const isLoading =
     q0.isLoading ||
     q1.isLoading ||
@@ -175,20 +178,7 @@ const DailyShare = ({
         face: keepsakes.face,
         lines: lines.map((l) => l.text),
         pieTitle: "where my money went",
-        slices: !pieShown
-          ? []
-          : todaySlices.map(({ id, name, share, amount }) => ({
-              id,
-              name,
-              share,
-              ...(amountsShown && { amountLabel: formatAmount(amount, currency) }),
-            })),
-        total: amountsShown
-          ? formatAmount(
-              todaySlices.reduce((sum, sl) => sum + sl.amount, 0),
-              currency,
-            )
-          : null,
+        ...(pieShown ? pieOf(todaySlices, figures, currency) : { slices: [], total: null }),
         showNames,
         photos: photos.photos.map(({ id, width, height }) => ({ id, width, height })),
         avatar: keepsakes.avatar,
@@ -234,13 +224,11 @@ const DailyShare = ({
               Show {dayWord}'s spending pie (no fixed costs)
             </Check>
           )}
-          {/* Names and amounts only mean anything with the pie: they tuck under it. */}
+          {/* Names and figures only mean anything with the pie: they tuck under it. */}
           {pieShown && (
             <div className="ShareCardModal__nested">
               <NamesOption checked={showNames} onChange={setShowNames} />
-              <Check checked={showAmounts} onChange={setShowAmounts}>
-                Show amounts
-              </Check>
+              <FiguresOption value={figures} onChange={setFigures} />
             </div>
           )}
           <PhotoPicker {...photos} />
@@ -265,6 +253,7 @@ const BreakdownShare = ({
   const isError = entriesQuery.isError || rollupsQuery.isError;
   const keepsakes = useKeepsakes(ledger);
   const [showNames, setShowNames] = useState(true);
+  const [figures, setFigures] = useState<PieFigures>("percent");
 
   const myUid = user?.userId ?? "";
   const mine = useMemo(() => entries.filter((e) => e.authorUid === myUid), [entries, myUid]);
@@ -286,7 +275,7 @@ const BreakdownShare = ({
         face: keepsakes.face,
         lines: [],
         pieTitle: month === today.slice(0, 7) ? "where my money's going" : "where my money went",
-        slices,
+        ...pieOf(slices, figures, currency),
         showNames,
         avatar: keepsakes.avatar,
         name: keepsakes.name,
@@ -303,10 +292,16 @@ const BreakdownShare = ({
       spec={spec}
       isLoading={isLoading || keepsakes.isLoading}
       isError={isError}
+      amounts={figures === "amounts"}
       empty={`Nothing of yours spent in ${name} yet.`}
       onClose={onClose}
       reroll={keepsakes.reroll}
-      options={<NamesOption checked={showNames} onChange={setShowNames} />}
+      options={
+        <>
+          <NamesOption checked={showNames} onChange={setShowNames} />
+          <FiguresOption value={figures} onChange={setFigures} />
+        </>
+      }
     />
   );
 };
@@ -322,6 +317,56 @@ const NamesOption = ({
     Show category names
   </Check>
 );
+
+const FIGURES: { id: PieFigures; label: string; ariaLabel: string }[] = [
+  { id: "percent", label: "%", ariaLabel: "percentages" },
+  { id: "amounts", label: "amounts", ariaLabel: "amounts" },
+];
+
+/** What the pie's key shows beside each category: percentages or amounts. */
+const FiguresOption = ({
+  value,
+  onChange,
+}: {
+  value: PieFigures;
+  onChange: (figures: PieFigures) => void;
+}) => (
+  <Segmented
+    aria-label="Pie shows"
+    weight="sub"
+    className="ShareCardModal__figures"
+    options={FIGURES}
+    value={value}
+    onChange={onChange}
+  />
+);
+
+/**
+ * The pie as the card draws it: each slice with its percentage or amount, and with amounts
+ * the total by the pie's title.
+ */
+const pieOf = (
+  slices: ReadonlyArray<BreakdownSlice>,
+  figures: PieFigures,
+  currency: Currency,
+): Pick<CardSpec, "slices" | "total"> => {
+  const percents = percentLabels(slices.map((sl) => sl.share));
+  return {
+    slices: slices.map(({ id, name, share, amount }, i) => ({
+      id,
+      name,
+      share,
+      figure: figures === "amounts" ? formatAmount(amount, currency) : percents[i],
+    })),
+    total:
+      figures === "amounts"
+        ? formatAmount(
+            slices.reduce((sum, sl) => sum + sl.amount, 0),
+            currency,
+          )
+        : null,
+  };
+};
 
 /**
  * Up to three photos from the device for the card: thumbnails, each with a remove button
