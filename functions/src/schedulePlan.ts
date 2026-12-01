@@ -104,6 +104,14 @@ export const firstDue = (repeat: ScheduleRepeat, day: string): string => {
 export const nextOccurrence = (repeat: ScheduleRepeat, day: string): string =>
   firstDue(repeat, nextDay(day));
 
+/**
+ * The first due day a booking takes. A new schedule counts today when it's due today (it's
+ * logged at LOG_HOUR, or by the next hourly run if that's passed). A changed repeat or an
+ * unpause starts from tomorrow: today may already be logged, and paused days aren't caught up.
+ */
+export const firstBooking = (repeat: ScheduleRepeat, today: string, isNew: boolean): string =>
+  isNew ? firstDue(repeat, today) : nextOccurrence(repeat, today);
+
 /** The instant (ms) of LOG_HOUR on `day` in the zone (UTC when it's missing or unknown). */
 export const dueInstant = (day: string, timezone?: unknown): number => {
   const clock = `${day}T${pad(LOG_HOUR)}:00`;
