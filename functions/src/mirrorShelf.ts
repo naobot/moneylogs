@@ -11,7 +11,8 @@ import { withSentry } from "./sentry";
  *
  * Also adds anything newly kept to users/{id}.knickKnacksKept, the owner's private list
  * of every item they've ever kept: giving a knick-knack away deletes the find, and the
- * drawer's collection view still shows it as had once.
+ * drawer's collection view still shows it as had once. giftKnickKnack also records the
+ * item in its own transaction, in case it's given away before this runs.
  */
 export const mirrorShelf = onDocumentWritten(
   "users/{userDocId}/knickknacks/{findId}",
