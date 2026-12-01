@@ -5,12 +5,40 @@ import {
   inZone,
   isValidTimeZone,
   postZoneLabel,
+  postZoneToSave,
   tzAbbrev,
   utcOffsetLabel,
 } from "@/utils/timezone";
 
 const JAN = new Date("2026-01-15T12:00:00Z").getTime();
 const JUL = new Date("2026-07-15T12:00:00Z").getTime();
+
+describe("postZoneToSave", () => {
+  it("stores nothing for the profile's zone, or one with the same offset", () => {
+    expect(postZoneToSave("Asia/Tokyo", null, "Asia/Tokyo", JAN)).toBeNull();
+    expect(postZoneToSave("America/New_York", null, "America/Toronto", JAN)).toBeNull();
+  });
+
+  it("stores a zone away from the profile's", () => {
+    expect(postZoneToSave("Europe/London", null, "Asia/Tokyo", JAN)).toBe("Europe/London");
+  });
+
+  it("stores a named place even in the profile's zone", () => {
+    expect(postZoneToSave("Asia/Tokyo", "Kyoto", "Asia/Tokyo", JAN)).toBe("Asia/Tokyo");
+  });
+
+  it("stores the shown zone when there's no profile zone", () => {
+    expect(postZoneToSave("Asia/Tokyo", null, null, JAN)).toBe("Asia/Tokyo");
+  });
+
+  it("keeps the zone an edited post already had", () => {
+    expect(postZoneToSave("Asia/Tokyo", null, "Asia/Tokyo", JAN, "Asia/Tokyo")).toBe("Asia/Tokyo");
+  });
+
+  it("stores nothing when no zone is shown", () => {
+    expect(postZoneToSave(null, null, "Asia/Tokyo", JAN)).toBeNull();
+  });
+});
 
 describe("getAutoPostTimezone", () => {
   it("returns null when zones are identical", () => {

@@ -23,7 +23,7 @@ import { reportError } from "@/utils/reportError";
 import { useToastContext } from "@/hooks/useToastContext";
 import TutorialTooltip from "@/components/TutorialTooltip";
 import { useTutorial } from "@/contexts/TutorialContext";
-import { cityFromZone, getAutoPostTimezone, postZoneLabel } from "@/utils/timezone";
+import { cityFromZone, postZoneLabel, postZoneToSave } from "@/utils/timezone";
 import { Place } from "@/utils/citySearch";
 
 import Amount from "@/components/Amount";
@@ -114,12 +114,21 @@ const LogPostEditor = forwardRef(
       () => new Set([...(alreadyPulled ?? []), ...pulledIds]),
       [alreadyPulled, pulledIds],
     );
-    const [newTimezone, setNewTimezone] = useState<string | null>(
-      timezone ?? user?.timezone ?? null,
+    const profileTimezone = user?.timezone ?? null;
+    // The zone the form shows: the post's own, else a new post starts on this device's
+    // and an edit shows the profile's it has been following.
+    const [newTimezone, setNewTimezone] = useState<string>(
+      () => timezone ?? (type === "new" ? dayjs.tz.guess() : (profileTimezone ?? dayjs.tz.guess())),
     );
     const [newTimezonePlace, setNewTimezonePlace] = useState<string | null>(timezonePlace);
-    const [showTimezone, setShowTimezone] = useState(!!timezone);
-    const [isAutoTimezone, setIsAutoTimezone] = useState(false);
+    // What the post stores: nothing when that's just the profile's zone.
+    const zoneToSave = postZoneToSave(
+      newTimezone,
+      newTimezonePlace,
+      profileTimezone,
+      newEntryDate,
+      timezone,
+    );
     const [pickingPlace, setPickingPlace] = useState(false);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -231,12 +240,12 @@ const LogPostEditor = forwardRef(
             content: newEntryContent,
             postDate: newEntryDate,
             pulledEntryIds: pulledIds,
-            timezone: newTimezone ?? undefined,
-            timezonePlace: newTimezone ? newTimezonePlace : null,
+            timezone: zoneToSave ?? undefined,
+            timezonePlace: zoneToSave ? newTimezonePlace : null,
           },
         });
 
-        track("add_post", { travelling: !!newTimezone });
+        track("add_post", { travelling: !!zoneToSave && zoneToSave !== profileTimezone });
 
         clearPostDraft();
         completeTutorial();
@@ -267,8 +276,8 @@ const LogPostEditor = forwardRef(
             postDate: newEntryDate,
             pulledEntryIds: pulledIds,
             // null clears a travelling zone back to the profile's.
-            timezone: newTimezone,
-            timezonePlace: newTimezone ? newTimezonePlace : null,
+            timezone: zoneToSave,
+            timezonePlace: zoneToSave ? newTimezonePlace : null,
           },
         });
 
@@ -282,9 +291,7 @@ const LogPostEditor = forwardRef(
     };
 
     // The post's day where it's filed: its own zone, else the profile's, else this device's.
-    const pickerDay = dayjs(newEntryDate)
-      .tz(newTimezone ?? user?.timezone ?? dayjs.tz.guess())
-      .format("YYYY-MM-DD");
+    const pickerDay = dayjs(newEntryDate).tz(newTimezone).format("YYYY-MM-DD");
 
     const handleClickCalculator = (index: number) => {
       if (!newEntryContent) return;
@@ -305,40 +312,19 @@ const LogPostEditor = forwardRef(
       setNewTimezone(place.timezone);
       // Posts show the short city name ("Kyoto · GMT+9").
       setNewTimezonePlace(place.kind === "city" ? place.name : null);
-      setShowTimezone(true);
-      setIsAutoTimezone(false);
       setPickingPlace(false);
     };
 
-    const handleClearPlace = () => {
-      setNewTimezone(null);
+    // Back to the profile's zone (offered while the post is somewhere else).
+    const handleUseProfileZone = () => {
+      if (profileTimezone) setNewTimezone(profileTimezone);
       setNewTimezonePlace(null);
-      setIsAutoTimezone(false);
       setPickingPlace(false);
     };
+    const awayFromProfile =
+      !!profileTimezone && (newTimezone !== profileTimezone || !!newTimezonePlace);
 
     useEffect(() => {
-      if (!newTimezone) {
-        setShowTimezone(false);
-      }
-    }, [newTimezone]);
-
-    useEffect(() => {
-      if (!timezone) {
-        const detectedTimezone =
-          type === "new" ? getAutoPostTimezone(user?.timezone, newEntryDate) : null;
-
-        if (detectedTimezone) {
-          setNewTimezone(detectedTimezone);
-          setNewTimezonePlace(null);
-          setShowTimezone(true);
-          setIsAutoTimezone(true);
-        } else {
-          setShowTimezone(false);
-          setNewTimezone(null);
-        }
-      }
-
       // New posts start on this device's last-used currency, else the user's default,
       // unless they're a restored draft's.
       if (type == "new" && !draft?.rows) {
@@ -384,65 +370,48 @@ const LogPostEditor = forwardRef(
           />
         )}
         <div className="LogPostEditor__head">
-          <div className="LogPostEditor__headRow">
-            {type === "new" && <strong className="LogPostEditor__title">new post</strong>}
-            {/* A travelling post's zone sits in the top row, beside the place button. */}
-            {!pickingPlace && showTimezone && newTimezone && (
-              <span className="LogPostEditor__zone">
-                <span
-                  className="LogPostEditor__zoneLabel keep-case"
-                  title={isAutoTimezone ? "auto-detected from this device" : undefined}
-                >
-                  {postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)}
-                  {isAutoTimezone && " (auto)"}
-                </span>
-                <RowButton
-                  glyph
-                  aria-label="Use my profile timezone"
-                  title="Use my profile timezone"
-                  onClick={handleClearPlace}
-                >
-                  ×
-                </RowButton>
-              </span>
+          {type === "new" && <strong className="LogPostEditor__title">new post</strong>}
+          {/* Where the post is filed, right beside the button that changes it: the
+                zone reads as the button's label, so a tap on either opens the picker. */}
+          <span className="LogPostEditor__anchor LogPostEditor__zone">
+            {activeEditorTip === "timezone" && (
+              <TutorialTooltip
+                text="Travelling? Posts start on this device's timezone. Tap here to set the city this one was written in."
+                onDismiss={dismissTip}
+                position="bottom"
+              />
             )}
-            <div className="LogPostEditor__headActions">
-              <span className="LogPostEditor__anchor">
-                {activeEditorTip === "timezone" && (
-                  <TutorialTooltip
-                    text="Travelling? You can set a timezone specific to this post if it's different from the one set in your profile. If your device's timezone differs from your profile, it's set automatically"
-                    onDismiss={dismissTip}
-                    position="bottom"
-                  />
-                )}
-                <button
-                  type="button"
-                  className="LogPostEditor__iconButton"
-                  aria-label="Set where this post was written"
-                  aria-expanded={pickingPlace}
-                  aria-pressed={pickingPlace}
-                  title="Set where this post was written"
-                  onClick={() => setPickingPlace((v) => !v)}
-                >
-                  <Icon type={"location"} />
-                </button>
+            <button
+              type="button"
+              className="LogPostEditor__iconButton LogPostEditor__zoneButton"
+              aria-label={`Set where this post was written (now ${postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)})`}
+              aria-expanded={pickingPlace}
+              aria-pressed={pickingPlace}
+              title="Set where this post was written"
+              onClick={() => setPickingPlace((v) => !v)}
+            >
+              <span className="LogPostEditor__zoneLabel keep-case" aria-hidden="true">
+                {postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)}
               </span>
-              {/* A new post folds back into its bar; an edit closes back to the post. */}
-              <button
-                type="button"
-                className="LogPostEditor__iconButton LogPostEditor__close"
-                aria-label="Close"
-                title="Close"
-                disabled={isSaving}
-                onClick={
-                  type === "new"
-                    ? () => isCreateNewEntrySet(false)
-                    : () => setCurrentlyEditingPostId(null)
-                }
-              >
-                {type === "new" ? "[-]" : "×"}
-              </button>
-            </div>
+              <Icon type={"location"} />
+            </button>
+          </span>
+          <div className="LogPostEditor__headActions">
+            {/* A new post folds back into its bar; an edit closes back to the post. */}
+            <button
+              type="button"
+              className="LogPostEditor__iconButton LogPostEditor__close"
+              aria-label="Close"
+              title="Close"
+              disabled={isSaving}
+              onClick={
+                type === "new"
+                  ? () => isCreateNewEntrySet(false)
+                  : () => setCurrentlyEditingPostId(null)
+              }
+            >
+              {type === "new" ? "[-]" : "×"}
+            </button>
           </div>
         </div>
         {pickingPlace && (
@@ -453,9 +422,14 @@ const LogPostEditor = forwardRef(
               label="Written in"
               placeholder="Type a city"
               timezone={newTimezone}
-              place={newTimezone ? (newTimezonePlace ?? cityFromZone(newTimezone)) : null}
+              place={newTimezonePlace ?? cityFromZone(newTimezone)}
               onChange={handlePickPlace}
             />
+            {awayFromProfile && (
+              <RowButton title="Use my profile timezone" onClick={handleUseProfileZone}>
+                profile zone
+              </RowButton>
+            )}
             <RowButton onClick={() => setPickingPlace(false)}>Done</RowButton>
           </div>
         )}

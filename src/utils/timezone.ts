@@ -22,6 +22,24 @@ export const getAutoPostTimezone = (
   }
 };
 
+/**
+ * The zone a post stores, given the one its form shows (the device's by default, or a
+ * picked place's). None when it's the profile's zone at that moment and no place is
+ * named, so the post keeps following the profile, as posts written at home always have.
+ * A zone the post already stored is kept as it was.
+ */
+export const postZoneToSave = (
+  selected: string | null,
+  place: string | null,
+  profileTz: string | null | undefined,
+  at: number,
+  savedTz: string | null = null,
+): string | null => {
+  if (!selected) return null;
+  if (selected === savedTz || place || !profileTz) return selected;
+  return getAutoPostTimezone(profileTz, at, selected);
+};
+
 /** "GMT+9", "GMT+5:30", "GMT-3:30", or "GMT" for UTC, at the given moment (DST-aware). */
 export const utcOffsetLabel = (tz: string, at: number = Date.now()): string => {
   const minutes = dayjs(at).tz(tz).utcOffset();

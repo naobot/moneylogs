@@ -24,27 +24,14 @@
     opacity: var(--opacity-dragging);
   }
 
-  // "new post", the travelling zone (if any), then the place and close buttons.
-  // The head measures itself so its row can drop the zone onto a line of its own when
-  // there isn't room for a readable bit of the place name.
+  // "new post", then the post's zone and the place icon as one button, then close.
   &__head {
-    container: post-editor-head / inline-size;
-  }
-
-  &__headRow {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "title zone actions";
     align-items: center;
     column-gap: var(--gap-between);
     min-height: var(--tap-target);
-
-    @container post-editor-head (max-width: 19em) {
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas:
-        "title actions"
-        "zone zone";
-    }
   }
 
   &__title {
@@ -130,12 +117,21 @@
   }
 
   // The zone gives way first on a narrow phone: its name ellipsises, the × stays.
+  // The zone sits against the place icon, at the row's right; a long name ellipsises.
   &__zone {
     grid-area: zone;
     display: flex;
-    align-items: center;
+    justify-content: flex-end;
+  }
+
+  &__zoneButton {
     gap: var(--gap-inside);
-    min-width: 0;
+    max-width: 100%;
+    padding-left: var(--gap-between);
+
+    .Icon {
+      flex-shrink: 0;
+    }
   }
 
   &__zoneLabel {
@@ -143,7 +139,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     font-size: var(--phone-caption);
-    color: var(--ink-muted);
+    font-weight: 400;
   }
 
   // Phones and medium: date | time, then the amounts across. Wide: one row.

@@ -340,6 +340,8 @@ describe("social log screen (visual)", () => {
       if (input.closest(".w-md-editor")) continue;
       expect(input.closest(".Field__box"), input.outerHTML).not.toBeNull();
     }
+    // A new post starts on this device's zone, shown beside the place icon.
+    expect(text(form.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/ · GMT/);
     expect(form.querySelector(".DateStepper")).not.toBeNull();
     expect(form.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
     expect(form.querySelectorAll(".Amount")).toHaveLength(1);
@@ -352,7 +354,7 @@ describe("social log screen (visual)", () => {
     await v.sizes("social log phone · new post");
   });
 
-  it("on a phone, a travelling post: its zone in the top row, beside the place button", async () => {
+  it("on a phone, a travelling post: its zone right of the title, on the place button", async () => {
     await v.viewport(PHONE);
     v.render(
       <div className="LogPosts">
@@ -370,7 +372,12 @@ describe("social log screen (visual)", () => {
     await v.settled();
     const head = v.container.querySelector(".LogPostEditor__head")!;
     expect(text(head.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/^Vila Nova de Gaia · /);
-    expect(head.querySelector('[aria-label="Use my profile timezone"]')).not.toBeNull();
+    // The zone is the place button's label, right up against its icon.
+    const zoneButton = head.querySelector(".LogPostEditor__zoneButton")!;
+    expect(zoneButton.lastElementChild?.classList.contains("Icon")).toBe(true);
+    expect(zoneButton.getBoundingClientRect().right).toBeGreaterThan(
+      head.getBoundingClientRect().right - 2 * 44 - 1,
+    );
     // A long place name ellipsises; nothing pushes the buttons off the row.
     expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     await v.sizes("social log phone · travelling post");
