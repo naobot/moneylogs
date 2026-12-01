@@ -17,7 +17,10 @@ import { Nudge, nudgedFirst } from "@/features/nudges/nudges";
 import { useNudges } from "@/features/nudges/useNudges";
 import { useNudgeReader } from "@/features/nudges/useNudgeReader";
 
-import { useFriendsByActivity } from "./useFriendsByActivity";
+import { useCurrentUser } from "@/contexts";
+import { useLatestNotifications } from "@/hooks/useNotifications";
+
+import { heardFromIn, useFriendsByActivity } from "./useFriendsByActivity";
 
 /** How many friends the dashboard shows before linking to the rest. */
 export const DASHBOARD_FRIENDS = 12;
@@ -27,13 +30,18 @@ export const DASHBOARD_FRIENDS = 12;
  * its framed face, ending on a dashed "add". Tapping one opens a little menu (S14): the
  * poke · cheer pair, as on their profile, and "profile ›". Anything they've sent you
  * shows as a bouncing "!" over their face; until it's read, the face and the "!" both
- * open it in a bubble under them, and the face opens the menu after that. They're ordered by who was around most recently,
- * which the page deliberately doesn't spell out (anyone with something waiting for you
+ * open it in a bubble under them, and the face opens the menu after that. They're ordered by who was around most recently
+ * (anyone you've heard from since, or just added, up front), which the page deliberately
+ * doesn't spell out (anyone with something waiting for you
  * comes first, so it's never cut off).
  */
 export const DashboardFriends = () => {
-  const { friends: byActivity, uidOf, isLoading } = useFriendsByActivity();
+  const { user, isUserDocSaved } = useCurrentUser();
   const nudges = useNudges();
+  // The same live query as the nav's bell (the SDK shares one listener between them).
+  const { items: notifications } = useLatestNotifications(isUserDocSaved ? user?.id : undefined);
+  const heardFrom = useMemo(() => heardFromIn(notifications, nudges), [notifications, nudges]);
+  const { friends: byActivity, uidOf, isLoading } = useFriendsByActivity(heardFrom);
   const friends = useMemo(() => nudgedFirst(byActivity, nudges), [byActivity, nudges]);
   const shown = friends.slice(0, DASHBOARD_FRIENDS);
   const { profiles, isLoading: profilesLoading } = useProfiles(shown);

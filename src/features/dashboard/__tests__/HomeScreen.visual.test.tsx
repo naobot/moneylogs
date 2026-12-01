@@ -51,6 +51,10 @@ vi.mock("@/features/dashboard/useFriendsByActivity", () => ({
     uidOf: (id: string) => `uid-${id}`,
     isLoading: false,
   }),
+  heardFromIn: () => new Map(),
+}));
+vi.mock("@/hooks/useNotifications", () => ({
+  useLatestNotifications: () => ({ items: [], unreadCount: 0, isLoading: false, isError: false }),
 }));
 vi.mock("@/features/nudges/useNudges", () => ({
   useNudges: () =>

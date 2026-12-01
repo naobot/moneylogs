@@ -16,6 +16,10 @@ vi.mock("../useFriendsByActivity", () => ({
     uidOf: (id: string) => `${id}Uid`,
     isLoading: state.isLoading,
   }),
+  heardFromIn: () => new Map(),
+}));
+vi.mock("@/hooks/useNotifications", () => ({
+  useLatestNotifications: () => ({ items: [], unreadCount: 0, isLoading: false, isError: false }),
 }));
 vi.mock("@/features/nudges/useNudges", () => ({ useNudges: () => state.nudges }));
 vi.mock("@/features/nudges/nudgeStore", () => ({ dismissNudge, sendNudge: vi.fn() }));
@@ -36,8 +40,23 @@ import { orderFriends } from "@/utils/friends";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("orderFriends", () => {
-  it("follows the server's order, adding new friends at the end and dropping old ones", () => {
-    expect(orderFriends(["a", "b", "c", "d"], ["c", "x", "a"])).toEqual(["c", "a", "b", "d"]);
+  it("follows the server's order, new friends first and old ones dropped", () => {
+    expect(orderFriends(["a", "b", "c", "d"], ["c", "x", "a"])).toEqual(["b", "d", "c", "a"]);
+  });
+
+  it("puts friends heard from since first, most recent first, then new friends", () => {
+    const heard = new Map([
+      ["a", 10],
+      ["d", 20],
+      ["x", 30],
+    ]);
+    expect(orderFriends(["a", "b", "c", "d"], ["c", "b", "a"], heard)).toEqual([
+      "d",
+      "a",
+      "c",
+      "b",
+    ]);
+    expect(orderFriends(["a", "b"], null, new Map([["b", 1]]))).toEqual(["b", "a"]);
   });
 
   it("keeps the usual order without one", () => {
