@@ -21,6 +21,7 @@ import {
 import {
   LuckState,
   luckOf,
+  settledLuck,
   luckTier,
   nextLuckState,
   rollChance,
@@ -97,7 +98,8 @@ const spendingAcrossLogs = async ({
 
 /**
  * Work out luck from the person's logs and this momentum, and save its tier for them to see
- * (users/{id}/luck/current, words only). Returns the luck, for a roll.
+ * (users/{id}/luck/current, words only). A new month starts at average (settledLuck).
+ * Returns the luck, for a roll.
  */
 export const refreshLuckTier = async ({
   db,
@@ -114,7 +116,10 @@ export const refreshLuckTier = async ({
   now: number;
   momentum: number;
 }): Promise<number> => {
-  const luck = luckOf({ spending: await spendingAcrossLogs({ db, uid, today, now }), momentum });
+  const luck = settledLuck(
+    luckOf({ spending: await spendingAcrossLogs({ db, uid, today, now }), momentum }),
+    Number(today.slice(8, 10)),
+  );
   const tier = luckTier(luck);
   await userRef
     .collection("luck")

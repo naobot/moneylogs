@@ -203,6 +203,18 @@ export const spendingScore = (
 export const luckOf = ({ spending, momentum }: { spending: number; momentum: number }): number =>
   clamp01(0.5 * spending + 0.5 * momentum);
 
+/** Days into a month over which luck eases out from average (see settledLuck). */
+export const LUCK_SETTLE_DAYS = 7;
+
+/**
+ * Luck early in a month: a new month starts at exactly average and eases out to the full
+ * value over its first LUCK_SETTLE_DAYS days. A few days in, spending pace says little
+ * (on the 1st nothing's spent, so every budget looks comfortably under and luck would
+ * jump to super lucky), so the month has to earn its luck either way.
+ */
+export const settledLuck = (luck: number, dayOfMonth: number): number =>
+  0.5 + clamp01((dayOfMonth - 1) / LUCK_SETTLE_DAYS) * (clamp01(luck) - 0.5);
+
 /** Luck in fifths, lowest first. */
 export const luckTier = (luck: number): LuckTier =>
   LUCK_TIERS[Math.min(LUCK_TIERS.length - 1, Math.floor(clamp01(luck) * LUCK_TIERS.length))];

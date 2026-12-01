@@ -21,6 +21,8 @@ import {
   rollChance,
   spendingGrade,
   spendingScore,
+  LUCK_SETTLE_DAYS,
+  settledLuck,
 } from "./luck";
 
 describe("nextLuckState", () => {
@@ -230,5 +232,20 @@ describe("luck", () => {
       ((MIN_CHANCE + MAX_CHANCE) / 2) * 0.25,
     );
     expect(rollChance({ luck: 0, findsToday: 1 })).toBe(0);
+  });
+});
+
+describe("settledLuck", () => {
+  it("starts a new month at average, whatever luck was", () => {
+    expect(luckTier(settledLuck(1, 1))).toBe("average");
+    expect(luckTier(settledLuck(0, 1))).toBe("average");
+    expect(settledLuck(0.9, 1)).toBe(0.5);
+  });
+
+  it("eases out to the full value over the first week", () => {
+    expect(settledLuck(1, 2)).toBeLessThan(0.6); // still average on the 2nd
+    expect(settledLuck(1, 4)).toBeCloseTo(0.5 + 3 / LUCK_SETTLE_DAYS / 2);
+    expect(settledLuck(1, 1 + LUCK_SETTLE_DAYS)).toBe(1);
+    expect(settledLuck(0.1, 20)).toBeCloseTo(0.1);
   });
 });
