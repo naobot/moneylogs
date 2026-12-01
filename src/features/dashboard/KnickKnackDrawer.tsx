@@ -32,7 +32,7 @@ import KnickKnackCollection, { collectionProgress } from "./KnickKnackCollection
 import "./Dashboard.scss";
 import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 
-/** Where the dashboard has its side column, and the drawer is always open. */
+/** Where the dashboard has two columns, and the drawer is always open. */
 const SIDE_COLUMN_QUERY = MEDIUM_UP_QUERY;
 
 export const KNICK_KNACK_HELP =
@@ -106,7 +106,7 @@ export const KnickKnackDrawer = () => {
   const stopGivingTo = () => navigate({ search: "", hash: "#knickknacks" }, { replace: true });
 
   // Phones can fold the drawer behind [+] (open until folded, remembered on this
-  // device); the side column on wider screens always has it open.
+  // device); wider screens always has it open.
   const wide = useMediaQuery(SIDE_COLUMN_QUERY);
   const [unfolded, toggleFold] = useDisclosure("home-knickknack-drawer", true);
   const linked = hash === "#knickknacks";

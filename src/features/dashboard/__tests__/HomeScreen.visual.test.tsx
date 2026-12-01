@@ -337,17 +337,26 @@ describe("home screen (visual)", () => {
     await v.snapshot("home phone · quiet");
   });
 
-  it("medium: the side column, the drawer open", async () => {
+  it("medium: logs | lists, then the drawer (open) | friends", async () => {
     await v.viewport(MEDIUM);
     v.render(screen());
     await v.settled();
     const c = v.container;
-    expect(c.querySelector(".Dashboard__side .KnickKnackDrawer__items")).not.toBeNull();
+    expect(c.querySelector(".Dashboard__drawer .KnickKnackDrawer__items")).not.toBeNull();
     expect(c.querySelector(".KnickKnackDrawer .Disclosure")).toBeNull();
+    const box = (name: string) => c.querySelector(`.Dashboard__${name}`)!.getBoundingClientRect();
+    const [now, lists, drawer, friends] = ["now", "lists", "drawer", "friends"].map(box);
+    // Two rows of two columns: the second row starts under the taller of the first.
+    expect(lists.top).toBe(now.top);
+    expect(lists.left).toBeGreaterThan(now.right);
+    expect(drawer.left).toBe(now.left);
+    expect(friends.left).toBe(lists.left);
+    expect(friends.top).toBe(drawer.top);
+    expect(drawer.top).toBeGreaterThan(Math.max(now.bottom, lists.bottom));
     await v.snapshot("home medium");
   });
 
-  it("wide: the title bar, cards three to a row, the two lists side by side", async () => {
+  it("wide: the title bar, cards three to a row, the two lists stacked beside them", async () => {
     await v.viewport(WIDE);
     v.render(screen());
     await v.settled();
@@ -358,7 +367,9 @@ describe("home screen (visual)", () => {
     );
     expect(new Set(tops).size).toBe(1);
     const lists = [...c.querySelectorAll(".Dashboard__lists > section")];
-    expect(lists[0].getBoundingClientRect().top).toBe(lists[1].getBoundingClientRect().top);
+    expect(lists[1].getBoundingClientRect().top).toBeGreaterThan(
+      lists[0].getBoundingClientRect().bottom,
+    );
     await v.snapshot("home wide");
   });
 });
