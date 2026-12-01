@@ -145,6 +145,8 @@
   @media (min-width: constants.$breakpoint-md) {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    // Every tile the same height, however its note wraps.
+    grid-auto-rows: 1fr;
     gap: 10px;
   }
 

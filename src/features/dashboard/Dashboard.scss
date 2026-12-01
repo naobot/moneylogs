@@ -623,10 +623,20 @@
     display: grid;
     align-content: start;
     grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    // Every box the same height (KnickKnackTile reserves two lines for names).
+    grid-auto-rows: 1fr;
     gap: var(--gap-between);
     margin: 0;
     padding: 0;
     list-style: none;
+
+    > li {
+      display: flex;
+    }
+
+    .KnickKnack {
+      height: 100%;
+    }
   }
 
   // Under the things: your luck in words and on a five-step meter, and the ? that opens

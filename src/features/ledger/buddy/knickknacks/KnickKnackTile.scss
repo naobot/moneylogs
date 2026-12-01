@@ -48,6 +48,15 @@
 
   &__name {
     text-transform: lowercase;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  // Every tile is the same height wherever it is: its name always has room for two
+  // lines, so "cherry blossom" wrapping doesn't make its box (or its row) taller. The
+  // grids around tiles stretch them to their row, for notes that vary.
+  > .KnickKnack__name {
+    min-height: 2.4em;
   }
 
   &__note {
@@ -106,8 +115,6 @@
 
     .KnickKnack__name {
       max-width: 100%;
-      overflow-wrap: anywhere;
-      line-height: 1.2;
     }
 
     @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {
