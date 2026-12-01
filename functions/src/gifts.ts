@@ -17,6 +17,9 @@ const BLOCK_MESSAGES = {
  * Give one of your knick-knacks to a friend. In one transaction the find leaves your
  * drawer and a wrapped copy (same item, same original find date) lands in theirs,
  * recording who gave it and when, with a notification that doesn't spoil what's inside.
+ * The item also goes on the giver's private knickKnacksKept list in the same transaction,
+ * so their collection still shows it as had once: mirrorShelf adds kept items too, but it
+ * recomputes from the finds left, and a gift made before it ran would leave no trace.
  */
 export const giftKnickKnack = onCall(
   withSentryCall("giftKnickKnack", async (request) => {
@@ -57,6 +60,7 @@ export const giftKnickKnack = onCall(
         giftedAt: FieldValue.serverTimestamp(),
       });
       tx.delete(findRef);
+      tx.update(me.ref, { knickKnacksKept: FieldValue.arrayUnion(find.get("item")) });
 
       if (isNotificationEnabled(to.data(), "gift_received")) {
         tx.set(toRef.collection("notifications").doc(giftNotificationId(giftRef.id)), {

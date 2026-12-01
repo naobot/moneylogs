@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vite-plus/test";
-import { sameShelf, shelfOf, ShelfFind } from "./shelf";
+import { newlyKept, sameShelf, shelfOf, ShelfFind } from "./shelf";
 
 const ts = (ms: number) => ({ toMillis: () => ms });
 const found = (item: string, ms: number, seen = true): ShelfFind => ({
@@ -38,5 +38,22 @@ describe("shelfOf", () => {
     const before = shelfOf([found("acorn", 1)]);
     const after = shelfOf([found("acorn", 1), found("acorn", 9)]);
     expect(sameShelf(before, after)).toBe(true);
+  });
+});
+
+describe("newlyKept", () => {
+  const shelf = shelfOf([found("acorn", 1), found("holly", 2)]);
+
+  it("lists shelf items not yet in the kept list", () => {
+    expect(newlyKept(["acorn"], shelf)).toEqual(["holly"]);
+  });
+
+  it("treats a missing or malformed list as empty", () => {
+    expect(newlyKept(undefined, shelf)).toEqual(["acorn", "holly"]);
+    expect(newlyKept("acorn", shelf)).toEqual(["acorn", "holly"]);
+  });
+
+  it("is empty once everything is recorded, and never forgets items given away", () => {
+    expect(newlyKept(["acorn", "holly", "daisy"], shelf)).toEqual([]);
   });
 });

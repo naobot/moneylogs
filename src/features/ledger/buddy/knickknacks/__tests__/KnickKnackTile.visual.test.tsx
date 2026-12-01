@@ -1,10 +1,13 @@
 import { describe, it } from "vite-plus/test";
-import KnickKnackTile, { Rarity } from "../KnickKnackTile";
+import KnickKnackTile, { MysteryTile, Rarity } from "../KnickKnackTile";
 import { useVisualHarness } from "@/test/visual";
 
 const noop = () => {};
 
-/** The KnickKnack board: tiles in a drawer grid (counts, giving mode), and the rarity ladder. */
+/**
+ * The KnickKnack board: tiles in a drawer grid (counts, giving mode, wrapped, and the
+ * collection view's had once and not found yet), and the rarity ladder.
+ */
 const Board = () => (
   <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
     <div
@@ -28,6 +31,8 @@ const Board = () => (
         note="your gift · not opened yet"
         onClick={noop}
       />
+      <KnickKnackTile item="maple_leaf" state="hadOnce" onClick={noop} />
+      <MysteryTile />
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
       <Rarity rarity="super_common" />

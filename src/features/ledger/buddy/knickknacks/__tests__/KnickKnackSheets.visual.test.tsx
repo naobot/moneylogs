@@ -142,6 +142,13 @@ describe("knick-knack sheets (visual)", () => {
     await v.sizes("knick-knack details earned");
   });
 
+  it("details: one you've had but given away", async () => {
+    await v.viewport(PHONE);
+    v.render(<KnickKnackDetails item="holly" hadOnce onClose={noop} />);
+    await v.settled();
+    await v.sizes("knick-knack details had once");
+  });
+
   it("details on wide screens: art left, the quote beside it", async () => {
     await v.viewport(WIDE);
     v.render(<KnickKnackDetails item="acorn" count={3} onGive={noop} onClose={noop} />);

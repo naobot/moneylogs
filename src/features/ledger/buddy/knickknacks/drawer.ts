@@ -33,3 +33,36 @@ export const drawerContents = (finds: ReadonlyArray<KnickKnackFind>) => {
 
   return { kept: [...slots.values()], waiting, gifts };
 };
+
+/** One place in the whole collection: something you have, had once, or haven't found. */
+export type CollectionSlot =
+  | { item: KnickKnackId; state: "kept"; count: number }
+  | { item: KnickKnackId; state: "hadOnce" }
+  | { item: KnickKnackId; state: "unknown" };
+
+/**
+ * The whole catalog as your collection, in catalog order (like a collection book, where
+ * a gap sits says a little about what goes there): kept items with how many you have,
+ * items you've kept before but don't have now (given away: `everKept` is the private
+ * users.knickKnacksKept list), and the rest not found yet. What's in the drawer always
+ * counts as kept, even before `everKept` catches up. Ids this build doesn't know are
+ * left out.
+ */
+export const collectionOf = (
+  kept: ReadonlyArray<Pick<DrawerSlot, "item" | "count">>,
+  everKept: ReadonlyArray<string> = [],
+) => {
+  const counts = new Map(kept.map((s) => [s.item, s.count]));
+  const had = new Set(everKept);
+  const slots: CollectionSlot[] = KNICK_KNACK_IDS.map((item) => {
+    const count = counts.get(item);
+    if (count) return { item, state: "kept", count };
+    return { item, state: had.has(item) ? "hadOnce" : "unknown" };
+  });
+  return {
+    slots,
+    /** Items you've ever had, kept now or not. */
+    foundCount: slots.filter((s) => s.state !== "unknown").length,
+    total: slots.length,
+  };
+};

@@ -233,7 +233,9 @@ describe("home screen (visual)", () => {
     // The drawer starts open (PR #298 review), folding away on request.
     const fold = c.querySelector<HTMLButtonElement>(".KnickKnackDrawer .Disclosure__toggle")!;
     expect(fold.getAttribute("aria-expanded")).toBe("true");
-    expect(text(fold)).toContain("8 found");
+    expect(text(c.querySelector(".KnickKnackDrawer .Disclosure__aside")!)).toMatch(
+      /^8\/\d+see all/,
+    );
     expect(c.querySelectorAll(".KnickKnackDrawer__items li")).toHaveLength(8);
 
     await v.sizes("home phone");

@@ -1,0 +1,48 @@
+@use "/src/constants.scss";
+
+// The whole collection (your own drawer only): small tiles, many to a row, with how far
+// along you are above them. On wider screens the box takes most of the width, so the
+// whole catalog fits without scrolling.
+.KnickKnackCollection {
+  @media (min-width: constants.$breakpoint-md) {
+    --modal-width: min(1200px, calc(100vw - 4em));
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+  }
+
+  &__progress {
+    margin: 0;
+    font-size: var(--phone-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+
+  &__items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    // Every box the same height as the tallest (a long name on two lines), whatever's in it.
+    grid-auto-rows: 1fr;
+    gap: 6px;
+    margin: 0;
+
+    // The room the wide box has goes to fuller names, still three or four rows.
+    @media (min-width: constants.$breakpoint-md) {
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    }
+
+    padding: 0;
+    list-style: none;
+
+    > li {
+      display: flex;
+    }
+
+    .KnickKnack {
+      height: 100%;
+    }
+  }
+}

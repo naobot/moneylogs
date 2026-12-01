@@ -15,14 +15,18 @@ type KnickKnackTileProps = {
   /**
    * `disabled`: can't be picked right now (giving mode: achievement items stay with
    * whoever earned them), with `reason` as its tooltip. `wrapped`: a gift not opened yet.
+   * `hadOnce`: your own collection view, something you've had but don't now (given
+   * away): the art faded, the name muted, still opens a closer look.
    */
-  state?: "disabled" | "wrapped";
+  state?: "disabled" | "wrapped" | "hadOnce";
   reason?: string;
   /**
    * `shelf`: on a profile's shelf. Phones show it as a row (the art in a small frame, the
    * name and note beside it); wider screens as the tile.
    */
   layout?: "tile" | "shelf";
+  /** `sm`: 32px art and tighter type, for the whole collection, where the catalog is the point. */
+  size?: "md" | "sm";
   onClick?: () => void;
   className?: string;
 };
@@ -30,7 +34,8 @@ type KnickKnackTileProps = {
 /**
  * A knick-knack as a tile (2026-11 audit): sheet in a 1px frame, its pixel art, its name,
  * and `×n` top right. Disabled is dotted and faded, with a tooltip saying why; wrapped
- * (a gift on its way) is dotted at full strength. Opens a closer look when pressed.
+ * (a gift on its way) is dotted at full strength; had once (given away) is dotted with the
+ * art faded. Opens a closer look when pressed.
  */
 export const KnickKnackTile = ({
   item,
@@ -39,6 +44,7 @@ export const KnickKnackTile = ({
   state,
   reason,
   layout = "tile",
+  size = "md",
   onClick,
   className,
 }: KnickKnackTileProps) => {
@@ -50,6 +56,7 @@ export const KnickKnackTile = ({
         "KnickKnack",
         state && `KnickKnack--${state}`,
         layout === "shelf" && "KnickKnack--shelf",
+        size === "sm" && "KnickKnack--sm",
         className,
       )}
       aria-haspopup={disabled ? undefined : "dialog"}
@@ -74,15 +81,47 @@ export const KnickKnackTile = ({
         </>
       ) : (
         <>
-          <KnickKnack id={item} size={64} />
+          <KnickKnack id={item} size={size === "sm" ? 32 : 64} />
           <span className="KnickKnack__name">{KNICK_KNACKS[item].name}</span>
           {note && <span className="KnickKnack__note keep-case">{note}</span>}
         </>
       )}
       {disabled && reason && <span className="sr-only">{reason}</span>}
+      {state === "hadOnce" && <span className="sr-only">, had one before, none now</span>}
     </button>
   );
 };
+
+/**
+ * A knick-knack you haven't found yet, in your collection view: a dotted frame with a
+ * ? on dots where the art would be. Not pressable: there's nothing to look closer at.
+ */
+export const MysteryTile = ({
+  size = "md",
+  className,
+}: {
+  size?: "md" | "sm";
+  className?: string;
+}) => (
+  <span
+    className={cx(
+      "KnickKnack",
+      "KnickKnack--mystery",
+      size === "sm" && "KnickKnack--sm",
+      className,
+    )}
+  >
+    <span className="KnickKnack__mystery tex-dots" aria-hidden="true">
+      <span className="KnickKnack__mysteryMark">
+        <Icon type="question" size={size === "sm" ? 12 : 24} />
+      </span>
+    </span>
+    <span className="KnickKnack__name" aria-hidden="true">
+      ???
+    </span>
+    <span className="sr-only">not found yet</span>
+  </span>
+);
 
 const RARE_WITH_STAR = new Set<RarityId>(["milestone", "special"]);
 

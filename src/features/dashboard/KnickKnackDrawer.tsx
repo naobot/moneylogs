@@ -11,7 +11,7 @@ import { useCurrentUser } from "@/contexts";
 import { useFriendships } from "@/hooks/useFriendships";
 import { DELETED_USER, profileName, useProfiles } from "@/hooks/useProfiles";
 import { KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
-import { drawerContents } from "@/features/ledger/buddy/knickknacks/drawer";
+import { collectionOf, drawerContents } from "@/features/ledger/buddy/knickknacks/drawer";
 import { giftableByItem } from "@/features/ledger/buddy/knickknacks/gifts";
 import {
   FOREST_SPIRIT_ID,
@@ -26,6 +26,8 @@ import GiftModal from "@/features/gifts/GiftModal";
 import { LUCK_TIERS, LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickknacks/luck";
 import KnickKnackReveal from "@/features/ledger/buddy/knickknacks/KnickKnackReveal";
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
+import { track } from "@/utils/analytics";
+import KnickKnackCollection, { collectionProgress } from "./KnickKnackCollection";
 
 import "./Dashboard.scss";
 import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
@@ -48,6 +50,11 @@ export const KNICK_KNACK_HELP =
  *
  * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
  * five-step meter, and a ? that opens what the drawer is in place.
+ *
+ * The header's corner reads "8/32 see all" (with a › on phones): how much of the
+ * catalog you've ever had, and the way into the whole collection: what you have, what
+ * you've had (users.knickKnacksKept), and a ? for each thing still out there. Your own
+ * drawer only; friends' shelves show just what they keep.
  */
 export const KnickKnackDrawer = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -63,7 +70,13 @@ export const KnickKnackDrawer = () => {
   const { kept, waiting, gifts } = drawerContents(data);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
-  const [viewing, setViewing] = useState<{ item: KnickKnackId; count: number } | null>(null);
+  const [viewing, setViewing] = useState<{
+    item: KnickKnackId;
+    count?: number;
+    hadOnce?: boolean;
+  } | null>(null);
+  const [collectionOpen, setCollectionOpen] = useState(false);
+  const collection = collectionOf(kept, user?.knickKnacksKept);
   const [giving, setGiving] = useState<KnickKnackId | null>(null);
   // What the reveal pop-up is showing: a snapshot of the queue (finds leave `waiting` as
   // soon as they're marked seen) and where it's up to.
@@ -123,7 +136,26 @@ export const KnickKnackDrawer = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unwrap, isLoading]);
 
-  const found = kept.length > 0 ? `${kept.length.toLocaleString()} found` : undefined;
+  const openCollection = () => {
+    setCollectionOpen(true);
+    track("open_knickknack_collection");
+  };
+  // Top right of the header. Giving mode has its own banner to answer, so it steps aside.
+  const seeAll = !givingTo && !isLoading && (
+    <SectionLabel.Action
+      withIcon
+      onClick={openCollection}
+      aria-label={`see all knick-knacks: ${collectionProgress(collection.foundCount, collection.total)}`}
+    >
+      <span className="Dashboard__seeAll KnickKnackDrawer__seeAll">
+        <span className="KnickKnackDrawer__seeAll__count">
+          {collection.foundCount.toLocaleString()}/{collection.total.toLocaleString()}
+        </span>
+        <span>see all</span>
+        {!wide && <Icon type="caret" size={14} />}
+      </span>
+    </SectionLabel.Action>
+  );
 
   const luckRow = (
     <div className="KnickKnackDrawer__about">
@@ -206,7 +238,7 @@ export const KnickKnackDrawer = () => {
       aria-labelledby="dashboard-drawer"
     >
       {wide ? (
-        <SectionLabel id="dashboard-drawer" aside={found}>
+        <SectionLabel id="dashboard-drawer" aside={seeAll || undefined}>
           knick-knack drawer
         </SectionLabel>
       ) : (
@@ -261,20 +293,34 @@ export const KnickKnackDrawer = () => {
         <Disclosure
           className="KnickKnackDrawer__fold"
           title={<strong>knick-knack drawer</strong>}
-          note={found}
+          aside={seeAll || undefined}
           open={unfolded}
           onToggle={toggleFold}
         >
           {contents}
         </Disclosure>
       )}
+      {collectionOpen && (
+        <KnickKnackCollection
+          {...collection}
+          onView={(item, slot) =>
+            setViewing(
+              slot.state === "kept"
+                ? { item, count: slot.count }
+                : { item, hadOnce: slot.state === "hadOnce" },
+            )
+          }
+          onClose={() => setCollectionOpen(false)}
+        />
+      )}
       {viewing && (
         <KnickKnackDetails
           item={viewing.item}
           count={viewing.count}
-          stays={stays(viewing.item)}
+          hadOnce={viewing.hadOnce}
+          stays={!viewing.hadOnce && stays(viewing.item)}
           onGive={
-            giftable.has(viewing.item)
+            !viewing.hadOnce && giftable.has(viewing.item)
               ? () => {
                   setViewing(null);
                   setGiving(viewing.item);
