@@ -91,6 +91,11 @@ export type UserData = {
   tutorials?: UserTutorials;
   /** Self-drawn 30×30 pixel avatar ("#"/"." rows), mirrored to profiles/{id}. */
   avatar?: string[] | null;
+  /**
+   * Every knick-knack item this user has ever kept, given away or not (server-written by
+   * functions/src/mirrorShelf.ts). Private: the drawer's collection view only.
+   */
+  knickKnacksKept?: string[];
 };
 
 export interface CacheableUserData {

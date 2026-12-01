@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vite-plus/test";
 import type { Timestamp } from "firebase/firestore";
-import { drawerContents } from "../drawer";
+import { collectionOf, drawerContents } from "../drawer";
+import { KNICK_KNACK_IDS } from "../catalog";
 import type { KnickKnackFind } from "../useUnseenFinds";
 
 const ts = (ms: number) => ({ toMillis: () => ms }) as Timestamp;
@@ -61,5 +62,38 @@ describe("drawerContents", () => {
     expect(gifts).toEqual([wrapped]);
     expect(waiting.map((f) => f.item)).toEqual(["acorn"]);
     expect(kept).toEqual([{ item: "holly", count: 1, firstFoundMs: 50 }]);
+  });
+});
+
+describe("collectionOf", () => {
+  const stateOf = (c: ReturnType<typeof collectionOf>, item: string) =>
+    c.slots.find((s) => s.item === item);
+
+  it("lists the whole catalog, in catalog order, all unknown for a new drawer", () => {
+    const c = collectionOf([]);
+    expect(c.slots.map((s) => s.item)).toEqual(KNICK_KNACK_IDS);
+    expect(c.slots.every((s) => s.state === "unknown")).toBe(true);
+    expect(c.foundCount).toBe(0);
+    expect(c.total).toBe(KNICK_KNACK_IDS.length);
+  });
+
+  it("marks kept items with counts, and ones given away as had once", () => {
+    const c = collectionOf([{ item: "acorn", count: 2 }], ["acorn", "holly"]);
+    expect(stateOf(c, "acorn")).toEqual({ item: "acorn", state: "kept", count: 2 });
+    expect(stateOf(c, "holly")).toEqual({ item: "holly", state: "hadOnce" });
+    expect(stateOf(c, "daisy")?.state).toBe("unknown");
+    expect(c.foundCount).toBe(2);
+  });
+
+  it("counts what's in the drawer even when the kept list hasn't caught up", () => {
+    const c = collectionOf([{ item: "pebble", count: 1 }], undefined);
+    expect(stateOf(c, "pebble")?.state).toBe("kept");
+    expect(c.foundCount).toBe(1);
+  });
+
+  it("ignores ids this build doesn't know", () => {
+    const c = collectionOf([], ["from_a_newer_catalog"]);
+    expect(c.total).toBe(KNICK_KNACK_IDS.length);
+    expect(c.foundCount).toBe(0);
   });
 });

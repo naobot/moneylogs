@@ -25,6 +25,7 @@ export const KnickKnackDetails = ({
   count,
   onGive,
   stays = false,
+  hadOnce = false,
   onClose,
 }: {
   item: KnickKnackId;
@@ -34,6 +35,8 @@ export const KnickKnackDetails = ({
   onGive?: () => void;
   /** Your own, earned with an achievement: says why it can't be given. */
   stays?: boolean;
+  /** From your collection view: you've had one, but none are in your drawer now. */
+  hadOnce?: boolean;
   onClose: () => void;
 }) => {
   const { name, rarity, found } = KNICK_KNACKS[item];
@@ -72,6 +75,8 @@ export const KnickKnackDetails = ({
           <Button text="Give one" icon="gift" variant="primary" onClick={onGive} />
         ) : stays ? (
           <p className="KnickKnackSheet__note">earned with an achievement, so it stays with you.</p>
+        ) : hadOnce ? (
+          <p className="KnickKnackSheet__note">you've had one before. none in your drawer now.</p>
         ) : null}
       </Modal.Actions>
     </Modal>

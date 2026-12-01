@@ -1,6 +1,6 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { sameShelf, ShelfFind, ShelfItem, shelfOf } from "./shelf";
+import { newlyKept, sameShelf, ShelfFind, ShelfItem, shelfOf } from "./shelf";
 import { withSentry } from "./sentry";
 
 /**
@@ -8,6 +8,10 @@ import { withSentry } from "./sentry";
  * gifted away or received changes what the shelf shows. Recomputed from all of the
  * person's finds, so it's idempotent. Only writes when the shelf actually changes, so
  * a second copy of something you already have never touches it.
+ *
+ * Also adds anything newly kept to users/{id}.knickKnacksKept, the owner's private list
+ * of every item they've ever kept: giving a knick-knack away deletes the find, and the
+ * drawer's collection view still shows it as had once.
  */
 export const mirrorShelf = onDocumentWritten(
   "users/{userDocId}/knickknacks/{findId}",
@@ -29,6 +33,10 @@ export const mirrorShelf = onDocumentWritten(
     }
 
     const items = shelfOf(finds.docs.map((d) => d.data() as ShelfFind));
+    const added = newlyKept(user.get("knickKnacksKept"), items);
+    if (added.length) {
+      await userRef.update({ knickKnacksKept: FieldValue.arrayUnion(...added) });
+    }
     const current = (shelf.get("items") ?? []) as ShelfItem[];
     if (shelf.exists && sameShelf(current, items)) return;
     await shelfRef.set({ items, updatedAt: FieldValue.serverTimestamp() });

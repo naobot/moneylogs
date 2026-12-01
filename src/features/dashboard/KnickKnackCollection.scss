@@ -1,0 +1,20 @@
+@use "/src/constants.scss";
+
+// The whole collection (your own drawer only): the drawer's grid of tiles, with how far
+// along you are above it. A wider box on big screens, so the catalog reads as a page.
+.KnickKnackCollection {
+  --modal-width: 640px;
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+  }
+
+  &__progress {
+    margin: 0;
+    font-size: var(--phone-caption);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-muted);
+  }
+}

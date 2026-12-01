@@ -733,6 +733,46 @@
     color: var(--ink-muted);
   }
 
+  // A text action to the whole collection: the words underlined, the found/total count
+  // at the right in tabular figures.
+  &__collectionLink {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-small);
+    color: var(--ink);
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-none);
+    cursor: pointer;
+
+    &__text {
+      text-decoration: underline;
+    }
+
+    &__count {
+      margin-left: auto;
+      font-size: var(--phone-caption);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+    }
+
+    @include hover("&:active", "&:hover") {
+      .KnickKnackDrawer__collectionLink__text {
+        text-decoration-thickness: 2px;
+      }
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
   &__empty {
     margin: 0;
     font-size: var(--phone-small);

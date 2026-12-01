@@ -11,7 +11,7 @@ import { useCurrentUser } from "@/contexts";
 import { useFriendships } from "@/hooks/useFriendships";
 import { DELETED_USER, profileName, useProfiles } from "@/hooks/useProfiles";
 import { KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
-import { drawerContents } from "@/features/ledger/buddy/knickknacks/drawer";
+import { collectionOf, drawerContents } from "@/features/ledger/buddy/knickknacks/drawer";
 import { giftableByItem } from "@/features/ledger/buddy/knickknacks/gifts";
 import {
   FOREST_SPIRIT_ID,
@@ -26,6 +26,8 @@ import GiftModal from "@/features/gifts/GiftModal";
 import { LUCK_TIERS, LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickknacks/luck";
 import KnickKnackReveal from "@/features/ledger/buddy/knickknacks/KnickKnackReveal";
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
+import { track } from "@/utils/analytics";
+import KnickKnackCollection, { collectionProgress } from "./KnickKnackCollection";
 
 import "./Dashboard.scss";
 import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
@@ -48,6 +50,10 @@ export const KNICK_KNACK_HELP =
  *
  * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
  * five-step meter, and a ? that opens what the drawer is in place.
+ *
+ * Under the hint, "see the whole collection" opens the full catalog: what you have,
+ * what you've had (users.knickKnacksKept), and a ? for each thing still out there.
+ * Your own drawer only; friends' shelves show just what they keep.
  */
 export const KnickKnackDrawer = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -63,7 +69,13 @@ export const KnickKnackDrawer = () => {
   const { kept, waiting, gifts } = drawerContents(data);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
-  const [viewing, setViewing] = useState<{ item: KnickKnackId; count: number } | null>(null);
+  const [viewing, setViewing] = useState<{
+    item: KnickKnackId;
+    count?: number;
+    hadOnce?: boolean;
+  } | null>(null);
+  const [collectionOpen, setCollectionOpen] = useState(false);
+  const collection = collectionOf(kept, user?.knickKnacksKept);
   const [giving, setGiving] = useState<KnickKnackId | null>(null);
   // What the reveal pop-up is showing: a snapshot of the queue (finds leave `waiting` as
   // soon as they're marked seen) and where it's up to.
@@ -194,6 +206,26 @@ export const KnickKnackDrawer = () => {
             : "tap a knick-knack to look closer"}
         </p>
       )}
+      {!givingTo && !isLoading && (
+        <button
+          type="button"
+          className="KnickKnackDrawer__collectionLink"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setCollectionOpen(true);
+            track("open_knickknack_collection");
+          }}
+        >
+          <span className="KnickKnackDrawer__collectionLink__text">see the whole collection</span>
+          <span className="KnickKnackDrawer__collectionLink__count">
+            {collection.foundCount.toLocaleString()}/{collection.total.toLocaleString()}
+            <span className="sr-only">
+              {" "}
+              ({collectionProgress(collection.foundCount, collection.total)})
+            </span>
+          </span>
+        </button>
+      )}
       {luckRow}
       {help}
     </div>
@@ -268,13 +300,27 @@ export const KnickKnackDrawer = () => {
           {contents}
         </Disclosure>
       )}
+      {collectionOpen && (
+        <KnickKnackCollection
+          {...collection}
+          onView={(item, slot) =>
+            setViewing(
+              slot.state === "kept"
+                ? { item, count: slot.count }
+                : { item, hadOnce: slot.state === "hadOnce" },
+            )
+          }
+          onClose={() => setCollectionOpen(false)}
+        />
+      )}
       {viewing && (
         <KnickKnackDetails
           item={viewing.item}
           count={viewing.count}
-          stays={stays(viewing.item)}
+          hadOnce={viewing.hadOnce}
+          stays={!viewing.hadOnce && stays(viewing.item)}
           onGive={
-            giftable.has(viewing.item)
+            !viewing.hadOnce && giftable.has(viewing.item)
               ? () => {
                   setViewing(null);
                   setGiving(viewing.item);

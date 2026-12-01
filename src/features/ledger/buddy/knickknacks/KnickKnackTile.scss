@@ -64,6 +64,46 @@
   &--wrapped {
     border-style: dotted;
   }
+
+  // Had once, given away (your collection view): dotted like other not-now things, the
+  // art faded; the name stays readable in ink-muted, never faded text.
+  &--hadOnce {
+    border-style: dotted;
+
+    .KnickKnack__art {
+      opacity: var(--opacity-disabled);
+    }
+
+    .KnickKnack__name {
+      color: var(--ink-muted);
+    }
+  }
+
+  // Not found yet (your collection view): a ? on dots where the art would be.
+  &--mystery {
+    border-style: dotted;
+    cursor: default;
+
+    .KnickKnack__name {
+      color: var(--ink-muted);
+    }
+  }
+
+  &__mystery {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+  }
+
+  // The ? on a square of sheet in a hairline, so it reads clear of the dots.
+  &__mysteryMark {
+    display: flex;
+    padding: 4px;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+  }
 }
 
 // On a profile's shelf. Wide: the tile, its words in a column. Phones: a row on a dotted

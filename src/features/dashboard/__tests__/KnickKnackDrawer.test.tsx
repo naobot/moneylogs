@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   friends: [] as string[],
   markFindSeen: vi.fn((..._args: unknown[]) => Promise.resolve()),
   luck: null as string | null,
+  everKept: undefined as string[] | undefined,
   // The side column (always open) unless a test says it's a phone.
   wide: true,
 }));
@@ -21,7 +22,9 @@ vi.mock("@/features/ledger/buddy/knickknacks/luck", async (importOriginal) => ({
   useLuck: () => state.luck,
 }));
 vi.mock("@/contexts", () => ({
-  useCurrentUser: () => ({ user: { id: "doc-1", userId: "uid-1", timezone: "UTC" } }),
+  useCurrentUser: () => ({
+    user: { id: "doc-1", userId: "uid-1", timezone: "UTC", knickKnacksKept: state.everKept },
+  }),
 }));
 vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
   useKnickKnackFinds: () => ({ data: state.finds, isLoading: state.isLoading }),
@@ -70,6 +73,7 @@ describe("KnickKnackDrawer", () => {
     state.isLoading = false;
     state.friends = [];
     state.luck = null;
+    state.everKept = undefined;
     state.wide = true;
     localStorage.clear();
     state.markFindSeen.mockClear();
@@ -378,5 +382,56 @@ describe("KnickKnackDrawer", () => {
     state.finds = [find("f1", "acorn", true)];
     render("/?giftTo=stranger");
     expect(container.querySelector(".KnickKnackDrawer__givingTo")).toBeNull();
+  });
+
+  describe("the whole collection", () => {
+    const link = () =>
+      container.querySelector<HTMLButtonElement>(".KnickKnackDrawer__collectionLink");
+    const sheet = () => document.querySelector(".KnickKnackCollection");
+    const tileNamed = (name: string) =>
+      Array.from(sheet()!.querySelectorAll<HTMLElement>(".KnickKnack")).find(
+        (t) => t.querySelector(".KnickKnack__name")?.textContent === name,
+      );
+
+    it("is offered even with an empty drawer: everything still out there", () => {
+      render();
+      expect(link()!.textContent).toMatch(/^see the whole collection0\/\d+/);
+      act(() => link()!.click());
+      expect(sheet()!.querySelectorAll(".KnickKnack--mystery").length).toBeGreaterThan(0);
+      expect(sheet()!.querySelectorAll("button.KnickKnack")).toHaveLength(0);
+      expect(sheet()!.querySelector(".KnickKnackCollection__progress")!.textContent).toMatch(
+        /^0 of \d+ found · \d+ still out there$/,
+      );
+    });
+
+    it("shows what you have, what you gave away faded, and a ? for the rest", () => {
+      state.finds = [find("f1", "acorn", true), find("f2", "acorn", true)];
+      state.everKept = ["acorn", "holly"];
+      render();
+      expect(link()!.textContent).toMatch(/see the whole collection2\//);
+      act(() => link()!.click());
+      expect(tileNamed("acorn")!.className).not.toContain("hadOnce");
+      expect(tileNamed("acorn")!.textContent).toContain("×2");
+      expect(tileNamed("holly")!.className).toContain("KnickKnack--hadOnce");
+      expect(tileNamed("daisy")).toBeUndefined();
+    });
+
+    it("opens a closer look at something given away, without counts or giving", () => {
+      state.friends = ["mina"];
+      state.everKept = ["holly"];
+      render();
+      act(() => link()!.click());
+      act(() => tileNamed("holly")!.click());
+      const look = document.querySelector(".KnickKnackDetails")!;
+      expect(look.textContent).toContain("none in your drawer now");
+      expect(look.textContent).not.toContain("Give one");
+    });
+
+    it("steps aside while giving", () => {
+      state.friends = ["mina"];
+      state.finds = [find("f1", "acorn", true)];
+      render("/?giftTo=mina#knickknacks");
+      expect(link()).toBeNull();
+    });
   });
 });

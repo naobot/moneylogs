@@ -62,3 +62,13 @@ export const shelfOf = (finds: ReadonlyArray<ShelfFind>): ShelfItem[] => {
 /** Whether two shelves show the same thing (to skip writes that change nothing). */
 export const sameShelf = (a: ReadonlyArray<ShelfItem>, b: ReadonlyArray<ShelfItem>) =>
   JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Items on a shelf that aren't yet in users/{id}.knickKnacksKept, the private list of
+ * everything the person has ever kept (it outlives a gift given away). Empty when
+ * there's nothing to add, so a second copy of something never writes.
+ */
+export const newlyKept = (kept: unknown, shelf: ReadonlyArray<ShelfItem>): string[] => {
+  const have = new Set(Array.isArray(kept) ? kept.filter((k) => typeof k === "string") : []);
+  return shelf.map((s) => s.item).filter((item) => !have.has(item));
+};
