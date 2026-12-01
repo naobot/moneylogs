@@ -51,9 +51,10 @@ export const KNICK_KNACK_HELP =
  * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
  * five-step meter, and a ? that opens what the drawer is in place.
  *
- * Under the hint, "see the whole collection" opens the full catalog: what you have,
- * what you've had (users.knickKnacksKept), and a ? for each thing still out there.
- * Your own drawer only; friends' shelves show just what they keep.
+ * The header's corner reads "8/32 see all" (with a › on phones): how much of the
+ * catalog you've ever had, and the way into the whole collection: what you have, what
+ * you've had (users.knickKnacksKept), and a ? for each thing still out there. Your own
+ * drawer only; friends' shelves show just what they keep.
  */
 export const KnickKnackDrawer = () => {
   const { user, isLoading: userLoading } = useCurrentUser();
@@ -135,7 +136,26 @@ export const KnickKnackDrawer = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unwrap, isLoading]);
 
-  const found = kept.length > 0 ? `${kept.length.toLocaleString()} found` : undefined;
+  const openCollection = () => {
+    setCollectionOpen(true);
+    track("open_knickknack_collection");
+  };
+  // Top right of the header. Giving mode has its own banner to answer, so it steps aside.
+  const seeAll = !givingTo && !isLoading && (
+    <SectionLabel.Action
+      withIcon
+      onClick={openCollection}
+      aria-label={`see all knick-knacks: ${collectionProgress(collection.foundCount, collection.total)}`}
+    >
+      <span className="Dashboard__seeAll KnickKnackDrawer__seeAll">
+        <span className="KnickKnackDrawer__seeAll__count">
+          {collection.foundCount.toLocaleString()}/{collection.total.toLocaleString()}
+        </span>
+        <span>see all</span>
+        {!wide && <Icon type="caret" size={14} />}
+      </span>
+    </SectionLabel.Action>
+  );
 
   const luckRow = (
     <div className="KnickKnackDrawer__about">
@@ -206,26 +226,6 @@ export const KnickKnackDrawer = () => {
             : "tap a knick-knack to look closer"}
         </p>
       )}
-      {!givingTo && !isLoading && (
-        <button
-          type="button"
-          className="KnickKnackDrawer__collectionLink"
-          aria-haspopup="dialog"
-          onClick={() => {
-            setCollectionOpen(true);
-            track("open_knickknack_collection");
-          }}
-        >
-          <span className="KnickKnackDrawer__collectionLink__text">see the whole collection</span>
-          <span className="KnickKnackDrawer__collectionLink__count">
-            {collection.foundCount.toLocaleString()}/{collection.total.toLocaleString()}
-            <span className="sr-only">
-              {" "}
-              ({collectionProgress(collection.foundCount, collection.total)})
-            </span>
-          </span>
-        </button>
-      )}
       {luckRow}
       {help}
     </div>
@@ -238,7 +238,7 @@ export const KnickKnackDrawer = () => {
       aria-labelledby="dashboard-drawer"
     >
       {wide ? (
-        <SectionLabel id="dashboard-drawer" aside={found}>
+        <SectionLabel id="dashboard-drawer" aside={seeAll || undefined}>
           knick-knack drawer
         </SectionLabel>
       ) : (
@@ -293,7 +293,7 @@ export const KnickKnackDrawer = () => {
         <Disclosure
           className="KnickKnackDrawer__fold"
           title={<strong>knick-knack drawer</strong>}
-          note={found}
+          aside={seeAll || undefined}
           open={unfolded}
           onToggle={toggleFold}
         >

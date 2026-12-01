@@ -7,6 +7,11 @@ type DisclosureProps = {
   title: ReactNode;
   /** A muted count or note at the right: "3", "4 categories". */
   note?: ReactNode;
+  /**
+   * An action at the right, beside the toggle rather than in it (a button can't hold a
+   * button): the knick-knack drawer's "8/32 see all ›".
+   */
+  aside?: ReactNode;
   /** Remembers the open state on this device under this id. */
   id?: string;
   /** Open until the person folds it (a wide screen may start the breakdown open). */
@@ -26,6 +31,7 @@ type DisclosureProps = {
 const Disclosure = ({
   title,
   note,
+  aside,
   id,
   defaultOpen = false,
   open: controlledOpen,
@@ -37,23 +43,33 @@ const Disclosure = ({
   const open = controlledOpen ?? ownOpen;
   const toggle = onToggle ?? ownToggle;
   const contentId = useId();
+  const toggleButton = (
+    <button
+      type="button"
+      className="Disclosure__toggle"
+      aria-expanded={open}
+      aria-controls={contentId}
+      onClick={toggle}
+    >
+      <span className="Disclosure__title">
+        <span className="Disclosure__mark" aria-hidden="true">
+          {open ? "[-]" : "[+]"}
+        </span>{" "}
+        {title}
+      </span>
+      {note !== undefined && note !== null && <span className="Disclosure__note">{note}</span>}
+    </button>
+  );
   return (
     <div className={["Disclosure", className].filter(Boolean).join(" ")}>
-      <button
-        type="button"
-        className="Disclosure__toggle"
-        aria-expanded={open}
-        aria-controls={contentId}
-        onClick={toggle}
-      >
-        <span className="Disclosure__title">
-          <span className="Disclosure__mark" aria-hidden="true">
-            {open ? "[-]" : "[+]"}
-          </span>{" "}
-          {title}
-        </span>
-        {note !== undefined && note !== null && <span className="Disclosure__note">{note}</span>}
-      </button>
+      {aside ? (
+        <div className="Disclosure__header">
+          {toggleButton}
+          <div className="Disclosure__aside">{aside}</div>
+        </div>
+      ) : (
+        toggleButton
+      )}
       <div id={contentId} className="Disclosure__content" hidden={!open}>
         {open && children}
       </div>

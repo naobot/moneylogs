@@ -53,6 +53,25 @@
     color: var(--ink-muted);
   }
 
+  // With an action beside the toggle: the toggle takes the row, the action the right.
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+    min-width: 0;
+
+    .Disclosure__toggle {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__aside {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
   &__content {
     padding: var(--gap-inside) 0 var(--gap-inside) 14px;
     border-left: var(--border-hairline) dotted var(--ink);

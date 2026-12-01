@@ -125,12 +125,12 @@ describe("knick-knack drawer + shelf (visual)", () => {
     await v.sizes("knick-knack drawer giving");
   });
 
-  it("wide: how many on the label, the hint and luck under the things", async () => {
+  it("wide: how many and see all on the label, the hint and luck under the things", async () => {
     await v.viewport(WIDE);
     v.render(drawer());
     await v.settled();
     const c = v.container;
-    expect(c.querySelector(".SectionLabel__aside")!.textContent).toBe("5 found");
+    expect(c.querySelector(".SectionLabel__aside")!.textContent).toMatch(/^5\/\d+see all$/);
     const items = c.querySelector(".KnickKnackDrawer__items")!.getBoundingClientRect();
     const hint = c.querySelector(".KnickKnackDrawer__hint")!.getBoundingClientRect();
     const luck = c.querySelector(".KnickKnackDrawer__luck")!.getBoundingClientRect();

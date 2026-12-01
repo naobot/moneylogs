@@ -110,7 +110,10 @@ describe("KnickKnackDrawer", () => {
     const toggle = container.querySelector<HTMLButtonElement>(".Disclosure__toggle")!;
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.textContent).toContain("knick-knack drawer");
-    expect(toggle.textContent).toContain("2 found");
+    // How much of the catalog you've had, and the way to all of it, sit beside the toggle.
+    const seeAll = container.querySelector(".Disclosure__aside .KnickKnackDrawer__seeAll")!;
+    expect(seeAll.textContent).toMatch(/^2\/\d+see all$/);
+    expect(seeAll.querySelector(".Icon")).not.toBeNull();
     expect(container.querySelector(".KnickKnackDrawer__items")).not.toBeNull();
 
     act(() => toggle.click());
@@ -386,7 +389,7 @@ describe("KnickKnackDrawer", () => {
 
   describe("the whole collection", () => {
     const link = () =>
-      container.querySelector<HTMLButtonElement>(".KnickKnackDrawer__collectionLink");
+      container.querySelector(".KnickKnackDrawer__seeAll")?.closest("button") ?? null;
     const sheet = () => document.querySelector(".KnickKnackCollection");
     const tileNamed = (name: string) =>
       Array.from(sheet()!.querySelectorAll<HTMLElement>(".KnickKnack")).find(
@@ -395,7 +398,9 @@ describe("KnickKnackDrawer", () => {
 
     it("is offered even with an empty drawer: everything still out there", () => {
       render();
-      expect(link()!.textContent).toMatch(/^see the whole collection0\/\d+/);
+      expect(link()!.textContent).toMatch(/^0\/\d+see all$/);
+      expect(link()!.closest(".SectionLabel")).not.toBeNull();
+      expect(link()!.getAttribute("aria-label")).toMatch(/^see all knick-knacks: 0 of \d+ found/);
       act(() => link()!.click());
       expect(sheet()!.querySelectorAll(".KnickKnack--mystery").length).toBeGreaterThan(0);
       expect(sheet()!.querySelectorAll("button.KnickKnack")).toHaveLength(0);
@@ -408,7 +413,7 @@ describe("KnickKnackDrawer", () => {
       state.finds = [find("f1", "acorn", true), find("f2", "acorn", true)];
       state.everKept = ["acorn", "holly"];
       render();
-      expect(link()!.textContent).toMatch(/see the whole collection2\//);
+      expect(link()!.textContent).toMatch(/^2\//);
       act(() => link()!.click());
       expect(tileNamed("acorn")!.className).not.toContain("hadOnce");
       expect(tileNamed("acorn")!.textContent).toContain("×2");

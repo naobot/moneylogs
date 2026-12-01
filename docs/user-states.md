@@ -35,7 +35,7 @@ behind as "deleted user", just as it would in production.
 - Waiting for her buddy to reveal: a chestnut from her personal log, and the milestone knick-knacks the server awarded for her activity. Once kept, milestones can't be given away.
 - Waiting to be unwrapped: a gift from Bob.
 - Bob has a shelf on his profile.
-- Her drawer's "see the whole collection" shows what she keeps, plus a ? for everything still out there. Give away both acorns and the acorn stays in the collection, dotted and faded ("had once", from `users.knickKnacksKept`). A new user (`fresh@`) sees "0/N" and a sheet of only ?s. Friends' profiles never show the collection, only the shelf.
+- Her drawer header's "N/32 see all" opens the whole collection, which shows what she keeps, plus a ? for everything still out there. Give away both acorns and the acorn stays in the collection, dotted and faded ("had once", from `users.knickKnacksKept`). A new user (`fresh@`) sees "0/N see all" and a sheet of only ?s. Friends' profiles never show the collection, only the shelf.
 
 **Invite links** (the seed prints them; the friend code is fixed):
 
