@@ -617,11 +617,12 @@
     overflow-wrap: anywhere;
   }
 
-  // The note follows Display → entries, like post text.
+  // The note follows Display → entries (size and alignment), like post text.
   &__note {
     min-width: 0;
     overflow-wrap: anywhere;
     font-size: calc(var(--phone-small) * var(--entry-scale));
+    text-align: var(--entry-text-align);
     color: var(--ink-muted);
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {

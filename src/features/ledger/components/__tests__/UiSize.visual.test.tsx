@@ -20,7 +20,7 @@ import EntryList from "../EntryList";
 import LedgerSidebar from "../LedgerSidebar";
 import { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { PHONE, useVisualHarness } from "@/test/visual";
-import { ENTRY_SIZES, setDisplayPrefs } from "@/utils/displayPrefs";
+import { ENTRY_ALIGNS, ENTRY_SIZES, setDisplayPrefs } from "@/utils/displayPrefs";
 import "../Ledger.scss";
 
 const CATEGORIES: LedgerCategory[] = [
@@ -110,11 +110,12 @@ describe("ledger parts at each size (visual)", () => {
   });
 });
 
-// Display → entries sizes a financial entry's note too, as it does post text.
+// Display → entries and entry alignment shape a financial entry's note too, as they do
+// post text.
 describe("entry notes at each entry size (visual)", () => {
   const v = useVisualHarness();
 
-  it("scales the note with the entry size, on a phone and wider", async () => {
+  it("sizes and aligns the note with the entry prefs, on a phone and wider", async () => {
     v.render(
       <MemoryRouter>
         <div className="Ledger">
@@ -147,6 +148,15 @@ describe("entry notes at each entry size (visual)", () => {
       }
       expect(noteSize.s! / noteSize.m!).toBeCloseTo(0.85, 2);
       expect(noteSize.xl! / noteSize.m!).toBeCloseTo(1.3, 2);
+      setDisplayPrefs({ entrySize: "m" });
+
+      for (const entryAlign of ENTRY_ALIGNS) {
+        setDisplayPrefs({ entryAlign });
+        await v.snapshot(`entry notes, ${width}, ${entryAlign}-aligned`);
+        const note = v.container.querySelector(".EntryList__note")!;
+        expect(getComputedStyle(note).textAlign).toBe(entryAlign);
+      }
+      setDisplayPrefs({ entryAlign: "left" });
     }
   });
 });
