@@ -134,7 +134,7 @@ describe("ledger modals (visual)", () => {
     await v.snapshot("budget helper saving phone");
   });
 
-  it("budgets from last month's stats: the note on which months a change touches", async () => {
+  it("budgets from last month's stats: the note, and what last month spent per budget", async () => {
     v.render(
       <ToastProvider>
         <BudgetManager
@@ -146,12 +146,26 @@ describe("ledger modals (visual)", () => {
           totals={{ JPY: 78000 }}
           onEditTotal={() => {}}
           note={budgetChangeNote("2026-11", "2026-12")}
+          lastMonth={{
+            month: "2026-11",
+            summary: {
+              totals: { JPY: 81200 },
+              byCategory: Object.fromEntries(
+                CATEGORIES.filter((c) => !c.archived)
+                  .slice(0, 2)
+                  .map((c, i) => [c.id, { JPY: [42300, 6800][i] }]),
+              ),
+            },
+          }}
         />
       </ToastProvider>,
     );
     await v.settled();
     expect(document.querySelector(".BudgetNote")?.textContent).toBe(
       "Changes apply from December on. November keeps its own budgets.",
+    );
+    expect(document.querySelector(".BudgetManager__total")?.textContent).toContain(
+      "november: 81,200 JPY spent",
     );
     await v.sizes("budgets from last month");
   });

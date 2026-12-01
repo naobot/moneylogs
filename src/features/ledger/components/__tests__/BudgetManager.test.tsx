@@ -144,6 +144,39 @@ describe("BudgetManager", () => {
     expect(byLabel("Transport budget in EUR")).not.toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("shows last month's spending beside each budget, the total and the open category", () => {
+    act(() =>
+      root.render(
+        <ToastProvider>
+          <BudgetManager
+            isOpen
+            categories={CATEGORIES}
+            defaultCurrency="JPY"
+            onClose={onClose}
+            onSave={onSave}
+            totals={{ EUR: 500 }}
+            onEditTotal={() => {}}
+            lastMonth={{
+              month: "2026-11",
+              summary: { totals: { EUR: 312.5 }, byCategory: { transport: { EUR: 64 } } },
+            }}
+          />
+        </ToastProvider>,
+      ),
+    );
+    expect(rows()).toEqual([
+      "Foodno budgetnov:spent in november: nothing›",
+      "Transport80 EUR/monov:spent in november: 64 EUR›",
+    ]);
+    expect(document.querySelector(".BudgetManager__total")?.textContent).toContain(
+      "november: 312.5 EUR spent",
+    );
+    open("Transport");
+    expect(document.querySelector(".CategoryDetail")?.textContent).toContain(
+      "spent in november: 64 EUR",
+    );
+  });
 });
 
 describe("BudgetManager note", () => {
