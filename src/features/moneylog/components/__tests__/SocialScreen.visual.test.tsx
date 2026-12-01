@@ -373,6 +373,12 @@ describe("social log screen (visual)", () => {
     // The date and time are text in the top row, no labels.
     const head = form.querySelector(".LogPostEditor__head")!;
     expect(head.querySelector("input[type=date]")).not.toBeNull();
+    // + currency and pull from logs: a centred row of their own under the top row.
+    const extras = form.querySelector<HTMLElement>(":scope > .LogPostEditor__amountActions")!;
+    expect(getComputedStyle(extras).justifyContent).toBe("center");
+    expect(extras.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      head.getBoundingClientRect().bottom,
+    );
     expect(head.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
     expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     expect(form.querySelectorAll(".Amount")).toHaveLength(1);
@@ -450,20 +456,41 @@ describe("social log screen (visual)", () => {
     await v.snapshot("social log phone · timezone tip", { phoneRules: false });
   });
 
-  it("wide: the new post form, + currency and pull from logs right of the first amount", async () => {
+  it("wide: the new post form, + currency and pull from logs centred in the top row", async () => {
     await v.viewport(WIDE);
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
     await v.settled();
     const form = v.container.querySelector(".LogPostEditor")!;
-    const box = form
-      .querySelector(".LogPostEditor__amountRow .Field__box")!
-      .getBoundingClientRect();
-    const row = form.querySelector(".LogPostEditor__amountRow")!.getBoundingClientRect();
-    const actions = form.querySelector(".LogPostEditor__amountActions")!.getBoundingClientRect();
-    expect(actions.left).toBeGreaterThanOrEqual(row.right);
-    expect(Math.abs(actions.top + actions.height / 2 - (box.top + box.height / 2))).toBeLessThan(2);
+    const head = form.querySelector(".LogPostEditor__head")!;
+    const actions = head.querySelector(".LogPostEditor__amountActions")!.getBoundingClientRect();
+    const when = head.querySelector(".LogPostEditor__when")!.getBoundingClientRect();
+    const zone = head.querySelector(".LogPostEditor__zone")!.getBoundingClientRect();
+    // Between the time and the zone, centred in the space they leave.
+    expect(actions.left).toBeGreaterThan(when.right);
+    expect(actions.right).toBeLessThan(zone.left);
+    const spaceMid = (when.right + zone.left) / 2;
+    expect(Math.abs(actions.left + actions.width / 2 - spaceMid)).toBeLessThan(30);
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    // The amount field is centred in the form.
+    const fields = form.querySelector(".LogPostEditor__fields")!.getBoundingClientRect();
+    const amounts = form.querySelector(".LogPostEditor__cell--amounts")!.getBoundingClientRect();
+    expect(amounts.width).toBeLessThan(fields.width);
+    expect(Math.abs(amounts.left - fields.left - (fields.right - amounts.right))).toBeLessThan(2);
     await v.snapshot("social log wide · new post");
+  });
+
+  it("medium (an upright tablet): + currency and pull from logs on a centred row", async () => {
+    await v.viewport({ width: 768, height: 1024 });
+    v.render(screen());
+    click(v.container.querySelector(".Group__new__bar"));
+    await v.settled();
+    const form = v.container.querySelector<HTMLElement>(".LogPostEditor")!;
+    expect(form.querySelector(".LogPostEditor__head .LogPostEditor__amountActions")).toBeNull();
+    const row = form.querySelector<HTMLElement>(":scope > .LogPostEditor__amountActions")!;
+    expect(getComputedStyle(row).justifyContent).toBe("center");
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.snapshot("social log medium · new post");
   });
 
   it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {

@@ -43,6 +43,8 @@ import PullSpendingModal, { PulledSpending } from "./PullSpendingModal";
 import { clearPostDraft, readPostDraft, writePostDraft } from "@/utils/postDraft";
 import { markdownColorMode, useTheme } from "@/utils/theme";
 import { storage } from "@/platform";
+import useMediaQuery from "@/hooks/useMediaQuery";
+import { WIDEST_QUERY } from "@/utils/mediaQueries";
 import "./LogPostEditor.scss";
 
 const LogPostEditor = forwardRef(
@@ -109,6 +111,7 @@ const LogPostEditor = forwardRef(
     const [isPulling, setIsPulling] = useState(false);
     const { ledgers } = useGetMyLedgers();
     const hasLedgers = (ledgers?.length ?? 0) > 0;
+    const widest = useMediaQuery(WIDEST_QUERY);
     const pulledAnywhere = useMemo(
       () => new Set([...(alreadyPulled ?? []), ...pulledIds]),
       [alreadyPulled, pulledIds],
@@ -332,6 +335,28 @@ const LogPostEditor = forwardRef(
       }
     }, [newEntryContent, rows, pulledIds, type, authUid]);
 
+    // + currency and pull from logs: centred in the top row on the widest screens, else
+    // centred on a row of their own under it (PR #336 review).
+    const amountActions = (hasLedgers || unusedCurrency) && (
+      <div className="LogPostEditor__amountActions">
+        {unusedCurrency && (
+          <span>
+            <RowButton onClick={handleAddRow}>+ currency</RowButton>
+          </span>
+        )}
+        {hasLedgers && (
+          <span>
+            <RowButton
+              onClick={() => setIsPulling(true)}
+              title="copy your spending from your financial logs into this post"
+            >
+              pull from logs
+            </RowButton>
+          </span>
+        )}
+      </div>
+    );
+
     return (
       <div
         className={cx("LogPostEditor LogPosts__posts__item LogPosts__posts__item--selected", {
@@ -409,6 +434,7 @@ const LogPostEditor = forwardRef(
               <Icon type={"location"} />
             </button>
           </span>
+          {widest && amountActions}
           <div className="LogPostEditor__headActions">
             {/* A new post folds back into its bar; an edit closes back to the post. */}
             <button
@@ -442,6 +468,7 @@ const LogPostEditor = forwardRef(
             <RowButton onClick={() => setPickingPlace(false)}>Done</RowButton>
           </div>
         )}
+        {!widest && amountActions}
         <div className="LogPostEditor__fields">
           <div className="LogPostEditor__cell LogPostEditor__cell--amounts">
             {activeEditorTip === "currency" && (
@@ -454,23 +481,6 @@ const LogPostEditor = forwardRef(
             <span className="Field__label LogPostEditor__amountLabel" aria-hidden="true">
               amount
             </span>
-            <div className="LogPostEditor__amountActions">
-              {unusedCurrency && (
-                <span>
-                  <RowButton onClick={handleAddRow}>+ currency</RowButton>
-                </span>
-              )}
-              {hasLedgers && (
-                <span>
-                  <RowButton
-                    onClick={() => setIsPulling(true)}
-                    title="copy your spending from your financial logs into this post"
-                  >
-                    pull from logs
-                  </RowButton>
-                </span>
-              )}
-            </div>
             <div className="LogPostEditor__amounts">
               {rows.map((row, i) => (
                 <div className="LogPostEditor__amountRow" key={i}>
