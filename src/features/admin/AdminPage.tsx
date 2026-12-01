@@ -63,7 +63,7 @@ export const AdminPage = () => {
     return (
       <div className="Window Admin">
         <p>nothing here.</p>
-        <Link to="/">back home</Link>
+        <Link to="/dashboard">back home</Link>
       </div>
     );
   }

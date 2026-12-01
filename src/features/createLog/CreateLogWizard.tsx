@@ -239,7 +239,7 @@ export const CreateLogWizard = () => {
           invited_friends: invitees.length,
         });
         await sendInvites(groupId, "social");
-        void navigate("/", { replace: true });
+        void navigate("/dashboard", { replace: true });
       } else {
         const ledgerId = await createLedger.mutate({
           title: state.title,

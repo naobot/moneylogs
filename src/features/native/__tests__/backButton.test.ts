@@ -4,6 +4,7 @@ import { backButtonAction } from "../backButton";
 describe("backButtonAction", () => {
   it("leaves the app from root screens", () => {
     expect(backButtonAction("/", true)).toBe("exit");
+    expect(backButtonAction("/dashboard", true)).toBe("exit");
     expect(backButtonAction("/login", false)).toBe("exit");
   });
 

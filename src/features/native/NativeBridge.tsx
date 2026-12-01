@@ -38,7 +38,7 @@ const NativeBridge = () => {
       if (isNavigationHeld()) return;
       const action = backButtonAction(pathnameRef.current, canGoBack);
       if (action === "back") void navigate(-1);
-      else if (action === "home") void navigate("/", { replace: true });
+      else if (action === "home") void navigate("/dashboard", { replace: true });
       else void CapApp.exitApp();
     });
     return () => {

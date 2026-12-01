@@ -43,6 +43,7 @@ import { Welcome } from "@/pages/welcome";
 import { UserProfilePage } from "@/pages/user";
 import { InviteFriendPage } from "@/pages/invite";
 import { OnboardingGate } from "@/features/onboarding/OnboardingGate";
+import { LastPageTracker, StartPageRedirect } from "@/features/startPage/StartPage";
 import { isGuest } from "@/features/auth/guest";
 import GuestInvite from "@/features/auth/components/GuestInvite";
 
@@ -123,6 +124,7 @@ const App = () => {
       <NativeBridge />
       <NavigationHold />
       <PageViewTracker />
+      <LastPageTracker />
       <DefaultCurrencyPrompt />
       <Layout
         banner={
@@ -152,6 +154,14 @@ const App = () => {
                 path="/"
                 element={
                   <CheckAuth fallback={<Landing />}>
+                    <StartPageRedirect />
+                  </CheckAuth>
+                }
+              />
+              <Route
+                path="/dashboard"
+                element={
+                  <CheckAuth>
                     <Home />
                   </CheckAuth>
                 }

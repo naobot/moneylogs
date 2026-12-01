@@ -72,13 +72,13 @@ export const InviteFriendPage = () => {
   }[status];
 
   return (
-    <Modal isOpen onClose={() => navigate("/")}>
+    <Modal isOpen onClose={() => navigate("/dashboard")}>
       <Modal.Header>{copy.header}</Modal.Header>
       <Modal.Body>
         <p>{copy.body}</p>
       </Modal.Body>
       <Modal.Actions>
-        <Button onClick={() => navigate("/")} variant="secondary" text="Back" />
+        <Button onClick={() => navigate("/dashboard")} variant="secondary" text="Back" />
       </Modal.Actions>
     </Modal>
   );

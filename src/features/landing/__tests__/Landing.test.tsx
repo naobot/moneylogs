@@ -173,6 +173,10 @@ describe("Landing from an invite link", () => {
   });
 
   const bar = () => container.querySelector<HTMLElement>(".Landing__invite");
+  const linkWithText = (text: string) =>
+    Array.from(container.querySelectorAll<HTMLAnchorElement>("a")).find(
+      (a) => a.textContent?.trim().toLowerCase() === text,
+    );
   const probe = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent;
 
   it("shows the pitch with a fixed sign-up bar", () => {
@@ -202,5 +206,12 @@ describe("Landing from an invite link", () => {
     renderAt("/invite/abc123", <Landing invite="friend" />, "/invite/:code");
     act(() => container.querySelector<HTMLAnchorElement>(".LogCard")!.click());
     expect(probe("auth-from")).toBe("/invite/abc123");
+  });
+
+  it("carries an older gift link at / through sign-in to the dashboard", () => {
+    renderAt("/?unwrap=gift1#knickknacks", <Landing />, "/");
+    act(() => linkWithText("sign in")!.click());
+    expect(probe("auth-view")).toBe("login");
+    expect(probe("auth-from")).toBe("/dashboard?unwrap=gift1#knickknacks");
   });
 });

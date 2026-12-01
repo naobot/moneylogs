@@ -7,6 +7,7 @@ import { useStampLogVisit } from "@/hooks/useStampLogVisit";
 import { Ledger as LedgerType } from "@/types/ledger";
 import { Ledger } from "@/features/ledger/components/Ledger";
 import { LedgerStatsView } from "@/features/ledger/components/LedgerStatsView";
+import { useForgetLastPage } from "@/features/startPage/StartPage";
 
 /** Loads the ledger and handles the private / not-found / error states for its pages. */
 const LedgerRoute = ({ render }: { render: (ledger: LedgerType) => ReactNode }) => {
@@ -14,6 +15,7 @@ const LedgerRoute = ({ render }: { render: (ledger: LedgerType) => ReactNode }) 
   const { ledger, isLoading, isSuccess, isDenied, isNotFound, isError } = useGetLedger(ledgerId);
   // Only members can read a ledger, so a loaded ledger means a member is looking at it.
   useStampLogVisit(isSuccess && ledger ? ledgerId : undefined);
+  useForgetLastPage(isDenied || isNotFound);
 
   if (isLoading)
     return (
@@ -32,7 +34,7 @@ const LedgerRoute = ({ render }: { render: (ledger: LedgerType) => ReactNode }) 
             : "It may have been removed, or the link may be wrong."}
         </p>
         <p>
-          <Link to="/">Back home</Link>
+          <Link to="/dashboard">Back home</Link>
         </p>
       </div>
     );

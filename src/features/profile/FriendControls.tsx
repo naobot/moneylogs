@@ -84,7 +84,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
             text="Send a gift"
             variant="primary"
             icon="gift"
-            to={`/?giftTo=${userDocId}#knickknacks`}
+            to={`/dashboard?giftTo=${userDocId}#knickknacks`}
           />
           {friendUid && <NudgeActions userDocId={userDocId} toUid={friendUid} name={name} />}
         </>

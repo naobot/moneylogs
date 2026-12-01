@@ -1,5 +1,5 @@
 /** Screens the Android back button leaves the app from, like a launcher's home screen. */
-const ROOT_PATHS = new Set(["/", "/login", "/welcome"]);
+const ROOT_PATHS = new Set(["/", "/dashboard", "/login", "/welcome"]);
 
 export type BackAction = "back" | "home" | "exit";
 

@@ -60,7 +60,7 @@ describe("WelcomeWizard", () => {
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/welcome" element={<WelcomeWizard />} />
-            <Route path="/" element={<div id="landed">home</div>} />
+            <Route path="/dashboard" element={<div id="landed">home</div>} />
             <Route path="/me" element={<div id="landed">me</div>} />
             <Route path="/g/:id/invite" element={<div id="landed">invite</div>} />
           </Routes>

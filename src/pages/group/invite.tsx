@@ -57,7 +57,7 @@ export const InvitePage = () => {
         setShowInviteModal(false);
         setShowJoinedModal(true);
       } else {
-        void navigate("/");
+        void navigate("/dashboard");
       }
     } catch (error) {
       reportError(error, { feature: "log_group", action: "join_group" });
@@ -116,7 +116,7 @@ export const InvitePage = () => {
               />
             )}
             {group.members.length >= group.max_participants && (
-              <Button onClick={() => navigate("/")} variant="secondary" text="Back" />
+              <Button onClick={() => navigate("/dashboard")} variant="secondary" text="Back" />
             )}
           </Modal.Actions>
         </Modal>

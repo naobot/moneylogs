@@ -8,6 +8,7 @@ import TryAsGuest from "@/features/auth/components/TryAsGuest";
 import { EXTERNAL_LINKS } from "@/config/links";
 import { LogCard, LogRow } from "@/features/dashboard/LogCard";
 import type { AuthLocationState } from "@/features/auth/authRedirect";
+import { DASHBOARD_PATH } from "@/utils/lastPage";
 
 import {
   HOW_IT_WORKS,
@@ -114,10 +115,17 @@ const Points = ({
  * Invite routes show it to logged-out visitors too (`invite` set), at the invite URL itself:
  * a pinned bar offers sign-up, and every auth link carries the invite path as `from` so the
  * visitor lands back on the invite once they've registered or signed in.
+ *
+ * At `/`, a query or hash was meant for the dashboard (older gift links and emails use
+ * `/?unwrap=…#knickknacks`), so the auth links carry it there, as StartPageRedirect does.
  */
 export const Landing = ({ invite }: { invite?: InviteKind }) => {
-  const location = useLocation();
-  const from = invite ? location.pathname + location.search + location.hash : undefined;
+  const { pathname, search, hash } = useLocation();
+  const from = invite
+    ? pathname + search + hash
+    : search || hash
+      ? `${DASHBOARD_PATH}${search}${hash}`
+      : undefined;
   const register: AuthLocationState = { view: "register", from };
   const login: AuthLocationState = { view: "login", from };
 

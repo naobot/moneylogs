@@ -98,7 +98,8 @@ src/
 
 | Path                 | Component      | Auth required           |
 | -------------------- | -------------- | ----------------------- |
-| `/`                  | `Home`         | Yes                     |
+| `/`                  | redirect       | No (landing signed out) |
+| `/dashboard`         | `Home`         | Yes                     |
 | `/login`             | `Auth`         | No                      |
 | `/about`             | `About`        | No                      |
 | `/privacy`           | `Privacy`      | No                      |

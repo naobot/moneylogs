@@ -152,7 +152,8 @@ export const track = <E extends AnalyticsEvent>(event: E, ...[params]: ParamArgs
  * count towards "/g/:groupId" and no ids reach GA.
  */
 export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
-  { pattern: "/", title: "home" },
+  { pattern: "/", title: "landing" },
+  { pattern: "/dashboard", title: "dashboard" },
   { pattern: "/login", title: "login" },
   { pattern: "/auth/action", title: "auth action" },
   { pattern: "/about", title: "about" },
@@ -181,9 +182,14 @@ export const pageInfo = (pathname: string): PageInfo => {
   return { path: "(not found)", title: "not found" };
 };
 
-/** Send a page view for the route pattern of `pathname` (no ids, query or hash). */
+/**
+ * Send a page view for the route pattern of `pathname` (no ids, query or hash).
+ * `/` for a signed-in user only redirects (to the dashboard or the last page, which
+ * records its own view), so it isn't counted; signed out, `/` is the landing page.
+ */
 export const trackPageView = (pathname: string, signedIn: boolean): void => {
   const { path, title } = pageInfo(pathname);
+  if (signedIn && path === "/") return;
   try {
     sink?.("page_view", {
       page_location: `${window.location.origin}${path}`,
