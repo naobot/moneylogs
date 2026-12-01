@@ -4,7 +4,14 @@ import cx from "classnames";
 import { Currency } from "@/types/user";
 import { LedgerCategory, LedgerEntryInput } from "@/types/ledger";
 import type { EntryFormValues } from "@/utils/ledgerEntries";
-import { entryCategories, MAX_NOTE_LENGTH, resolveCategory, validateEntry } from "@/utils/ledger";
+import {
+  entryCategories,
+  INCOME,
+  INCOME_CATEGORY,
+  MAX_NOTE_LENGTH,
+  resolveCategory,
+  validateEntry,
+} from "@/utils/ledger";
 import { toEntryInput } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
@@ -13,6 +20,7 @@ import Amount from "@/components/Amount";
 import Button from "@/components/Button";
 import Field from "@/components/Field";
 import PickerText from "@/components/PickerText";
+import Segmented from "@/components/Segmented";
 import Select from "@/components/Select";
 import { useDisclosure } from "@/hooks/useDisclosure";
 import useMediaQuery from "@/hooks/useMediaQuery";
@@ -39,6 +47,11 @@ export const EDIT_CATEGORIES = "__edit_categories";
 
 /** Where the add form's open state is remembered on phones (see useDisclosure). */
 export const ENTRY_FORM_DISCLOSURE = "ledger-entry-form";
+
+const KIND_OPTIONS = [
+  { id: "spend", label: "spent" },
+  { id: "credit", label: "money in" },
+] as const;
 
 /** Tour steps that point into the add form, which has to be open for them. */
 const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
@@ -141,10 +154,11 @@ const EntryFormFields = ({
   useEffect(() => {
     if (mode !== "add") return;
     const active = entryCategories(categories);
+    if (values.kind === "credit" && values.categoryId === INCOME_CATEGORY) return;
     if (active.length > 0 && !active.some((c) => c.id === values.categoryId)) {
       setValues((v) => ({ ...v, categoryId: active[0].id }));
     }
-  }, [categories, mode, values.categoryId]);
+  }, [categories, mode, values.categoryId, values.kind]);
 
   // Only on mount: later renders mustn't pull focus back.
   const focusOnMount = useRef(focusAmount);
@@ -157,6 +171,15 @@ const EntryFormFields = ({
     setValues((v) => ({ ...v, ...patch }));
   };
 
+  // Back to spending from income: income isn't a spending category, so take the first one.
+  const firstCategory = () => entryCategories(categories)[0]?.id ?? "";
+  const setKind = (kind: EntryFormValues["kind"]) =>
+    set(
+      kind === "spend" && values.categoryId === INCOME_CATEGORY
+        ? { kind, categoryId: firstCategory() }
+        : { kind },
+    );
+
   const input = toEntryInput(values);
   const errors = validateEntry(input, categories);
   // Adds clear instantly, so let the next one go while the previous write is in flight;
@@ -164,8 +187,10 @@ const EntryFormFields = ({
   const canSave = errors.length === 0 && (mode === "add" || !isSaving);
   const amountTouched = values.amount.trim() !== "";
 
+  // Money in can be income, or a refund against one of the categories.
+  const credit = values.kind === "credit";
+  const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   // Editing an entry in an archived category keeps it selectable for that entry.
-  const options = entryCategories(categories);
   if (values.categoryId && !options.some((c) => c.id === values.categoryId)) {
     options.push(resolveCategory(values.categoryId, categories));
   }
@@ -189,7 +214,14 @@ const EntryFormFields = ({
     // (the new row already shows from Firestore's local snapshot), and restore on failure.
     const submitted = values;
     if (mode === "add") {
-      setValues((v) => ({ ...v, amount: "", note: "" }));
+      // Money in is the exception, so the next entry is spending again.
+      setValues((v) => ({
+        ...v,
+        amount: "",
+        note: "",
+        kind: "spend",
+        categoryId: v.categoryId === INCOME_CATEGORY ? firstCategory() : v.categoryId,
+      }));
       amountInput()?.focus();
     }
     try {
@@ -237,6 +269,15 @@ const EntryFormFields = ({
             [-]
           </button>
         )}
+        <div className="EntryForm__cell EntryForm__cell--kind">
+          <Segmented
+            aria-label="Spent or money in"
+            weight="sub"
+            options={KIND_OPTIONS}
+            value={values.kind}
+            onChange={setKind}
+          />
+        </div>
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}
           <Select
@@ -268,7 +309,9 @@ const EntryFormFields = ({
           <Field
             label="note"
             maxLength={MAX_NOTE_LENGTH}
-            placeholder="Example: coffee, new shoes, etc."
+            placeholder={
+              credit ? "Example: pay, refund, cashback" : "Example: coffee, new shoes, etc."
+            }
             value={values.note}
             onChange={(e) => set({ note: e.target.value })}
           />

@@ -1,6 +1,7 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
-import { CurrencyAmounts, LedgerEntry, LedgerEntryInput } from "@/types/ledger";
+import { CurrencyAmounts, EntryKind, LedgerEntry, LedgerEntryInput } from "@/types/ledger";
+import { spendingEffect } from "../../functions/src/ledgerAggregate";
 import { CURRENCIES } from "@/utils/currency";
 import { monthKeyOf } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
@@ -28,6 +29,23 @@ export const sumByCurrency = (
   }
   return totals;
 };
+
+/**
+ * Net spending per currency, as the month's totals count it: refunds come off, income is
+ * left out. A day of only income has no currencies.
+ */
+export const netSpendingByCurrency = (
+  entries: ReadonlyArray<Pick<LedgerEntry, "amount" | "currency" | "categoryId" | "kind">>,
+): CurrencyAmounts =>
+  sumByCurrency(
+    entries
+      .filter((e) => spendingEffect(e) !== 0)
+      .map((e) => ({ currency: e.currency, amount: spendingEffect(e) })),
+  );
+
+/** "+1,200 JPY" for money in, "1,200 JPY" for spending. */
+export const formatEntryAmount = (entry: Pick<LedgerEntry, "amount" | "currency" | "kind">) =>
+  `${entry.kind === "credit" ? "+" : ""}${formatAmount(entry.amount, entry.currency)}`;
 
 /** Currencies present in a totals map, in the app's standard currency order. */
 export const orderedCurrencies = (totals: CurrencyAmounts): Currency[] =>
@@ -67,7 +85,7 @@ export const groupEntriesByDay = <T extends LedgerEntry>(
     }
     day.entries.push(entry);
   }
-  for (const day of days) day.subtotals = sumByCurrency(day.entries);
+  for (const day of days) day.subtotals = netSpendingByCurrency(day.entries);
   return days;
 };
 
@@ -93,6 +111,8 @@ export const parseAmount = (raw: string): number => {
 
 /** Raw string values from the entry form. */
 export type EntryFormValues = {
+  /** "spend" in the form; stored as no `kind` at all. */
+  kind: "spend" | EntryKind;
   amount: string;
   currency: Currency;
   categoryId: string;
@@ -107,4 +127,5 @@ export const toEntryInput = (values: EntryFormValues): LedgerEntryInput => ({
   categoryId: values.categoryId,
   date: values.date,
   note: values.note.trim() || undefined,
+  ...(values.kind === "credit" ? { kind: "credit" as const } : {}),
 });

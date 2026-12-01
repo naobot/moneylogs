@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vite-plus/test";
 import {
   defaultEntryDate,
+  formatEntryAmount,
   formatTotals,
   groupEntriesByDay,
   orderedCurrencies,
@@ -74,6 +75,33 @@ describe("groupEntriesByDay", () => {
     expect(days[0].subtotals).toEqual({ CAD: 5, JPY: 300 });
     expect(days[1].subtotals).toEqual({ JPY: 350 });
     expect(days[1].entries.map((e) => e.id).sort()).toEqual(["a", "c"]);
+  });
+});
+
+describe("credits in the entry list", () => {
+  const credit = (e: LedgerEntry, categoryId = "food") =>
+    ({ ...e, kind: "credit", categoryId }) as LedgerEntry;
+
+  it("nets refunds off a day's subtotal and leaves income out", () => {
+    const days = groupEntriesByDay([
+      { ...entry("a", "2026-11-01", 1000), categoryId: "food" } as LedgerEntry,
+      credit(entry("b", "2026-11-01", 200)),
+      credit(entry("c", "2026-11-01", 50000), "__income"),
+      credit(entry("d", "2026-11-02", 9000), "__income"),
+    ]);
+    expect(days.find((d) => d.date === "2026-11-01")!.subtotals).toEqual({ JPY: 800 });
+    expect(days.find((d) => d.date === "2026-11-02")!.subtotals).toEqual({});
+  });
+
+  it("marks money in with a plus", () => {
+    expect(formatEntryAmount(credit(entry("a", "2026-11-01", 1200)))).toBe("+1,200 JPY");
+    expect(formatEntryAmount(entry("b", "2026-11-01", 1200))).toBe("1,200 JPY");
+  });
+
+  it("stores a credit's kind and leaves spending without one", () => {
+    const input = { amount: 5, currency: "CAD" as const, categoryId: "food", date: "2026-11-01" };
+    expect(entryFields({ ...input, kind: "credit" }).kind).toBe("credit");
+    expect("kind" in entryFields(input)).toBe(false);
   });
 });
 

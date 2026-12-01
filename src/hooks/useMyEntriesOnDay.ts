@@ -68,7 +68,8 @@ export const useMyEntriesOnDay = ({
             );
             const mine = snap.docs
               .map((d) => ({ id: d.id, ...d.data() }) as LedgerEntry)
-              .filter((e) => e.authorUid === uid);
+              // A post's amounts are spending: money in (refunds, income) stays behind.
+              .filter((e) => e.authorUid === uid && e.kind !== "credit");
             return toPullGroup(ledger, sortEntries(mine).reverse());
           }),
       );

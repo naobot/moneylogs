@@ -367,12 +367,14 @@
     }
   }
 
-  // The date (and [-]), category | amount, the note across, then the action.
+  // The date (and [-]), spent | money in, category | amount, the note across, then the
+  // action.
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "date fold"
+      "kind kind"
       "category amount"
       "note note"
       "actions actions";
@@ -383,7 +385,7 @@
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       grid-template-areas:
-        "date date fold"
+        "date kind fold"
         "category amount amount"
         "note note actions";
       gap: 10px 12px;
@@ -393,8 +395,8 @@
   // Editing an entry in a wide list: one row, like the row it replaces.
   @media (min-width: constants.$breakpoint-xl) {
     &--edit .EntryForm__fields {
-      grid-template-columns: auto 9.5em 10.5em minmax(8em, 1fr) auto;
-      grid-template-areas: "date category amount note actions";
+      grid-template-columns: auto auto 9.5em 10.5em minmax(8em, 1fr) auto;
+      grid-template-areas: "date kind category amount note actions";
     }
   }
 
@@ -406,6 +408,10 @@
     &--date {
       grid-area: date;
       display: flex;
+    }
+
+    &--kind {
+      grid-area: kind;
     }
 
     &--category {
@@ -489,7 +495,7 @@
   @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
     &--edit .EntryForm__fields {
       grid-template-columns:
-        auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
+        auto auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
         auto;
     }
   }
@@ -636,6 +642,11 @@
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       grid-column: 3;
+    }
+
+    // Money in: a "+" and italic, since the palette has no green to spare.
+    &--credit {
+      font-style: italic;
     }
   }
 
@@ -1831,7 +1842,7 @@
     }
   }
 
-  // Stats: last month's total under this one.
+  // Stats: last month's total under this one. Also the month's income.
   &__compare {
     display: block;
     margin-top: 2px;

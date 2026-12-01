@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vite-plus/test";
-import { affectedMonths, aggregateFieldsChanged, aggregateMonth } from "./ledgerAggregate";
+import {
+  affectedMonths,
+  aggregateFieldsChanged,
+  aggregateMonth,
+  INCOME_CATEGORY,
+  spendingEffect,
+} from "./ledgerAggregate";
 
 const e = (
   amount: number,
@@ -49,6 +55,30 @@ describe("aggregateMonth", () => {
     expect(agg.entryCount).toBe(1);
   });
 
+  it("nets refunds off spending and keeps income apart", () => {
+    const agg = aggregateMonth([
+      e(1200, "JPY", "food", "alice", "2026-11-01"),
+      { ...e(200, "JPY", "food", "alice", "2026-11-01"), kind: "credit" },
+      { ...e(500, "JPY", "shopping", "bob", "2026-11-02"), kind: "credit" },
+      { ...e(300000, "JPY", INCOME_CATEGORY, "alice", "2026-11-25"), kind: "credit" },
+    ]);
+    expect(agg).toEqual({
+      entryCount: 4,
+      totals: { JPY: 500 },
+      byCategory: { food: { JPY: 1000 }, shopping: { JPY: -500 } },
+      byMember: { alice: { JPY: 1000 }, bob: { JPY: -500 } },
+      byDay: { "01": { JPY: 1000 }, "02": { JPY: -500 } },
+      income: { JPY: 300000 },
+    });
+  });
+
+  it("counts an income-category entry without kind as ordinary spending", () => {
+    // The rules refuse this shape; the aggregate stays sign-safe if one gets in anyway.
+    const agg = aggregateMonth([e(10, "CAD", INCOME_CATEGORY, "u", "2026-11-01")]);
+    expect(agg.totals).toEqual({ CAD: 10 });
+    expect(agg.income).toBeUndefined();
+  });
+
   it("returns an empty aggregate for no entries", () => {
     expect(aggregateMonth([])).toEqual({
       entryCount: 0,
@@ -60,7 +90,26 @@ describe("aggregateMonth", () => {
   });
 });
 
+describe("spendingEffect", () => {
+  it("is the amount, minus it for a refund, and nothing for income", () => {
+    expect(spendingEffect({ amount: 5, categoryId: "food" })).toBe(5);
+    expect(spendingEffect({ amount: 5, categoryId: "food", kind: "credit" })).toBe(-5);
+    expect(spendingEffect({ amount: 5, categoryId: INCOME_CATEGORY, kind: "credit" })).toBe(0);
+  });
+});
+
 describe("aggregateFieldsChanged", () => {
+  it("sees a switch between spending and credit", () => {
+    const before = {
+      amount: 5,
+      currency: "CAD",
+      categoryId: "a",
+      authorUid: "u",
+      date: "2026-11-01",
+    };
+    expect(aggregateFieldsChanged(before, { ...before, kind: "credit" })).toBe(true);
+  });
+
   const base = e(5, "CAD", "food", "u", "2026-11-01");
   it("skips note-only edits", () => {
     expect(

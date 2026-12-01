@@ -20,7 +20,7 @@ vi.mock("@/contexts", () => ({
       userId: "u1",
       displayName: "Momo",
       timezone: "UTC",
-      tutorials: { ledgerTours: { l1: true, l2: true }, sublogIntro: true },
+      tutorials: { ledgerTours: { l1: true, l2: true, credits: true }, sublogIntro: true },
     },
   }),
 }));
@@ -33,7 +33,14 @@ const myLogs = vi.hoisted(() => ({ ledgers: [] as unknown[] }));
 vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => myLogs }));
 vi.mock("@/hooks/useGetLedgerEntries", () => ({
   useGetLedgerEntries: ({ ledgerId }: { ledgerId: string }) => ({
-    entries: ledgerId === "l1" ? ENTRIES : ledgerId === "rent" ? RENT_ENTRIES : [],
+    entries:
+      ledgerId === "l1"
+        ? ENTRIES
+        : ledgerId === "rent"
+          ? RENT_ENTRIES
+          : ledgerId === "credits"
+            ? CREDIT_ENTRIES
+            : [],
     isLoading: false,
     isError: false,
   }),
@@ -206,6 +213,14 @@ const RENT_LEDGER = {
 const RENT_ENTRIES = [
   ...ENTRIES,
   entry("e10", "housing", 95000, "2026-11-01", "november rent"),
+] as unknown as LedgerEntry[];
+
+// The same month with money in: a refund against dining, and pay as income.
+const CREDITS_LEDGER = { ...LEDGER, id: "credits" } as unknown as LedgerType;
+const CREDIT_ENTRIES = [
+  ...ENTRIES,
+  { ...entry("c1", "dining", 1800, "2026-11-26", "overcharged at izakaya"), kind: "credit" },
+  { ...entry("c2", "__income", 320000, "2026-11-25", "november pay"), kind: "credit" },
 ] as unknown as LedgerEntry[];
 
 const screen = (view: "entries" | "stats" = "entries", ledger = LEDGER) => (
@@ -641,6 +656,47 @@ describe("financial log screen (visual)", () => {
     );
     expect(Math.min(...rows)).toBe(36);
     await v.snapshot("financial log wide");
+  });
+
+  it("on a phone with money in: +amounts, a net total, income on its own line", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", CREDITS_LEDGER));
+    const c = v.container;
+    // The refund comes off spending (40,890 − 1,800; no sublog roll-up in this log);
+    // income doesn't count against it.
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("39,090");
+    expect(c.querySelector(".LedgerSummary__income")!.textContent).toBe("income +320,000 JPY");
+    const credits = [...c.querySelectorAll(".EntryList__amount--credit")].map((a) => a.textContent);
+    expect(credits).toEqual(["+1,800 JPY", "+320,000 JPY"]);
+    // Today's subtotal is net of the refund.
+    expect(c.querySelector(".SectionLabel--today")!.textContent).toContain("1,340 JPY");
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const money = [...c.querySelectorAll<HTMLButtonElement>(".EntryForm .Segmented__option")].find(
+      (b) => b.textContent === "money in",
+    )!;
+    click(money);
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    expect(form.querySelector("select option")!.textContent).toBe("Income");
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("financial log phone · money in");
+  });
+
+  it("wide: editing income keeps every control in its one row", async () => {
+    await v.viewport(WIDE);
+    v.render(screen("entries", CREDITS_LEDGER));
+    await v.settled();
+    const c = v.container;
+    act(() => c.querySelector<HTMLButtonElement>('[aria-label="Edit Income"]')!.click());
+    await v.settled();
+    const form = c.querySelector(".EntryList__row--editing .EntryForm")!;
+    const fields = form.querySelector(".EntryForm__fields")!;
+    expect(fields.scrollWidth).toBeLessThanOrEqual(fields.clientWidth);
+    const kind = form.querySelector(".EntryForm__cell--kind")!.getBoundingClientRect();
+    const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
+    expect(Math.abs(kind.bottom - note.bottom)).toBeLessThan(4);
+    await v.snapshot("financial log wide · editing income");
   });
 
   it("wide: editing an entry keeps × and save inside it, controls at 30px", async () => {

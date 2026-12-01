@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
+import cx from "classnames";
 
 import { Link } from "react-router-dom";
 import { LedgerCategory, LedgerEntry, LedgerEntryInput, LedgerRollup } from "@/types/ledger";
@@ -6,7 +7,7 @@ import { resolveCategory } from "@/utils/ledger";
 import { Currency } from "@/types/user";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
-import { formatAmount, groupEntriesByDay } from "@/utils/ledgerEntries";
+import { formatEntryAmount, groupEntriesByDay } from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 
 import Icon from "@/components/Icon";
@@ -135,6 +136,7 @@ export const EntryList = ({
                           categories={categories}
                           isSaving={isSavingEdit}
                           initial={{
+                            kind: entry.kind ?? "spend",
                             amount: String(entry.amount),
                             currency: entry.currency,
                             categoryId: entry.categoryId,
@@ -177,8 +179,13 @@ export const EntryList = ({
                           </span>
                         )}
                       </span>
-                      <strong className="EntryList__amount">
-                        {formatAmount(entry.amount, entry.currency)}
+                      <strong
+                        className={cx("EntryList__amount", {
+                          "EntryList__amount--credit": entry.kind === "credit",
+                        })}
+                        title={entry.kind === "credit" ? "money in" : undefined}
+                      >
+                        {formatEntryAmount(entry)}
                       </strong>
                       <span className="EntryList__actions">
                         {isMine && (
@@ -249,7 +256,7 @@ export const EntryList = ({
             <p>
               Delete{" "}
               <strong>
-                {formatAmount(deletingEntry.amount, deletingEntry.currency)} ·{" "}
+                {formatEntryAmount(deletingEntry)} ·{" "}
                 {resolveCategory(deletingEntry.categoryId, categories).name}
               </strong>
               {deletingEntry.note ? ` (${deletingEntry.note})` : ""}?

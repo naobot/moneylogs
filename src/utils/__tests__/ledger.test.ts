@@ -4,6 +4,7 @@ import {
   activeCategories,
   entryCategories,
   formatMonth,
+  INCOME_CATEGORY,
   isValidDateKey,
   isValidMonthKey,
   ledgerViewPath,
@@ -106,6 +107,18 @@ describe("validateEntry", () => {
 
   it("accepts a valid entry", () => {
     expect(validateEntry(valid, CATS)).toEqual([]);
+  });
+
+  it("takes income only as money in, and refunds against a category", () => {
+    const income = { ...valid, categoryId: INCOME_CATEGORY };
+    expect(validateEntry({ ...income, kind: "credit" }, CATS)).toEqual([]);
+    expect(validateEntry(income, CATS)).toEqual(["category"]);
+    expect(validateEntry({ ...valid, kind: "credit" }, CATS)).toEqual([]);
+    expect(validateEntry({ ...valid, kind: "debit" as never }, CATS)).toEqual(["category"]);
+  });
+
+  it("names income wherever a category is shown", () => {
+    expect(resolveCategory(INCOME_CATEGORY, CATS).name).toBe("Income");
   });
 
   it("allows archived categories so old entries stay editable", () => {
