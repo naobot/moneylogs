@@ -283,8 +283,9 @@
 }
 
 // The entry form (2026-11 audit): the one container per view (2px on sheet). Phones fold
-// it into a dashed bar and open it as a 2×2 grid with the action under it; medium is three
-// columns; wide puts everything in one row.
+// it into a dashed bar and open it with the date (as text, PR #336 review) and [-] on top,
+// category | amount, the note, then the action; medium is three columns; wide puts
+// everything in one row.
 .EntryForm {
   position: relative;
   display: flex;
@@ -294,7 +295,7 @@
   border: var(--border-rule) solid var(--ink);
   background-color: var(--sheet);
 
-  // Opened from its bar: "new entry" and [-] on top, so the padding above goes.
+  // Opened from its bar: the date and [-] on a 44px line on top, so the padding above goes.
   &--unfolded {
     padding-top: 0;
   }
@@ -338,14 +339,10 @@
     text-transform: lowercase;
   }
 
-  &__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-right: -14px;
-  }
-
   &__fold {
+    grid-area: fold;
+    justify-self: end;
+    margin-right: -14px;
     width: var(--tap-target);
     height: var(--tap-target);
     padding: 0;
@@ -363,13 +360,14 @@
     }
   }
 
-  // Phones: category | date, amount | note, then the action across.
+  // Phones: the date (and [-]), category | amount, the note, then the action across.
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "category date"
-      "amount note"
+      "date fold"
+      "category amount"
+      "note note"
       "actions actions";
     gap: 10px;
     align-items: end;
@@ -385,7 +383,7 @@
 
     // Wide: one row.
     @media (min-width: constants.$breakpoint-xl) {
-      grid-template-columns: 12em 9.5em 10.5em minmax(8em, 1fr) auto;
+      grid-template-columns: auto 9.5em 10.5em minmax(8em, 1fr) auto;
       grid-template-areas: "date category amount note actions";
     }
   }
@@ -397,6 +395,7 @@
 
     &--date {
       grid-area: date;
+      display: flex;
     }
 
     &--category {
@@ -453,11 +452,6 @@
       padding: 8px 10px;
     }
 
-    .DateStepper__step {
-      width: 28px;
-      font-size: var(--phone-body);
-    }
-
     .EntryForm__fields {
       gap: 8px 10px;
     }
@@ -483,7 +477,7 @@
   @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
     .EntryForm__fields {
       grid-template-columns:
-        minmax(0, 9em) minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
+        auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
         auto;
     }
   }

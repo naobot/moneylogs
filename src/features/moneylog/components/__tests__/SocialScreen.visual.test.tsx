@@ -355,22 +355,26 @@ describe("social log screen (visual)", () => {
     }
   });
 
-  it("on a phone, the new post form: boxed date, time, amounts and their actions", async () => {
+  it("on a phone, the new post form: date and time as text up top, boxed amounts", async () => {
     await v.viewport(PHONE);
     v.render(screen());
     click(v.container.querySelector(".Group__new__bar"));
     await v.settled();
     const c = v.container;
     const form = c.querySelector<HTMLElement>(".LogPostEditor")!;
-    // No bare native inputs: every control sits in a design-system box.
+    // No bare native inputs: every control sits in a design-system box, or is the date
+    // or time drawn as text.
     for (const input of form.querySelectorAll("input:not([type=file]), select")) {
       if (input.closest(".w-md-editor")) continue;
-      expect(input.closest(".Field__box"), input.outerHTML).not.toBeNull();
+      expect(input.closest(".Field__box, .PickerText"), input.outerHTML).not.toBeNull();
     }
     // A new post starts on this device's zone, shown beside the place icon.
     expect(text(form.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/ · GMT/);
-    expect(form.querySelector(".DateStepper")).not.toBeNull();
-    expect(form.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
+    // The date and time are text in the top row, no labels.
+    const head = form.querySelector(".LogPostEditor__head")!;
+    expect(head.querySelector("input[type=date]")).not.toBeNull();
+    expect(head.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
     expect(form.querySelectorAll(".Amount")).toHaveLength(1);
     // Two currencies: a second amount row with its remove button.
     click([...form.querySelectorAll("button")].find((b) => b.textContent === "+ currency"));

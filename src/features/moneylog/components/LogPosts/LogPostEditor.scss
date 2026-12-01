@@ -2,9 +2,9 @@
 @use "@/states" as *;
 
 // The social log's post form (design-system container, 2026-11 audit), built like the
-// financial log's entry form: "new post" and its buttons on top, then boxed fields
-// (date, time, amounts), the text, and Submit across the bottom on phones.
-// A travelling post shows its zone in the top row.
+// financial log's entry form. The top row says when and where: the date and time as
+// text (a tap opens the OS picker, PR #336 review), the zone on the place button, then
+// close. Then the boxed amounts, the text, and Submit across the bottom on phones.
 .LogPostEditor {
   display: flex;
   flex-direction: column;
@@ -24,18 +24,21 @@
     opacity: var(--opacity-dragging);
   }
 
-  // "new post", then the post's zone and the place icon as one button, then close.
+  // Date and time, then the post's zone and the place icon as one button, then close.
   &__head {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "title zone actions";
+    grid-template-areas: "when zone actions";
     align-items: center;
     column-gap: var(--gap-between);
     min-height: var(--tap-target);
   }
 
-  &__title {
-    grid-area: title;
+  &__when {
+    grid-area: when;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
   }
 
   &__headActions {
@@ -146,59 +149,24 @@
     font-weight: 400;
   }
 
-  // Phones and medium: date | time, then the amounts across. Wide: one row.
+  // The amounts: "amount" shares its line with + currency and pull from logs (each a
+  // 44px tap area), then the rows. Wider screens keep the boxes to a readable width.
   &__fields {
-    display: grid;
-    // The date needs its steppers either side; the time only its digits.
-    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
-    grid-template-areas:
-      "date time"
-      "amounts amounts";
-    gap: var(--gap-between) 10px;
-    align-items: start;
-
-    @media (min-width: constants.$breakpoint-xl) {
-      grid-template-columns: minmax(0, 12em) minmax(0, 8em) minmax(0, 1fr);
-      grid-template-areas: "date time amounts";
-      gap: 10px 12px;
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      max-width: 32em;
     }
   }
 
-  &__cell {
-    &--date {
-      grid-area: date;
-    }
-
-    &--time {
-      grid-area: time;
-    }
-
-    // Phones and medium: "amount" shares its line with + currency and pull from logs
-    // (each a 44px tap area), then the rows. Wide, beside the date and time, the label
-    // stays a caption line so the boxes line up, and the actions go under the rows.
-    &--amounts {
-      grid-area: amounts;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      column-gap: var(--gap-between);
-
-      @media (min-width: constants.$breakpoint-xl) {
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: stretch;
-        row-gap: var(--gap-inside);
-      }
-    }
+  &__cell--amounts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    column-gap: var(--gap-between);
   }
 
   &__amountLabel {
     flex: 1 0 auto;
     padding-bottom: var(--gap-inside);
-
-    @media (min-width: constants.$breakpoint-xl) {
-      padding-bottom: 0;
-    }
   }
 
   // One row per currency: amount (with its currency cell), calculator, remove. The
@@ -230,18 +198,13 @@
 
   // Each small action's 44px tap area fits inside its own line, clear of the boxes.
   // The two actions move as one: beside "amount" when they fit, else on their own line
-  // under it. Wide, they go under the rows.
+  // under it.
   &__amountActions {
     display: flex;
     flex-shrink: 0;
     margin-left: auto;
     align-items: center;
     gap: 0 var(--gap-between);
-
-    @media (min-width: constants.$breakpoint-xl) {
-      order: 1;
-      margin-left: 0;
-    }
 
     > * {
       display: flex;

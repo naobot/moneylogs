@@ -11,8 +11,8 @@ import { useDateFormat } from "@/utils/dateFormat";
 
 import Amount from "@/components/Amount";
 import Button from "@/components/Button";
-import DateStepper from "@/components/DateStepper";
 import Field from "@/components/Field";
+import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import { useDisclosure } from "@/hooks/useDisclosure";
 import useMediaQuery from "@/hooks/useMediaQuery";
@@ -215,9 +215,19 @@ const EntryFormFields = ({
       }}
       noValidate
     >
-      {onFold && (
-        <div className="EntryForm__head">
-          <strong>new entry</strong>
+      <div className="EntryForm__fields">
+        {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
+            leads the form, with [-] across from it. */}
+        <div className="EntryForm__cell EntryForm__cell--date">
+          {tip("date")}
+          <PickerText
+            type="date"
+            aria-label="date"
+            value={values.date}
+            onChange={(date) => set({ date })}
+          />
+        </div>
+        {onFold && (
           <button
             type="button"
             className="EntryForm__fold"
@@ -227,13 +237,7 @@ const EntryFormFields = ({
           >
             [-]
           </button>
-        </div>
-      )}
-      <div className="EntryForm__fields">
-        <div className="EntryForm__cell EntryForm__cell--date">
-          {tip("date")}
-          <DateStepper label="date" value={values.date} onChange={(date) => set({ date })} />
-        </div>
+        )}
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}
           <Select

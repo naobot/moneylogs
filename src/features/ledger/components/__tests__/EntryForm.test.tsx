@@ -55,9 +55,12 @@ describe("EntryForm", () => {
     return onSubmit;
   };
 
-  // Each control is found by its visible label (the currency cell by its aria-label).
+  // Each control is found by its visible label (the currency cell and the date, which
+  // has no visible label, by their aria-labels).
   const field = (label: string) => {
-    const named = container.querySelector(`[aria-label="${label}"]`);
+    const named =
+      container.querySelector(`[aria-label="${label}"]`) ??
+      container.querySelector(`[aria-label="${label.toLowerCase()}"]`);
     if (named) return named as HTMLInputElement | HTMLSelectElement;
     const l = Array.from(container.querySelectorAll("label")).find(
       (el) => el.textContent === label.toLowerCase(),

@@ -333,6 +333,21 @@ describe("financial log screen (visual)", () => {
     }
   });
 
+  it("on a phone, the opened form: the date as text with [-] across, then boxes", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = v.container.querySelector<HTMLElement>("form.EntryForm")!;
+    const date = form.querySelector(".PickerText")!.getBoundingClientRect();
+    const fold = form.querySelector(".EntryForm__fold")!.getBoundingClientRect();
+    // One line: the date on the left, [-] on the right, no "date" label.
+    expect(Math.abs(date.top + date.height / 2 - (fold.top + fold.height / 2))).toBeLessThan(2);
+    expect(form.querySelector("input[type=date]")).toHaveAttribute("aria-label", "date");
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("financial log phone · new entry");
+  });
+
   it("on a phone with the form, the breakdown and a row's menu open", async () => {
     await v.viewport(PHONE);
     v.render(screen());
@@ -608,9 +623,9 @@ describe("financial log screen (visual)", () => {
     expect(form.querySelector(".EntryForm__fields")!.scrollWidth).toBeLessThanOrEqual(
       form.querySelector(".EntryForm__fields")!.clientWidth,
     );
-    // Smaller fields, stepper and buttons: 30px instead of the page's 36.
+    // Smaller fields, date and buttons: 30px instead of the page's 36.
     expect(buttons[1].getBoundingClientRect().height).toBe(30);
-    expect(form.querySelector(".DateStepper__step")!.getBoundingClientRect().width).toBe(28);
+    expect(form.querySelector(".PickerText")!.getBoundingClientRect().height).toBe(30);
     await v.snapshot("financial log wide · editing an entry");
   });
 

@@ -28,9 +28,8 @@ import { Place } from "@/utils/citySearch";
 
 import Amount from "@/components/Amount";
 import Button from "@/components/Button";
-import DateStepper from "@/components/DateStepper";
-import Field from "@/components/Field";
 import Icon from "@/components/Icon";
+import PickerText from "@/components/PickerText";
 import PlacePicker from "@/components/PlacePicker";
 import RowButton from "@/components/RowButton";
 
@@ -361,7 +360,28 @@ const LogPostEditor = forwardRef(
           />
         )}
         <div className="LogPostEditor__head">
-          {type === "new" && <strong className="LogPostEditor__title">new post</strong>}
+          {/* When: the date and time as text; a tap opens the phone's own picker. */}
+          <span className="LogPostEditor__anchor LogPostEditor__when">
+            {activeEditorTip === "date" && (
+              <TutorialTooltip
+                text="You can set the backdate and time of this log or leave it at the current time as default"
+                onDismiss={dismissTip}
+                position="bottom"
+              />
+            )}
+            <PickerText
+              type="date"
+              aria-label="date"
+              value={dayjs(newEntryDate).format("YYYY-MM-DD")}
+              onChange={(day) => setDateTime(day, dayjs(newEntryDate).format("HH:mm"))}
+            />
+            <PickerText
+              type="time"
+              aria-label="time"
+              value={dayjs(newEntryDate).format("HH:mm")}
+              onChange={(time) => setDateTime(dayjs(newEntryDate).format("YYYY-MM-DD"), time)}
+            />
+          </span>
           {/* Where the post is filed, right beside the button that changes it: the
                 zone reads as the button's label, so a tap on either opens the picker. */}
           <span className="LogPostEditor__anchor LogPostEditor__zone">
@@ -423,32 +443,6 @@ const LogPostEditor = forwardRef(
           </div>
         )}
         <div className="LogPostEditor__fields">
-          <div className="LogPostEditor__cell LogPostEditor__cell--date">
-            {activeEditorTip === "date" && (
-              <TutorialTooltip
-                text="You can set the backdate and time of this log or leave it at the current time as default"
-                onDismiss={dismissTip}
-                position="bottom"
-              />
-            )}
-            <DateStepper
-              label="date"
-              value={dayjs(newEntryDate).format("YYYY-MM-DD")}
-              onChange={(day) => setDateTime(day, dayjs(newEntryDate).format("HH:mm"))}
-            />
-          </div>
-          <div className="LogPostEditor__cell LogPostEditor__cell--time">
-            <Field
-              label="time"
-              type="time"
-              value={dayjs(newEntryDate).format("HH:mm")}
-              onChange={(e) => {
-                // Cleared (or mid-edit in Safari): keep the last whole time.
-                if (e.target.value)
-                  setDateTime(dayjs(newEntryDate).format("YYYY-MM-DD"), e.target.value);
-              }}
-            />
-          </div>
           <div className="LogPostEditor__cell LogPostEditor__cell--amounts">
             {activeEditorTip === "currency" && (
               <TutorialTooltip

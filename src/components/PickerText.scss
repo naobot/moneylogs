@@ -1,0 +1,66 @@
+@use "@/states" as *;
+
+// A date or time as text (PR #336 review): the value with a dotted underline in a 44px
+// tap area. A native input lies invisibly over it, so a tap opens the OS picker.
+.PickerText {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap-target);
+  max-width: 100%;
+
+  &__text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--phone-body);
+    text-transform: lowercase;
+    text-decoration: underline dotted;
+    text-decoration-thickness: var(--border-hairline);
+    text-underline-offset: 0.25em;
+  }
+
+  // Keyboard focus or a press: inverted, like the form's other small buttons. (Not plain
+  // focus: a phone keeps it on the input after its picker closes.)
+  &:has(.PickerText__native:focus-visible),
+  &:active {
+    .PickerText__text {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  @include hover {
+    .PickerText__text {
+      text-decoration-style: solid;
+    }
+  }
+
+  &__native {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+    // Invisible, but iOS still zooms the page into a focused field under 16px.
+    font-size: 16px;
+
+    &::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: auto;
+      height: auto;
+      cursor: pointer;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+}
