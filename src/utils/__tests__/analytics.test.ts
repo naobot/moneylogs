@@ -18,7 +18,7 @@ afterEach(() => setAnalyticsSink(null));
 
 describe("pageInfo", () => {
   it.each([
-    ["/", "/", "home"],
+    ["/", "/", "landing"],
     ["/me", "/me", "me"],
     ["/g/abc123", "/g/:groupId", "social log"],
     ["/g/abc123/invite", "/g/:groupId/invite", "social log invite"],
@@ -110,5 +110,18 @@ describe("trackPageView", () => {
       page_title: "social log",
       signed_in: "true",
     });
+  });
+
+  it("counts / as the landing page when signed out", () => {
+    trackPageView("/", false);
+    expect(logEvent).toHaveBeenCalledWith(
+      "page_view",
+      expect.objectContaining({ page_path: "/", page_title: "landing" }),
+    );
+  });
+
+  it("skips / when signed in: it only redirects, and the page it opens is counted", () => {
+    trackPageView("/", true);
+    expect(logEvent).not.toHaveBeenCalled();
   });
 });
