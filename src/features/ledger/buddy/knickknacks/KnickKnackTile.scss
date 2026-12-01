@@ -97,8 +97,8 @@
     height: 64px;
   }
 
-  // Small (the whole collection): 32px art, micro names on one line (long ones end in
-  // "…", the full name in the tooltip and the art's label), tight padding.
+  // Small (the whole collection): 32px art, micro names in full (wrapping when long),
+  // tight padding. The grid around them keeps every box the same height.
   &--sm {
     gap: 2px;
     padding: 8px 2px 6px;
@@ -106,9 +106,8 @@
 
     .KnickKnack__name {
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      line-height: 1.2;
     }
 
     @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {

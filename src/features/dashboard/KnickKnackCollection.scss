@@ -24,7 +24,7 @@
   &__items {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    // Every box the same height, whatever's in it.
+    // Every box the same height as the tallest (a long name on two lines), whatever's in it.
     grid-auto-rows: 1fr;
     gap: 6px;
     margin: 0;

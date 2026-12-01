@@ -61,8 +61,7 @@ export const KnickKnackTile = ({
       )}
       aria-haspopup={disabled ? undefined : "dialog"}
       aria-disabled={disabled || undefined}
-      // Small tiles cut long names short on one line, so the whole name is a tooltip.
-      title={disabled ? reason : size === "sm" ? KNICK_KNACKS[item].name : undefined}
+      title={disabled ? reason : undefined}
       onClick={disabled ? undefined : onClick}
     >
       {count != null && count > 1 && (
