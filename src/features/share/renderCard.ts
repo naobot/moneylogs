@@ -57,8 +57,8 @@ export type CardSpec = {
   photos?: ReadonlyArray<CardPhoto>;
 };
 
-/** A slice as the card draws it: `amountLabel` ("1,200 JPY") goes on its key row. */
-export type CardSlice = Pick<BreakdownSlice, "id" | "name" | "share"> & { amountLabel?: string };
+/** A slice as the card draws it: `figure` ("1,200 JPY", "32%") goes on its key row. */
+export type CardSlice = Pick<BreakdownSlice, "id" | "name" | "share"> & { figure?: string };
 
 /** A picked photo's size; `id` makes the card change when the photos do. */
 export type CardPhoto = { id: string; width: number; height: number };
@@ -684,8 +684,10 @@ const pieBox = ({
   // The pie's rim and the gaps between slices: hairlines, so small slices still show.
   const rim = hairline;
   const fills = sliceFills(arcs, style);
-  const amounts = arcs.map((a) => a.amountLabel ?? "");
+  const amounts = arcs.map((a) => a.figure ?? "");
   const hasAmounts = amounts.some(Boolean);
+  // Percentages ("<1%", "100%") are short enough to keep three key columns; amounts aren't.
+  const wideFigures = amounts.some((a) => a.length > 4);
   const rows = spec.showNames || hasAmounts ? arcs.length : 0;
   const innerX = x + pp.pad;
   const innerW = w - 2 * pp.pad;
@@ -769,8 +771,8 @@ const pieBox = ({
 
   // Stacked: the title anchors the box's top and the key, in up to three columns on its
   // left edge, its bottom; the pie sits centred in the room between them. Amounts need the
-  // width, so they keep the key to two columns. Rows shrink before the pie would be lost.
-  const cols = Math.min(hasAmounts ? 2 : 3, rows <= 2 ? Math.max(rows, 1) : rows <= 4 ? 2 : 3);
+  // width, so they keep the key to two columns (percentages don't). Rows shrink before the pie would be lost.
+  const cols = Math.min(wideFigures ? 2 : 3, rows <= 2 ? Math.max(rows, 1) : rows <= 4 ? 2 : 3);
   const perCol = Math.ceil(rows / cols);
   const key = fitKey(
     perCol ? Math.max(MIN_KEY_ROW, (areaH - pp.gap - 2 * (pp.minR + rim)) / perCol) : lg.row,
@@ -852,8 +854,8 @@ const pieOp = (
 
 /**
  * A key: one row per slice from (x, top), cut to width: swatch, then the name in small
- * caps-lock, and the amount (when shown) at the row's right end. Names are cut before
- * amounts.
+ * caps-lock, and the figure (amount or percentage, when shown) at the row's right end.
+ * Names are cut before figures.
  */
 const legendOps = (
   ops: DrawOp[],

@@ -3,6 +3,7 @@ import { useVisualHarness } from "@/test/visual";
 import { ART } from "@/features/ledger/buddy/knickknacks/art";
 import { PRESET_AVATARS } from "@/features/account/avatar/presets";
 import { CardFormat, CardSpec, CardStyle, renderCard, TOKEN_CARD_STYLE } from "../renderCard";
+import { percentLabels } from "../shareLines";
 
 const daily: CardSpec = {
   heading: "today",
@@ -76,10 +77,19 @@ const withPhotos: CardSpec = {
   lines: [...daily.lines, "15% less than this point last month"],
   slices: breakdown.slices.map((sl) => ({
     ...sl,
-    amountLabel: `${Math.round(sl.share * 10000).toLocaleString("en-US")} JPY`,
+    figure: `${Math.round(sl.share * 10000).toLocaleString("en-US")} JPY`,
   })),
   total: "10,000 JPY",
   photos: PHOTO_SIZES.map(([width, height], i) => ({ id: `p${i}`, width, height })),
+};
+
+/** The breakdown with its percentages (the default figures). */
+const withPercents: CardSpec = {
+  ...breakdown,
+  slices: breakdown.slices.map((sl, i, all) => ({
+    ...sl,
+    figure: percentLabels(all.map((s) => s.share))[i],
+  })),
 };
 
 /** Render cards to PNGs and show them as images (scaled down), waiting for each to load. */
@@ -124,6 +134,16 @@ describe("share cards (visual)", () => {
     expect(imgs[0].naturalHeight).toBe(1920);
     expect(imgs[1].naturalHeight).toBe(1080);
     await v.snapshot("share cards", { phoneRules: false });
+  });
+
+  it("shows each slice's percentage, with names and without", async () => {
+    const imgs = await showCards(v, [
+      [withPercents, "story"],
+      [withPercents, "square"],
+      [{ ...withPercents, showNames: false }, "square"],
+    ]);
+    expect(imgs).toHaveLength(3);
+    await v.snapshot("share cards with percentages", { phoneRules: false });
   });
 
   it("makes room for photos, and shows amounts when asked", async () => {

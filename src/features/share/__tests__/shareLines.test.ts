@@ -6,6 +6,7 @@ import {
   formatTimes,
   monthPaceLine,
   noSpendLine,
+  percentLabels,
   pickShareKnickKnack,
   shareLines,
   shareDayOf,
@@ -443,5 +444,25 @@ describe("pickShareKnickKnack", () => {
   it("skips unopened finds, and is null with none kept", () => {
     expect(pickShareKnickKnack([{ item: "acorn", seenAt: null }] as never[], () => 0)).toBeNull();
     expect(pickShareKnickKnack([], () => 0)).toBeNull();
+  });
+});
+
+describe("percentLabels", () => {
+  it("rounds whole percentages that add up to 100", () => {
+    const labels = percentLabels([1 / 3, 1 / 3, 1 / 3]);
+    expect(labels).toEqual(["34%", "33%", "33%"]);
+  });
+
+  it("gives the biggest remainders the spare points", () => {
+    expect(percentLabels([0.455, 0.455, 0.09])).toEqual(["46%", "45%", "9%"]);
+  });
+
+  it("says <1% for a slice too small to round up, never 0%", () => {
+    expect(percentLabels([0.996, 0.002, 0.002])).toEqual(["100%", "<1%", "<1%"]);
+  });
+
+  it("gives one slice 100% and nothing for an empty pie", () => {
+    expect(percentLabels([1])).toEqual(["100%"]);
+    expect(percentLabels([0])).toEqual([""]);
   });
 });
