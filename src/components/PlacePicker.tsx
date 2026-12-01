@@ -30,7 +30,11 @@ type PlacePickerProps = {
    * under it, the chosen place inverted. Without it, a field whose list drops down.
    */
   listbox?: boolean;
-  /** The person's profile zone: offered before typing, when it isn't the chosen one. */
+  /**
+   * The person's profile zone, offered before typing as "Use my profile timezone". The
+   * caller passes it only when the choice is away from it (another zone, or a named city
+   * even in the profile's zone), since only the caller knows whether a city is named.
+   */
   profileTimezone?: string | null;
   autoFocus?: boolean;
 };
@@ -99,8 +103,9 @@ export const PlacePicker = ({
   const typed = draft !== null && (listbox || draft !== shown);
   const options: Option[] = useMemo(() => {
     if (!typed || !query.trim()) {
-      // Before typing, offer the profile's zone and this device's, when they aren't the
-      // chosen one already (the device's once, if it's the profile's too).
+      // Before typing, offer the profile's zone (when given: see the prop) and this
+      // device's when it isn't the chosen one. A device on the profile's zone is offered
+      // once, as the profile's.
       const device = guessZone();
       const zoneOption = (tz: string, label: string): Option => ({
         place: { kind: "zone", name: tz, timezone: tz },
@@ -108,10 +113,8 @@ export const PlacePicker = ({
         detail: tz,
       });
       const suggestion: Option[] = [
-        ...(profileTimezone && profileTimezone !== timezone && profileTimezone !== device
-          ? [zoneOption(profileTimezone, "Use my profile timezone")]
-          : []),
-        ...(device && device !== timezone
+        ...(profileTimezone ? [zoneOption(profileTimezone, "Use my profile timezone")] : []),
+        ...(device && device !== timezone && device !== profileTimezone
           ? [zoneOption(device, "Use this device's timezone")]
           : []),
       ];

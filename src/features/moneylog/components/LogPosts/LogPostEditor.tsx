@@ -468,7 +468,11 @@ const LogPostEditor = forwardRef(
               autoFocus
               label="written in"
               placeholder="type a city"
-              profileTimezone={profileTimezone}
+              // Offered only when the post is away from the profile: in another zone,
+              // or in a named city (even one in the profile's own zone).
+              profileTimezone={
+                newTimezonePlace || newTimezone !== profileTimezone ? profileTimezone : null
+              }
               timezone={newTimezone}
               place={newTimezonePlace ?? cityFromZone(newTimezone)}
               onChange={handlePickPlace}
