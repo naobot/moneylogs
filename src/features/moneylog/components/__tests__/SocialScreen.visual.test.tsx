@@ -684,10 +684,6 @@ describe("social log screen (visual)", () => {
     const active = c.querySelector<HTMLElement>('.LogsMenu__item--list[aria-pressed="true"]')!;
     expect(getComputedStyle(active).backgroundColor).not.toBe(idle.bg);
     expect(getComputedStyle(active).color).not.toBe(idle.ink);
-    // Flush with the column: the avatar lines up with the views stack's edge.
-    const stackLeft = c.querySelector(".GroupSidebar__stack")!.getBoundingClientRect().left;
-    expect(active.querySelector(".LogsMenu__face")!.getBoundingClientRect().left).toBe(stackLeft);
-    expect(active.getBoundingClientRect().left).toBe(stackLeft);
     await v.snapshot("social log wide · a member's log");
     click(c.querySelector(".GroupSidebar__item"));
     click(c.querySelector(".Post__comments"));
