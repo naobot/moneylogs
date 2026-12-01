@@ -32,13 +32,6 @@ export type CategoryOp =
   // Monthly budget for one currency; null removes it.
   | { type: "setBudget"; id: string; currency: Currency; amount: number | null };
 
-/**
- * Whether a save changes any budget. The Categories window autosaves every edit, so a
- * rename or reorder made while answering the month review mustn't count as adjusting it.
- */
-export const changesBudget = (ops: ReadonlyArray<CategoryOp>): boolean =>
-  ops.some((op) => op.type === "setBudget");
-
 /** Largest budget accepted (sanity bound against typos like an extra few zeros). */
 export const MAX_BUDGET = MAX_BUDGET_AMOUNT;
 

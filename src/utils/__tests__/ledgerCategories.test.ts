@@ -6,7 +6,6 @@ import {
   budgetDraftOps,
   budgetFieldError,
   budgetFieldValue,
-  changesBudget,
   categoryNameError,
   guessFixed,
   hasAnyBudget,
@@ -15,7 +14,9 @@ import {
   MAX_CATEGORIES,
   newCategoryId,
   normaliseOrder,
+  type CategoryOp,
 } from "@/utils/ledgerCategories";
+import { budgetsChanged } from "@/utils/budgetHistory";
 import { LedgerCategory } from "@/types/ledger";
 
 const cats = (): LedgerCategory[] => [
@@ -224,22 +225,31 @@ describe("hasAnyBudget", () => {
   });
 });
 
-describe("changesBudget", () => {
-  it("is true only when a save sets or removes a budget", () => {
-    expect(changesBudget([{ type: "rename", id: "food", name: "Groceries" }])).toBe(false);
-    expect(
-      changesBudget([
-        { type: "move", id: "food", toIndex: 1 },
-        { type: "setFixed", id: "rent", fixed: true },
-      ]),
-    ).toBe(false);
-    expect(changesBudget([])).toBe(false);
-    expect(
-      changesBudget([
-        { type: "rename", id: "food", name: "Groceries" },
-        { type: "setBudget", id: "food", currency: "JPY", amount: null },
-      ]),
-    ).toBe(true);
+// The month review is answered only by a save that changes the budgets (see
+// saveCategoryOpsFn); the Categories window autosaves every edit, so renames and
+// reorders mustn't count, while archiving or deleting a budgeted category must.
+describe("which category edits change the budgets", () => {
+  const budgeted = (): LedgerCategory[] => [
+    { id: "food", name: "Food", order: 0, budget: { JPY: 30000 } },
+    { id: "transport", name: "Transport", order: 1 },
+    { id: "old", name: "Old", order: 2, archived: true, budget: { JPY: 5000 } },
+  ];
+  const changes = (ops: CategoryOp[]) =>
+    budgetsChanged(budgeted(), applyCategoryOps(budgeted(), ops));
+
+  it("ignores renames, reorders, fixed flags and unbudgeted categories", () => {
+    expect(changes([{ type: "rename", id: "food", name: "Groceries" }])).toBe(false);
+    expect(changes([{ type: "move", id: "food", toIndex: 1 }])).toBe(false);
+    expect(changes([{ type: "setFixed", id: "transport", fixed: true }])).toBe(false);
+    expect(changes([{ type: "archive", id: "transport" }])).toBe(false);
+    expect(changes([])).toBe(false);
+  });
+
+  it("sees budget edits and archiving, restoring or deleting a budgeted category", () => {
+    expect(changes([{ type: "setBudget", id: "food", currency: "JPY", amount: null }])).toBe(true);
+    expect(changes([{ type: "archive", id: "food" }])).toBe(true);
+    expect(changes([{ type: "unarchive", id: "old" }])).toBe(true);
+    expect(changes([{ type: "delete", id: "food" }])).toBe(true);
   });
 });
 

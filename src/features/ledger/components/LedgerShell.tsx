@@ -12,7 +12,6 @@ import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
 import { Ledger } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { hourInTz, LedgerView, monthKeyOf, shiftMonth, spotsLeft, todayInTz } from "@/utils/ledger";
-import { changesBudget } from "@/utils/ledgerCategories";
 import { useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
 import {
   currentPeriodLabel,
@@ -118,9 +117,9 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   // Set while the month review has the budget editors open (see openBudgetsForReview).
   // It survives moving between Categories and the monthly total; any other way in clears it.
   const [reviewSaved, setReviewSaved] = useState<{ run: () => void } | null>(null);
-  const afterBudgetSave = <T,>(saving: Promise<T>): Promise<T> =>
+  const afterBudgetSave = <T extends { budgetsChanged: boolean }>(saving: Promise<T>): Promise<T> =>
     saving.then((result) => {
-      if (reviewSaved) {
+      if (result.budgetsChanged && reviewSaved) {
         reviewSaved.run();
         setReviewSaved(null);
       }
@@ -385,11 +384,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         categories={ledger.categories ?? []}
         defaultCurrency={ledger.defaultCurrency}
         onClose={() => setShowCategories(false)}
-        onSave={(ops) => {
-          const saving = saveCategoryOps.mutate({ ledgerId: ledger.id, ops, month: currentMonth });
-          // Only a budget edit answers the month review, not a rename or reorder.
-          return changesBudget(ops) ? afterBudgetSave(saving) : saving;
-        }}
+        // Only a save that changes the budgets (set, clear, or archiving/restoring/deleting a
+        // budgeted category) answers the month review, not a rename or reorder.
+        onSave={(ops) =>
+          afterBudgetSave(saveCategoryOps.mutate({ ledgerId: ledger.id, ops, month: currentMonth }))
+        }
         totals={ledger.monthlyBudget}
         note={budgetNote}
         lastMonth={lastMonthSpent}

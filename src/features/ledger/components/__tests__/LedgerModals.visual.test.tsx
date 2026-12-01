@@ -171,6 +171,33 @@ describe("ledger modals (visual)", () => {
     await v.sizes("categories with budgets from last month");
   });
 
+  // Wide layout opens the first category beside the list, inverted; its spending
+  // reference must take the inverse ink rather than the muted ink (same as the ground).
+  it("categories wide: the selected row's last-month spending stays legible", async () => {
+    await page.viewport(1100, 800);
+    v.render(
+      <ToastProvider>
+        <CategoryManager
+          isOpen
+          categories={CATEGORIES}
+          defaultCurrency="JPY"
+          onClose={() => {}}
+          onSave={async () => {}}
+          checkInUse={async () => false}
+          lastMonth={{
+            month: "2026-11",
+            summary: { totals: { JPY: 42300 }, byCategory: { food: { JPY: 42300 } } },
+          }}
+        />
+      </ToastProvider>,
+    );
+    await v.settled();
+    const row = document.querySelector(".CategoryManager__row--selected")!;
+    const ref = row.querySelector(".CategoryManager__ref")!;
+    expect(getComputedStyle(ref).color).toBe(getComputedStyle(row).color);
+    await v.snapshot("categories wide selected row with last month");
+  });
+
   it("import: the file, a possible duplicate and the category mapping", async () => {
     await page.viewport(PHONE.width, PHONE.height);
     v.render(

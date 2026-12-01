@@ -1203,6 +1203,11 @@
     font-size: type-floor(0.75em);
     color: var(--ink-muted);
     white-space: nowrap;
+
+    // On the inverted selected row the muted ink matches the background.
+    .CategoryManager__row--selected & {
+      color: inherit;
+    }
   }
 
   // Entry to the budget helper: a quiet, centred text link, not a framed button.
