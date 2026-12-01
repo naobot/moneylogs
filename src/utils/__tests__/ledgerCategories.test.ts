@@ -6,6 +6,7 @@ import {
   budgetDraftOps,
   budgetFieldError,
   budgetFieldValue,
+  changesBudget,
   categoryNameError,
   guessFixed,
   hasAnyBudget,
@@ -220,6 +221,25 @@ describe("hasAnyBudget", () => {
     expect(hasAnyBudget([...cats(), { id: "x", name: "X", order: 4, budget: { EUR: 50 } }])).toBe(
       true,
     );
+  });
+});
+
+describe("changesBudget", () => {
+  it("is true only when a save sets or removes a budget", () => {
+    expect(changesBudget([{ type: "rename", id: "food", name: "Groceries" }])).toBe(false);
+    expect(
+      changesBudget([
+        { type: "move", id: "food", toIndex: 1 },
+        { type: "setFixed", id: "rent", fixed: true },
+      ]),
+    ).toBe(false);
+    expect(changesBudget([])).toBe(false);
+    expect(
+      changesBudget([
+        { type: "rename", id: "food", name: "Groceries" },
+        { type: "setBudget", id: "food", currency: "JPY", amount: null },
+      ]),
+    ).toBe(true);
   });
 });
 

@@ -12,6 +12,7 @@ import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
 import { Ledger } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { hourInTz, LedgerView, monthKeyOf, shiftMonth, spotsLeft, todayInTz } from "@/utils/ledger";
+import { changesBudget } from "@/utils/ledgerCategories";
 import { useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
 import {
   currentPeriodLabel,
@@ -384,9 +385,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         categories={ledger.categories ?? []}
         defaultCurrency={ledger.defaultCurrency}
         onClose={() => setShowCategories(false)}
-        onSave={(ops) =>
-          afterBudgetSave(saveCategoryOps.mutate({ ledgerId: ledger.id, ops, month: currentMonth }))
-        }
+        onSave={(ops) => {
+          const saving = saveCategoryOps.mutate({ ledgerId: ledger.id, ops, month: currentMonth });
+          // Only a budget edit answers the month review, not a rename or reorder.
+          return changesBudget(ops) ? afterBudgetSave(saving) : saving;
+        }}
         totals={ledger.monthlyBudget}
         note={budgetNote}
         lastMonth={lastMonthSpent}
