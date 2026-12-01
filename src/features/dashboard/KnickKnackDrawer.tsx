@@ -28,9 +28,10 @@ import KnickKnackReveal from "@/features/ledger/buddy/knickknacks/KnickKnackReve
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
 
 import "./Dashboard.scss";
+import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 
 /** Where the dashboard has its side column, and the drawer is always open. */
-const SIDE_COLUMN_QUERY = "(min-width: 768px)";
+const SIDE_COLUMN_QUERY = MEDIUM_UP_QUERY;
 
 export const KNICK_KNACK_HELP =
   "Budget buddies in financial logs sometimes find random things throughout the day. Rumour has it that better spending habits increase your luck. So does dropping by every day.";

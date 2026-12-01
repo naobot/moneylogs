@@ -9,9 +9,10 @@ import KnickKnack from "./KnickKnack";
 
 import "./KnickKnackSheet.scss";
 import "./KnickKnackDetails.scss";
+import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 
 /** Where the details stop being a sheet and sit as a box: art left, words right. */
-const WIDE_QUERY = "(min-width: 768px)";
+const WIDE_QUERY = MEDIUM_UP_QUERY;
 
 /**
  * A closer look at one knick-knack (2026-11 audit, S12): a sheet titled with its name,

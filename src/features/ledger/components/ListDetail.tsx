@@ -3,9 +3,10 @@ import { LoadingDots } from "@/components/LoadingDots";
 
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
+import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 
 /** List and detail side by side from here up; keep in sync with $breakpoint-md. */
-export const WIDE_QUERY = "(min-width: 768px)";
+export const WIDE_QUERY = MEDIUM_UP_QUERY;
 
 /**
  * The Categories and Budgets windows' body: on wide screens the list and the open
