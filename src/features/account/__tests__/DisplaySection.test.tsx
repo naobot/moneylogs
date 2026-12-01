@@ -74,9 +74,9 @@ describe("DisplaySection", () => {
 
     // Before any colour theme is picked, colour starts at the first one.
     act(() => group("Theme")[1].click());
-    expect(getTheme()).toBe("amber");
+    expect(getTheme()).toBe("blueprint");
     expect(selected("Theme")).toBe("colour");
-    expect(selected("Colour")).toBe("AaAmber CRT");
+    expect(selected("Colour")).toBe("AaBlueprint");
 
     act(() => swatch("Riso").click());
     expect(getTheme()).toBe("riso");
@@ -93,7 +93,7 @@ describe("DisplaySection", () => {
   it("previews every colour theme in its own inks, grouped by family", () => {
     act(() => group("Theme")[1].click());
     const families = [...container.querySelectorAll(".ThemeSwatches__family-name")];
-    expect(families.map((f) => f.textContent)).toEqual(["retro", "pastel", "aero", "after dark"]);
+    expect(families.map((f) => f.textContent)).toEqual(["retro", "pastel", "kasane", "after dark"]);
     const chips = [...container.querySelectorAll<HTMLElement>(".ThemeSwatch__chip")];
     expect(chips.map((c) => c.dataset.theme)).toEqual([...COLOUR_THEMES]);
 

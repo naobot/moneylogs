@@ -22,7 +22,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 
 S13 · menu, profiles, share card
 
-1. Caret menu: a dropdown box (2px frame, small offset shadow, like other floating things). While it's open the caret flips and inverts: open is a state. Tap theme to cycle paper → ★ mint → night shift; it stays open, as in the app.
+1. Caret menu: a dropdown box (2px frame, small offset shadow, like other floating things). While it's open the caret flips and inverts: open is a state. Tap theme to cycle paper → ★ meadow → night shift; it stays open, as in the app.
 
 2. Quick display is a bottom sheet with joined segmented rows: theme, then text / UI / entries sizes. The hint and the “all display settings ›” link sit under a dotted rule.
 

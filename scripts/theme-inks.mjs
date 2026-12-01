@@ -2,15 +2,18 @@
 /**
  * Check a colour theme's inks and generate its icon filters for src/tokens.scss.
  *
- *   node scripts/theme-inks.mjs <paper> <sheet> <ink>
+ *   node scripts/theme-inks.mjs <paper> <sheet> <ink> [--soft] [--check]
  *   node scripts/theme-inks.mjs '#1c1408' '#221a0c' '#ffb000'
  *
  * Prints the contrast of --ink-muted (ink at 0.7) on paper and sheet, which must stay
- * >= 5:1, and two CSS filters that turn the black icon <img>s into the ink (for
+ * >= 5:1 (>= 3.5:1 with --soft, for the kasane family: see soft-themes.mjs), and two
+ * CSS filters that turn the black icon <img>s into the ink (for
  * --icon-filter) and into the paper (for --icon-filter-inverse). The filters come from
  * a randomised solver (SPSA), so each run differs slightly; any result with loss < 1 is
  * visually exact.
  */
+
+import { mutedMin } from "./soft-themes.mjs";
 
 const hexToRgb = (hex) => {
   const h = hex.replace("#", "");
@@ -231,7 +234,8 @@ const solve = (target) => {
   };
 };
 
-const [paperHex, sheetHex, inkHex] = process.argv.slice(2);
+const [paperHex, sheetHex, inkHex] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const min = mutedMin(process.argv.includes("--soft"));
 if (!paperHex || !sheetHex || !inkHex) {
   console.error("usage: node scripts/theme-inks.mjs <paper> <sheet> <ink>");
   process.exit(1);
@@ -242,10 +246,10 @@ const ink = hexToRgb(inkHex);
 
 const onPaper = contrast(blend(ink, paper, 0.7), paper);
 const onSheet = contrast(blend(ink, sheet, 0.7), sheet);
-const ok = Math.min(onPaper, onSheet) >= 5;
+const ok = Math.min(onPaper, onSheet) >= min;
 console.log(
   `ink ${contrast(ink, paper).toFixed(1)}:1 · muted on paper ${onPaper.toFixed(1)}:1 · ` +
-    `muted on sheet ${onSheet.toFixed(1)}:1 ${ok ? "ok" : "TOO LOW (needs >= 5:1)"}`,
+    `muted on sheet ${onSheet.toFixed(1)}:1 ${ok ? "ok" : `TOO LOW (needs >= ${min}:1)`}`,
 );
 if (process.argv.includes("--check")) process.exit(ok ? 0 : 1);
 

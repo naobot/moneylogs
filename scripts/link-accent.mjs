@@ -3,7 +3,7 @@
  * Check, or design, each theme's link accent in src/tokens.scss.
  *
  *   node scripts/link-accent.mjs                               # check every theme
- *   node scripts/link-accent.mjs <paper> <sheet> <ink> [chroma]  # suggest a pair
+ *   node scripts/link-accent.mjs <paper> <sheet> <ink> [chroma] [--soft]  # suggest a pair
  *
  * Links in posts are the one place text leaves the two inks, and only just: the accent is
  * the theme's own ink, brighter and more saturated. Each theme's accent(...) include
@@ -18,13 +18,19 @@
  * The suggest form solves OKLCH lightness at the ink's (and paper's) hue so each colour
  * sits just past 5:1, the brightest, most saturated value that still reads comfortably,
  * lowering chroma until it fits in sRGB.
+ * The kasane family (soft-themes.mjs, or --soft when suggesting) keeps close to its dye
+ * pairs, so its bar is lower: >= 3.5:1, aiming past 4:1 (light) or 4.5:1 (dark).
  * Exits 1 if any theme fails.
  */
 import { readFileSync } from "node:fs";
+import { SOFT_THEMES } from "./soft-themes.mjs";
 
-const MIN_CONTRAST = 4.5;
-const TARGET = 5; // on a light ground: the lightest value past this
-const TARGET_DARK = 7; // on a dark ground: never dimmer than this
+const BARS = {
+  // MIN: the check. TARGET: on a light ground, the lightest value past this.
+  // TARGET_DARK: on a dark ground, never dimmer than this.
+  normal: { MIN: 4.5, TARGET: 5, TARGET_DARK: 7 },
+  soft: { MIN: 3.5, TARGET: 4, TARGET_DARK: 4.5 },
+};
 const MAX_HUE_SHIFT = 30;
 const NEUTRAL = 0.01; // OKLCH chroma below which an ink has no hue to push
 
@@ -102,7 +108,7 @@ const richest = (L, h, maxChroma) => {
  * between TARGET_DARK and the text's own lightness and takes whichever value there holds
  * the most chroma.
  */
-const tint = (text, grounds, maxChroma) => {
+const tint = (text, grounds, maxChroma, { TARGET, TARGET_DARK } = BARS.normal) => {
   if (chroma(text) < NEUTRAL) return text; // a grey ink has no hue to push
   const h = hue(text);
   const passes = (hex, target) => grounds.every((g) => contrast(hex, g) >= target);
@@ -123,10 +129,12 @@ const tint = (text, grounds, maxChroma) => {
 };
 
 const args = process.argv.slice(2);
-if (args.length >= 3) {
-  const [paper, sheet, ink, maxChroma = "0.17"] = args;
-  const accent = tint(ink, [paper, sheet], Number(maxChroma));
-  const inverse = tint(paper, [ink], Number(maxChroma));
+const positional = args.filter((a) => !a.startsWith("--"));
+if (positional.length >= 3) {
+  const [paper, sheet, ink, maxChroma = "0.17"] = positional;
+  const bar = args.includes("--soft") ? BARS.soft : BARS.normal;
+  const accent = tint(ink, [paper, sheet], Number(maxChroma), bar);
+  const inverse = tint(paper, [ink], Number(maxChroma), bar);
   console.log(`@include accent(${accent}, ${inverse});`);
   console.log(
     `accent ${contrast(accent, paper).toFixed(1)}:1 on paper, ${contrast(accent, sheet).toFixed(1)}:1 on sheet · ` +
@@ -148,6 +156,7 @@ const themes = [...scss.matchAll(/\[data-theme="([a-z]+)"\] \{([\s\S]*?)\n\}/g)]
 let failed = 0;
 for (const { id, paper, sheet, ink, accent } of themes) {
   const issues = [];
+  const MIN_CONTRAST = (SOFT_THEMES.has(id) ? BARS.soft : BARS.normal).MIN;
   const [onGround, onInverse] = accent;
   if (accent.length !== 2) {
     issues.push(`expected 2 accent colours, found ${accent.length}`);

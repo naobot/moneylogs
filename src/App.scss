@@ -74,7 +74,7 @@ html {
 // always centred whatever the alignment; code keeps its own left edge.
 .LogPosts__posts__item__content,
 .PostPreview,
-.DisplaySample {
+.DisplayPreview__note {
   .wmde-markdown {
     font-size: var(--entry-font-size) !important;
     text-align: var(--entry-text-align);
