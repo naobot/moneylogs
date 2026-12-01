@@ -4,6 +4,7 @@
 // The social log's post form (design-system container, 2026-11 audit), built like the
 // financial log's entry form: "new post" and its buttons on top, then boxed fields
 // (date, time, amounts), the text, and Submit across the bottom on phones.
+// A travelling post shows its zone in the top row.
 .LogPostEditor {
   display: flex;
   flex-direction: column;
@@ -13,21 +14,47 @@
     display: none;
   }
 
+  // The head row is a 44px line of its own, so the card's padding above it goes.
+  &.LogPosts__posts__item {
+    padding-top: 0;
+  }
+
   &--uploading {
     pointer-events: none;
     opacity: var(--opacity-dragging);
   }
 
+  // "new post", the travelling zone (if any), then the place and close buttons.
+  // The head measures itself so its row can drop the zone onto a line of its own when
+  // there isn't room for a readable bit of the place name.
   &__head {
-    display: flex;
-    justify-content: space-between;
+    container: post-editor-head / inline-size;
+  }
+
+  &__headRow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "title zone actions";
     align-items: center;
+    column-gap: var(--gap-between);
     min-height: var(--tap-target);
+
+    @container post-editor-head (max-width: 19em) {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        "title actions"
+        "zone zone";
+    }
+  }
+
+  &__title {
+    grid-area: title;
   }
 
   &__headActions {
+    grid-area: actions;
     display: flex;
-    margin-left: auto;
+    justify-self: end;
   }
 
   // Tour tips are placed against their cell.
@@ -102,10 +129,21 @@
     }
   }
 
+  // The zone gives way first on a narrow phone: its name ellipsises, the × stays.
   &__zone {
+    grid-area: zone;
     display: flex;
     align-items: center;
-    gap: var(--gap-between);
+    gap: var(--gap-inside);
+    min-width: 0;
+  }
+
+  &__zoneLabel {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
   }
 
   // Phones and medium: date | time, then the amounts across. Wide: one row.
@@ -116,7 +154,7 @@
     grid-template-areas:
       "date time"
       "amounts amounts";
-    gap: 10px;
+    gap: var(--gap-between) 10px;
     align-items: start;
 
     @media (min-width: constants.$breakpoint-xl) {
@@ -135,11 +173,31 @@
       grid-area: time;
     }
 
+    // Phones and medium: "amount" shares its line with + currency and pull from logs
+    // (each a 44px tap area), then the rows. Wide, beside the date and time, the label
+    // stays a caption line so the boxes line up, and the actions go under the rows.
     &--amounts {
       grid-area: amounts;
       display: flex;
-      flex-direction: column;
-      gap: var(--gap-inside);
+      flex-wrap: wrap;
+      align-items: flex-end;
+      column-gap: var(--gap-between);
+
+      @media (min-width: constants.$breakpoint-xl) {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        row-gap: var(--gap-inside);
+      }
+    }
+  }
+
+  &__amountLabel {
+    flex: 1 0 auto;
+    padding-bottom: var(--gap-inside);
+
+    @media (min-width: constants.$breakpoint-xl) {
+      padding-bottom: 0;
     }
   }
 
@@ -148,6 +206,7 @@
   // three rows and scrolled beyond that, so a post in many currencies can't squeeze the
   // writing area of the height-capped editor (keyboard open).
   &__amounts {
+    flex-basis: 100%;
     display: flex;
     flex-direction: column;
     gap: var(--gap-inside);
@@ -164,17 +223,25 @@
     }
   }
 
-  // Rows after the first have no visible label, so no gap above the box.
-  &__amount--more {
+  // The rows' own labels are for screen readers, so no gap above the box.
+  &__amount {
     gap: 0;
   }
 
   // Each small action's 44px tap area fits inside its own line, clear of the boxes.
+  // The two actions move as one: beside "amount" when they fit, else on their own line
+  // under it. Wide, they go under the rows.
   &__amountActions {
     display: flex;
-    flex-wrap: wrap;
+    flex-shrink: 0;
+    margin-left: auto;
     align-items: center;
     gap: 0 var(--gap-between);
+
+    @media (min-width: constants.$breakpoint-xl) {
+      order: 1;
+      margin-left: 0;
+    }
 
     > * {
       display: flex;

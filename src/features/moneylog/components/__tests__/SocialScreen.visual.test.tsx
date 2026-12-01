@@ -100,6 +100,7 @@ vi.mock("@/features/logActions/LogActionsModal", () => ({ default: () => null })
 vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
 
 import { Group } from "../Group";
+import LogPostEditor from "../LogPosts/LogPostEditor";
 import { PHONE, useVisualHarness } from "@/test/visual";
 
 const MEDIUM = { width: 1024, height: 900 };
@@ -349,6 +350,30 @@ describe("social log screen (visual)", () => {
     await v.settled();
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("social log phone · new post");
+  });
+
+  it("on a phone, a travelling post: its zone in the top row, beside the place button", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <div className="LogPosts">
+        <LogPostEditor
+          type="new"
+          groupId="g1"
+          userId="u-me"
+          isCreateNewEntrySet={() => {}}
+          setCurrentlyEditingPostId={() => {}}
+          timezone="Europe/Lisbon"
+          timezonePlace="Vila Nova de Gaia"
+        />
+      </div>,
+    );
+    await v.settled();
+    const head = v.container.querySelector(".LogPostEditor__head")!;
+    expect(text(head.querySelector(".LogPostEditor__zoneLabel"))).toMatch(/^Vila Nova de Gaia · /);
+    expect(head.querySelector('[aria-label="Use my profile timezone"]')).not.toBeNull();
+    // A long place name ellipsises; nothing pushes the buttons off the row.
+    expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth);
+    await v.sizes("social log phone · travelling post");
   });
 
   it("wide: the new post form", async () => {

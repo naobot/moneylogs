@@ -384,46 +384,68 @@ const LogPostEditor = forwardRef(
           />
         )}
         <div className="LogPostEditor__head">
-          {type === "new" && <strong>new post</strong>}
-          <div className="LogPostEditor__headActions">
-            <span className="LogPostEditor__anchor">
-              {activeEditorTip === "timezone" && (
-                <TutorialTooltip
-                  text="Travelling? You can set a timezone specific to this post if it's different from the one set in your profile. If your device's timezone differs from your profile, it's set automatically"
-                  onDismiss={dismissTip}
-                  position="bottom"
-                />
-              )}
+          <div className="LogPostEditor__headRow">
+            {type === "new" && <strong className="LogPostEditor__title">new post</strong>}
+            {/* A travelling post's zone sits in the top row, beside the place button. */}
+            {!pickingPlace && showTimezone && newTimezone && (
+              <span className="LogPostEditor__zone">
+                <span
+                  className="LogPostEditor__zoneLabel keep-case"
+                  title={isAutoTimezone ? "auto-detected from this device" : undefined}
+                >
+                  {postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)}
+                  {isAutoTimezone && " (auto)"}
+                </span>
+                <RowButton
+                  glyph
+                  aria-label="Use my profile timezone"
+                  title="Use my profile timezone"
+                  onClick={handleClearPlace}
+                >
+                  ×
+                </RowButton>
+              </span>
+            )}
+            <div className="LogPostEditor__headActions">
+              <span className="LogPostEditor__anchor">
+                {activeEditorTip === "timezone" && (
+                  <TutorialTooltip
+                    text="Travelling? You can set a timezone specific to this post if it's different from the one set in your profile. If your device's timezone differs from your profile, it's set automatically"
+                    onDismiss={dismissTip}
+                    position="bottom"
+                  />
+                )}
+                <button
+                  type="button"
+                  className="LogPostEditor__iconButton"
+                  aria-label="Set where this post was written"
+                  aria-expanded={pickingPlace}
+                  aria-pressed={pickingPlace}
+                  title="Set where this post was written"
+                  onClick={() => setPickingPlace((v) => !v)}
+                >
+                  <Icon type={"location"} />
+                </button>
+              </span>
+              {/* A new post folds back into its bar; an edit closes back to the post. */}
               <button
                 type="button"
-                className="LogPostEditor__iconButton"
-                aria-label="Set where this post was written"
-                aria-expanded={pickingPlace}
-                aria-pressed={pickingPlace}
-                title="Set where this post was written"
-                onClick={() => setPickingPlace((v) => !v)}
+                className="LogPostEditor__iconButton LogPostEditor__close"
+                aria-label="Close"
+                title="Close"
+                disabled={isSaving}
+                onClick={
+                  type === "new"
+                    ? () => isCreateNewEntrySet(false)
+                    : () => setCurrentlyEditingPostId(null)
+                }
               >
-                <Icon type={"location"} />
+                {type === "new" ? "[-]" : "×"}
               </button>
-            </span>
-            {/* A new post folds back into its bar; an edit closes back to the post. */}
-            <button
-              type="button"
-              className="LogPostEditor__iconButton LogPostEditor__close"
-              aria-label="Close"
-              title="Close"
-              disabled={isSaving}
-              onClick={
-                type === "new"
-                  ? () => isCreateNewEntrySet(false)
-                  : () => setCurrentlyEditingPostId(null)
-              }
-            >
-              {type === "new" ? "[-]" : "×"}
-            </button>
+            </div>
           </div>
         </div>
-        {pickingPlace ? (
+        {pickingPlace && (
           <div className="LogPostEditor__place">
             <PlacePicker
               compact
@@ -436,24 +458,6 @@ const LogPostEditor = forwardRef(
             />
             <RowButton onClick={() => setPickingPlace(false)}>Done</RowButton>
           </div>
-        ) : (
-          showTimezone &&
-          newTimezone && (
-            <div className="LogPostEditor__zone">
-              <span className="TimezoneSetter keep-case">
-                {postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)}
-                {isAutoTimezone && " (auto-detected)"}
-              </span>
-              <RowButton
-                glyph
-                aria-label="Use my profile timezone"
-                title="Use my profile timezone"
-                onClick={handleClearPlace}
-              >
-                ×
-              </RowButton>
-            </div>
-          )
         )}
         <div className="LogPostEditor__fields">
           <div className="LogPostEditor__cell LogPostEditor__cell--date">
@@ -490,13 +494,33 @@ const LogPostEditor = forwardRef(
                 position="bottom"
               />
             )}
+            <span className="Field__label LogPostEditor__amountLabel" aria-hidden="true">
+              amount
+            </span>
+            <div className="LogPostEditor__amountActions">
+              {unusedCurrency && (
+                <span>
+                  <RowButton onClick={handleAddRow}>+ currency</RowButton>
+                </span>
+              )}
+              {hasLedgers && (
+                <span>
+                  <RowButton
+                    onClick={() => setIsPulling(true)}
+                    title="copy your spending from your financial logs into this post"
+                  >
+                    pull from logs
+                  </RowButton>
+                </span>
+              )}
+            </div>
             <div className="LogPostEditor__amounts">
               {rows.map((row, i) => (
                 <div className="LogPostEditor__amountRow" key={i}>
                   <Amount
-                    // Only the first row shows its label; the rest line up under it.
-                    label={i === 0 ? "amount" : <span className="sr-only">amount</span>}
-                    className={cx({ "LogPostEditor__amount--more": i > 0 })}
+                    // The cell's "amount" line labels them all; each says its currency.
+                    label={<span className="sr-only">amount</span>}
+                    className="LogPostEditor__amount"
                     aria-label={`amount in ${row.currency}`}
                     placeholder="0"
                     value={amountText(i)}
@@ -532,23 +556,6 @@ const LogPostEditor = forwardRef(
                   )}
                 </div>
               ))}
-            </div>
-            <div className="LogPostEditor__amountActions">
-              {unusedCurrency && (
-                <span>
-                  <RowButton onClick={handleAddRow}>+ currency</RowButton>
-                </span>
-              )}
-              {hasLedgers && (
-                <span>
-                  <RowButton
-                    onClick={() => setIsPulling(true)}
-                    title="copy your spending from your financial logs into this post"
-                  >
-                    pull from logs
-                  </RowButton>
-                </span>
-              )}
             </div>
           </div>
         </div>
