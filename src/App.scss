@@ -1081,12 +1081,6 @@ input[type="search"] {
   }
 }
 
-.LogPostsCurrency {
-  &__input {
-    width: 90px;
-  }
-}
-
 .LogPost__images {
   display: flex;
   flex-wrap: wrap;
@@ -1123,86 +1117,6 @@ input[type="search"] {
       letter-spacing: 0.08em;
     }
   }
-}
-
-.LogPostEditor {
-  &__file-input {
-    display: none;
-  }
-
-  // The location icon, as a real button so it's reachable by keyboard.
-  &__placeToggle {
-    display: inline-flex;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-  }
-
-  // One row per currency: amount, currency, calculator, remove. The first row is the
-  // post's primary currency and has no remove button.
-  // Capped at about three rows and scrolled beyond that, so a post in many currencies
-  // can't squeeze the writing area of the height-capped editor (keyboard open).
-  &__amounts {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
-    max-height: 7.5em;
-    overflow-y: auto;
-  }
-
-  &__amountRow {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  &__amountActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  // The inline city search that sets a travelling post's timezone.
-  &__place {
-    align-items: center;
-    gap: var(--space-3);
-
-    .PlacePicker {
-      flex: 1;
-    }
-  }
-
-  // On the smallest screens the date/time, amount and currency inputs cannot
-  // shrink further while staying legible, so stack the editor header into two
-  // rows instead of overflowing off-screen: date/time + close on top, the
-  // amount + currency + calculator spanning the full width below.
-  @media (max-width: constants.$breakpoint-sm) {
-    .LogPosts__posts__item__header {
-      grid-template-columns: 1fr auto;
-      grid-template-areas:
-        "left right"
-        "center center";
-      row-gap: ui(0.4em);
-    }
-
-    .LogPosts__posts__item__header__left {
-      grid-area: left;
-    }
-    .LogPosts__posts__item__header__center {
-      grid-area: center;
-    }
-    .LogPosts__posts__item__header__right {
-      grid-area: right;
-    }
-  }
-}
-
-.LogPostEditor--uploading {
-  pointer-events: none;
-  opacity: var(--opacity-dragging);
 }
 
 // Positioned (fixed, in a portal) by TutorialTooltip.tsx, so no container can bury or

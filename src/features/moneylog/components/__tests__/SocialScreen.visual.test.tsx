@@ -49,9 +49,18 @@ vi.mock("@/hooks/useUserQuery", () => ({
 vi.mock("@/hooks/useLogPostQuery", () => ({
   useLogPostQuery: () => ({
     deleteLogPost: { mutate: async () => {}, isLoading: false },
+    addNewLogPost: { mutate: async () => {}, isLoading: false },
+    editLogPost: { mutate: async () => {}, isLoading: false },
     addComment: { mutate: async () => {}, isLoading: false },
     toggleReactionFn: async () => {},
   }),
+}));
+vi.mock("@/hooks/useGetMyLedgers", () => ({
+  useGetMyLedgers: () => ({ ledgers: [{ id: "l1", title: "personal" }] }),
+}));
+vi.mock("@/hooks/useImageUpload", () => ({
+  ImageValidationError: class extends Error {},
+  useImageUpload: () => ({ uploadInlineImage: async () => "", isUploading: false }),
 }));
 vi.mock("@/hooks/useToastContext", () => ({
   useToastContext: () => ({ showToast: () => {} }),
@@ -316,6 +325,38 @@ describe("social log screen (visual)", () => {
     } finally {
       POSTS[3] = saved;
     }
+  });
+
+  it("on a phone, the new post form: boxed date, time, amounts and their actions", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".Group__new__bar"));
+    await v.settled();
+    const c = v.container;
+    const form = c.querySelector<HTMLElement>(".LogPostEditor")!;
+    // No bare native inputs: every control sits in a design-system box.
+    for (const input of form.querySelectorAll("input:not([type=file]), select")) {
+      if (input.closest(".w-md-editor")) continue;
+      expect(input.closest(".Field__box"), input.outerHTML).not.toBeNull();
+    }
+    expect(form.querySelector(".DateStepper")).not.toBeNull();
+    expect(form.querySelector<HTMLInputElement>("input[type=time]")!.value).toMatch(/^\d\d:\d\d$/);
+    expect(form.querySelectorAll(".Amount")).toHaveLength(1);
+    // Two currencies: a second amount row with its remove button.
+    click([...form.querySelectorAll("button")].find((b) => b.textContent === "+ currency"));
+    expect(form.querySelectorAll(".Amount")).toHaveLength(2);
+    expect(form.querySelector('[aria-label="remove USD"]')).not.toBeNull();
+    await v.settled();
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("social log phone · new post");
+  });
+
+  it("wide: the new post form", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    click(v.container.querySelector(".Group__new__bar"));
+    await v.settled();
+    await v.snapshot("social log wide · new post");
   });
 
   it("on a phone, the greyed summary says when it opens, and stays on the digest", async () => {

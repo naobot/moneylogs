@@ -26,7 +26,10 @@ import { useTutorial } from "@/contexts/TutorialContext";
 import { cityFromZone, getAutoPostTimezone, postZoneLabel } from "@/utils/timezone";
 import { Place } from "@/utils/citySearch";
 
+import Amount from "@/components/Amount";
 import Button from "@/components/Button";
+import DateStepper from "@/components/DateStepper";
+import Field from "@/components/Field";
 import Icon from "@/components/Icon";
 import PlacePicker from "@/components/PlacePicker";
 import RowButton from "@/components/RowButton";
@@ -34,12 +37,14 @@ import RowButton from "@/components/RowButton";
 import { CURRENCIES, LAST_CURRENCY_KEY, postStartCurrency } from "@/utils/currency";
 import { AmountRow, amountRows, normaliseAmounts, sameRows } from "@/utils/postAmounts";
 import { sumAmountsIn } from "@/utils/postCalculator";
+import { parseAmount } from "@/utils/ledgerEntries";
 import { appendPulled, mergeIntoRows } from "@/utils/pullLines";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import PullSpendingModal, { PulledSpending } from "./PullSpendingModal";
 import { clearPostDraft, readPostDraft, writePostDraft } from "@/utils/postDraft";
 import { markdownColorMode, useTheme } from "@/utils/theme";
 import { storage } from "@/platform";
+import "./LogPostEditor.scss";
 
 const LogPostEditor = forwardRef(
   (
@@ -163,29 +168,53 @@ const LogPostEditor = forwardRef(
     const updateRow = (index: number, patch: Partial<AmountRow<Currency>>) =>
       setRows((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
 
-    const handleSelectCurrency = (index: number) => (e: ChangeEvent<HTMLSelectElement>) => {
+    // What's typed in each amount box, as typed ("12." on the way to "12.5"); a row with
+    // none shows its number. Anything that sets amounts itself (the calculator, a pull,
+    // adding or removing a row) clears these.
+    const [amountDrafts, setAmountDrafts] = useState<Record<number, string>>({});
+    const amountText = (index: number) =>
+      amountDrafts[index] ?? (rows[index].amount ? String(rows[index].amount) : "");
+    const setRowsFromOutside: typeof setRows = (next) => {
+      setAmountDrafts({});
+      setRows(next);
+    };
+
+    const handleAmountChange = (index: number, raw: string) => {
+      setAmountDrafts((prev) => ({ ...prev, [index]: raw }));
+      const amount = parseAmount(raw);
+      updateRow(index, { amount: Number.isNaN(amount) ? 0 : amount });
+    };
+
+    const handleSelectCurrency = (index: number) => (currency: Currency) => {
       // The first row is the one new posts start on next time.
-      if (index === 0) storage.set(LAST_CURRENCY_KEY, e.target.value);
-      updateRow(index, { currency: e.target.value as Currency });
+      if (index === 0) storage.set(LAST_CURRENCY_KEY, currency);
+      updateRow(index, { currency });
+    };
+
+    // The date and time boxes, back into the post's moment (on this device's clock).
+    const setDateTime = (day: string, time: string) => {
+      const next = dayjs(`${day}T${time}`);
+      if (next.isValid()) newEntryDateSet(next.valueOf());
     };
 
     const unusedCurrency = CURRENCIES.find((c) => !rowCurrencies.includes(c));
 
     const handleAddRow = () => {
-      if (unusedCurrency) setRows((prev) => [...prev, { currency: unusedCurrency, amount: 0 }]);
+      if (unusedCurrency)
+        setRowsFromOutside((prev) => [...prev, { currency: unusedCurrency, amount: 0 }]);
     };
 
     const handleRemoveRow = (index: number) =>
-      setRows((prev) => prev.filter((_, i) => i !== index));
+      setRowsFromOutside((prev) => prev.filter((_, i) => i !== index));
 
     const handlePulled = ({ markdown, totals, entryIds, ledgerCount }: PulledSpending) => {
       newEntryContentSet((prev) => appendPulled(prev ?? "", markdown));
-      setRows((prev) => mergeIntoRows(prev, totals));
+      setRowsFromOutside((prev) => mergeIntoRows(prev, totals));
       setPulledIds((prev) => [...new Set([...prev, ...entryIds])]);
       track("pull_ledger_spending", { ledgers: ledgerCount, entries: entryIds.length });
     };
 
-    const resetRows = () => setRows([{ currency: postStartCurrency(user), amount: 0 }]);
+    const resetRows = () => setRowsFromOutside([{ currency: postStartCurrency(user), amount: 0 }]);
 
     const handleNewLogPost = async () => {
       if (!newEntryContent) {
@@ -260,7 +289,12 @@ const LogPostEditor = forwardRef(
     const handleClickCalculator = (index: number) => {
       if (!newEntryContent) return;
       const total = sumAmountsIn(newEntryContent, rows[index].currency, rowCurrencies);
-      if (total !== undefined) updateRow(index, { amount: total });
+      if (total === undefined) return;
+      setAmountDrafts((prev) => {
+        const { [index]: _, ...rest } = prev;
+        return rest;
+      });
+      updateRow(index, { amount: total });
     };
 
     const handleEditorChange = (value?: string) => {
@@ -349,9 +383,10 @@ const LogPostEditor = forwardRef(
             onAdd={handlePulled}
           />
         )}
-        <div className="LogPosts__posts__item__header">
-          <div className="LogPosts__posts__item__header__left">
-            <div style={{ position: "relative" }}>
+        <div className="LogPostEditor__head">
+          {type === "new" && <strong>new post</strong>}
+          <div className="LogPostEditor__headActions">
+            <span className="LogPostEditor__anchor">
               {activeEditorTip === "timezone" && (
                 <TutorialTooltip
                   text="Travelling? You can set a timezone specific to this post if it's different from the one set in your profile. If your device's timezone differs from your profile, it's set automatically"
@@ -361,101 +396,20 @@ const LogPostEditor = forwardRef(
               )}
               <button
                 type="button"
-                className="LogPostEditor__placeToggle"
+                className="LogPostEditor__iconButton"
                 aria-label="Set where this post was written"
                 aria-expanded={pickingPlace}
+                aria-pressed={pickingPlace}
                 title="Set where this post was written"
                 onClick={() => setPickingPlace((v) => !v)}
               >
                 <Icon type={"location"} />
               </button>
-            </div>
-            <div style={{ position: "relative" }}>
-              {activeEditorTip === "date" && (
-                <TutorialTooltip
-                  text="You can set the backdate and time of this log or leave it at the current time as default"
-                  onDismiss={dismissTip}
-                  position="bottom"
-                />
-              )}
-              <input
-                type="datetime-local"
-                id="meeting-time"
-                name="meeting-time"
-                value={dayjs(newEntryDate).format("YYYY-MM-DDTHH:mm")}
-                onChange={(e) =>
-                  newEntryDateSet(dayjs(e?.target?.value, "YYYY-MM-DDTHH:mm").unix() * 1000)
-                }
-              />
-            </div>
-          </div>
-          <div
-            className="LogPosts__posts__item__header__center LogPosts__posts__item__amount"
-            style={{ position: "relative" }}
-          >
-            {activeEditorTip === "currency" && (
-              <TutorialTooltip
-                text="Enter your total amount spent in this entry here. You can adjust the currency, and add a row for each other currency you spent in. Hint: If you've consistently formatted expense amounts in your entry (like ¥1,200 or 1,200 JPY), the calculator icon may sum it up for you automatically!"
-                onDismiss={dismissTip}
-                position="bottom"
-              />
-            )}
-            <div className="LogPostEditor__amounts">
-              {rows.map((row, i) => (
-                <div className="LogPostEditor__amountRow" key={i}>
-                  <input
-                    type="number"
-                    aria-label={`amount in ${row.currency}`}
-                    onChange={(e) => updateRow(i, { amount: Number(e?.target?.value) })}
-                    value={row.amount}
-                    className="LogPostsCurrency__input"
-                  />
-                  <select
-                    name="currency"
-                    id={i === 0 ? "newEntry-currency" : undefined}
-                    aria-label="currency"
-                    onChange={handleSelectCurrency(i)}
-                    value={row.currency}
-                  >
-                    {CURRENCIES.filter((c) => c === row.currency || !rowCurrencies.includes(c)).map(
-                      (x) => (
-                        <option key={x} value={x}>
-                          {x}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                  <Icon type={"calculator"} onClick={() => handleClickCalculator(i)} />
-                  {i > 0 && (
-                    <RowButton
-                      glyph
-                      aria-label={`remove ${row.currency}`}
-                      title={`remove ${row.currency}`}
-                      onClick={() => handleRemoveRow(i)}
-                    >
-                      ×
-                    </RowButton>
-                  )}
-                </div>
-              ))}
-              <div className="LogPostEditor__amountActions">
-                {unusedCurrency && <RowButton onClick={handleAddRow}>+ currency</RowButton>}
-                {hasLedgers && (
-                  <RowButton
-                    onClick={() => setIsPulling(true)}
-                    title="copy your spending from your financial logs into this post"
-                  >
-                    pull from logs
-                  </RowButton>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="LogPosts__posts__item__header__right LogPosts__posts__item__comments">
-            <Button
-              variant="secondary"
-              size="sm"
-              text={"×"}
+            </span>
+            {/* A new post folds back into its bar; an edit closes back to the post. */}
+            <button
+              type="button"
+              className="LogPostEditor__iconButton LogPostEditor__close"
               aria-label="Close"
               title="Close"
               disabled={isSaving}
@@ -464,11 +418,13 @@ const LogPostEditor = forwardRef(
                   ? () => isCreateNewEntrySet(false)
                   : () => setCurrentlyEditingPostId(null)
               }
-            />
+            >
+              {type === "new" ? "[-]" : "×"}
+            </button>
           </div>
         </div>
         {pickingPlace ? (
-          <div className="LogPosts__posts__item__header LogPostEditor__place">
+          <div className="LogPostEditor__place">
             <PlacePicker
               compact
               autoFocus
@@ -483,24 +439,119 @@ const LogPostEditor = forwardRef(
         ) : (
           showTimezone &&
           newTimezone && (
-            <div className="LogPosts__posts__item__header">
-              <div className="LogPosts__posts__item__header__left">
-                <div className="TimezoneSetter keep-case">
-                  {postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)}
-                  {isAutoTimezone && " (auto-detected)"}
-                </div>
-                <RowButton
-                  glyph
-                  aria-label="Use my profile timezone"
-                  title="Use my profile timezone"
-                  onClick={handleClearPlace}
-                >
-                  ×
-                </RowButton>
-              </div>
+            <div className="LogPostEditor__zone">
+              <span className="TimezoneSetter keep-case">
+                {postZoneLabel(newTimezone, newTimezonePlace, newEntryDate)}
+                {isAutoTimezone && " (auto-detected)"}
+              </span>
+              <RowButton
+                glyph
+                aria-label="Use my profile timezone"
+                title="Use my profile timezone"
+                onClick={handleClearPlace}
+              >
+                ×
+              </RowButton>
             </div>
           )
         )}
+        <div className="LogPostEditor__fields">
+          <div className="LogPostEditor__cell LogPostEditor__cell--date">
+            {activeEditorTip === "date" && (
+              <TutorialTooltip
+                text="You can set the backdate and time of this log or leave it at the current time as default"
+                onDismiss={dismissTip}
+                position="bottom"
+              />
+            )}
+            <DateStepper
+              label="date"
+              value={dayjs(newEntryDate).format("YYYY-MM-DD")}
+              onChange={(day) => setDateTime(day, dayjs(newEntryDate).format("HH:mm"))}
+            />
+          </div>
+          <div className="LogPostEditor__cell LogPostEditor__cell--time">
+            <Field
+              label="time"
+              type="time"
+              value={dayjs(newEntryDate).format("HH:mm")}
+              onChange={(e) => {
+                // Cleared (or mid-edit in Safari): keep the last whole time.
+                if (e.target.value)
+                  setDateTime(dayjs(newEntryDate).format("YYYY-MM-DD"), e.target.value);
+              }}
+            />
+          </div>
+          <div className="LogPostEditor__cell LogPostEditor__cell--amounts">
+            {activeEditorTip === "currency" && (
+              <TutorialTooltip
+                text="Enter your total amount spent in this entry here. You can adjust the currency, and add a row for each other currency you spent in. Hint: If you've consistently formatted expense amounts in your entry (like ¥1,200 or 1,200 JPY), the calculator icon may sum it up for you automatically!"
+                onDismiss={dismissTip}
+                position="bottom"
+              />
+            )}
+            <div className="LogPostEditor__amounts">
+              {rows.map((row, i) => (
+                <div className="LogPostEditor__amountRow" key={i}>
+                  <Amount
+                    // Only the first row shows its label; the rest line up under it.
+                    label={i === 0 ? "amount" : <span className="sr-only">amount</span>}
+                    className={cx({ "LogPostEditor__amount--more": i > 0 })}
+                    aria-label={`amount in ${row.currency}`}
+                    placeholder="0"
+                    value={amountText(i)}
+                    onChange={(raw) => handleAmountChange(i, raw)}
+                    currency={row.currency}
+                    currencies={CURRENCIES.filter(
+                      (c) => c === row.currency || !rowCurrencies.includes(c),
+                    )}
+                    onCurrencyChange={handleSelectCurrency(i)}
+                  />
+                  <button
+                    type="button"
+                    className="LogPostEditor__iconButton"
+                    aria-label={`add up the ${row.currency} amounts in this post`}
+                    title={`add up the ${row.currency} amounts in this post`}
+                    onClick={() => handleClickCalculator(i)}
+                  >
+                    <Icon type={"calculator"} />
+                  </button>
+                  {i === 0 && rows.length > 1 && (
+                    <span className="LogPostEditor__removeSlot" aria-hidden="true" />
+                  )}
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      className="LogPostEditor__iconButton LogPostEditor__remove"
+                      aria-label={`remove ${row.currency}`}
+                      title={`remove ${row.currency}`}
+                      onClick={() => handleRemoveRow(i)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="LogPostEditor__amountActions">
+              {unusedCurrency && (
+                <span>
+                  <RowButton onClick={handleAddRow}>+ currency</RowButton>
+                </span>
+              )}
+              {hasLedgers && (
+                <span>
+                  <RowButton
+                    onClick={() => setIsPulling(true)}
+                    title="copy your spending from your financial logs into this post"
+                  >
+                    pull from logs
+                  </RowButton>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="LogPosts__posts__item__body" style={{ position: "relative" }}>
           {activeEditorTip === "body" && (
             <TutorialTooltip
@@ -543,7 +594,7 @@ const LogPostEditor = forwardRef(
             </div>
           </div>
         </div>
-        <div className="LogPosts__posts__item__footer" style={{ position: "relative" }}>
+        <div className="LogPostEditor__actions">
           {activeEditorTip === "submit" && (
             <TutorialTooltip
               text="Submit your first log entry!"
@@ -554,7 +605,6 @@ const LogPostEditor = forwardRef(
           )}
           <Button
             variant="primary"
-            size="sm"
             text="Submit"
             // An image still uploading lands in the text when it's done: wait for it.
             disabled={!newEntryContent || isUploading}
