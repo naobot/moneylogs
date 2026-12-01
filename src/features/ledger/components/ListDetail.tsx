@@ -9,7 +9,7 @@ import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 export const WIDE_QUERY = MEDIUM_UP_QUERY;
 
 /**
- * The Categories and Budgets windows' body: on wide screens the list and the open
+ * The Categories window's body: on wide screens the list and the open
  * item's detail side by side; on phones the list, or (once a row is tapped) the
  * detail with a way back.
  */

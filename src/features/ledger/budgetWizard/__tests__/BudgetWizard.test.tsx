@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test"
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { AcceptedPlan, BudgetWizard } from "@/features/ledger/budgetWizard/BudgetWizard";
-import BudgetManager from "@/features/ledger/components/BudgetManager";
+import CategoryManager from "@/features/ledger/components/CategoryManager";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { DEFAULT_CATEGORIES } from "@/utils/ledger";
 import { CategoryOp } from "@/utils/ledgerCategories";
@@ -194,7 +194,7 @@ describe("BudgetWizard", () => {
   });
 });
 
-describe("Budgets window with the budget helper", () => {
+describe("Categories window with the budget helper", () => {
   const renderBudgets = (
     categories: LedgerCategory[],
     onSave: (ops: CategoryOp[]) => Promise<unknown> = async () => {},
@@ -202,12 +202,13 @@ describe("Budgets window with the budget helper", () => {
     act(() =>
       root.render(
         <ToastProvider>
-          <BudgetManager
+          <CategoryManager
             isOpen
             categories={categories}
             defaultCurrency="JPY"
             onClose={() => {}}
             onSave={onSave}
+            checkInUse={async () => false}
           />
         </ToastProvider>,
       ),
@@ -247,19 +248,20 @@ describe("Budgets window with the budget helper", () => {
       amount: 100_000,
     });
 
-    // Back in the Budgets window, saying so, with the budgets shown.
+    // Back in the Categories window, saying so, with the budgets shown.
     expect(document.body.textContent).toContain("The helper's plan is saved");
     expect(document.body.textContent).toContain("100,000 JPY/mo");
-    expect(document.body.textContent).not.toContain("Coffee"); // archived
+    const active = document.querySelector('[aria-label="Active categories"]')!.textContent;
+    expect(active).not.toContain("Coffee"); // archived
   });
 
-  it("goes back to the budgets untouched from the helper's first step", async () => {
+  it("goes back to the categories untouched from the helper's first step", async () => {
     const onSave = vi.fn<(ops: CategoryOp[]) => Promise<unknown>>(async () => {});
     renderBudgets(defaults(), onSave);
     click(button("Need help setting a budget?"));
-    click(button("Back to budgets"));
+    click(button("Back to categories"));
     await act(async () => {});
-    expect(document.querySelector('[aria-label="Category budgets"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Active categories"]')).not.toBeNull();
     expect(onSave).not.toHaveBeenCalled();
   });
 });

@@ -16,6 +16,8 @@ import {
 import CategoryBudget from "./CategoryBudget";
 import { isActiveSublog } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
+import { monthName } from "@/features/ledger/buddy/monthReview";
+import { LastMonthSpent, spentText } from "./lastMonthSpent";
 
 export const FIXED_HELP =
   "Fixed costs like rent and bills still count toward the budget, but the buddy won't fuss over them or judge the month's pace by them.";
@@ -39,6 +41,8 @@ type CategoryDetailProps = {
   onDelete: () => void;
   /** The scheduled payments section (a fixed, active category only). */
   scheduled?: ReactNode;
+  /** Last month's spending, to set the budget against; null until read. */
+  lastMonth?: LastMonthSpent | null;
 };
 
 /**
@@ -59,6 +63,7 @@ export const CategoryDetail = ({
   onArchive,
   onDelete,
   scheduled,
+  lastMonth,
 }: CategoryDetailProps) => {
   const { id, name, archived } = category;
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -144,6 +149,10 @@ export const CategoryDetail = ({
 
       {!archived && (
         <CategoryBudget
+          spentLastMonth={
+            lastMonth &&
+            `Spent in ${monthName(lastMonth.month)}: ${spentText(lastMonth.summary.byCategory[id])}.`
+          }
           category={category}
           defaultCurrency={defaultCurrency}
           budgetDrafts={budgetDrafts}

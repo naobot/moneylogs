@@ -411,3 +411,91 @@ describe("CategoryManager on wide screens", () => {
     expect(selectedName()).toBe("Transport");
   });
 });
+
+describe("CategoryManager as the budget editor", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const render = (props: Partial<Parameters<typeof CategoryManager>[0]> = {}) =>
+    act(() =>
+      root.render(
+        <ToastProvider>
+          <CategoryManager
+            isOpen
+            categories={CATEGORIES}
+            defaultCurrency="JPY"
+            onClose={() => {}}
+            onSave={async () => {}}
+            checkInUse={async () => false}
+            {...props}
+          />
+        </ToastProvider>,
+      ),
+    );
+  const rows = () =>
+    Array.from(
+      document.querySelectorAll('[aria-label="Active categories"] .CategoryManager__select'),
+    ).map((b) => b.textContent);
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    document.body.innerHTML = "";
+  });
+
+  it("shows the monthly total above the list and opens it on the budget currency", () => {
+    const onEditTotal = vi.fn<(currency: string) => void>();
+    render({ totals: { JPY: 200000 }, onEditTotal });
+    const total = document.querySelector(".CategoryManager__total")!;
+    expect(total.textContent).toContain("200,000 JPY/mo");
+    act(() =>
+      document.querySelector<HTMLButtonElement>('[aria-label="edit the monthly total"]')!.click(),
+    );
+    expect(onEditTotal).toHaveBeenCalledWith("JPY");
+  });
+
+  it("offers to set a total when there's none", () => {
+    render({ onEditTotal: () => {} });
+    expect(document.querySelector(".CategoryManager__total")!.textContent).toContain("set a total");
+  });
+
+  it("shows last month's spending beside each budget, the total and the open category", () => {
+    render({
+      totals: { JPY: 50000 },
+      onEditTotal: () => {},
+      lastMonth: {
+        month: "2026-11",
+        summary: { totals: { JPY: 31250 }, byCategory: { food: { JPY: 6400 } } },
+      },
+    });
+    expect(rows()).toEqual([
+      "Food30,000 JPY/monov:spent in november: 6,400 JPY›",
+      "Transportnov:spent in november: nothing›",
+    ]);
+    expect(document.querySelector(".CategoryManager__total")?.textContent).toContain(
+      "november: 31,250 JPY spent",
+    );
+    act(() =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>(".CategoryManager__select"))
+        .find((b) => b.textContent?.startsWith("Food"))!
+        .click(),
+    );
+    expect(document.querySelector(".CategoryDetail")?.textContent).toContain(
+      "Spent in november: 6,400 JPY.",
+    );
+  });
+
+  it("says which months an edit touches when given a note, and nothing otherwise", () => {
+    render({ note: "Changes apply from December on. November keeps its own budgets." });
+    expect(document.querySelector(".BudgetNote")?.textContent).toBe(
+      "Changes apply from December on. November keeps its own budgets.",
+    );
+    render({ note: null });
+    expect(document.querySelector(".BudgetNote")).toBeNull();
+  });
+});

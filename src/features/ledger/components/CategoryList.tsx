@@ -26,6 +26,8 @@ import { MAX_CATEGORY_NAME_LENGTH } from "@/utils/ledger";
 import { categoryNameError, isFixedCategory, MAX_CATEGORIES } from "@/utils/ledgerCategories";
 import { isActiveSublog } from "@/utils/sublogs";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
+import { monthName } from "@/features/ledger/buddy/monthReview";
+import { LastMonthSpent, shortMonthName, spentText } from "./lastMonthSpent";
 import "@/features/ledger/sublogs/sublogs.scss";
 
 type CategoryListProps = {
@@ -44,11 +46,16 @@ type CategoryListProps = {
   onAdd: (name: string) => void;
   /** Shows the "Make it a sublog" line under the add form. */
   onSublogHelp?: () => void;
+  /** Above the list: the monthly total and the way into the budget helper. */
+  top?: ReactNode;
+  /** Last month's spending, shown under each active category's budget; null until read. */
+  lastMonth?: LastMonthSpent | null;
 };
 
 /**
- * The categories, each row a button that opens its detail. Status (fixed, budget) is
- * spelled out on the row so it reads at a glance without opening anything.
+ * The categories, each row a button that opens its detail. Status (fixed, budget, and
+ * last month's spending to set the budget against) is spelled out on the row so it reads
+ * at a glance without opening anything.
  */
 export const CategoryList = ({
   active,
@@ -61,6 +68,8 @@ export const CategoryList = ({
   onMove,
   onAdd,
   onSublogHelp,
+  top,
+  lastMonth,
 }: CategoryListProps) => {
   const [newName, setNewName] = useState("");
   const addError = newName.trim() ? categoryNameError(newName, all) : undefined;
@@ -91,25 +100,43 @@ export const CategoryList = ({
   const summary = (category: LedgerCategory) => {
     const budget = budgets.get(category.id);
     const scheduled = scheduleCounts?.get(category.id) ?? 0;
+    const budgeted = !!budget && Object.keys(budget).length > 0;
+    if (category.archived) return null;
+    const fixed = isFixedCategory(category);
+    // Fixed and budget on one line, last month's spending under them.
     return (
-      <>
-        {!category.archived && isFixedCategory(category) && (
-          <small
-            className="CategoryManager__tag"
-            aria-label={scheduled ? `fixed, ${scheduled} scheduled` : undefined}
-          >
-            {scheduled ? `fixed · ${scheduled}↻` : "fixed"}
-          </small>
-        )}
-        {!category.archived && budget && Object.keys(budget).length > 0 && (
-          <small className="CategoryManager__tag keep-case">{formatTotals(budget)}/mo</small>
-        )}
-      </>
+      (fixed || budgeted || lastMonth) && (
+        <span className="CategoryManager__tags">
+          {(fixed || budgeted) && (
+            <span className="CategoryManager__tagLine">
+              {fixed && (
+                <small
+                  className="CategoryManager__tag"
+                  aria-label={scheduled ? `fixed, ${scheduled} scheduled` : undefined}
+                >
+                  {scheduled ? `fixed · ${scheduled}↻` : "fixed"}
+                </small>
+              )}
+              {budgeted && (
+                <small className="CategoryManager__tag keep-case">{formatTotals(budget)}/mo</small>
+              )}
+            </span>
+          )}
+          {lastMonth && (
+            <small className="CategoryManager__ref keep-case">
+              <span aria-hidden="true">{shortMonthName(lastMonth.month)}:</span>
+              <span className="sr-only">spent in {monthName(lastMonth.month)}:</span>{" "}
+              {spentText(lastMonth.summary.byCategory[category.id])}
+            </small>
+          )}
+        </span>
+      )
     );
   };
 
   return (
     <div className="CategoryManager__listPane">
+      {top}
       <SectionLabel as="h3" aside={<span className="CategoryManager__aside">drag to reorder</span>}>
         categories
       </SectionLabel>
