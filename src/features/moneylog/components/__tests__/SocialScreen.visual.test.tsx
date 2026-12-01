@@ -686,17 +686,23 @@ describe("social log screen (visual)", () => {
       expect(
         getComputedStyle(row.querySelector(".LogsMenu__item__title")!).textDecorationLine,
       ).toBe("none");
+    // "everyone" leads the members, as on the phone strip, and is the digest's default.
+    expect(text(rows[0].querySelector(".LogsMenu__item__title"))).toBe("everyone");
+    expect(rows[0].getAttribute("aria-pressed")).toBe("true");
     const idle = {
-      bg: getComputedStyle(rows[1]).backgroundColor,
-      ink: getComputedStyle(rows[1]).color,
+      bg: getComputedStyle(rows[2]).backgroundColor,
+      ink: getComputedStyle(rows[2]).color,
     };
-    click(rows[0]);
+    click(rows[1]);
     await v.settled();
     const active = c.querySelector<HTMLElement>('.LogsMenu__item--list[aria-pressed="true"]')!;
+    expect(active).toBe(rows[1]);
     expect(getComputedStyle(active).backgroundColor).not.toBe(idle.bg);
     expect(getComputedStyle(active).color).not.toBe(idle.ink);
+    // Still the digest: whose posts is chosen in the members list.
+    expect(c.querySelector(".GroupSidebar__item--active")?.textContent).toBe("digest");
     await v.snapshot("social log wide · a member's log");
-    click(c.querySelector(".GroupSidebar__item"));
+    click(rows[0]);
     click(c.querySelector(".Post__comments"));
     await v.settled();
     // The open post scrolls to the top of its column, lined up with its thread.
