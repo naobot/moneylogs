@@ -98,9 +98,7 @@ const sheet = () => (
 
 /** Waits for the card image to be drawn into the preview. */
 const drawn = async () => {
-  await expect
-    .poll(() => document.querySelector<HTMLImageElement>(".ShareCardModal__preview img")?.complete)
-    .toBe(true);
+  await expect.poll(() => document.querySelector(".ShareCardModal__preview canvas")).not.toBeNull();
 };
 
 describe("share card sheet (visual)", () => {

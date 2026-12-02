@@ -70,7 +70,7 @@
     background: var(--sheet);
     box-shadow: var(--shadow-float);
 
-    img {
+    canvas {
       display: block;
       width: 100%;
       height: 100%;
@@ -89,6 +89,32 @@
       width: 250px;
       aspect-ratio: 1;
     }
+  }
+
+  // The drawn card, filling the preview. While an option change is being redrawn the
+  // old card dims and the dots sit over it, on paper.
+  &__card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  &__card--redrawing &__canvas {
+    opacity: var(--opacity-disabled);
+  }
+
+  &__redrawing {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 2px 6px;
+    transform: translate(-50%, -50%);
+    background: var(--paper);
   }
 
   // On the hatch, so it sits on paper (texture never goes under text).
