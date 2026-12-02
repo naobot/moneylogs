@@ -109,7 +109,13 @@ export type DisplayFrom = "me" | "nav";
 export type ShareContent = "log_invite" | "friend_invite" | "profile";
 /** How a share card left the app: the share sheet, dismissed, or saved as a download. */
 /** Where the Categories window (also the budget editor) was opened from. */
-export type CategoriesOpenedFrom = "header" | "entry_picker" | "stats" | "budget" | "month_review";
+export type CategoriesOpenedFrom =
+  | "header"
+  | "entry_picker"
+  | "stats"
+  | "budget"
+  | "month_review"
+  | "total";
 
 export type ShareCardResult = "shared" | "cancelled" | "downloaded";
 

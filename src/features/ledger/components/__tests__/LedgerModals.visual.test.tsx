@@ -29,6 +29,7 @@ import { ToastProvider } from "@/contexts/ToastContext";
 import { Ledger, LedgerCategory } from "@/types/ledger";
 import { useVisualHarness } from "@/test/visual";
 import { budgetChangeNote } from "@/utils/budgetHistory";
+import { CURRENCIES } from "@/utils/currency";
 import "../Ledger.scss";
 
 const CATEGORIES: LedgerCategory[] = [
@@ -109,7 +110,7 @@ describe("ledger modals (visual)", () => {
         />
       </ToastProvider>,
     );
-    click(button("Need help setting a budget?"));
+    click(button("Help me set a budget"));
     click(button("Start"));
     const type = (label: string, value: string) => {
       const input = document.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
@@ -145,7 +146,6 @@ describe("ledger modals (visual)", () => {
           onSave={async () => {}}
           checkInUse={async () => false}
           totals={{ JPY: 78000 }}
-          onEditTotal={() => {}}
           note={budgetChangeNote("2026-11", "2026-12")}
           lastMonth={{
             month: "2026-11",
@@ -165,14 +165,15 @@ describe("ledger modals (visual)", () => {
     expect(document.querySelector(".BudgetNote")?.textContent).toBe(
       "Changes apply from December on. November keeps its own budgets.",
     );
-    expect(document.querySelector(".CategoryManager__total")?.textContent).toContain(
-      "november: 81,200 JPY spent",
+    expect(document.querySelector(".BudgetTotal")?.textContent).toContain(
+      "Spent in November: 81,200 JPY.",
     );
     await v.sizes("categories with budgets from last month");
   });
 
   // Wide layout opens the first category beside the list, inverted; its spending
   // reference must take the inverse ink rather than the muted ink (same as the ground).
+  // The monthly total runs across both panes, its notes over the detail.
   it("categories wide: the selected row's last-month spending stays legible", async () => {
     await page.viewport(1100, 800);
     v.render(
@@ -184,6 +185,7 @@ describe("ledger modals (visual)", () => {
           onClose={() => {}}
           onSave={async () => {}}
           checkInUse={async () => false}
+          totals={{ JPY: 250000, CAD: 400 }}
           lastMonth={{
             month: "2026-11",
             summary: { totals: { JPY: 42300 }, byCategory: { food: { JPY: 42300 } } },
@@ -193,9 +195,55 @@ describe("ledger modals (visual)", () => {
     );
     await v.settled();
     const row = document.querySelector(".CategoryManager__row--selected")!;
-    const ref = row.querySelector(".CategoryManager__ref")!;
+    const ref = row.querySelector(".CategoryManager__cell--ref")!;
     expect(getComputedStyle(ref).color).toBe(getComputedStyle(row).color);
+    expect(
+      document.querySelectorAll(".BudgetTotal .RemoveButton:not(.RemoveButton--spacer)"),
+    ).toHaveLength(2);
     await v.snapshot("categories wide selected row with last month");
+  });
+
+  // A short wide window with a total in every currency: the band would fill the space
+  // between header and footer, so it isn't pinned and every category stays reachable.
+  // With one total it fits, and stays pinned.
+  it("categories: the monthly total pins only when it leaves the list room", async () => {
+    const render = (totals: Ledger["monthlyBudget"]) =>
+      v.render(
+        <ToastProvider>
+          <CategoryManager
+            isOpen
+            categories={CATEGORIES}
+            defaultCurrency="JPY"
+            onClose={() => {}}
+            onSave={async () => {}}
+            checkInUse={async () => false}
+            totals={totals}
+          />
+        </ToastProvider>,
+      );
+    const top = () => document.querySelector<HTMLElement>(".CategoryManager__top")!;
+
+    // One total in a roomy window: pinned.
+    await page.viewport(1100, 800);
+    render({ JPY: 1000 });
+    await v.settled();
+    expect(document.querySelector(".CategoryManager--wide")).not.toBeNull();
+    expect(getComputedStyle(top()).position).toBe("sticky");
+
+    // A short window with a total in every currency: not pinned, and the last category
+    // can still be reached and tapped.
+    await page.viewport(844, 390);
+    render(Object.fromEntries(CURRENCIES.map((c) => [c, 1000])));
+    await v.settled();
+    await expect.poll(() => getComputedStyle(top()).position).toBe("static");
+    const scroller = document.querySelector<HTMLElement>(".Modal__content")!;
+    scroller.scrollTo(0, scroller.scrollHeight);
+    await v.settled();
+    const last = [...document.querySelectorAll<HTMLElement>(".CategoryManager__select")].at(-1)!;
+    const box = last.getBoundingClientRect();
+    expect(
+      document.elementFromPoint(box.left + 20, box.top + box.height / 2)?.closest("button"),
+    ).toBe(last);
   });
 
   it("import: the file, a possible duplicate and the category mapping", async () => {

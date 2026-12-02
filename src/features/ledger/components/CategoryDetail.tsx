@@ -16,8 +16,7 @@ import {
 import CategoryBudget from "./CategoryBudget";
 import { isActiveSublog } from "@/utils/sublogs";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
-import { monthName } from "@/features/ledger/buddy/monthReview";
-import { LastMonthSpent, spentText } from "./lastMonthSpent";
+import { LastMonthSpent, spentText, fullMonthName } from "./lastMonthSpent";
 
 export const FIXED_HELP =
   "Fixed costs like rent and bills still count toward the budget, but the buddy won't fuss over them or judge the month's pace by them.";
@@ -151,7 +150,7 @@ export const CategoryDetail = ({
         <CategoryBudget
           spentLastMonth={
             lastMonth &&
-            `Spent in ${monthName(lastMonth.month)}: ${spentText(lastMonth.summary.byCategory[id])}.`
+            `Spent in ${fullMonthName(lastMonth.month)}: ${spentText(lastMonth.summary.byCategory[id])}.`
           }
           category={category}
           defaultCurrency={defaultCurrency}

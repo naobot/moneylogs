@@ -100,7 +100,7 @@ const UnlinkButton = ({
       </p>
       <div className="SublogSection__buttons">
         <Button
-          text="Nevermind"
+          text="cancel"
           size="sm"
           variant="secondary"
           disabled={busy}

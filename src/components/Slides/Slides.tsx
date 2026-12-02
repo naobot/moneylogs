@@ -58,7 +58,7 @@ export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) 
 
   return (
     <Modal isOpen={isOpen} onClose={close} className="Slides">
-      <Modal.Header showCloseButton title={title} />
+      <Modal.Header title={title} />
       <Modal.Body className="Slides__body">
         <section className="Slides__slide" aria-roledescription="slide" aria-live="polite">
           <h3 className="Slides__heading">{slide.heading}</h3>
@@ -84,7 +84,7 @@ export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) 
         )}
         {index > 0 && (
           <Button
-            text="Back"
+            text="back"
             size="sm"
             variant="secondary"
             onClick={() => setIndex((i) => Math.max(0, i - 1))}

@@ -133,7 +133,7 @@ export const FriendMenu = ({ userDocId, name }: FriendControlsProps) => {
 
       {confirmingUnfriend && (
         <Modal isOpen onClose={() => setConfirmingUnfriend(false)} disabled={!!pending}>
-          <Modal.Header title="Unfriend" showCloseButton />
+          <Modal.Header title="Unfriend" />
           <Modal.Body>
             <p>
               Stop being friends with <strong className="keep-case">{name}</strong>? They won't be

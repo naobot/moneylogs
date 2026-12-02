@@ -1,3 +1,4 @@
+import { InlineSelect } from "@/components/Select";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { CURRENCIES } from "@/utils/currency";
@@ -45,17 +46,13 @@ export const BudgetField = ({
         onBlur={onBlur}
       />
       {onCurrencyChange ? (
-        <select
+        <InlineSelect
+          className="BudgetField__currency"
           aria-label={`Budget currency for ${category.name}`}
           value={currency}
-          onChange={(e) => onCurrencyChange(e.target.value as Currency)}
-        >
-          {currencies.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          onChange={(c) => onCurrencyChange(c as Currency)}
+          options={currencies.map((c) => ({ value: c, label: c }))}
+        />
       ) : (
         <span className="BudgetField__unit keep-case">{currency}</span>
       )}

@@ -21,6 +21,9 @@ export const spentIn = (amounts: CurrencyAmounts | undefined, currency: Currency
   return n > 0 ? formatAmount(n, currency) : "nothing";
 };
 
+/** "November" for "2026-11": a month name in a sentence ("Spent in November: …"). */
+export const fullMonthName = (month: string): string => dayjs(`${month}-01`).format("MMMM");
+
 /** "nov" for "2026-11". */
 export const shortMonthName = (month: string): string =>
   dayjs(`${month}-01`).format("MMM").toLowerCase();

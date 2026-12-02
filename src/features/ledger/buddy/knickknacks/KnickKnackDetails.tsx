@@ -52,7 +52,6 @@ export const KnickKnackDetails = ({
             )}
           </>
         }
-        showCloseButton
       />
       <Modal.Body className="KnickKnackSheet__body KnickKnackDetails__body">
         <span className="KnickKnackSheet__art">
@@ -70,7 +69,7 @@ export const KnickKnackDetails = ({
         </div>
       </Modal.Body>
       <Modal.Actions>
-        <Button text="Close" onClick={onClose} />
+        <Button text="close" variant="secondary" onClick={onClose} />
         {onGive ? (
           <Button text="Give one" icon="gift" variant="primary" onClick={onGive} />
         ) : stays ? (

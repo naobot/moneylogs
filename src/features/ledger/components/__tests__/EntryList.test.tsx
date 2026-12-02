@@ -111,7 +111,7 @@ describe("EntryList editing", () => {
   it("asks before deleting from the menu", () => {
     act(() => more().click());
     act(() => menuItem("delete")!.click());
-    expect(document.body.textContent).toContain("Nevermind");
+    expect(document.body.textContent).toContain("cancel");
   });
 });
 

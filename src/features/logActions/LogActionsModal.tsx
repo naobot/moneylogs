@@ -152,9 +152,18 @@ export const LogActionsModal = ({
 
   if (confirming) {
     return (
+      // ×, Escape and the backdrop leave altogether (S8: the × always leaves); only the
+      // footer's "back" returns to Manage.
       <Modal
         isOpen={isOpen}
-        onClose={deletion.isLoading ? undefined : backToManage}
+        onClose={
+          deletion.isLoading
+            ? undefined
+            : () => {
+                backToManage();
+                onClose();
+              }
+        }
         disabled={deletion.isLoading}
         className="LogActions"
       >
@@ -194,7 +203,7 @@ export const LogActionsModal = ({
           </section>
         </Modal.Body>
         <Modal.Actions>
-          <Modal.CancelButton text="back" />
+          <Modal.CancelButton text="back" onClick={backToManage} closeOnClick={false} />
           <Button
             text={deletion.isLoading ? "deleting" : `delete ${noun}`}
             size="sm"

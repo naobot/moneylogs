@@ -78,7 +78,7 @@ export const InviteFriendPage = () => {
         <p>{copy.body}</p>
       </Modal.Body>
       <Modal.Actions>
-        <Button onClick={() => navigate("/dashboard")} variant="secondary" text="Back" />
+        <Button onClick={() => navigate("/dashboard")} variant="secondary" text="close" />
       </Modal.Actions>
     </Modal>
   );

@@ -67,7 +67,7 @@ type LedgerStatsProps = {
   isLoading: boolean;
   /** Opens the budgets editor. */
   onEditBudget: () => void;
-  /** Opens the month's total budget on one currency (stats page only). */
+  /** Opens the categories window on its monthly total (stats page only). */
   onEditTotal?: (currency: Currency) => void;
   /** The period stepper and the buddy (phones), from the shell, for the summary. */
   periodNav: ReactNode;

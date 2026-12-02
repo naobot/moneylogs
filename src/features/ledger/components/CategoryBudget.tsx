@@ -1,12 +1,12 @@
 import SectionLabel from "@/components/SectionLabel";
 import { useId, useState } from "react";
 
-import RowButton from "@/components/RowButton";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { CURRENCIES } from "@/utils/currency";
-import { BudgetDrafts } from "@/utils/ledgerCategories";
+import { BudgetDrafts, budgetDraftKey } from "@/utils/ledgerCategories";
 import BudgetField from "./BudgetField";
+import RemoveButton from "./RemoveButton";
 
 type CategoryBudgetProps = {
   category: LedgerCategory;
@@ -43,13 +43,22 @@ export const CategoryBudget = ({
 
   const budgeted = CURRENCIES.filter((c) => category.budget?.[c] !== undefined);
   const unbudgeted = CURRENCIES.filter((c) => !budgeted.includes(c));
-  // The currency a new budget field starts in: the picked one, else the log's.
+  // Text typed for a currency without a budget. Its field is never hidden (the drawer
+  // stays open on that currency, even after going back to the list and returning), so
+  // Done can always take you to it; collapsing the drawer discards it.
+  const typedNew = unbudgeted.find(
+    (c) => (budgetDrafts[budgetDraftKey(category.id, c)] ?? "").trim() !== "",
+  );
+  // The currency a new budget field starts in: one with text typed, the picked one, else
+  // the log's.
   const newCurrency =
-    pickedCurrency && unbudgeted.includes(pickedCurrency)
+    typedNew ??
+    (pickedCurrency && unbudgeted.includes(pickedCurrency)
       ? pickedCurrency
       : unbudgeted.includes(defaultCurrency)
         ? defaultCurrency
-        : unbudgeted[0];
+        : unbudgeted[0]);
+  const drawerOpen = mixedOpen || (budgeted.length > 0 && !!typedNew);
 
   const newBudgetField = (label: string) => (
     <BudgetField
@@ -86,12 +95,10 @@ export const CategoryBudget = ({
                   onChange={(raw) => onBudgetChange(currency, raw)}
                   onBlur={onBudgetCommit}
                 />
-                <RowButton
-                  aria-label={`Remove ${name} budget in ${currency}`}
+                <RemoveButton
+                  label={`Remove ${name} budget in ${currency}`}
                   onClick={() => onBudgetRemove(currency)}
-                >
-                  remove
-                </RowButton>
+                />
               </span>
             </li>
           ))}
@@ -102,13 +109,16 @@ export const CategoryBudget = ({
           <button
             type="button"
             className="CategoryDetail__drawerToggle"
-            aria-expanded={mixedOpen}
+            aria-expanded={drawerOpen}
             aria-controls={mixedId}
-            onClick={() => setMixedOpen((open) => !open)}
+            onClick={() => {
+              if (drawerOpen && typedNew) onBudgetChange(typedNew, "");
+              setMixedOpen(!drawerOpen);
+            }}
           >
-            {mixedOpen ? "[− mixed currency budget]" : "[+ mixed currency budget]"}
+            {drawerOpen ? "[− mixed currency budget]" : "[+ mixed currency budget]"}
           </button>
-          {mixedOpen && (
+          {drawerOpen && (
             <div id={mixedId} className="CategoryDetail__field CategoryDetail__drawer">
               <span className="CategoryDetail__label">also</span>
               {newBudgetField(`Monthly budget for ${name} in another currency`)}
