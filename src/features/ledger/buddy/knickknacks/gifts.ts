@@ -36,3 +36,16 @@ const giftCallable = httpsCallable<{ findId: string; toUserDocId: string }, { ok
 
 export const giftKnickKnack = (findId: string, toUserDocId: string) =>
   giftCallable({ findId, toUserDocId });
+
+/**
+ * The dashboard's "a gift is waiting" pop-up: who it's from (distinct givers, in the
+ * order their gifts came) and how many there are, without saying what they are.
+ */
+export const giftTeaserLine = (givers: ReadonlyArray<string>, count: number): string => {
+  const what = count > 1 ? `${count.toLocaleString()} things` : "something";
+  if (givers.length <= 1) return `${givers[0] ?? "someone"} has sent you ${what}!`;
+  const others = givers.length - 1;
+  const who =
+    givers.length === 2 ? `${givers[0]} and ${givers[1]}` : `${givers[0]} and ${others} others`;
+  return `${who} have sent you ${what}!`;
+};

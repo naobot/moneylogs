@@ -35,6 +35,8 @@ const getModalRoot = (): HTMLElement => {
 type OpenModal = { depth: number; seq: number };
 const openModals: OpenModal[] = [];
 let openSeq = 0;
+/** Whether any modal is open right now (so one that opens by itself can hold back). */
+export const anyModalOpen = () => openModals.length > 0;
 const topModal = () =>
   openModals.reduce<OpenModal | undefined>(
     (top, m) =>

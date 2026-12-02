@@ -27,7 +27,9 @@ import { LUCK_TIERS, LUCK_WORDS, useLuck } from "@/features/ledger/buddy/knickkn
 import KnickKnackReveal from "@/features/ledger/buddy/knickknacks/KnickKnackReveal";
 import KnickKnackDetails from "@/features/ledger/buddy/knickknacks/KnickKnackDetails";
 import { track } from "@/utils/analytics";
+import { anyModalOpen } from "@/components/Modal";
 import KnickKnackCollection, { collectionProgress } from "./KnickKnackCollection";
+import GiftTeaser from "./GiftTeaser";
 
 import "./Dashboard.scss";
 import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
@@ -47,6 +49,9 @@ export const KNICK_KNACK_HELP =
  * copy starts (except milestone ones). `?giftTo=<userDocId>` (from a friend's profile)
  * is giving mode: a black banner says who it's for, the alerts step aside, and picking
  * something goes straight to giving it.
+ *
+ * Gifts are easy to miss down here (the drawer is last on phones), so while one is still
+ * wrapped, each visit opens "a gift is waiting" (GiftTeaser) as well.
  *
  * 2026-11 audit (S12): under the things, the hint, then your luck in words with a
  * five-step meter, and a ? that opens what the drawer is in place.
@@ -90,6 +95,9 @@ export const KnickKnackDrawer = () => {
   );
   const giverName = (id?: string | null) =>
     nameOfGiver(id, (giver) => profileName(givers, giver) ?? "…", DELETED_USER);
+  // The "a gift is waiting" pop-up: once per visit while a gift is still wrapped, after the
+  // givers' names are in. Undefined until that's decided; closing it (×) is for this visit.
+  const [teaser, setTeaser] = useState<boolean | undefined>(undefined);
   const giftable = useMemo(
     () => new Set(friends.length ? giftableByItem(data).map((g) => g.item) : []),
     [data, friends.length],
@@ -135,6 +143,28 @@ export const KnickKnackDrawer = () => {
     // Once per link, once the finds are in: `gifts` changes as each one is marked seen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unwrap, isLoading]);
+
+  // Decided once per visit, once there's a wrapped gift and its givers' names are in (a
+  // gift that arrives while you're here counts too). It holds back for a gift link (that
+  // opens the reveal itself), giving mode, and any window already open (the currency
+  // prompt, the sublog slides): the drawer's alert is still there. Giving mode goes by the
+  // ?giftTo= link itself, not `givingTo`: that waits for the friends list, and deciding
+  // before it arrives would open the pop-up over the giving banner.
+  const giftsReady = !isLoading && !givers.isLoading && gifts.length > 0;
+  useEffect(() => {
+    if (teaser !== undefined || !giftsReady) return;
+    setTeaser(!unwrap && !giftTo && !reveal && !anyModalOpen());
+  }, [teaser, giftsReady, unwrap, giftTo, reveal]);
+  // Opening anything from the drawer's alerts answers it too.
+  useEffect(() => {
+    if (reveal && teaser) setTeaser(false);
+  }, [reveal, teaser]);
+  const teaserGivers = [...new Set(gifts.map((g) => giverName(g.giftedBy)))];
+  const closeTeaser = (action: "unwrap" | "close") => {
+    setTeaser(false);
+    track("gift_popup", { action });
+    if (action === "unwrap") setReveal({ queue: gifts, at: 0 });
+  };
 
   const openCollection = () => {
     setCollectionOpen(true);
@@ -336,6 +366,14 @@ export const KnickKnackDrawer = () => {
           toUserDocId={givingTo ?? undefined}
           onClose={() => setGiving(null)}
           onGiven={givingTo ? stopGivingTo : undefined}
+        />
+      )}
+      {teaser && gifts.length > 0 && !reveal && (
+        <GiftTeaser
+          givers={teaserGivers}
+          count={gifts.length}
+          onUnwrap={() => closeTeaser("unwrap")}
+          onClose={() => closeTeaser("close")}
         />
       )}
       {reveal && user?.id && (

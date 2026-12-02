@@ -33,7 +33,7 @@ behind as "deleted user", just as it would in production.
 - Friends with Bob and Charlie. Diana's friend request is waiting.
 - Six knick-knacks kept: two acorns to give away, plus a super common, a rare and a special from the forest spirit.
 - Waiting for her buddy to reveal: a chestnut from her personal log, and the milestone knick-knacks the server awarded for her activity. Once kept, milestones can't be given away.
-- Waiting to be unwrapped: a gift from Bob.
+- Waiting to be unwrapped: a gift from Bob. Home opens "a gift is waiting" (who from, not what) on every visit until it's unwrapped; × closes it for that visit only. It holds back for a `?unwrap=` link, giving mode, or another window already open (the currency prompt, the sublog slides).
 - Bob has a shelf on his profile.
 - Her drawer header's "N/32 see all" opens the whole collection, which shows what she keeps, plus a ? for everything still out there. Give away both acorns and the acorn stays in the collection, dotted and faded ("had once", from `users.knickKnacksKept`). A new user (`fresh@`) sees "0/N see all" and a sheet of only ?s. Friends' profiles never show the collection, only the shelf.
 
