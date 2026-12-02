@@ -1,3 +1,4 @@
+import cx from "classnames";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
@@ -27,7 +28,7 @@ import { monthName } from "@/features/ledger/buddy/monthReview";
 import { ART } from "@/features/ledger/buddy/knickknacks/art";
 import { useKnickKnackFinds } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
 
-import { CardFormat, CardSpec, MAX_CARD_PHOTOS, renderCard } from "./renderCard";
+import { CardFormat, CardSpec, drawCard, encodeCard, MAX_CARD_PHOTOS } from "./renderCard";
 import { SharePhoto, useSharePhotos } from "./sharePhotos";
 import { useSublogShareEntries } from "./useSublogShareEntries";
 import {
@@ -426,6 +427,38 @@ const PhotoPicker = ({
 
 const NO_PHOTOS: ReadonlyArray<SharePhoto> = [];
 
+/** A drawn card (its canvas, or that canvas as a PNG) and what it was drawn for. */
+type Drawn<T> = { value: T; format: CardFormat; specKey: string };
+
+/** The drawn card itself as the preview: no waiting for it to be encoded. */
+const CardCanvas = ({
+  canvas,
+  label,
+  redrawing,
+}: {
+  canvas: HTMLCanvasElement;
+  label: string;
+  /** An option changed and this card is out of date: dimmed, with dots over it. */
+  redrawing: boolean;
+}) => {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", label);
+    host.current?.replaceChildren(canvas);
+  }, [canvas, label]);
+  return (
+    <div className={cx("ShareCardModal__card", { "ShareCardModal__card--redrawing": redrawing })}>
+      <div ref={host} className="ShareCardModal__canvas" />
+      {redrawing && (
+        <span className="ShareCardModal__redrawing">
+          <LoadingDots label="redrawing" />
+        </span>
+      )}
+    </div>
+  );
+};
+
 const DAY_WORDS: { id: ShareDayWord; label: string }[] = [
   { id: "yesterday", label: "yesterday" },
   { id: "today", label: "today" },
@@ -475,14 +508,10 @@ const ShareCardFrame = ({
 }) => {
   const { showToast } = useToastContext();
   const [format, setFormat] = useState<CardFormat>("story");
-  // What was drawn, for which shape and spec: a render lags behind a switch, and the other
-  // shape's image mustn't stand in for it meanwhile.
-  const [image, setImage] = useState<{
-    blob: Blob;
-    url: string;
-    format: CardFormat;
-    specKey: string;
-  } | null>(null);
+  // What was drawn and then encoded, each for which shape and spec: both lag behind a
+  // change, and the other shape's card mustn't stand in for it meanwhile.
+  const [drawn, setDrawn] = useState<Drawn<HTMLCanvasElement> | null>(null);
+  const [image, setImage] = useState<Drawn<Blob> | null>(null);
   const [renderFailed, setRenderFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const canShareFiles = useMemo(() => canShareImages(), []);
@@ -494,11 +523,18 @@ const ShareCardFrame = ({
   useEffect(() => {
     if (!specKey) return;
     let cancelled = false;
-    renderCard(JSON.parse(specKey) as CardSpec, format, undefined, sources)
-      .then((blob) => {
+    // The preview shows the canvas as soon as it's painted; the PNG that SHARE sends
+    // follows, since encoding it takes seconds on a phone (worse with photos).
+    drawCard(JSON.parse(specKey) as CardSpec, format, undefined, sources)
+      .then((canvas) => {
         if (cancelled) return;
-        setImage({ blob, url: URL.createObjectURL(blob), format, specKey });
+        setDrawn({ value: canvas, format, specKey });
         setRenderFailed(false);
+        return encodeCard(canvas);
+      })
+      .then((blob) => {
+        if (cancelled || !blob) return;
+        setImage({ value: blob, format, specKey });
       })
       .catch((err) => {
         if (cancelled) return;
@@ -509,31 +545,22 @@ const ShareCardFrame = ({
       cancelled = true;
     };
   }, [specKey, format, sources]);
-  // An image's URL lives until the next one replaces it on screen (or the modal closes):
-  // revoking it while the preview still shows it can leave mobile WebKit stuck on it.
-  const imageUrl = image?.url;
-  useEffect(
-    () => () => {
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
-    },
-    [imageUrl],
-  );
 
-  // The current shape's image; after an option change the previous one stays up until
-  // the redraw lands, but only a fully current image can be shared.
-  const shapeImage = image?.format === format ? image : null;
-  const current = shapeImage?.specKey === specKey ? shapeImage : null;
+  // The current shape's card; after an option change the previous one stays up until
+  // the redraw lands (milliseconds), but only a fully current image can be shared.
+  const shapeCard = drawn?.format === format ? drawn : null;
+  const current = image?.format === format && image.specKey === specKey ? image : null;
 
   const share = async () => {
     if (!current || pending) return;
-    const image = current;
+    const blob = current.value;
     setPending(true);
     try {
       const shared = canShareFiles
-        ? await shareImage({ blob: image.blob, filename, title: "moneylogs" })
+        ? await shareImage({ blob, filename, title: "moneylogs" })
         : "unavailable";
       // No share sheet for files here (or it failed to open): save the image instead.
-      if (shared === "unavailable") downloadBlob(image.blob, filename);
+      if (shared === "unavailable") downloadBlob(blob, filename);
       const result: ShareCardResult = shared === "unavailable" ? "downloaded" : shared;
       track("share_card", { card, format, result, photos: photos.length, amounts });
       if (result === "shared") onClose();
@@ -546,7 +573,7 @@ const ShareCardFrame = ({
   };
 
   const ready = !!spec && !isLoading && !isError;
-  const shown = ready && shapeImage;
+  const shown = ready && shapeCard;
 
   return (
     <Modal
@@ -581,12 +608,10 @@ const ShareCardFrame = ({
                   {renderFailed ? (
                     <p className="error-message">Couldn't draw the card.</p>
                   ) : shown ? (
-                    // Keyed by URL: a fresh <img> per render, as a shape switch gives, since
-                    // mobile browsers don't always repaint an <img> whose src is swapped.
-                    <img
-                      key={shapeImage.url}
-                      src={shapeImage.url}
-                      alt={`Share card: ${spec.lines.join(" ")}`}
+                    <CardCanvas
+                      canvas={shapeCard.value}
+                      label={`Share card: ${spec.lines.join(" ")}`}
+                      redrawing={shapeCard.specKey !== specKey}
                     />
                   ) : (
                     <p>
@@ -618,8 +643,9 @@ const ShareCardFrame = ({
           <Button
             text={canShareFiles ? "share" : "save image"}
             variant="primary"
-            disabled={!current || renderFailed}
-            loading={pending}
+            disabled={renderFailed}
+            // Also while the card's PNG is still being made: dots, not a dead button.
+            loading={pending || (!current && !renderFailed)}
             onClick={() => void share()}
           />
         )}

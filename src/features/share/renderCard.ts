@@ -1064,14 +1064,17 @@ const loadFonts = async (font: string) => {
   ]);
 };
 
-/** The card as a PNG. */
-export const renderCard = async (
+/**
+ * The card painted onto a canvas: quick (milliseconds), so it can be shown as the preview
+ * straight away while the slow part, encoding it (encodeCard), carries on.
+ */
+export const drawCard = async (
   spec: CardSpec,
   format: CardFormat,
   style: CardStyle = readCardStyle(),
   /** The picked photos' pixels, in spec.photos order (never uploaded anywhere). */
   sources: ReadonlyArray<CanvasImageSource> = [],
-): Promise<Blob> => {
+): Promise<HTMLCanvasElement> => {
   await loadFonts(style.font);
   const { width, height } = CARD_SIZES[format];
   const canvas = document.createElement("canvas");
@@ -1080,10 +1083,25 @@ export const renderCard = async (
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D isn't available");
   paintOps(ctx, layoutCard(spec, format, style), style, sources);
-  return new Promise((resolve, reject) =>
+  return canvas;
+};
+
+/**
+ * A drawn card as a PNG. Much slower than drawing it: hundreds of milliseconds, and
+ * seconds on a phone once photos are in it.
+ */
+export const encodeCard = (canvas: HTMLCanvasElement): Promise<Blob> =>
+  new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't encode the card"))),
       "image/png",
     ),
   );
-};
+
+/** The card as a PNG. */
+export const renderCard = async (
+  spec: CardSpec,
+  format: CardFormat,
+  style?: CardStyle,
+  sources?: ReadonlyArray<CanvasImageSource>,
+): Promise<Blob> => encodeCard(await drawCard(spec, format, style, sources));
