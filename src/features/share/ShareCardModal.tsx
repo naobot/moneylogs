@@ -494,12 +494,10 @@ const ShareCardFrame = ({
   useEffect(() => {
     if (!specKey) return;
     let cancelled = false;
-    let url: string | null = null;
     renderCard(JSON.parse(specKey) as CardSpec, format, undefined, sources)
       .then((blob) => {
         if (cancelled) return;
-        url = URL.createObjectURL(blob);
-        setImage({ blob, url, format, specKey });
+        setImage({ blob, url: URL.createObjectURL(blob), format, specKey });
         setRenderFailed(false);
       })
       .catch((err) => {
@@ -509,9 +507,17 @@ const ShareCardFrame = ({
       });
     return () => {
       cancelled = true;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [specKey, format, sources]);
+  // An image's URL lives until the next one replaces it on screen (or the modal closes):
+  // revoking it while the preview still shows it can leave mobile WebKit stuck on it.
+  const imageUrl = image?.url;
+  useEffect(
+    () => () => {
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+    },
+    [imageUrl],
+  );
 
   // The current shape's image; after an option change the previous one stays up until
   // the redraw lands, but only a fully current image can be shared.
@@ -575,7 +581,13 @@ const ShareCardFrame = ({
                   {renderFailed ? (
                     <p className="error-message">Couldn't draw the card.</p>
                   ) : shown ? (
-                    <img src={shapeImage.url} alt={`Share card: ${spec.lines.join(" ")}`} />
+                    // Keyed by URL: a fresh <img> per render, as a shape switch gives, since
+                    // mobile browsers don't always repaint an <img> whose src is swapped.
+                    <img
+                      key={shapeImage.url}
+                      src={shapeImage.url}
+                      alt={`Share card: ${spec.lines.join(" ")}`}
+                    />
                   ) : (
                     <p>
                       <LoadingDots />
