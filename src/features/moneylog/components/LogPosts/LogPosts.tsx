@@ -349,11 +349,11 @@ const LogPostItemComponent = ({
           </p>
         </Modal.Body>
         <Modal.Actions>
-          <Modal.CancelButton text="Nevermind" />
+          <Modal.CancelButton />
           <Button
             onClick={() => void handleDeletePost(post.id)}
             text="Delete"
-            variant="primary"
+            variant="danger"
             loading={deleteLogPost.isLoading}
           />
         </Modal.Actions>
@@ -371,7 +371,7 @@ const LogPostItemComponent = ({
           <p>Your currently pinned post will return to being a regular post.</p>
         </Modal.Body>
         <Modal.Actions>
-          <Modal.CancelButton text="Nevermind" />
+          <Modal.CancelButton />
           <Button
             onClick={() => void handlePinPost(post.id)}
             text="Pin"

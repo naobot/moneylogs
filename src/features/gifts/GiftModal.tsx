@@ -89,7 +89,7 @@ export const GiftModal = ({ item, onClose, onGiven, toUserDocId }: GiftModalProp
 
   return (
     <Modal isOpen onClose={pending ? undefined : onClose} disabled={pending} className="GiftModal">
-      <Modal.Header title={`Give 1 ${itemName}`} showCloseButton />
+      <Modal.Header title={`Give 1 ${itemName}`} />
       <Modal.Body className="GiftModal__body">
         <span className="KnickKnackSheet__art KnickKnackSheet__art--small">
           <KnickKnack id={item} size={64} />

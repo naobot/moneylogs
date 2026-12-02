@@ -62,7 +62,6 @@ export const KnickKnackReveal = ({
       <Modal.Header
         title={isGift ? `a gift from ${from}` : "your budget buddy found something!"}
         className="keep-case"
-        showCloseButton
       />
       <Modal.Body className="KnickKnackSheet__body">
         <span className="KnickKnackSheet__art">

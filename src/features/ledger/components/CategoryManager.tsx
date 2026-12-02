@@ -23,7 +23,7 @@ import { AcceptedPlan, BudgetWizard } from "@/features/ledger/budgetWizard/Budge
 import { reportError } from "@/utils/reportError";
 import CategoryDetail from "./CategoryDetail";
 import CategoryList from "./CategoryList";
-import { AutosaveActions, HeaderBack, ListDetail, WIDE_QUERY } from "./ListDetail";
+import { AutosaveActions, ListDetail, WIDE_QUERY } from "./ListDetail";
 import { useCategoryEdits } from "./useCategoryEdits";
 import { usePinnedFits } from "./usePinnedFits";
 import { LastMonthSpent } from "./lastMonthSpent";
@@ -267,6 +267,10 @@ const CategoryManagerDialog = ({
         confirming={confirming}
         category={confirmed}
         onBack={() => setConfirming(null)}
+        onCloseWindow={() => {
+          setConfirming(null);
+          close();
+        }}
         onArchive={() => archive(confirmed.id)}
         onDelete={() => confirmDelete(confirmed.id)}
         onRetry={() => void askDelete(confirmed.id)}
@@ -285,10 +289,8 @@ const CategoryManagerDialog = ({
       })}
     >
       <Modal.Header
-        title="Categories"
-        action={
-          !wide && selected && <HeaderBack listName="categories" onBack={() => select(null)} />
-        }
+        title="categories"
+        back={!wide && selected ? { label: "categories", onClick: () => select(null) } : undefined}
       />
       <Modal.Body>
         {wide && budgetTop}
@@ -359,6 +361,7 @@ const ConfirmView = ({
   confirming,
   category,
   onBack,
+  onCloseWindow,
   onArchive,
   onDelete,
   onRetry,
@@ -368,7 +371,10 @@ const ConfirmView = ({
   /** Its scheduled payments, which stop with it. */
   scheduled: number;
   category: LedgerCategory;
+  /** Back to the category (the footer's "back"). */
   onBack: () => void;
+  /** Leaves the whole window: ×, Escape and the backdrop (S8: the × always leaves). */
+  onCloseWindow: () => void;
   onArchive: () => void;
   onDelete: () => void;
   onRetry: () => void;
@@ -380,7 +386,7 @@ const ConfirmView = ({
     (scheduled ? " Its scheduled payments pause until it's restored and they're resumed." : "");
 
   return (
-    <Modal isOpen onClose={onBack} className="CategoryManager CategoryManager--confirm">
+    <Modal isOpen onClose={onCloseWindow} className="CategoryManager CategoryManager--confirm">
       <Modal.Header title={`${confirming.kind} category`}>{confirming.kind} category</Modal.Header>
       <Modal.Body>
         {confirming.kind === "archive" && (

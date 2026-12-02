@@ -1350,36 +1350,6 @@ $budget-pinned-top: 10px;
   }
 }
 
-// "‹ back" at the right of the black header bar (phones, over one category): the caret
-// turned to point left, then the word. Full bar height to tap.
-.HeaderBack {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--tap-target);
-  padding: 0 14px 0 10px;
-  font: inherit;
-  font-size: var(--phone-small);
-  color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
-
-  .Icon {
-    transform: rotate(90deg);
-  }
-
-  @include hover("&:focus-visible, &:active") {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-
-  &:focus-visible {
-    outline: var(--border-rule) solid var(--inverse-ink);
-    outline-offset: -4px;
-  }
-}
-
 // A bare × that removes a budget or total straight away: 44px to tap, the glyph alone
 // shows. The spacer keeps an unsaved field's amount lined up with the saved ones.
 .RemoveButton {

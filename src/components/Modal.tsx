@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, MouseEvent, ReactNode, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
+import cx from "classnames";
 import Button from "./Button";
+import Icon from "./Icon";
 
 // Context for sharing modal state between compound components
 interface ModalContextValue {
@@ -120,17 +122,24 @@ interface ModalHeaderProps {
   children?: ReactNode;
   /** Shown instead of children when given. Wrap user content in `.keep-case`. */
   title?: ReactNode;
+  /**
+   * The × at the right: on for every modal (it leaves without doing anything, like
+   * Escape or the backdrop). Turn it off only where leaving isn't a choice.
+   */
   showCloseButton?: boolean;
-  /** A control at the right of the bar (e.g. a back button), before any close ×. */
-  action?: ReactNode;
+  /**
+   * Back to a previous view inside this same window (a detail → its list): a "‹" before
+   * the title. Never used to leave the modal; that's the × or the footer.
+   */
+  back?: { label: string; onClick: () => void };
   className?: string;
 }
 
 const ModalHeader: React.FC<ModalHeaderProps> = ({
   children,
   title,
-  showCloseButton = false,
-  action,
+  showCloseButton = true,
+  back,
   className = "",
 }) => {
   const { onClose, disabled } = useContext(ModalContext);
@@ -138,15 +147,26 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
   // The black bar (2026-11 audit): an overlay's header always says "you're working in
   // this now". The striped bar is a page's own header (TitleBar), never a modal's.
   return (
-    <div className={`Modal__header ${className}`}>
+    <div className={cx("Modal__header", { "Modal__header--back": back }, className)}>
+      {back && (
+        <button
+          type="button"
+          className="Modal__back"
+          onClick={back.onClick}
+          aria-label={`Back to ${back.label}`}
+          title={`Back to ${back.label}`}
+        >
+          <Icon type="caret" size={16} fill="white" />
+        </button>
+      )}
       <h2 className="Modal__title">{title ?? children}</h2>
-      {action && <div className="Modal__headerAction">{action}</div>}
       {showCloseButton && onClose && (
         <button
           type="button"
           className="Modal__button--close"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label="Close"
+          title="Close"
           disabled={disabled}
         >
           ×
@@ -222,7 +242,7 @@ interface ModalCancelButtonProps {
 
 const ModalCancelButton: React.FC<ModalCancelButtonProps> = ({
   onClick,
-  text = "Cancel",
+  text = "cancel",
   className = "",
   closeOnClick = true,
 }) => {

@@ -187,7 +187,7 @@ const PullSpendingModal = ({
         )}
       </Modal.Body>
       <Modal.Actions>
-        <Button text="Cancel" variant="secondary" onClick={onClose} />
+        <Button text="cancel" variant="secondary" onClick={onClose} />
         <Button
           text="Add to post"
           variant="primary"

@@ -147,7 +147,7 @@ export const DeleteAccountModal = ({ isOpen, onClose }: DeleteAccountModalProps)
           <Modal.CancelButton />
           <Button
             text={pending ? "Deleting" : "Delete account"}
-            variant="primary"
+            variant="danger"
             disabled={!canSubmit}
             loading={pending}
             onClick={() => void submit()}

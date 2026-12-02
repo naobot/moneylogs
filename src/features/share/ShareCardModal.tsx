@@ -549,7 +549,7 @@ const ShareCardFrame = ({
       disabled={pending}
       className="ShareCardModal"
     >
-      <Modal.Header title={title} showCloseButton />
+      <Modal.Header title={title} />
       <Modal.Body className="ShareCardModal__body">
         {picker}
         {isError ? (
