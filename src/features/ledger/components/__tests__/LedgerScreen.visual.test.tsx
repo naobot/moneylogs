@@ -710,9 +710,10 @@ describe("financial log screen (visual)", () => {
     const form = c.querySelector(".EntryList__row--editing .EntryForm")!;
     const box = form.getBoundingClientRect();
     const buttons = [...form.querySelectorAll<HTMLElement>(".EntryForm__actions .Button")];
-    // With a mouse, Close is a bare × (still named "Close"); both stay inside the entry.
-    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["×", "Save"]);
-    expect(buttons[0]).toHaveAttribute("aria-label", "Close");
+    // With a mouse, Close is a bare × (still named "Close") at the right of Save; both
+    // stay inside the entry.
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(["Save", "×"]);
+    expect(buttons[1]).toHaveAttribute("aria-label", "Close");
     for (const b of buttons) expect(b.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
     expect(form.querySelector(".EntryForm__fields")!.scrollWidth).toBeLessThanOrEqual(
       form.querySelector(".EntryForm__fields")!.clientWidth,

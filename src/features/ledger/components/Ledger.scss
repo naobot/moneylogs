@@ -430,12 +430,12 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     display: flex;
     gap: var(--gap-between);
 
-    // The main action fills the row on phones (cancel, when there is one, first), its
-    // label centred.
+    // The main action fills the row on phones (close, when there is one, at its right
+    // like a modal's ×), its label centred.
     > .Button {
       min-height: var(--tap-target);
 
-      &:last-child {
+      &.EntryForm__save {
         flex: 1;
         justify-content: center;
       }
@@ -444,7 +444,7 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       justify-content: flex-end;
 
-      > .Button:last-child {
+      > .EntryForm__save {
         flex: 0 0 auto;
       }
     }

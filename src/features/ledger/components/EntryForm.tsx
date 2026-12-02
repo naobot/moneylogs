@@ -302,8 +302,17 @@ const EntryFormFields = ({
             checked={credit}
             onChange={(on) => setKind(on ? "credit" : "spend")}
           />
+          <Button
+            text={mode === "add" ? "Add" : "Save"}
+            variant="primary"
+            className="EntryForm__save"
+            disabled={!canSave}
+            loading={mode === "edit" && isSaving}
+            onClick={() => void handleSubmit()}
+          />
           {onCancel && (
-            // With a mouse, a bare × (PR #330 review); phones keep the word to tap.
+            // The way out, at the right like a modal's ×. With a mouse a bare ×
+            // (PR #330 review); phones keep the word to tap.
             <Button
               variant="secondary"
               text={wideMouse ? "×" : "Close"}
@@ -314,13 +323,6 @@ const EntryFormFields = ({
               onClick={onCancel}
             />
           )}
-          <Button
-            text={mode === "add" ? "Add" : "Save"}
-            variant="primary"
-            disabled={!canSave}
-            loading={mode === "edit" && isSaving}
-            onClick={() => void handleSubmit()}
-          />
         </div>
       </div>
       {/* Enter in any field submits via the form's implicit submission. */}
