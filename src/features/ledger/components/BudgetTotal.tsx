@@ -61,15 +61,21 @@ export const BudgetTotal = ({
 
   const set = CURRENCIES.filter((c) => totals[c] !== undefined);
   const unset = CURRENCIES.filter((c) => !set.includes(c));
-  // The currency a new total starts in: the picked one, else the log's.
+  // Text typed for a currency with no total yet. Its field is never hidden (the drawer
+  // stays open, on that currency), so Done can always take you to it; collapsing the
+  // drawer discards it.
+  const typedNew = unset.find((c) => (drafts[c] ?? "").trim() !== "");
+  // The currency a new total starts in: one with text typed, the picked one, else the log's.
   const newCurrency =
-    pickedCurrency && unset.includes(pickedCurrency)
+    typedNew ??
+    (pickedCurrency && unset.includes(pickedCurrency)
       ? pickedCurrency
       : unset.includes(defaultCurrency)
         ? defaultCurrency
-        : unset[0];
+        : unset[0]);
+  const drawerOpen = anotherOpen || !!typedNew;
   // A field with nothing set yet: the only one when there's no total, else behind [+].
-  const showNew = !!newCurrency && (set.length === 0 || anotherOpen);
+  const showNew = !!newCurrency && (set.length === 0 || drawerOpen);
   const rows = showNew ? [...set, newCurrency] : set;
 
   const valueOf = (currency: Currency) =>
@@ -165,10 +171,13 @@ export const BudgetTotal = ({
           <button
             type="button"
             className="CategoryDetail__drawerToggle"
-            aria-expanded={anotherOpen}
-            onClick={() => setAnotherOpen((open) => !open)}
+            aria-expanded={drawerOpen}
+            onClick={() => {
+              if (drawerOpen && typedNew) onChange(typedNew, "");
+              setAnotherOpen(!drawerOpen);
+            }}
           >
-            {anotherOpen ? "[− another currency]" : "[+ another currency]"}
+            {drawerOpen ? "[− another currency]" : "[+ another currency]"}
           </button>
         )}
       </div>
