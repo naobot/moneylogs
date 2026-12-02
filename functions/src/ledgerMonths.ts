@@ -1,8 +1,9 @@
 import { DocumentData, DocumentReference, FieldValue, Firestore } from "firebase-admin/firestore";
-import { aggregateMonth, MonthAggregate } from "./ledgerAggregate";
+import { MonthAggregate } from "./ledgerAggregate";
 import { isCurrentMonth } from "./ledgerBudget";
 import { notifyLedgerBudgets } from "./ledgerBudgetNotify";
-import { mergeRollups, RollupDoc } from "./ledgerRollup";
+import { freshMonth } from "./ledgerRepair";
+import { RollupDoc } from "./ledgerRollup";
 import { reportError } from "./sentry";
 
 /**
@@ -24,12 +25,14 @@ export const recomputeMonth = (
   const rollupsQuery = ledgerRef.collection("rollups").where("month", "==", month);
   return db.runTransaction(async (tx) => {
     const [ledger, snap] = await Promise.all([tx.get(ledgerRef), tx.get(entriesQuery)]);
-    const own = aggregateMonth(snap.docs.map((d) => d.data()));
     const rollups =
       ledger.get("hasRollups") === true
         ? (await tx.get(rollupsQuery)).docs.map((d) => d.data() as Partial<RollupDoc>)
         : [];
-    const result = rollups.length ? mergeRollups(own, rollups) : own;
+    const result = freshMonth(
+      snap.docs.map((d) => d.data()),
+      rollups,
+    );
     const rolledUp = "rolledUp" in result ? (result.rolledUp as Record<string, number>) : {};
     const empty = result.entryCount === 0 && Object.keys(rolledUp).length === 0;
     if (empty) {
