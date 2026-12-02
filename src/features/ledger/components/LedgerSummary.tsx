@@ -9,7 +9,7 @@ import Icon from "@/components/Icon";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, Ledger, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { formatMonth, ledgerViewPath, monthKeyOf } from "@/utils/ledger";
-import { formatAmount } from "@/utils/ledgerEntries";
+import { formatAmount, orderedCurrencies } from "@/utils/ledgerEntries";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
 import {
   budgetMeterSegments,
@@ -123,7 +123,8 @@ export const LedgerSummary = ({
   const amount = isLoading ? (
     <LoadingDots />
   ) : hasEntries ? (
-    <Totals totals={agg.totals} />
+    // Only income logged so far: nothing spent, in the month's currency.
+    <Totals totals={Object.keys(agg.totals).length ? agg.totals : { [currency]: 0 }} />
   ) : (
     <span className="LedgerSummary__nothing">Nothing spent yet</span>
   );
@@ -161,6 +162,15 @@ export const LedgerSummary = ({
           </Link>
         )}
         {compare && !isLoading && <span className="LedgerSummary__compare">{compare}</span>}
+        {/* Income never counts against spending, so it gets its own quiet line. */}
+        {agg.income && !isLoading && (
+          <span className="LedgerSummary__compare LedgerSummary__income">
+            income{" "}
+            {orderedCurrencies(agg.income)
+              .map((c) => `+${formatAmount(agg.income![c]!, c)}`)
+              .join(" · ")}
+          </span>
+        )}
         {sublogNoBudget && !isLoading && (
           <span className="LedgerSummary__compare">
             no budget here

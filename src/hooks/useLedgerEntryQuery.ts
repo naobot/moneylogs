@@ -28,6 +28,7 @@ export const entryFields = (input: LedgerEntryInput) => {
     date: input.date,
     month: monthKeyOf(input.date),
     ...(note ? { note } : {}),
+    ...(input.kind === "credit" ? { kind: "credit" as const } : {}),
   };
 };
 
@@ -66,6 +67,8 @@ export const useLedgerEntryQuery = () => {
       ...fields,
       // Clearing the note removes the field rather than storing "".
       ...(fields.note ? {} : { note: deleteField() }),
+      // Spending is stored without a kind, so a credit switched back drops it.
+      ...("kind" in fields ? {} : { kind: deleteField() }),
       updatedAt: serverTimestamp(),
     });
     return true;

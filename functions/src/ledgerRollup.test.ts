@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vite-plus/test";
-import { aggregateMonth } from "./ledgerAggregate";
+import { aggregateMonth, INCOME_CATEGORY } from "./ledgerAggregate";
 import {
   addLinkedCategory,
   countedUids,
@@ -83,6 +83,33 @@ describe("rollupFor", () => {
       "x",
     );
     expect(r.countByDay).toEqual({ "01": 1 });
+  });
+});
+
+describe("rollupFor with credits", () => {
+  it("nets a sublog's refunds into the parent category and leaves its income behind", () => {
+    const r = rollupFor(
+      [
+        e(40, "CAD", "software", "alice", "2026-11-03"),
+        { ...e(10, "CAD", "software", "alice", "2026-11-04"), kind: "credit" },
+        { ...e(900, "CAD", INCOME_CATEGORY, "alice", "2026-11-05"), kind: "credit" },
+      ],
+      ["alice"],
+      "sublog-biz",
+    );
+    expect(r.totals).toEqual({ CAD: 30 });
+    expect(r.byCategory).toEqual({ "sublog-biz": { CAD: 30 } });
+    expect(r.income).toBeUndefined();
+    expect(r.entryCount).toBe(2);
+  });
+});
+
+describe("mergeRollups keeps income", () => {
+  it("carries the parent's own income through", () => {
+    const own = aggregateMonth([
+      { ...e(900, "CAD", INCOME_CATEGORY, "alice", "2026-11-05"), kind: "credit" },
+    ]);
+    expect(mergeRollups(own, []).income).toEqual({ CAD: 900 });
   });
 });
 

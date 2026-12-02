@@ -3,6 +3,12 @@ import { isCurrency } from "@/utils/currency";
 import { formatMonth as formatMonthLabel } from "@/utils/dateFormat";
 import { Ledger, LedgerCategory, LedgerEntryInput } from "@/types/ledger";
 import { isActiveSublog } from "../../functions/src/ledgerRollup";
+import { INCOME_CATEGORY } from "../../functions/src/ledgerAggregate";
+
+export { INCOME_CATEGORY };
+
+/** Income's line wherever a category name is shown. Never one of the log's categories. */
+export const INCOME: LedgerCategory = { id: INCOME_CATEGORY, name: "Income", order: -1 };
 
 export const MAX_CATEGORY_NAME_LENGTH = 20;
 export const MAX_NOTE_LENGTH = 140;
@@ -83,7 +89,9 @@ export const resolveCategory = (
   id: string,
   categories: ReadonlyArray<LedgerCategory>,
 ): LedgerCategory =>
-  categories.find((c) => c.id === id) ?? { id, name: "Uncategorised", order: Infinity };
+  id === INCOME_CATEGORY
+    ? INCOME
+    : (categories.find((c) => c.id === id) ?? { id, name: "Uncategorised", order: Infinity });
 
 export type EntryValidationError = "amount" | "currency" | "category" | "date" | "note";
 
@@ -100,9 +108,15 @@ export const validateEntry = (
     errors.push("amount");
   }
   if (!isCurrency(entry.currency)) errors.push("currency");
-  const category = categories.find((c) => c.id === entry.categoryId);
-  // Archived categories are allowed so existing entries can still be edited.
-  if (!category || isActiveSublog(category)) errors.push("category");
+  if (entry.kind !== undefined && entry.kind !== "credit") errors.push("category");
+  if (entry.categoryId === INCOME_CATEGORY) {
+    // Income is only ever money in.
+    if (entry.kind !== "credit") errors.push("category");
+  } else {
+    const category = categories.find((c) => c.id === entry.categoryId);
+    // Archived categories are allowed so existing entries can still be edited.
+    if (!category || isActiveSublog(category)) errors.push("category");
+  }
   if (typeof entry.date !== "string" || !isValidDateKey(entry.date)) errors.push("date");
   if (entry.note !== undefined && entry.note.length > MAX_NOTE_LENGTH) errors.push("note");
   return errors;

@@ -2,6 +2,7 @@ import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { resolveCategory, shiftMonth } from "@/utils/ledger";
+import { spendingEffect } from "../../../functions/src/ledgerAggregate";
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import {
   aggregateEntries,
@@ -54,7 +55,8 @@ const dailyTotals = (entries: ReadonlyArray<LedgerEntry>, currency: Currency) =>
   const byDate = new Map<string, number>();
   for (const e of entries) {
     if (e.currency !== currency) continue;
-    byDate.set(e.date, (byDate.get(e.date) ?? 0) + e.amount);
+    // Net spending, as the month counts it: refunds come off, income doesn't count.
+    byDate.set(e.date, (byDate.get(e.date) ?? 0) + spendingEffect(e));
   }
   return byDate;
 };

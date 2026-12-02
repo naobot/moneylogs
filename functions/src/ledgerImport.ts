@@ -2,6 +2,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { rewardLoggedEntry } from "./ledger";
+import { isCredit } from "./ledgerAggregate";
 import { alertBudgetsIfCurrent, recomputeMonth } from "./ledgerMonths";
 import { isActiveSublog, LinkableCategory } from "./ledgerRollup";
 import { rollUpMonth } from "./sublogs";
@@ -66,6 +67,8 @@ export const checkLedgerImport = onCall(
       const snap = await entries.where("month", "in", months.slice(i, i + IN_LIMIT)).get();
       for (const doc of snap.docs) {
         const d = doc.data();
+        // Imports are spending only, so a refund or income can't be a copy of a row.
+        if (isCredit(d)) continue;
         existing.push({
           id: doc.id,
           date: d.date,

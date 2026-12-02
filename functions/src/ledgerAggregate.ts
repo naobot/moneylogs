@@ -8,8 +8,35 @@
 
 export type Amounts = { [currency: string]: number };
 
+/**
+ * Money in. An entry with `kind: "credit"` (stored amount still positive) is a refund or
+ * cashback against its category, which nets it off that category's spending, or, filed
+ * under INCOME_CATEGORY, income, which is kept apart and never nets against spending.
+ * Without `kind` an entry is spending, so entries from before credits need no backfill.
+ */
+export const CREDIT = "credit";
+
+/**
+ * The reserved category id for income. Category ids made from names are only
+ * [a-z0-9-] (newCategoryId), so this can never clash with a user's own "Income".
+ */
+export const INCOME_CATEGORY = "__income";
+
+export const isCredit = (e: { kind?: unknown }): boolean => e.kind === CREDIT;
+
+export const isIncome = (e: { kind?: unknown; categoryId?: unknown }): boolean =>
+  isCredit(e) && e.categoryId === INCOME_CATEGORY;
+
+/** What an entry does to spending: its amount, or minus it for a refund. Income: 0. */
+export const spendingEffect = (e: {
+  amount: number;
+  kind?: unknown;
+  categoryId?: unknown;
+}): number => (isIncome(e) ? 0 : isCredit(e) ? -e.amount : e.amount);
+
 export type AggregatableEntry = {
   amount: number;
+  kind?: string;
   currency: string;
   categoryId: string;
   authorUid: string;
@@ -22,6 +49,12 @@ export type MonthAggregate = {
   byCategory: { [categoryId: string]: Amounts };
   byMember: { [uid: string]: Amounts };
   byDay: { [day: string]: Amounts }; // "DD"
+  /**
+   * Income per currency (credits under INCOME_CATEGORY). Absent when there's none. The
+   * maps above are net spending: refunds come off them, income never does, so a refund
+   * can leave a category, day or total below zero.
+   */
+  income?: Amounts;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -53,8 +86,13 @@ export const aggregateMonth = (
   };
   for (const entry of entries) {
     if (!isAggregatable(entry)) continue;
-    const { amount, currency, categoryId, authorUid, date } = entry;
+    const { currency, categoryId, authorUid, date } = entry;
     result.entryCount++;
+    if (isIncome(entry)) {
+      add((result.income = result.income || {}), currency, entry.amount);
+      continue;
+    }
+    const amount = spendingEffect(entry);
     add(result.totals, currency, amount);
     add((result.byCategory[categoryId] = result.byCategory[categoryId] || {}), currency, amount);
     add((result.byMember[authorUid] = result.byMember[authorUid] || {}), currency, amount);
@@ -72,6 +110,7 @@ export const aggregateFieldsChanged = (
   if (!before || !after) return true;
   return (
     before.amount !== after.amount ||
+    isCredit(before) !== isCredit(after) ||
     before.currency !== after.currency ||
     before.categoryId !== after.categoryId ||
     before.authorUid !== after.authorUid ||

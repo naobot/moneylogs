@@ -5,7 +5,13 @@ import { useGetLedgerEntries } from "@/hooks/useGetLedgerEntries";
 import { useLedgerRollups } from "@/hooks/useLedgerRollups";
 import { useLedgerEntryQuery } from "@/hooks/useLedgerEntryQuery";
 import { Ledger as LedgerType, LedgerEntryInput } from "@/types/ledger";
-import { entryCategories, formatMonth, monthKeyOf, todayInTz } from "@/utils/ledger";
+import {
+  entryCategories,
+  formatMonth,
+  INCOME_CATEGORY,
+  monthKeyOf,
+  todayInTz,
+} from "@/utils/ledger";
 import { defaultEntryDate } from "@/utils/ledgerEntries";
 import EntryForm from "./EntryForm";
 import EntryList from "./EntryList";
@@ -84,7 +90,16 @@ const LedgerEntries = ({
       input,
       author: { uid: user.userId, userDocId: user.id, displayName: user.displayName },
     });
-    track("add_entry", { shared_log: isShared, has_note: !!input.note?.trim() });
+    track("add_entry", {
+      shared_log: isShared,
+      has_note: !!input.note?.trim(),
+      kind:
+        input.kind !== "credit"
+          ? "spend"
+          : input.categoryId === INCOME_CATEGORY
+            ? "income"
+            : "refund",
+    });
     // A first entry means they've got the hang of it.
     if (tour.activeTarget) tour.complete();
     // Logged into another month (e.g. a late receipt): jump there so it's visible.
@@ -111,6 +126,7 @@ const LedgerEntries = ({
         categories={categories}
         isSaving={addEntry.isLoading}
         initial={{
+          kind: "spend",
           amount: "",
           currency: ledger.defaultCurrency,
           categoryId: firstCategory,

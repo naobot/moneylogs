@@ -73,6 +73,7 @@ describe("ledger parts at each size (visual)", () => {
             categories={CATEGORIES}
             isSaving={false}
             initial={{
+              kind: "spend",
               amount: "",
               currency: "JPY",
               categoryId: "food",

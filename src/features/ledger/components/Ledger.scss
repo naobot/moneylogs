@@ -370,7 +370,8 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // The date (and [-]), category | amount, the note across, then the action.
+  // The date (and [-]), category | amount, the note across, then the action (with the
+  // money-in switch before it).
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -429,12 +430,12 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     display: flex;
     gap: var(--gap-between);
 
-    // The main action fills the row on phones (cancel, when there is one, first), its
-    // label centred.
+    // The main action fills the row on phones (close, when there is one, at its right
+    // like a modal's ×), its label centred.
     > .Button {
       min-height: var(--tap-target);
 
-      &:last-child {
+      &.EntryForm__save {
         flex: 1;
         justify-content: center;
       }
@@ -443,10 +444,16 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       justify-content: flex-end;
 
-      > .Button:last-child {
+      > .EntryForm__save {
         flex: 0 0 auto;
       }
     }
+  }
+
+  // The spent | received switch, before the action it changes (PR #342 review: a
+  // toggle with its words on it, away from [-]).
+  &__credit {
+    flex-shrink: 0;
   }
 
   // Editing an entry in the list: the same form, a little tighter.
@@ -641,6 +648,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       grid-column: 3;
+    }
+
+    // Money in: a "+" and italic, since the palette has no green to spare.
+    &--credit {
+      font-style: italic;
     }
   }
 
@@ -1983,7 +1995,7 @@ $budget-pinned-top: 10px;
     }
   }
 
-  // Stats: last month's total under this one.
+  // Stats: last month's total under this one. Also the month's income.
   &__compare {
     display: block;
     margin-top: 2px;

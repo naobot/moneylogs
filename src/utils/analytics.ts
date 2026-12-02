@@ -45,7 +45,8 @@ export type AnalyticsEvents = {
   add_reaction: Record<string, never>;
 
   // Financial logs (ledgers)
-  add_entry: { shared_log: boolean; has_note: boolean };
+  /** kind: spending, or money in as a refund against a category or as income. */
+  add_entry: { shared_log: boolean; has_note: boolean; kind: "spend" | "refund" | "income" };
   import_entries: { source: string; created: number };
   /** past_day: confirmed for an earlier day of the month, not today. */
   no_spend_day: { past_day: boolean };

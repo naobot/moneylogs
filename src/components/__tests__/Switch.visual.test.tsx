@@ -71,6 +71,26 @@ describe("Switch + Check + RadioRows (visual)", () => {
     await v.sizes("switch and check");
   });
 
+  it("draws a worded switch at the longer word's width, off and on", async () => {
+    v.render(
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {[false, true].map((on) => (
+          <Switch
+            key={String(on)}
+            label="money in"
+            states={{ off: "spent", on: "received" }}
+            checked={on}
+            onChange={noop}
+          />
+        ))}
+      </div>,
+    );
+    const [off, on] = [...v.container.querySelectorAll<HTMLElement>("[role=switch]")];
+    expect(off.getBoundingClientRect().width).toBe(on.getBoundingClientRect().width);
+    expect(off.getBoundingClientRect().height).toBe(26);
+    await v.sizes("worded switch");
+  });
+
   it("themes them in night shift", async () => {
     v.night();
     v.render(<Controls />);

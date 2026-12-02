@@ -4,7 +4,14 @@ import cx from "classnames";
 import { Currency } from "@/types/user";
 import { LedgerCategory, LedgerEntryInput } from "@/types/ledger";
 import type { EntryFormValues } from "@/utils/ledgerEntries";
-import { entryCategories, MAX_NOTE_LENGTH, resolveCategory, validateEntry } from "@/utils/ledger";
+import {
+  entryCategories,
+  INCOME,
+  INCOME_CATEGORY,
+  MAX_NOTE_LENGTH,
+  resolveCategory,
+  validateEntry,
+} from "@/utils/ledger";
 import { toEntryInput } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
@@ -14,6 +21,7 @@ import Button from "@/components/Button";
 import Field from "@/components/Field";
 import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
+import Switch from "@/components/Switch";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
@@ -130,10 +138,11 @@ const EntryFormFields = ({
   useEffect(() => {
     if (mode !== "add") return;
     const active = entryCategories(categories);
+    if (values.kind === "credit" && values.categoryId === INCOME_CATEGORY) return;
     if (active.length > 0 && !active.some((c) => c.id === values.categoryId)) {
       setValues((v) => ({ ...v, categoryId: active[0].id }));
     }
-  }, [categories, mode, values.categoryId]);
+  }, [categories, mode, values.categoryId, values.kind]);
 
   // Only on mount: later renders mustn't pull focus back.
   const focusOnMount = useRef(focusAmount);
@@ -146,6 +155,15 @@ const EntryFormFields = ({
     setValues((v) => ({ ...v, ...patch }));
   };
 
+  // Back to spending from income: income isn't a spending category, so take the first one.
+  const firstCategory = () => entryCategories(categories)[0]?.id ?? "";
+  const setKind = (kind: EntryFormValues["kind"]) =>
+    set(
+      kind === "spend" && values.categoryId === INCOME_CATEGORY
+        ? { kind, categoryId: firstCategory() }
+        : { kind },
+    );
+
   const input = toEntryInput(values);
   const errors = validateEntry(input, categories);
   // Adds clear instantly, so let the next one go while the previous write is in flight;
@@ -153,8 +171,10 @@ const EntryFormFields = ({
   const canSave = errors.length === 0 && (mode === "add" || !isSaving);
   const amountTouched = values.amount.trim() !== "";
 
+  // Money in can be income, or a refund against one of the categories.
+  const credit = values.kind === "credit";
+  const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   // Editing an entry in an archived category keeps it selectable for that entry.
-  const options = entryCategories(categories);
   if (values.categoryId && !options.some((c) => c.id === values.categoryId)) {
     options.push(resolveCategory(values.categoryId, categories));
   }
@@ -178,7 +198,14 @@ const EntryFormFields = ({
     // (the new row already shows from Firestore's local snapshot), and restore on failure.
     const submitted = values;
     if (mode === "add") {
-      setValues((v) => ({ ...v, amount: "", note: "" }));
+      // Money in is the exception, so the next entry is spending again.
+      setValues((v) => ({
+        ...v,
+        amount: "",
+        note: "",
+        kind: "spend",
+        categoryId: v.categoryId === INCOME_CATEGORY ? firstCategory() : v.categoryId,
+      }));
       amountInput()?.focus();
     }
     try {
@@ -257,14 +284,35 @@ const EntryFormFields = ({
           <Field
             label="note"
             maxLength={MAX_NOTE_LENGTH}
-            placeholder="Example: coffee, new shoes, etc."
+            placeholder={
+              credit ? "Example: pay, refund, cashback" : "Example: coffee, new shoes, etc."
+            }
             value={values.note}
             onChange={(e) => set({ note: e.target.value })}
           />
         </div>
         <div className="EntryForm__actions">
+          {/* Money in is the exception: a small spent | received switch beside the
+              action it changes, so the form keeps its rows and spending stays the
+              default (PR #342 review). */}
+          <Switch
+            className="EntryForm__credit"
+            label="money in"
+            states={{ off: "spent", on: "received" }}
+            checked={credit}
+            onChange={(on) => setKind(on ? "credit" : "spend")}
+          />
+          <Button
+            text={mode === "add" ? "Add" : "Save"}
+            variant="primary"
+            className="EntryForm__save"
+            disabled={!canSave}
+            loading={mode === "edit" && isSaving}
+            onClick={() => void handleSubmit()}
+          />
           {onCancel && (
-            // With a mouse, a bare × (PR #330 review); phones keep the word to tap.
+            // The way out, at the right like a modal's ×. With a mouse a bare ×
+            // (PR #330 review); phones keep the word to tap.
             <Button
               variant="secondary"
               text={wideMouse ? "×" : "Close"}
@@ -275,13 +323,6 @@ const EntryFormFields = ({
               onClick={onCancel}
             />
           )}
-          <Button
-            text={mode === "add" ? "Add" : "Save"}
-            variant="primary"
-            disabled={!canSave}
-            loading={mode === "edit" && isSaving}
-            onClick={() => void handleSubmit()}
-          />
         </div>
       </div>
       {/* Enter in any field submits via the form's implicit submission. */}

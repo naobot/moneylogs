@@ -6,6 +6,7 @@ import EntryForm, {
   EntryFormValues,
 } from "@/features/ledger/components/EntryForm";
 import { LedgerCategory } from "@/types/ledger";
+import { INCOME_CATEGORY } from "@/utils/ledger";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,6 +17,7 @@ const CATEGORIES: LedgerCategory[] = [
 ];
 
 const INITIAL: EntryFormValues = {
+  kind: "spend",
   amount: "",
   currency: "JPY",
   categoryId: "food",
@@ -128,6 +130,45 @@ describe("EntryForm", () => {
     expect(field("Note").value).toBe("");
     expect(field("Category").value).toBe("transport");
     expect(field("Date").value).toBe("2026-11-08");
+  });
+
+  const moneyIn = () => container.querySelector<HTMLButtonElement>('[role="switch"]')!;
+
+  it("offers income only for money in, and logs a refund against a category", async () => {
+    const onSubmit = render();
+    const values = () =>
+      Array.from((field("Category") as HTMLSelectElement).options).map((o) => o.value);
+    expect(values()).not.toContain(INCOME_CATEGORY);
+
+    act(() => moneyIn().click());
+    expect(values()).toEqual([INCOME_CATEGORY, "food", "transport"]);
+    setValue(field("Amount"), "300");
+    await act(async () => addButton().click());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 300, categoryId: "food", kind: "credit" }),
+    );
+    // The next entry is spending again.
+    expect(moneyIn().getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("logs income, then goes back to spending in a real category", async () => {
+    const onSubmit = render();
+    act(() => moneyIn().click());
+    setValue(field("Category"), INCOME_CATEGORY);
+    setValue(field("Amount"), "250000");
+    await act(async () => addButton().click());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: INCOME_CATEGORY, kind: "credit" }),
+    );
+    expect(field("Category").value).toBe("food");
+  });
+
+  it("leaves income when money in is switched off", () => {
+    render();
+    act(() => moneyIn().click());
+    setValue(field("Category"), INCOME_CATEGORY);
+    act(() => moneyIn().click());
+    expect(field("Category").value).toBe("food");
   });
 
   it("shows an error and keeps the values when saving fails", async () => {

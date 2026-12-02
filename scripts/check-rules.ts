@@ -543,6 +543,23 @@ async function main() {
   await allowed("the owner deleting a scheduled entry", () => deleteDoc(scheduledEntry));
   await allowed("the owner deleting their schedule", () => deleteDoc(scheduleRef));
 
+  console.log("\nledger credits (refunds + income)");
+  await allowed("a refund against a category", () =>
+    addDoc(entries, entryData({ kind: "credit", note: "returned shoes" })),
+  );
+  const income = doc(entries);
+  await allowed("income under the reserved category", () =>
+    setDoc(income, entryData({ kind: "credit", categoryId: "__income" })),
+  );
+  await denied("spending under the income category", () =>
+    addDoc(entries, entryData({ categoryId: "__income" })),
+  );
+  await denied("an entry of another kind", () => addDoc(entries, entryData({ kind: "debit" })));
+  await denied("turning income back into spending", () =>
+    updateDoc(income, { kind: deleteField(), updatedAt: serverTimestamp() }),
+  );
+  await allowed("the author deleting income", () => deleteDoc(income));
+
   console.log("\nledger budget snapshots");
   const snapshotData = () => ({
     budgets: { housing: { CAD: 1200 } },

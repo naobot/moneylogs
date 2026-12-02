@@ -68,10 +68,11 @@ describe("logKindParam", () => {
 
 describe("track", () => {
   it("logs the named event with GA-ready params", () => {
-    track("add_entry", { shared_log: true, has_note: false });
+    track("add_entry", { shared_log: true, has_note: false, kind: "spend" });
     expect(logEvent).toHaveBeenCalledWith("add_entry", {
       shared_log: "true",
       has_note: "false",
+      kind: "spend",
     });
   });
 

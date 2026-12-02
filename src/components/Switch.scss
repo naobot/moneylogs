@@ -63,3 +63,48 @@
     background: var(--ink);
   }
 }
+
+// Worded (a switch between two kinds: spent | received): the word on the track, small
+// caps, beside the knob; on, the knob crosses to the right and the word to the left.
+// Both words share one cell so the track keeps the longer word's width.
+.Switch--worded {
+  justify-content: flex-start;
+
+  .Switch__track {
+    gap: 6px;
+    width: auto;
+    font: inherit;
+    color: var(--ink);
+    padding: 2px 8px 2px 2px;
+
+    &[aria-checked="true"] {
+      flex-direction: row-reverse;
+      padding: 2px 2px 2px 8px;
+      color: var(--inverse-ink);
+    }
+  }
+
+  .Switch__knob {
+    flex-shrink: 0;
+  }
+
+  .Switch__words {
+    display: grid;
+    font-size: var(--phone-micro);
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .Switch__word {
+    grid-area: 1 / 1;
+    text-align: center;
+    visibility: hidden;
+
+    &--shown {
+      visibility: visible;
+    }
+  }
+}

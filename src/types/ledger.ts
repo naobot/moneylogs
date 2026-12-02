@@ -67,12 +67,19 @@ export type Ledger = {
   hasRollups?: boolean;
 };
 
+export type EntryKind = "credit";
+
 // ledgers/{ledgerId}/entries/{entryId}
 export type LedgerEntry = {
   id: string;
   amount: number;
   currency: Currency;
   categoryId: string;
+  /**
+   * "credit": money in, the amount still positive. A refund against its category, or
+   * income under INCOME_CATEGORY. Unset: spending. See functions/src/ledgerAggregate.ts.
+   */
+  kind?: EntryKind;
   date: string; // "YYYY-MM-DD" — entrant's wall-clock day
   month: string; // "YYYY-MM" — derived from date, used for queries
   note?: string;
@@ -120,6 +127,8 @@ export type LedgerMonth = {
   byDay: Record<string, CurrencyAmounts>; // keyed "DD"
   /** Entries that came in from sublogs, per linked category; not in entryCount. */
   rolledUp?: Record<string, number>;
+  /** Income per currency, kept apart from the (net) spending above. Absent: none. */
+  income?: CurrencyAmounts;
   computedAt: Timestamp;
 };
 
@@ -138,6 +147,7 @@ export type LedgerEntryInput = {
   amount: number;
   currency: Currency;
   categoryId: string;
+  kind?: EntryKind;
   date: string;
   note?: string;
 };
