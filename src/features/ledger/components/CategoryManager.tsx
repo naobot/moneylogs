@@ -23,7 +23,7 @@ import { AcceptedPlan, BudgetWizard } from "@/features/ledger/budgetWizard/Budge
 import { reportError } from "@/utils/reportError";
 import CategoryDetail from "./CategoryDetail";
 import CategoryList from "./CategoryList";
-import { AutosaveActions, HeaderBack, ListDetail, WIDE_QUERY } from "./ListDetail";
+import { AutosaveActions, ListDetail, WIDE_QUERY } from "./ListDetail";
 import { useCategoryEdits } from "./useCategoryEdits";
 import { usePinnedFits } from "./usePinnedFits";
 import { LastMonthSpent } from "./lastMonthSpent";
@@ -285,10 +285,8 @@ const CategoryManagerDialog = ({
       })}
     >
       <Modal.Header
-        title="Categories"
-        action={
-          !wide && selected && <HeaderBack listName="categories" onBack={() => select(null)} />
-        }
+        title="categories"
+        back={!wide && selected ? { label: "categories", onClick: () => select(null) } : undefined}
       />
       <Modal.Body>
         {wide && budgetTop}

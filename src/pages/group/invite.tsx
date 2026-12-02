@@ -86,7 +86,7 @@ export const InvitePage = () => {
         <Group group={group} groupId={groupId} isSpectator={true} />
       )}
       {isSuccessGroup && group && groupId && !currentUserIsMember && (
-        <Modal isOpen={showInviteModal}>
+        <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)}>
           <Modal.Header>
             {group.members.length < group.max_participants ? (
               <>
@@ -107,16 +107,19 @@ export const InvitePage = () => {
             )}
           </Modal.Body>
           <Modal.Actions>
-            {group.members.length < group.max_participants && (
-              <Button
-                onClick={handleJoinGroup}
-                variant="primary"
-                text="Join"
-                loading={isProcessingJoin}
-              />
-            )}
-            {group.members.length >= group.max_participants && (
-              <Button onClick={() => navigate("/dashboard")} variant="secondary" text="Back" />
+            {group.members.length < group.max_participants ? (
+              <>
+                {/* Not joining: stay and look around, as anyone can. */}
+                <Modal.CancelButton />
+                <Button
+                  onClick={handleJoinGroup}
+                  variant="primary"
+                  text="Join"
+                  loading={isProcessingJoin}
+                />
+              </>
+            ) : (
+              <Button onClick={() => navigate("/dashboard")} variant="secondary" text="close" />
             )}
           </Modal.Actions>
         </Modal>

@@ -36,7 +36,7 @@ describe("KnickKnackDetails", () => {
     expect(rarity).toHaveClass("Rarity", "Rarity--rare");
     expect(modal().querySelector(".Bubble")!.textContent).toBe(KNICK_KNACKS.apple.found);
     // Nothing to give from here: × and close, and no note.
-    const close = buttons().find((b) => b.textContent === "Close")!;
+    const close = buttons().find((b) => b.textContent === "close")!;
     act(() => close.click());
     expect(onClose).toHaveBeenCalled();
     expect(modal().querySelector(".KnickKnackSheet__note")).toBeNull();

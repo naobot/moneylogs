@@ -35,7 +35,7 @@ export const KnickKnackCollection = ({
   onClose: () => void;
 }) => (
   <Modal isOpen onClose={onClose} className="KnickKnackCollection">
-    <Modal.Header title="The whole collection" showCloseButton />
+    <Modal.Header title="The whole collection" />
     <Modal.Body className="KnickKnackCollection__body">
       <p className="KnickKnackCollection__progress">{collectionProgress(foundCount, total)}</p>
       <ul className="KnickKnackCollection__items">
@@ -57,7 +57,7 @@ export const KnickKnackCollection = ({
       </ul>
     </Modal.Body>
     <Modal.Actions>
-      <Button text="Close" onClick={onClose} />
+      <Button text="close" variant="secondary" onClick={onClose} />
     </Modal.Actions>
   </Modal>
 );

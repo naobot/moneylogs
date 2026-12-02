@@ -1302,13 +1302,37 @@ input[type="search"] {
     }
   }
 
-  // A control at the right of the bar (Modal.Header `action`), full bar height.
-  &__headerAction {
-    display: flex;
-    align-self: stretch;
+  // Back to a previous view in the same window: "‹" before the title (the caret turned
+  // to point left), the bar's full height to tap. The title then sits right after it.
+  &__header--back {
+    padding-left: 0;
+
+    @media (min-width: constants.$breakpoint-md) {
+      padding-left: 0;
+    }
+  }
+
+  &__back {
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    margin-left: auto;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    .Icon {
+      transform: rotate(90deg);
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--inverse-ink);
+      outline-offset: -4px;
+    }
   }
 
   &__button--close {
