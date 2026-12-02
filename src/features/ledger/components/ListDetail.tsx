@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import Button from "@/components/Button";
+import Icon from "@/components/Icon";
 import Modal from "@/components/Modal";
 import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 
@@ -9,24 +10,19 @@ import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 export const WIDE_QUERY = MEDIUM_UP_QUERY;
 
 /**
- * The Categories window's body: on wide screens the list and the open
- * item's detail side by side; on phones the list, or (once a row is tapped) the
- * detail with a way back.
+ * The Categories window's body: on wide screens the list and the open item's detail
+ * side by side; on phones the list, or (once a row is tapped) the detail. The way back
+ * to the list is in the window's header (HeaderBack).
  */
 export const ListDetail = ({
   wide,
   list,
   detail,
-  listName,
-  onBack,
 }: {
   wide: boolean;
   list: ReactNode;
   /** The open item's detail, or null when none is open. */
   detail: ReactNode;
-  /** What the back link returns to, e.g. "categories". */
-  listName: string;
-  onBack: () => void;
 }) => {
   if (wide) {
     return (
@@ -37,20 +33,16 @@ export const ListDetail = ({
     );
   }
   if (!detail) return <>{list}</>;
-  return (
-    <div className="CategoryManager__detailPane">
-      <button
-        type="button"
-        className="CategoryManager__back"
-        aria-label={`Back to ${listName}`}
-        onClick={onBack}
-      >
-        ‹ {listName}
-      </button>
-      {detail}
-    </div>
-  );
+  return <div className="CategoryManager__detailPane">{detail}</div>;
 };
+
+/** "‹ back" at the right of a window's black header bar: from a detail to its list. */
+export const HeaderBack = ({ listName, onBack }: { listName: string; onBack: () => void }) => (
+  <button type="button" className="HeaderBack" aria-label={`Back to ${listName}`} onClick={onBack}>
+    <Icon type="caret" size={16} fill="white" />
+    back
+  </button>
+);
 
 /** The footer of a save-as-you-go window: whether it's saving, and Done. */
 export const AutosaveActions = ({

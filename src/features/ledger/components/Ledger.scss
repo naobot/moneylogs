@@ -965,27 +965,6 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     font-size: type-floor(0.8em);
   }
 
-  // "‹ categories" over one category: the sections' 22px below, which also keeps its
-  // grown 44px hit area off the first field's label.
-  &__back {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    margin-bottom: 14px;
-    padding: 0;
-    font: inherit;
-    font-size: var(--phone-small);
-    color: var(--ink);
-    background: none;
-    border: 0;
-    cursor: pointer;
-
-    @include hover("&:focus-visible") {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
-    }
-  }
-
   // Saved-as-you-go status, left of Done.
   .Modal__footer {
     justify-content: space-between;
@@ -1362,6 +1341,36 @@ $budget-pinned-top: 10px;
   // Level with the first field, under the heading's rule.
   .BudgetTotal__aside {
     margin-top: calc(1.5em + var(--gap-inside));
+  }
+}
+
+// "‹ back" at the right of the black header bar (phones, over one category): the caret
+// turned to point left, then the word. Full bar height to tap.
+.HeaderBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap-target);
+  padding: 0 14px 0 10px;
+  font: inherit;
+  font-size: var(--phone-small);
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  .Icon {
+    transform: rotate(90deg);
+  }
+
+  @include hover("&:focus-visible, &:active") {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--inverse-ink);
+    outline-offset: -4px;
   }
 }
 

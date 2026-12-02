@@ -1302,6 +1302,15 @@ input[type="search"] {
     }
   }
 
+  // A control at the right of the bar (Modal.Header `action`), full bar height.
+  &__headerAction {
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
   &__button--close {
     flex-shrink: 0;
     width: var(--tap-target);

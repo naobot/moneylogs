@@ -121,6 +121,8 @@ interface ModalHeaderProps {
   /** Shown instead of children when given. Wrap user content in `.keep-case`. */
   title?: ReactNode;
   showCloseButton?: boolean;
+  /** A control at the right of the bar (e.g. a back button), before any close ×. */
+  action?: ReactNode;
   className?: string;
 }
 
@@ -128,6 +130,7 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
   children,
   title,
   showCloseButton = false,
+  action,
   className = "",
 }) => {
   const { onClose, disabled } = useContext(ModalContext);
@@ -137,6 +140,7 @@ const ModalHeader: React.FC<ModalHeaderProps> = ({
   return (
     <div className={`Modal__header ${className}`}>
       <h2 className="Modal__title">{title ?? children}</h2>
+      {action && <div className="Modal__headerAction">{action}</div>}
       {showCloseButton && onClose && (
         <button
           type="button"
