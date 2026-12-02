@@ -147,12 +147,14 @@ export const KnickKnackDrawer = () => {
   // Decided once per visit, once there's a wrapped gift and its givers' names are in (a
   // gift that arrives while you're here counts too). It holds back for a gift link (that
   // opens the reveal itself), giving mode, and any window already open (the currency
-  // prompt, the sublog slides): the drawer's alert is still there.
+  // prompt, the sublog slides): the drawer's alert is still there. Giving mode goes by the
+  // ?giftTo= link itself, not `givingTo`: that waits for the friends list, and deciding
+  // before it arrives would open the pop-up over the giving banner.
   const giftsReady = !isLoading && !givers.isLoading && gifts.length > 0;
   useEffect(() => {
     if (teaser !== undefined || !giftsReady) return;
-    setTeaser(!unwrap && !givingTo && !reveal && !anyModalOpen());
-  }, [teaser, giftsReady, unwrap, givingTo, reveal]);
+    setTeaser(!unwrap && !giftTo && !reveal && !anyModalOpen());
+  }, [teaser, giftsReady, unwrap, giftTo, reveal]);
   // Opening anything from the drawer's alerts answers it too.
   useEffect(() => {
     if (reveal && teaser) setTeaser(false);

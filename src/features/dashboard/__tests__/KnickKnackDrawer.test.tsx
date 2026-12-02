@@ -306,6 +306,18 @@ describe("KnickKnackDrawer", () => {
       expect(teaser()!.textContent).toContain("Mina has sent you something!");
     });
 
+    it("stays out of giving mode, even before the friends list is in", () => {
+      state.finds = [gift("f5", "holly")];
+      // Friends not loaded yet: the ?giftTo= link alone keeps it closed.
+      state.friends = [];
+      render("/?giftTo=mina#knickknacks");
+      expect(teaser()).toBeNull();
+      state.friends = ["mina"];
+      render("/?giftTo=mina#knickknacks");
+      expect(teaser()).toBeNull();
+      expect(container.querySelector(".KnickKnackDrawer__givingTo")).not.toBeNull();
+    });
+
     it("steps aside for a gift link, and with nothing wrapped", () => {
       state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
       render("/?unwrap=f7#knickknacks");
