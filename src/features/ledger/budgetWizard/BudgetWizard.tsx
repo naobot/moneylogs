@@ -60,7 +60,7 @@ const NAME_OF = new Map(DEFAULT_CATEGORIES.map((c) => [c.id, c.name]));
 
 /**
  * The budget helper: a few questions, then a suggested monthly budget for each default
- * category that can be re-rolled and then handed to the Budgets window to adjust.
+ * category that can be re-rolled and then handed to the Categories window to adjust.
  */
 export const BudgetWizard = ({
   categories,
@@ -246,8 +246,8 @@ export const BudgetWizard = ({
               <>
                 <p className="Wizard__hint">
                   Every amount here is a suggestion you can change, and you can keep adjusting them
-                  in the Budgets window afterwards. Whatever isn't budgeted is left to save.
-                  Re-rolling replaces your changes.
+                  in Categories afterwards. Whatever isn't budgeted is left to save. Re-rolling
+                  replaces your changes.
                 </p>
                 {/* Pie beside the figures on wide screens, stacked on narrow ones. */}
                 <div className="BudgetWizard__planLayout">
@@ -321,7 +321,7 @@ export const BudgetWizard = ({
       stepIndex={stepIndex}
       onBack={() => setStepIndex((i) => i - 1)}
       onCancel={onCancel}
-      cancelText="Back to budgets"
+      cancelText="Back to categories"
       onNext={next}
       nextText={step === "plan" ? "Use this plan" : step === "start" ? "Start" : "Next"}
       nextDisabled={!canContinue[step]}

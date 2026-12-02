@@ -1164,9 +1164,9 @@
   }
 }
 
-// The Budgets window: the Categories window's list + detail (see .CategoryManager),
-// plus the way into the budget helper.
-.BudgetManager {
+// The Categories window's budget parts (it is also the budget editor): the monthly total
+// above the list, last month's spending beside each budget, and the way into the helper.
+.CategoryManager {
   // The monthly total above the category list: label left, amount right.
   &__total {
     display: flex;
@@ -1179,13 +1179,13 @@
   }
 
   // The total's label, with last month's spending under it.
-  &__label {
+  &__totalLabel {
     display: flex;
     flex-direction: column;
     gap: ui(0.15em);
   }
 
-  // A row's budget, with last month's spending under it.
+  // A row's tags (fixed, budget), with last month's spending under them.
   &__tags {
     display: flex;
     flex-direction: column;
@@ -1194,12 +1194,22 @@
     gap: ui(0.15em);
   }
 
+  &__tagLine {
+    display: flex;
+    gap: ui(0.5em);
+  }
+
   // Last month's spending: a reference, so muted.
   &__ref {
     margin: 0;
     font-size: type-floor(0.75em);
     color: var(--ink-muted);
     white-space: nowrap;
+
+    // On the inverted selected row the muted ink matches the background.
+    .CategoryManager__row--selected & {
+      color: inherit;
+    }
   }
 
   // Entry to the budget helper: a quiet, centred text link, not a framed button.
@@ -1241,7 +1251,7 @@
 }
 
 // The budget helper needs more room than a tool modal: wider from tablet width up.
-.Modal__content.BudgetManager--wizard {
+.Modal__content.CategoryManager--wizard {
   @media (min-width: constants.$breakpoint-md) {
     max-width: 760px;
   }

@@ -18,10 +18,12 @@ type CategoryBudgetProps = {
   onBudgetCommit: () => void;
   /** Removes one budget straight away. */
   onBudgetRemove: (currency: Currency) => void;
+  /** "Spent in October: 6,500 JPY.", to set the budget against; null until read. */
+  spentLastMonth?: string | null;
 };
 
 /**
- * One category's monthly budget section, shared by the Categories and Budgets windows:
+ * One category's monthly budget section in the Categories window:
  * a line per currency it budgets in (each removable), budgets in further currencies
  * behind [+ mixed currency budget], and the fine print at the end.
  */
@@ -32,6 +34,7 @@ export const CategoryBudget = ({
   onBudgetChange,
   onBudgetCommit,
   onBudgetRemove,
+  spentLastMonth,
 }: CategoryBudgetProps) => {
   const { name } = category;
   const [mixedOpen, setMixedOpen] = useState(false);
@@ -118,6 +121,7 @@ export const CategoryBudget = ({
           ? "Empty means no budget: spending here isn't tracked against a limit."
           : "Spending is tracked against this each month. Remove it to stop budgeting this category."}
       </p>
+      {spentLastMonth && <p className="CategoryDetail__help keep-case">{spentLastMonth}</p>}
     </section>
   );
 };

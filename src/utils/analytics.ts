@@ -60,7 +60,7 @@ export type AnalyticsEvents = {
   stats_fixed: { shown: boolean };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
   /** The categories window opened: from the header's pencil, the entry form's picker or stats. */
-  categories_opened: { from: "header" | "entry_picker" | "stats" };
+  categories_opened: { from: CategoriesOpenedFrom };
   /** A log made a sublog of another: from the create wizard or its log actions. */
   sublog_linked: { from: "wizard" | "log_actions"; include_past: boolean; shared_parent: boolean };
   /** A sublog link ended, from the sublog's side or the parent's. */
@@ -108,6 +108,9 @@ export type AnalyticsEvent = keyof AnalyticsEvents;
 export type DisplayFrom = "me" | "nav";
 export type ShareContent = "log_invite" | "friend_invite" | "profile";
 /** How a share card left the app: the share sheet, dismissed, or saved as a download. */
+/** Where the Categories window (also the budget editor) was opened from. */
+export type CategoriesOpenedFrom = "header" | "entry_picker" | "stats" | "budget" | "month_review";
+
 export type ShareCardResult = "shared" | "cancelled" | "downloaded";
 
 /** Log kinds as the app names them: notifications say "ledger", the UI "financial". */

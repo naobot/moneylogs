@@ -70,7 +70,7 @@ vi.mock("@/hooks/useLedgerEntryQuery", () => {
 });
 vi.mock("@/hooks/useLedgerCategoryQuery", () => ({
   useLedgerCategoryQuery: () => ({
-    saveCategoryOps: { mutate: async () => {} },
+    saveCategoryOps: { mutate: async () => ({ categories: [], budgetsChanged: false }) },
     isCategoryUsed: { mutate: async () => false },
   }),
 }));

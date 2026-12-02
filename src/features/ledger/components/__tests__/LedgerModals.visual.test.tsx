@@ -24,7 +24,6 @@ vi.mock("firebase/functions", () => ({
 }));
 
 import CategoryManager from "../CategoryManager";
-import BudgetManager from "../BudgetManager";
 import ImportModal from "@/features/ledger/import/ImportModal";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { Ledger, LedgerCategory } from "@/types/ledger";
@@ -100,12 +99,13 @@ describe("ledger modals (visual)", () => {
     await page.viewport(PHONE.width, PHONE.height);
     v.render(
       <ToastProvider>
-        <BudgetManager
+        <CategoryManager
           isOpen
           categories={CATEGORIES}
           defaultCurrency="JPY"
           onClose={() => {}}
           onSave={async () => {}}
+          checkInUse={async () => false}
         />
       </ToastProvider>,
     );
@@ -134,15 +134,16 @@ describe("ledger modals (visual)", () => {
     await v.snapshot("budget helper saving phone");
   });
 
-  it("budgets from last month's stats: the note, and what last month spent per budget", async () => {
+  it("categories from last month's stats: the note, the total, and what last month spent per budget", async () => {
     v.render(
       <ToastProvider>
-        <BudgetManager
+        <CategoryManager
           isOpen
           categories={CATEGORIES}
           defaultCurrency="JPY"
           onClose={() => {}}
           onSave={async () => {}}
+          checkInUse={async () => false}
           totals={{ JPY: 78000 }}
           onEditTotal={() => {}}
           note={budgetChangeNote("2026-11", "2026-12")}
@@ -164,10 +165,37 @@ describe("ledger modals (visual)", () => {
     expect(document.querySelector(".BudgetNote")?.textContent).toBe(
       "Changes apply from December on. November keeps its own budgets.",
     );
-    expect(document.querySelector(".BudgetManager__total")?.textContent).toContain(
+    expect(document.querySelector(".CategoryManager__total")?.textContent).toContain(
       "november: 81,200 JPY spent",
     );
-    await v.sizes("budgets from last month");
+    await v.sizes("categories with budgets from last month");
+  });
+
+  // Wide layout opens the first category beside the list, inverted; its spending
+  // reference must take the inverse ink rather than the muted ink (same as the ground).
+  it("categories wide: the selected row's last-month spending stays legible", async () => {
+    await page.viewport(1100, 800);
+    v.render(
+      <ToastProvider>
+        <CategoryManager
+          isOpen
+          categories={CATEGORIES}
+          defaultCurrency="JPY"
+          onClose={() => {}}
+          onSave={async () => {}}
+          checkInUse={async () => false}
+          lastMonth={{
+            month: "2026-11",
+            summary: { totals: { JPY: 42300 }, byCategory: { food: { JPY: 42300 } } },
+          }}
+        />
+      </ToastProvider>,
+    );
+    await v.settled();
+    const row = document.querySelector(".CategoryManager__row--selected")!;
+    const ref = row.querySelector(".CategoryManager__ref")!;
+    expect(getComputedStyle(ref).color).toBe(getComputedStyle(row).color);
+    await v.snapshot("categories wide selected row with last month");
   });
 
   it("import: the file, a possible duplicate and the category mapping", async () => {
