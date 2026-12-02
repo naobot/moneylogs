@@ -5,6 +5,7 @@ import CategoryManager from "@/features/ledger/components/CategoryManager";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { LedgerCategory } from "@/types/ledger";
 import { CategoryOp } from "@/utils/ledgerCategories";
+import { TotalOp } from "@/utils/monthlyBudget";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -17,7 +18,9 @@ const CATEGORIES: LedgerCategory[] = [
 describe("CategoryManager", () => {
   let container: HTMLDivElement;
   let root: Root;
-  let onSave: ReturnType<typeof vi.fn<(ops: CategoryOp[]) => Promise<unknown>>>;
+  let onSave: ReturnType<
+    typeof vi.fn<(ops: CategoryOp[], totalOps: TotalOp[]) => Promise<unknown>>
+  >;
   let checkInUse: ReturnType<typeof vi.fn<(categoryId: string) => Promise<boolean>>>;
   let onClose: ReturnType<typeof vi.fn<() => void>>;
 
@@ -25,7 +28,7 @@ describe("CategoryManager", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    onSave = vi.fn<(ops: CategoryOp[]) => Promise<unknown>>(async () => {});
+    onSave = vi.fn<(ops: CategoryOp[], totalOps: TotalOp[]) => Promise<unknown>>(async () => {});
     checkInUse = vi.fn<(categoryId: string) => Promise<boolean>>(async () => false);
     onClose = vi.fn<() => void>();
     act(() =>
@@ -129,7 +132,7 @@ describe("CategoryManager", () => {
 
   it("shows fixed and budget status on each row, without opening it", () => {
     const row = document.querySelector('[aria-label="Active categories"] li')!;
-    expect(row.textContent).toContain("30,000 JPY/mo");
+    expect(row.querySelector(".CategoryManager__cell")?.textContent).toBe("budget: 30,000 JPY");
     expect(names("Archived categories")).toEqual(["Old"]);
   });
 
@@ -305,7 +308,7 @@ describe("CategoryManager", () => {
     // Now listed as a budget of its own, with a way to remove it.
     expect(byLabel("Remove Transport budget in JPY")).not.toBeNull();
     back();
-    expect(document.body.textContent).toContain("5,000 JPY/mo");
+    expect(document.body.textContent).toContain("budget: 5,000 JPY");
   });
 
   it("adds a budget in a second currency, keeping the first", async () => {
@@ -448,38 +451,129 @@ describe("CategoryManager as the budget editor", () => {
     document.body.innerHTML = "";
   });
 
-  it("shows the monthly total above the list and opens it on the budget currency", () => {
-    const onEditTotal = vi.fn<(currency: string) => void>();
-    render({ totals: { JPY: 200000 }, onEditTotal });
-    const total = document.querySelector(".CategoryManager__total")!;
-    expect(total.textContent).toContain("200,000 JPY/mo");
+  const onSave = vi.fn<(ops: CategoryOp[], totalOps: TotalOp[]) => Promise<unknown>>();
+  const totalField = (currency = "JPY") =>
+    document.querySelector<HTMLInputElement>(`[aria-label="monthly total in ${currency}"]`)!;
+  const type = (el: HTMLInputElement, value: string) => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
+    act(() => {
+      descriptor.set?.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const leave = (el: HTMLInputElement) => {
+    act(() => {
+      el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+  };
+  const status = () => document.querySelector(".BudgetTotal [role=status]")?.textContent ?? "";
+  const settle = () => act(async () => {});
+  const totalOps = () => onSave.mock.calls.map(([, ops]) => ops);
+
+  beforeEach(() => {
+    onSave.mockReset();
+    onSave.mockResolvedValue(undefined);
+  });
+
+  it("edits the monthly total above the list, saving when the field is left", async () => {
+    render({ onSave });
+    expect(totalField().value).toBe("");
+    expect(status()).toContain("what your category budgets add up to");
+    type(totalField(), "100,000");
+    expect(status()).toContain("30,000 JPY is set aside in category budgets, leaving 70,000 JPY");
+    expect(onSave).not.toHaveBeenCalled();
+    leave(totalField());
+    await settle();
+    expect(totalOps()).toEqual([[{ currency: "JPY", amount: 100000 }]]);
+  });
+
+  it("removes the total with its ×", async () => {
+    render({ onSave, totals: { JPY: 200000 } });
+    expect(totalField().value).toBe("200000");
     act(() =>
-      document.querySelector<HTMLButtonElement>('[aria-label="edit the monthly total"]')!.click(),
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="remove the JPY monthly total"]')!
+        .click(),
     );
-    expect(onEditTotal).toHaveBeenCalledWith("JPY");
+    await settle();
+    expect(totalOps()).toEqual([[{ currency: "JPY", amount: null }]]);
   });
 
-  it("offers to set a total when there's none", () => {
-    render({ onEditTotal: () => {} });
-    expect(document.querySelector(".CategoryManager__total")!.textContent).toContain("set a total");
+  it("warns when the category budgets go past the total", () => {
+    render({ totals: { JPY: 20000 } });
+    expect(status()).toContain("10,000 JPY more than this");
   });
 
-  it("shows last month's spending beside each budget, the total and the open category", () => {
+  it("keeps an invalid total typed, unsaved, with its error", async () => {
+    render({ onSave, totals: { JPY: 200000 } });
+    type(totalField(), "abc");
+    leave(totalField());
+    await settle();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(totalField().value).toBe("abc");
+    expect(document.querySelector(".BudgetTotal .BudgetField__error")).not.toBeNull();
+  });
+
+  it("saves a total still being typed when Done is pressed", async () => {
+    render({ onSave });
+    type(totalField(), "5000");
+    act(() =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent === "Done")!
+        .click(),
+    );
+    await settle();
+    expect(totalOps()).toEqual([[{ currency: "JPY", amount: 5000 }]]);
+  });
+
+  it("sets a first total in another currency from its picker", async () => {
+    render({ onSave });
+    const picker = document.querySelector<HTMLSelectElement>(
+      '[aria-label="monthly total currency"]',
+    )!;
+    act(() => {
+      picker.value = "CAD";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    type(totalField("CAD"), "3000");
+    leave(totalField("CAD"));
+    await settle();
+    expect(totalOps()).toEqual([[{ currency: "CAD", amount: 3000 }]]);
+  });
+
+  it("adds a total in a second currency, keeping the first", () => {
+    render({ totals: { JPY: 200000 } });
+    expect(document.querySelector('[aria-label="monthly total currency"]')).toBeNull();
+    act(() =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent === "[+ another currency]")!
+        .click(),
+    );
+    expect(totalField().value).toBe("200000");
+    expect(document.querySelector('[aria-label="monthly total currency"]')).not.toBeNull();
+  });
+
+  it("focuses the total when opened to set it", () => {
+    render({ focusTotal: true });
+    expect(document.activeElement).toBe(totalField());
+  });
+
+  it("shows the budget and last month's spending in columns, and last month's total", () => {
     render({
       totals: { JPY: 50000 },
-      onEditTotal: () => {},
       lastMonth: {
         month: "2026-11",
         summary: { totals: { JPY: 31250 }, byCategory: { food: { JPY: 6400 } } },
       },
     });
     expect(rows()).toEqual([
-      "Food30,000 JPY/monov:spent in november: 6,400 JPY›",
-      "Transportnov:spent in november: nothing›",
+      "Foodbudget: 30,000 JPYspent in november: 6,400 JPY›",
+      "Transportbudget: –nonespent in november: –none›",
     ]);
-    expect(document.querySelector(".CategoryManager__total")?.textContent).toContain(
-      "november: 31,250 JPY spent",
+    expect(document.querySelector(".CategoryManager__heads")?.textContent).toBe(
+      "budget/monov spent",
     );
+    expect(status()).toContain("Spent in november: 31,250 JPY.");
     act(() =>
       Array.from(document.querySelectorAll<HTMLButtonElement>(".CategoryManager__select"))
         .find((b) => b.textContent?.startsWith("Food"))!

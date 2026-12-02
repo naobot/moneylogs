@@ -4,13 +4,11 @@ import cx from "classnames";
 
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
-import RowButton from "@/components/RowButton";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { track } from "@/utils/analytics";
 import { activeCategories, sortCategories } from "@/utils/ledger";
-import { formatTotals } from "@/utils/ledgerEntries";
 import {
   applyCategoryOps,
   budgetDraftKey,
@@ -21,13 +19,14 @@ import {
   preferredBudgetCurrency,
 } from "@/utils/ledgerCategories";
 import { AcceptedPlan, BudgetWizard } from "@/features/ledger/budgetWizard/BudgetWizard";
-import { monthName } from "@/features/ledger/buddy/monthReview";
 import { reportError } from "@/utils/reportError";
 import CategoryDetail from "./CategoryDetail";
 import CategoryList from "./CategoryList";
 import { AutosaveActions, ListDetail, WIDE_QUERY } from "./ListDetail";
 import { useCategoryEdits } from "./useCategoryEdits";
-import { LastMonthSpent, spentText } from "./lastMonthSpent";
+import { LastMonthSpent } from "./lastMonthSpent";
+import { TotalOp } from "@/utils/monthlyBudget";
+import BudgetTotal from "./BudgetTotal";
 
 /** The budget helper's steps: start, income, housing, saving, plan. */
 const WIZARD_STEPS = 5;
@@ -38,8 +37,11 @@ type CategoryManagerProps = {
   /** Pre-selected currency when adding a budget. */
   defaultCurrency: Currency;
   onClose: () => void;
-  /** Writes edits straight away; rejects if they couldn't be saved. */
-  onSave: (ops: CategoryOp[]) => Promise<unknown>;
+  /**
+   * Writes edits straight away (category ops, monthly total ops, or both in one write);
+   * rejects if they couldn't be saved.
+   */
+  onSave: (ops: CategoryOp[], totalOps: TotalOp[]) => Promise<unknown>;
   /** Resolves true if any entry uses the category (so it can only be archived). */
   checkInUse: (categoryId: string) => Promise<boolean>;
   /** How many scheduled payments each category has (for the list's fixed tag). */
@@ -53,8 +55,8 @@ type CategoryManagerProps = {
   onSublogHelp?: () => void;
   /** The log's monthly totals (Ledger.monthlyBudget). */
   totals?: CurrencyAmounts;
-  /** Opens the monthly total, on one currency (the window closes first). */
-  onEditTotal?: (currency: Currency) => void;
+  /** Opened to set the total (from the stats page's budget): its field starts focused. */
+  focusTotal?: boolean;
   /** Which months a budget edit touches, when opened from a finished month (budgetChangeNote). */
   note?: string | null;
   /** Last month's spending, shown beside each budget for reference; null until read. */
@@ -71,9 +73,10 @@ type Confirming =
  * phones the list, then tapping a row drills into its detail with a way back. Every
  * edit saves as soon as it's made (see useCategoryEdits): no Save or Cancel.
  *
- * It is also the budget editor (there is no separate Budgets window): the monthly total
- * sits above the list, last month's spending beside each budget, and it leads into the
- * budget helper.
+ * It is also the budget editor (there is no separate Budgets or total window): the
+ * monthly total is edited above the list (across both panes on wide screens), each row
+ * shows its budget and last month's spending in columns, and it leads into the budget
+ * helper.
  */
 export const CategoryManager = (props: CategoryManagerProps) =>
   props.isOpen ? <CategoryManagerDialog {...props} /> : null;
@@ -88,13 +91,13 @@ const CategoryManagerDialog = ({
   renderSchedules,
   onSublogHelp,
   totals,
-  onEditTotal,
+  focusTotal = false,
   note,
   lastMonth,
 }: CategoryManagerProps) => {
   const wide = useMediaQuery(WIDE_QUERY);
-  const edits = useCategoryEdits(categories, onSave);
-  const { draft, save, commitBudgets } = edits;
+  const edits = useCategoryEdits(categories, onSave, totals);
+  const { draft, save, commitBudgets, commitTotals } = edits;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [mode, setMode] = useState<"categories" | "wizard">("categories");
@@ -150,6 +153,7 @@ const CategoryManagerDialog = ({
 
   const close = () => {
     commitBudgets();
+    commitTotals();
     onClose();
   };
 
@@ -185,50 +189,33 @@ const CategoryManagerDialog = ({
     );
   }
 
-  // Above the list: which months an edit touches, the monthly total, and the helper.
+  // Above the list (across both panes when wide): which months an edit touches, the
+  // monthly total, and the way into the helper.
   const budgetTop = (
-    <>
+    <div className="CategoryManager__top">
       {note && <p className="BudgetNote">{note}</p>}
-      {onEditTotal && (
-        <div className="CategoryManager__total">
-          <span className="CategoryManager__totalLabel">
-            <span className="CategoryDetail__label">monthly total</span>
-            {lastMonth && (
-              <small className="CategoryManager__ref keep-case">
-                {monthName(lastMonth.month)}: {spentText(lastMonth.summary.totals)} spent
-              </small>
-            )}
-          </span>
-          <RowButton
-            className="keep-case"
-            aria-label="edit the monthly total"
-            onClick={() => {
-              commitBudgets();
-              onEditTotal(budgetCurrency);
-            }}
-          >
-            {totals && Object.values(totals).some((n) => (n ?? 0) > 0)
-              ? `${formatTotals(totals)}/mo`
-              : "set a total"}
-          </RowButton>
-        </div>
-      )}
-      <button
-        type="button"
-        className="CategoryManager__helper"
-        onClick={() => {
+      <BudgetTotal
+        totals={edits.draftTotals}
+        drafts={edits.totalDrafts}
+        categories={applyCategoryOps(draft, budgetDraftOps(draft, edits.budgetDrafts))}
+        defaultCurrency={budgetCurrency}
+        onChange={edits.setTotalDraft}
+        onCommit={commitTotals}
+        onRemove={edits.removeTotal}
+        onHelper={() => {
           commitBudgets();
+          commitTotals();
           setMode("wizard");
         }}
-      >
-        Need help setting a budget?
-      </button>
+        autoFocus={focusTotal}
+        lastMonth={lastMonth}
+      />
       {planSaved && (
         <p className="CategoryManager__notice" role="status">
           The helper's plan is saved. Adjust any budget below.
         </p>
       )}
-    </>
+    </div>
   );
 
   // Gone (e.g. deleted by another member) while confirming: nothing left to confirm.
@@ -255,6 +242,7 @@ const CategoryManagerDialog = ({
     >
       <Modal.Header title="Categories">Categories</Modal.Header>
       <Modal.Body>
+        {wide && budgetTop}
         <ListDetail
           wide={wide}
           listName="categories"
@@ -270,7 +258,7 @@ const CategoryManagerDialog = ({
               onSelect={select}
               onMove={(id, toIndex) => save({ type: "move", id, toIndex })}
               onAdd={addCategory}
-              top={budgetTop}
+              top={wide ? undefined : budgetTop}
               lastMonth={lastMonth}
               onSublogHelp={
                 onSublogHelp &&

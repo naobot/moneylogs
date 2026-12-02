@@ -1,0 +1,181 @@
+import { useState } from "react";
+
+import SectionLabel from "@/components/SectionLabel";
+import { InlineSelect } from "@/components/Select";
+import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
+import { Currency } from "@/types/user";
+import { CURRENCIES } from "@/utils/currency";
+import { budgetFieldError, roundBudget } from "@/utils/ledgerCategories";
+import { parseAmount } from "@/utils/ledgerEntries";
+import { allocationLine, allocationOf } from "@/utils/monthlyBudget";
+import { monthName } from "@/features/ledger/buddy/monthReview";
+import { LastMonthSpent, spentText } from "./lastMonthSpent";
+import RemoveButton from "./RemoveButton";
+
+type BudgetTotalProps = {
+  /** Saved totals with unsaved changes on top (useCategoryEdits' draftTotals). */
+  totals: CurrencyAmounts;
+  /** Fields being typed into, by currency. */
+  drafts: Partial<Record<Currency, string>>;
+  /** The categories with their budgets, for how much of the total they claim. */
+  categories: ReadonlyArray<LedgerCategory>;
+  /** What a first total starts in. */
+  defaultCurrency: Currency;
+  onChange: (currency: Currency, raw: string) => void;
+  /** Saves the typed fields (when one is left, or Enter). */
+  onCommit: () => void;
+  onRemove: (currency: Currency) => void;
+  /** Opens the budget helper. */
+  onHelper: () => void;
+  /** Focus the first field on mount (opened from the stats page's budget). */
+  autoFocus?: boolean;
+  /** Last month's spending, for reference; null until read. */
+  lastMonth?: LastMonthSpent | null;
+};
+
+/**
+ * The month's total budget, at the top of the categories window: expected income, or a
+ * cap on spending, per currency. All spending counts against it; category budgets are
+ * carved out of it. Saves when a field is left, like the rest of the window.
+ */
+export const BudgetTotal = ({
+  totals,
+  drafts,
+  categories,
+  defaultCurrency,
+  onChange,
+  onCommit,
+  onRemove,
+  onHelper,
+  autoFocus = false,
+  lastMonth,
+}: BudgetTotalProps) => {
+  const [pickedCurrency, setPickedCurrency] = useState<Currency | null>(null);
+  const [anotherOpen, setAnotherOpen] = useState(false);
+
+  const set = CURRENCIES.filter((c) => totals[c] !== undefined);
+  const unset = CURRENCIES.filter((c) => !set.includes(c));
+  // The currency a new total starts in: the picked one, else the log's.
+  const newCurrency =
+    pickedCurrency && unset.includes(pickedCurrency)
+      ? pickedCurrency
+      : unset.includes(defaultCurrency)
+        ? defaultCurrency
+        : unset[0];
+  // A field with nothing set yet: the only one when there's no total, else behind [+].
+  const showNew = !!newCurrency && (set.length === 0 || anotherOpen);
+  const rows = showNew ? [...set, newCurrency] : set;
+
+  const valueOf = (currency: Currency) =>
+    drafts[currency] ?? (totals[currency] !== undefined ? String(totals[currency]) : "");
+
+  const pick = (next: Currency) => {
+    // Whatever was typed moves with the field to the new currency.
+    const typed = drafts[newCurrency];
+    if (typed !== undefined) {
+      onChange(newCurrency, "");
+      onChange(next, typed);
+    }
+    setPickedCurrency(next);
+  };
+
+  return (
+    <section className="BudgetTotal" aria-label="monthly total">
+      <SectionLabel
+        as="h3"
+        aside={<SectionLabel.Action onClick={onHelper}>budget helper</SectionLabel.Action>}
+      >
+        monthly total
+      </SectionLabel>
+      <div className="BudgetTotal__body">
+        <ul className="BudgetTotal__rows">
+          {rows.map((currency, i) => {
+            const isNew = showNew && currency === newCurrency;
+            const raw = valueOf(currency);
+            const error = budgetFieldError(raw);
+            return (
+              <li key={isNew ? "new" : currency} className="BudgetTotal__row">
+                <span className="CategoryDetail__label">{i === 0 ? "amount" : "also"}</span>
+                <span className="BudgetField">
+                  <input
+                    className="LineInput BudgetField__amount"
+                    aria-label={`monthly total in ${currency}`}
+                    aria-invalid={!!error}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="no total"
+                    autoFocus={autoFocus && i === 0}
+                    value={raw}
+                    onChange={(e) => onChange(currency, e.target.value)}
+                    onBlur={onCommit}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") onCommit();
+                    }}
+                  />
+                  {isNew ? (
+                    <InlineSelect
+                      className="BudgetField__currency"
+                      aria-label="monthly total currency"
+                      value={currency}
+                      onChange={(c) => pick(c as Currency)}
+                      options={unset.map((c) => ({ value: c, label: c }))}
+                    />
+                  ) : (
+                    <span className="BudgetField__unit keep-case">{currency}</span>
+                  )}
+                  {isNew ? (
+                    <span className="RemoveButton RemoveButton--spacer" aria-hidden="true" />
+                  ) : (
+                    <RemoveButton
+                      label={`remove the ${currency} monthly total`}
+                      onClick={() => onRemove(currency)}
+                    />
+                  )}
+                  {error && <small className="BudgetField__error">{error}</small>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {set.length > 0 && unset.length > 0 && (
+          <button
+            type="button"
+            className="CategoryDetail__drawerToggle"
+            aria-expanded={anotherOpen}
+            onClick={() => setAnotherOpen((open) => !open)}
+          >
+            {anotherOpen ? "[− another currency]" : "[+ another currency]"}
+          </button>
+        )}
+        <div className="BudgetTotal__notes" role="status">
+          {set.length === 0 && (
+            <p className="CategoryDetail__help">
+              Your expected income, or a cap on spending. All spending counts against it.
+            </p>
+          )}
+          {rows.map((currency) => {
+            const raw = valueOf(currency);
+            if (budgetFieldError(raw)) return null;
+            const amount = raw.trim() === "" ? null : roundBudget(parseAmount(raw));
+            // A second, empty currency says nothing new.
+            if (amount === null && rows.length > 1) return null;
+            const allocation = allocationOf(amount ?? 0, categories, currency);
+            return (
+              <p key={currency} className="CategoryDetail__help keep-case">
+                {rows.length > 1 && <strong>{currency}: </strong>}
+                {allocationLine({ amount, currency, ...allocation })}
+              </p>
+            );
+          })}
+          {lastMonth && (
+            <p className="CategoryDetail__help keep-case">
+              Spent in {monthName(lastMonth.month)}: {spentText(lastMonth.summary.totals)}.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default BudgetTotal;

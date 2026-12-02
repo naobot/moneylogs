@@ -1,12 +1,12 @@
 import SectionLabel from "@/components/SectionLabel";
 import { useId, useState } from "react";
 
-import RowButton from "@/components/RowButton";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { CURRENCIES } from "@/utils/currency";
 import { BudgetDrafts } from "@/utils/ledgerCategories";
 import BudgetField from "./BudgetField";
+import RemoveButton from "./RemoveButton";
 
 type CategoryBudgetProps = {
   category: LedgerCategory;
@@ -86,12 +86,10 @@ export const CategoryBudget = ({
                   onChange={(raw) => onBudgetChange(currency, raw)}
                   onBlur={onBudgetCommit}
                 />
-                <RowButton
-                  aria-label={`Remove ${name} budget in ${currency}`}
+                <RemoveButton
+                  label={`Remove ${name} budget in ${currency}`}
                   onClick={() => onBudgetRemove(currency)}
-                >
-                  remove
-                </RowButton>
+                />
               </span>
             </li>
           ))}
