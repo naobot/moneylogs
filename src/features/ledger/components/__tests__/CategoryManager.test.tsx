@@ -333,6 +333,37 @@ describe("CategoryManager", () => {
     expect(byLabel("Food budget in CAD")).not.toBeNull();
   });
 
+  it("on Done, reopens a category on the hidden other-currency budget it can't save", async () => {
+    open("Food");
+    act(() => button("[+ mixed currency budget]").click());
+    const picker = byLabel("Budget currency for Food") as unknown as HTMLSelectElement;
+    act(() => {
+      picker.value = "CAD";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    type(byLabel("Monthly budget for Food in another currency") as HTMLInputElement, "0");
+    back(); // the detail remounts later with its drawer state gone
+    act(() => button("Done").click());
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(onClose).not.toHaveBeenCalled();
+    const field = byLabel("Monthly budget for Food in another currency") as HTMLInputElement;
+    expect(field.value).toBe("0");
+    expect((byLabel("Budget currency for Food") as unknown as HTMLSelectElement).value).toBe("CAD");
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("discards an other-currency budget being typed when its drawer is collapsed", async () => {
+    open("Food");
+    act(() => button("[+ mixed currency budget]").click());
+    type(byLabel("Monthly budget for Food in another currency") as HTMLInputElement, "0");
+    act(() => button("[− mixed currency budget]").click());
+    expect(byLabel("Monthly budget for Food in another currency")).toBeNull();
+    act(() => button("Done").click());
+    await settle();
+    expect(onClose).toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("saves a budget still being typed when Done is pressed", async () => {
     open("Transport");
     type(byLabel("Monthly budget for Transport") as HTMLInputElement, "500");
@@ -641,6 +672,44 @@ describe("CategoryManager as the budget editor", () => {
         .click(),
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("on Done, focuses an invalid total in another currency, even after its drawer is collapsed", async () => {
+    const onClose = vi.fn();
+    render({ onSave, onClose, totals: { JPY: 200000 } });
+    const toggle = () =>
+      Array.from(document.querySelectorAll("button")).find((b) =>
+        /another currency/.test(b.textContent ?? ""),
+      )!;
+    act(() => toggle().click());
+    const picker = document.querySelector<HTMLSelectElement>(
+      '[aria-label="monthly total currency"]',
+    )!;
+    act(() => {
+      picker.value = "CAD";
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    type(totalField("CAD"), "0");
+    // Text typed for a new currency keeps its field shown; Done goes to it.
+    act(() =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent === "Done")!
+        .click(),
+    );
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(totalField("CAD"));
+    // Collapsing the drawer discards it; then Done closes, having saved nothing.
+    act(() => toggle().click());
+    expect(totalField("CAD")).toBeNull();
+    act(() =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent === "Done")!
+        .click(),
+    );
+    await settle();
+    expect(onClose).toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("focuses the total when opened to set it", () => {
