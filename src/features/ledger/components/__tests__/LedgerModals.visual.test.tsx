@@ -29,6 +29,7 @@ import { ToastProvider } from "@/contexts/ToastContext";
 import { Ledger, LedgerCategory } from "@/types/ledger";
 import { useVisualHarness } from "@/test/visual";
 import { budgetChangeNote } from "@/utils/budgetHistory";
+import { CURRENCIES } from "@/utils/currency";
 import "../Ledger.scss";
 
 const CATEGORIES: LedgerCategory[] = [
@@ -200,6 +201,49 @@ describe("ledger modals (visual)", () => {
       document.querySelectorAll(".BudgetTotal .RemoveButton:not(.RemoveButton--spacer)"),
     ).toHaveLength(2);
     await v.snapshot("categories wide selected row with last month");
+  });
+
+  // A short wide window with a total in every currency: the band would fill the space
+  // between header and footer, so it isn't pinned and every category stays reachable.
+  // With one total it fits, and stays pinned.
+  it("categories: the monthly total pins only when it leaves the list room", async () => {
+    const render = (totals: Ledger["monthlyBudget"]) =>
+      v.render(
+        <ToastProvider>
+          <CategoryManager
+            isOpen
+            categories={CATEGORIES}
+            defaultCurrency="JPY"
+            onClose={() => {}}
+            onSave={async () => {}}
+            checkInUse={async () => false}
+            totals={totals}
+          />
+        </ToastProvider>,
+      );
+    const top = () => document.querySelector<HTMLElement>(".CategoryManager__top")!;
+
+    // One total in a roomy window: pinned.
+    await page.viewport(1100, 800);
+    render({ JPY: 1000 });
+    await v.settled();
+    expect(document.querySelector(".CategoryManager--wide")).not.toBeNull();
+    expect(getComputedStyle(top()).position).toBe("sticky");
+
+    // A short window with a total in every currency: not pinned, and the last category
+    // can still be reached and tapped.
+    await page.viewport(844, 390);
+    render(Object.fromEntries(CURRENCIES.map((c) => [c, 1000])));
+    await v.settled();
+    await expect.poll(() => getComputedStyle(top()).position).toBe("static");
+    const scroller = document.querySelector<HTMLElement>(".Modal__content")!;
+    scroller.scrollTo(0, scroller.scrollHeight);
+    await v.settled();
+    const last = [...document.querySelectorAll<HTMLElement>(".CategoryManager__select")].at(-1)!;
+    const box = last.getBoundingClientRect();
+    expect(
+      document.elementFromPoint(box.left + 20, box.top + box.height / 2)?.closest("button"),
+    ).toBe(last);
   });
 
   it("import: the file, a possible duplicate and the category mapping", async () => {

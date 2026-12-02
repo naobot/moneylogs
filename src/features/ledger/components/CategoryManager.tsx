@@ -13,6 +13,7 @@ import {
   applyCategoryOps,
   budgetDraftKey,
   budgetDraftOps,
+  budgetFieldError,
   CategoryOp,
   guessFixed,
   newCategoryId,
@@ -24,6 +25,7 @@ import CategoryDetail from "./CategoryDetail";
 import CategoryList from "./CategoryList";
 import { AutosaveActions, HeaderBack, ListDetail, WIDE_QUERY } from "./ListDetail";
 import { useCategoryEdits } from "./useCategoryEdits";
+import { usePinnedFits } from "./usePinnedFits";
 import { LastMonthSpent } from "./lastMonthSpent";
 import { TotalOp } from "@/utils/monthlyBudget";
 import BudgetTotal from "./BudgetTotal";
@@ -55,8 +57,11 @@ type CategoryManagerProps = {
   onSublogHelp?: () => void;
   /** The log's monthly totals (Ledger.monthlyBudget). */
   totals?: CurrencyAmounts;
-  /** Opened to set the total (from the stats page's budget): its field starts focused. */
-  focusTotal?: boolean;
+  /**
+   * Opened to set the total in this currency (the stats page's): its field starts
+   * focused, or a new one in it when it has no total yet.
+   */
+  focusTotal?: Currency;
   /** Which months a budget edit touches, when opened from a finished month (budgetChangeNote). */
   note?: string | null;
   /** Last month's spending, shown beside each budget for reference; null until read. */
@@ -91,7 +96,7 @@ const CategoryManagerDialog = ({
   renderSchedules,
   onSublogHelp,
   totals,
-  focusTotal = false,
+  focusTotal,
   note,
   lastMonth,
 }: CategoryManagerProps) => {
@@ -105,6 +110,12 @@ const CategoryManagerDialog = ({
   // The wizard's step, for the sheet's header ("set a budget · step 4 of 5").
   const [wizardStep, setWizardStep] = useState(0);
   const budgetCurrency = preferredBudgetCurrency(draft, defaultCurrency);
+  // The monthly total stays pinned while the list scrolls, if it leaves the list room:
+  // the whole band on wide screens, its heading and fields on phones.
+  const [topEl, setTopEl] = useState<HTMLDivElement | null>(null);
+  const pinTotal = usePinnedFits(
+    wide ? topEl : topEl?.querySelector<HTMLElement>(".BudgetTotal__head"),
+  );
 
   const active = activeCategories(draft);
   const archived = sortCategories(draft.filter((c) => c.archived));
@@ -157,6 +168,32 @@ const CategoryManagerDialog = ({
     onClose();
   };
 
+  /**
+   * Done: saves what can be saved, but stays open on an amount that can't (its error is
+   * showing), and takes you to it, so nothing typed is dropped without a word. Escape,
+   * the backdrop and × still close (dismissing it).
+   */
+  const done = () => {
+    const badTotal = (Object.entries(edits.totalDrafts) as [Currency, string][]).find(([, raw]) =>
+      budgetFieldError(raw),
+    );
+    const badBudget = Object.entries(edits.budgetDrafts).find(([, raw]) => budgetFieldError(raw));
+    if (!badTotal && !badBudget) return close();
+    commitBudgets();
+    commitTotals();
+    if (badTotal) {
+      // The total is above the list: back to it on phones, then to the field.
+      if (!wide) setSelectedId(null);
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLInputElement>(`[aria-label="monthly total in ${badTotal[0]}"]`)
+          ?.focus(),
+      );
+    } else if (badBudget) {
+      setSelectedId(badBudget[0].slice(0, badBudget[0].lastIndexOf(":")));
+    }
+  };
+
   // The helper's plan is saved as one write: the category reset, then its budgets.
   const applyPlan = ({ resetOps, currency, amounts }: AcceptedPlan) => {
     const planned = applyCategoryOps(draft, resetOps);
@@ -192,7 +229,7 @@ const CategoryManagerDialog = ({
   // Above the list (across both panes when wide): which months an edit touches, the
   // monthly total, and the way into the helper.
   const budgetTop = (
-    <div className="CategoryManager__top">
+    <div ref={setTopEl} className="CategoryManager__top">
       {note && <p className="BudgetNote">{note}</p>}
       <BudgetTotal
         totals={edits.draftTotals}
@@ -207,7 +244,7 @@ const CategoryManagerDialog = ({
           commitTotals();
           setMode("wizard");
         }}
-        autoFocus={focusTotal}
+        focusCurrency={focusTotal}
         lastMonth={lastMonth}
       />
       {planSaved && (
@@ -238,7 +275,10 @@ const CategoryManagerDialog = ({
     <Modal
       isOpen
       onClose={close}
-      className={cx("CategoryManager", { "CategoryManager--wide": wide })}
+      className={cx("CategoryManager", {
+        "CategoryManager--wide": wide,
+        "CategoryManager--pinTotal": pinTotal,
+      })}
     >
       <Modal.Header
         title="Categories"
@@ -298,7 +338,7 @@ const CategoryManagerDialog = ({
           <p className="error-message">Couldn't save that change. Please try again.</p>
         )}
       </Modal.Body>
-      <AutosaveActions isSaving={edits.isSaving} onDone={close} />
+      <AutosaveActions isSaving={edits.isSaving} onDone={done} />
     </Modal>
   );
 };

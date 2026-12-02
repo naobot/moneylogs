@@ -68,7 +68,7 @@ type LedgerStatsProps = {
   /** Opens the budgets editor. */
   onEditBudget: () => void;
   /** Opens the categories window on its monthly total (stats page only). */
-  onEditTotal?: () => void;
+  onEditTotal?: (currency: Currency) => void;
   /** The period stepper and the buddy (phones), from the shell, for the summary. */
   periodNav: ReactNode;
   buddy: ReactNode;
@@ -125,7 +125,8 @@ export const LedgerStatsPanel = ({
   const catShares = categoryShares(agg, currency, categories);
   const catRows = categoryBudgetRows(agg, currency, categories);
   const budget = budgetSummary({ month, today, currency, agg, categories, totals });
-  const editTotal = onEditTotal && canEditTotal(month, today) ? onEditTotal : undefined;
+  const editTotal =
+    onEditTotal && canEditTotal(month, today) ? () => onEditTotal(currency) : undefined;
   // The graphs (day by day, by person, the trend) can leave fixed costs out.
   const fixed = fixedIdsOf(categories);
   const hidden = fixedShown ? NO_IDS : fixed;

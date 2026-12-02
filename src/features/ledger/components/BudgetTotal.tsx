@@ -26,8 +26,11 @@ type BudgetTotalProps = {
   onRemove: (currency: Currency) => void;
   /** Opens the budget helper. */
   onHelper: () => void;
-  /** Focus the first field on mount (opened from the stats page's budget). */
-  autoFocus?: boolean;
+  /**
+   * Opened to set this currency's total (the stats page's): its field starts focused,
+   * or a new field already in that currency when it has no total yet.
+   */
+  focusCurrency?: Currency;
   /** Last month's spending, for reference; null until read. */
   lastMonth?: LastMonthSpent | null;
 };
@@ -46,11 +49,15 @@ export const BudgetTotal = ({
   onCommit,
   onRemove,
   onHelper,
-  autoFocus = false,
+  focusCurrency,
   lastMonth,
 }: BudgetTotalProps) => {
-  const [pickedCurrency, setPickedCurrency] = useState<Currency | null>(null);
-  const [anotherOpen, setAnotherOpen] = useState(false);
+  // Opened on a currency with no total yet: its new field is open and picked.
+  const focusIsNew = !!focusCurrency && totals[focusCurrency] === undefined;
+  const [pickedCurrency, setPickedCurrency] = useState<Currency | null>(
+    focusIsNew ? focusCurrency : null,
+  );
+  const [anotherOpen, setAnotherOpen] = useState(focusIsNew);
 
   const set = CURRENCIES.filter((c) => totals[c] !== undefined);
   const unset = CURRENCIES.filter((c) => !set.includes(c));
@@ -115,7 +122,7 @@ export const BudgetTotal = ({
                     inputMode="decimal"
                     autoComplete="off"
                     placeholder="no total"
-                    autoFocus={autoFocus && i === 0}
+                    autoFocus={currency === focusCurrency}
                     value={raw}
                     onChange={(e) => onChange(currency, e.target.value)}
                     onFocus={() => (pickerPressed.current = false)}

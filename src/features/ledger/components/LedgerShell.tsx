@@ -42,6 +42,7 @@ import { shareUrl } from "@/utils/shareUrl";
 import InviteSheet from "@/features/invites/InviteSheet";
 import { BudgetBuddy } from "@/features/ledger/buddy/BudgetBuddy";
 import { LedgerTourProvider, useLedgerTour } from "@/features/ledger/tour/LedgerTour";
+import { Currency } from "@/types/user";
 import { CategoriesOpenedFrom, track } from "@/utils/analytics";
 import ShareCardModal from "@/features/share/ShareCardModal";
 import { shareDayOf } from "@/features/share/shareLines";
@@ -77,8 +78,8 @@ export type LedgerShellContext = {
    * editor without a change leaves the review open.
    */
   openBudgetsForReview: (onSaved: () => void) => void;
-  /** Opens the categories window with its monthly total field focused. */
-  openTotal: () => void;
+  /** Opens the categories window on the monthly total in one currency (the stats one). */
+  openTotal: (currency: Currency) => void;
 };
 
 type LedgerShellProps = {
@@ -111,8 +112,8 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const [aside, setAside] = useState<HTMLDivElement | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
-  // Opened to set the monthly total: its field starts focused.
-  const [focusTotal, setFocusTotal] = useState(false);
+  // Opened to set the monthly total in this currency: its field starts focused.
+  const [focusTotal, setFocusTotal] = useState<Currency | null>(null);
   // Set while the month review has the budget editors open (see openBudgetsForReview).
   // It survives moving between Categories and the monthly total; any other way in clears it.
   const [reviewSaved, setReviewSaved] = useState<{ run: () => void } | null>(null);
@@ -143,10 +144,14 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const canHaveSublogs = !ledger.parentLink;
 
   // Categories is also the budget editor, so every way into budgets opens it.
-  const openCategories = (from: CategoriesOpenedFrom, onReviewSaved?: () => void) => {
+  const openCategories = (
+    from: CategoriesOpenedFrom,
+    onReviewSaved?: () => void,
+    totalCurrency: Currency | null = null,
+  ) => {
     track("categories_opened", { from });
     setReviewSaved(onReviewSaved ? { run: onReviewSaved } : null);
-    setFocusTotal(from === "total");
+    setFocusTotal(totalCurrency);
     setShowCategories(true);
   };
 
@@ -334,7 +339,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               manageCategories: () => openCategories("stats"),
               openBudgets: () => openCategories("budget"),
               openBudgetsForReview: (onSaved) => openCategories("month_review", onSaved),
-              openTotal: () => openCategories("total"),
+              openTotal: (currency) => openCategories("total", undefined, currency),
             })}
           </div>
           {/* The right-hand column: the buddy and, on the entries view, the breakdown. */}
@@ -388,7 +393,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           )
         }
         totals={ledger.monthlyBudget}
-        focusTotal={focusTotal}
+        focusTotal={focusTotal ?? undefined}
         note={budgetNote}
         lastMonth={lastMonthSpent}
         checkInUse={(categoryId) => isCategoryUsed.mutate({ ledgerId: ledger.id, categoryId })}

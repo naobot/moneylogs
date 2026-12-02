@@ -344,6 +344,16 @@ describe("CategoryManager", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("stays open on Done with a budget it can't save, back on its category", async () => {
+    open("Transport");
+    type(byLabel("Monthly budget for Transport") as HTMLInputElement, "abc");
+    back();
+    act(() => button("Done").click());
+    await settle();
+    expect(onClose).not.toHaveBeenCalled();
+    expect((byLabel("Monthly budget for Transport") as HTMLInputElement).value).toBe("abc");
+  });
+
   it("undoes an edit that fails to save, with an error", async () => {
     onSave.mockRejectedValueOnce(new Error("offline"));
     open("Transport");
@@ -581,9 +591,55 @@ describe("CategoryManager as the budget editor", () => {
     expect(document.querySelector('[aria-label="monthly total currency"]')).not.toBeNull();
   });
 
-  it("focuses the total when opened to set it", () => {
-    render({ focusTotal: true });
+  it("stays open on Done with an amount it can't save, focused on it", async () => {
+    const onClose = vi.fn();
+    render({ onSave, onClose, totals: { JPY: 200000 } });
+    type(totalField(), "0");
+    act(() =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent === "Done")!
+        .click(),
+    );
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(totalField().value).toBe("0");
     expect(document.activeElement).toBe(totalField());
+  });
+
+  it("closes on Done once nothing typed is invalid", () => {
+    const onClose = vi.fn();
+    render({ onClose });
+    act(() =>
+      Array.from(document.querySelectorAll("button"))
+        .find((b) => b.textContent === "Done")!
+        .click(),
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("focuses the total when opened to set it", () => {
+    render({ focusTotal: "JPY" });
+    expect(document.activeElement).toBe(totalField());
+  });
+
+  it("focuses the stats currency's own total, not one listed before it", () => {
+    render({ totals: { JPY: 200000, CAD: 3000 }, focusTotal: "CAD" });
+    expect(document.activeElement).toBe(totalField("CAD"));
+  });
+
+  it("opens a new field in the stats currency when it has no total, and saves it there", async () => {
+    render({ onSave, totals: { JPY: 200000 }, focusTotal: "CAD" });
+    expect(totalField("JPY").value).toBe("200000");
+    expect(document.activeElement).toBe(totalField("CAD"));
+    type(totalField("CAD"), "3000");
+    act(() => {
+      totalField("CAD").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    await settle();
+    expect(totalOps()).toEqual([[{ currency: "CAD", amount: 3000 }]]);
   });
 
   it("shows the budget and last month's spending in columns, and last month's total", () => {

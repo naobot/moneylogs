@@ -1289,6 +1289,16 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 // starts close under the header (10px, not the body's 16–18px) and ends on a rule.
 $budget-pinned-top: 10px;
 
+// Pinned only while it leaves the list room (usePinnedFits: --pinTotal); otherwise it
+// scrolls with the list. Over the rows (drag transforms layer them); level with the
+// header, which comes first and never overlaps it.
+.CategoryManager--pinTotal:not(.CategoryManager--wide) .BudgetTotal__head,
+.CategoryManager--pinTotal.CategoryManager--wide .CategoryManager__top {
+  position: sticky;
+  top: var(--tap-target);
+  z-index: 1;
+}
+
 // Phones: just the heading and fields (the notes scroll away). The window's top and
 // the section give up their boxes so the head sticks across the whole list.
 .CategoryManager:not(.CategoryManager--wide) {
@@ -1298,11 +1308,6 @@ $budget-pinned-top: 10px;
   }
 
   .BudgetTotal__head {
-    position: sticky;
-    top: var(--tap-target);
-    // Over the rows (drag transforms layer them); level with the header, which comes
-    // first and never overlaps it.
-    z-index: 1;
     padding: $budget-pinned-top 0 ui(0.5em);
     background: var(--paper);
     border-bottom: var(--border-hairline) solid var(--ink);
@@ -1322,9 +1327,6 @@ $budget-pinned-top: 10px;
 // over the detail's.
 .CategoryManager--wide {
   .CategoryManager__top {
-    position: sticky;
-    top: var(--tap-target);
-    z-index: 1; // over the rows, as on phones
     margin-top: calc(#{$budget-pinned-top} - 18px);
     padding: $budget-pinned-top 0 ui(0.75em);
     background: var(--paper);
