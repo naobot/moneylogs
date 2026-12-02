@@ -190,7 +190,11 @@ const CategoryManagerDialog = ({
           ?.focus(),
       );
     } else if (badBudget) {
+      // Open its category, then focus the field showing the error.
       setSelectedId(badBudget[0].slice(0, badBudget[0].lastIndexOf(":")));
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLInputElement>('.CategoryDetail [aria-invalid="true"]')?.focus(),
+      );
     }
   };
 

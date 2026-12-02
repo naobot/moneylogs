@@ -375,6 +375,8 @@ describe("CategoryManager", () => {
     await settle();
     expect(onClose).not.toHaveBeenCalled();
     expect((byLabel("Monthly budget for Transport") as HTMLInputElement).value).toBe("abc");
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(document.activeElement).toBe(byLabel("Monthly budget for Transport"));
   });
 
   it("undoes an edit that fails to save, with an error", async () => {
