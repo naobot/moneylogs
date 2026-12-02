@@ -99,6 +99,21 @@ describe("NoSpendDay", () => {
     expect(state.showToast).not.toHaveBeenCalled();
   });
 
+  it("types out dots while the server answers, then settles", async () => {
+    let answer!: () => void;
+    state.confirm.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve({ data: { ok: true } }))),
+    );
+    render();
+    await act(async () => button()!.click());
+    expect(button()!.disabled).toBe(true);
+    expect(button()!.getAttribute("aria-busy")).toBe("true");
+    expect(button()!.querySelector(".LoadingDots")).not.toBeNull();
+    await act(async () => answer());
+    expect(button()!.querySelector(".LoadingDots")).toBeNull();
+    expect(button()!.disabled).toBe(false);
+  });
+
   it("isn't offered before 17:00 in the person's timezone", () => {
     state.now = "2026-11-18T16:59:00Z";
     render();

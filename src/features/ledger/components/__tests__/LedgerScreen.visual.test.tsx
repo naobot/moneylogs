@@ -126,7 +126,8 @@ vi.mock("@/features/ledger/buddy/BudgetBuddy", () => ({
 // Today's no-spend check reads the person's no-spend days: hidden unless a test says so.
 // The month's no-spend checks: none unless a scene sets some (day → status).
 const noSpend = vi.hoisted(() => ({
-  days: {} as Record<string, "hidden" | "ask" | "confirmed">,
+  // "saving": an ask the person has just tapped, waiting on the server.
+  days: {} as Record<string, "hidden" | "ask" | "saving" | "confirmed">,
   today: "",
 }));
 vi.mock("@/features/ledger/noSpend/useNoSpendMonth", () => ({
@@ -134,8 +135,8 @@ vi.mock("@/features/ledger/noSpend/useNoSpendMonth", () => ({
     Object.entries(noSpend.days).map(([day, status]) => ({
       day,
       isToday: day === noSpend.today,
-      status,
-      saving: false,
+      status: status === "saving" ? "ask" : status,
+      saving: status === "saving",
       confirm: async () => {},
     })),
 }));
@@ -276,7 +277,7 @@ describe("financial log screen (visual)", () => {
     await v.sizes("financial log phone");
   });
 
-  for (const status of ["ask", "confirmed"] as const) {
+  for (const status of ["ask", "saving", "confirmed"] as const) {
     it(`on a phone in the evening, nothing logged today: the no-spend check (${status})`, async () => {
       // 27 Nov, 19:00 in Tokyo: today has nothing in it yet.
       vi.setSystemTime(new Date("2026-11-27T10:00:00Z"));
@@ -292,10 +293,16 @@ describe("financial log screen (visual)", () => {
         );
         const check = today.querySelector(".EntryList__dayNote .NoSpendDay")!;
         expect(check.textContent).toBe(
-          status === "ask" ? "[ ]nothing spent today" : "✓no-spend day",
+          status === "ask"
+            ? "[ ]nothing spent today"
+            : status === "saving"
+              ? "[ ]nothing spent today...saving"
+              : "✓no-spend day",
         );
-        // Solid while it asks, dotted once it's settled.
-        expect(getComputedStyle(check).borderTopStyle).toBe(status === "ask" ? "solid" : "dotted");
+        // Solid while it asks (and saves), dotted once it's settled.
+        expect(getComputedStyle(check).borderTopStyle).toBe(
+          status === "confirmed" ? "dotted" : "solid",
+        );
         await v.sizes(`financial log phone · no-spend ${status}`);
       } finally {
         noSpend.days = {};
