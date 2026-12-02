@@ -236,6 +236,90 @@ describe("KnickKnackDrawer", () => {
     expect(reveal()!.textContent).toContain("Mina sent you a holly!");
   });
 
+  describe("the gift pop-up", () => {
+    const gift = (id: string, item: string, giftedBy = "mina") => ({
+      ...find(id, item, false),
+      ledgerId: null,
+      source: "gift",
+      giftedBy,
+    });
+    const teaser = () => document.querySelector(".GiftTeaser");
+    const teaserButton = () => teaser()!.querySelector<HTMLButtonElement>(".Modal__footer button")!;
+
+    it("opens by itself while a gift is wrapped, saying who from but not what", () => {
+      state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
+      render();
+      expect(teaser()!.textContent).toContain("2 gifts are waiting");
+      expect(teaser()!.textContent).toContain("Mina has sent you 2 things!");
+      expect(teaser()!.textContent).not.toContain("holly");
+      // Nothing is unwrapped until they choose to.
+      expect(state.markFindSeen).not.toHaveBeenCalled();
+      // No "later": the × is the only way to leave it.
+      expect(teaser()!.querySelectorAll(".Modal__footer button")).toHaveLength(1);
+    });
+
+    it("unwraps every wrapped gift in turn", () => {
+      state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
+      render();
+      act(() => teaserButton().click());
+      expect(teaser()).toBeNull();
+      expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f5");
+      expect(reveal()!.textContent).toContain("Mina sent you a holly!");
+      act(() => revealButton().click());
+      expect(reveal()!.textContent).toContain("Mina sent you an acorn!");
+    });
+
+    it("stays closed for this visit once closed, and comes back on the next", () => {
+      state.finds = [gift("f5", "holly")];
+      render();
+      act(() => teaser()!.querySelector<HTMLButtonElement>(".Modal__button--close")!.click());
+      expect(teaser()).toBeNull();
+      render();
+      expect(teaser()).toBeNull();
+      // The drawer's alert is still there.
+      expect(alerts().map(text)).toEqual(["Mina has sent you something!"]);
+
+      act(() => root.unmount());
+      root = createRoot(container);
+      render();
+      expect(teaser()).not.toBeNull();
+    });
+
+    it("doesn't come back after a gift is opened from the drawer's alert", () => {
+      state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
+      render();
+      act(() => alerts()[0].click());
+      expect(teaser()).toBeNull();
+      act(() => revealButton().click());
+      expect(teaser()).toBeNull();
+    });
+
+    it("waits for the finds, and opens for a gift that arrives during the visit", () => {
+      state.isLoading = true;
+      render();
+      expect(teaser()).toBeNull();
+      state.isLoading = false;
+      render();
+      expect(teaser()).toBeNull();
+      state.finds = [gift("f5", "holly")];
+      render();
+      expect(teaser()!.textContent).toContain("Mina has sent you something!");
+    });
+
+    it("steps aside for a gift link, and with nothing wrapped", () => {
+      state.finds = [gift("f5", "holly"), gift("f7", "acorn")];
+      render("/?unwrap=f7#knickknacks");
+      expect(teaser()).toBeNull();
+      expect(reveal()).not.toBeNull();
+
+      act(() => root.unmount());
+      root = createRoot(container);
+      state.finds = [{ ...find("f5", "holly", true), source: "gift", giftedBy: "mina" }];
+      render();
+      expect(teaser()).toBeNull();
+    });
+  });
+
   it("unwraps the gift a notification links to, then the others still wrapped", () => {
     const gift = (id: string, item: string) => ({
       ...find(id, item, false),

@@ -77,6 +77,8 @@ export type AnalyticsEvents = {
   send_friend_request: Record<string, never>;
   accept_friend: Record<string, never>;
   gift_knickknack: Record<string, never>;
+  /** The "a gift is waiting" pop-up on the dashboard answered: unwrapped, or closed (×). */
+  gift_popup: { action: "unwrap" | "close" };
   /** The whole knick-knack collection (found, had once, still out there) opened from the drawer. */
   open_knickknack_collection: Record<string, never>;
   send_nudge: { kind: "poke" | "cheer" };

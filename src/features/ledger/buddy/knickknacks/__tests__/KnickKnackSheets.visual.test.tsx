@@ -56,6 +56,7 @@ import { BudgetBuddy } from "../../BudgetBuddy";
 import KnickKnackReveal from "../KnickKnackReveal";
 import KnickKnackDetails from "../KnickKnackDetails";
 import GiftModal from "@/features/gifts/GiftModal";
+import GiftTeaser from "@/features/dashboard/GiftTeaser";
 import { PHONE, useVisualHarness } from "@/test/visual";
 import type { KnickKnackFind } from "../useUnseenFinds";
 
@@ -126,6 +127,21 @@ describe("knick-knack sheets (visual)", () => {
     await v.settled();
     expect(document.querySelector(".KnickKnackReveal .Bubble")).toBeNull();
     await v.sizes("knick-knack reveal gift");
+  });
+
+  it("a gift is waiting: the dashboard's pop-up, who from but not what", async () => {
+    await v.viewport(PHONE);
+    v.render(<GiftTeaser givers={["mika", "ken"]} count={3} onUnwrap={noop} onClose={noop} />);
+    await v.settled();
+    expect(document.querySelector(".GiftTeaser .Modal__button--close")).not.toBeNull();
+    await v.sizes("gift waiting");
+  });
+
+  it("a gift is waiting on wide screens", async () => {
+    await v.viewport(WIDE);
+    v.render(<GiftTeaser givers={["mika"]} count={1} onUnwrap={noop} onClose={noop} />);
+    await v.settled();
+    await v.snapshot("gift waiting wide");
   });
 
   it("details: yours, with give one", async () => {
