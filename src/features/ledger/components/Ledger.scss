@@ -965,16 +965,20 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     font-size: type-floor(0.8em);
   }
 
-  // Saved-as-you-go status, left of Done.
+  // "saving automatically…" at the left while a write is in flight, then back, Done.
   .Modal__footer {
-    justify-content: space-between;
     align-items: center;
-    gap: ui(1em);
   }
 
   &__status {
+    margin-right: auto;
     font-size: type-floor(0.8em);
-    opacity: 0.7; // muted text floor
+    color: var(--ink-muted);
+
+    // Idle: no box (so no gap before the buttons), but still a live region.
+    &:empty {
+      display: contents;
+    }
   }
 
   &__subheading {

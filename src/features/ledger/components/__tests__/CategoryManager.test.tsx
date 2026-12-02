@@ -191,14 +191,14 @@ describe("CategoryManager", () => {
     expect(fixedSwitch()!.getAttribute("aria-checked")).toBe("true");
     await settle();
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain("saving...");
+    expect(document.body.textContent).toContain("saving automatically...");
 
     await act(async () => finishFirst());
     expect(saved()).toEqual([
       [{ type: "archive", id: "transport" }],
       [{ type: "setFixed", id: "food", fixed: true }],
     ]);
-    expect(document.body.textContent).not.toContain("saving...");
+    expect(document.body.textContent).not.toContain("saving automatically...");
   });
 
   it("explains and blocks duplicate names", () => {
@@ -342,6 +342,29 @@ describe("CategoryManager", () => {
       [{ type: "setBudget", id: "transport", currency: "JPY", amount: 500 }],
     ]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("offers back beside Done while a category is open on phones", () => {
+    expect(button("back")).toBeUndefined();
+    open("Transport");
+    act(() => button("back").click());
+    expect(activeNames()).toEqual(["Food", "Transport"]);
+    expect(button("back")).toBeUndefined();
+  });
+
+  it("says it's saving only while a write is in flight", async () => {
+    const status = () => document.querySelector(".CategoryManager__status")!.textContent;
+    expect(status()).toBe("");
+    let finish!: () => void;
+    onSave.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    open("Transport");
+    type(byLabel("Monthly budget for Transport") as HTMLInputElement, "500");
+    back();
+    expect(status()).toContain("saving automatically");
+    await settle(); // the queued write starts
+    await act(async () => finish());
+    await settle();
+    expect(status()).toBe("");
   });
 
   it("stays open on Done with a budget it can't save, back on its category", async () => {

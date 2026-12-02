@@ -44,25 +44,32 @@ export const HeaderBack = ({ listName, onBack }: { listName: string; onBack: () 
   </button>
 );
 
-/** The footer of a save-as-you-go window: whether it's saving, and Done. */
+/**
+ * The footer of a save-as-you-go window: "saving automatically…" while a write is in
+ * flight (nothing otherwise), back to the list when a detail is open on phones, and
+ * Done.
+ */
 export const AutosaveActions = ({
   isSaving,
   onDone,
+  onBack,
 }: {
   isSaving: boolean;
   onDone: () => void;
+  /** Back to the list, when a detail is open on phones. */
+  onBack?: () => void;
 }) => (
   <Modal.Actions>
+    {/* Always present (empty when idle) so the change is announced. */}
     <small className="CategoryManager__status" role="status">
-      {isSaving ? (
+      {isSaving && (
         <>
-          saving
+          saving automatically
           <LoadingDots label="" />
         </>
-      ) : (
-        "changes save automatically"
       )}
     </small>
+    {onBack && <Button text="back" variant="secondary" onClick={onBack} />}
     <Button text="Done" variant="primary" onClick={onDone} />
   </Modal.Actions>
 );

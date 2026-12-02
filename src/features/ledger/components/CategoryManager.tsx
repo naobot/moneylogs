@@ -338,7 +338,11 @@ const CategoryManagerDialog = ({
           <p className="error-message">Couldn't save that change. Please try again.</p>
         )}
       </Modal.Body>
-      <AutosaveActions isSaving={edits.isSaving} onDone={done} />
+      <AutosaveActions
+        isSaving={edits.isSaving}
+        onDone={done}
+        onBack={!wide && selected ? () => select(null) : undefined}
+      />
     </Modal>
   );
 };
