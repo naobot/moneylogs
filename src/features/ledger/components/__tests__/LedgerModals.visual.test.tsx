@@ -109,7 +109,7 @@ describe("ledger modals (visual)", () => {
         />
       </ToastProvider>,
     );
-    click(button("budget helper"));
+    click(button("Help me set a budget"));
     click(button("Start"));
     const type = (label: string, value: string) => {
       const input = document.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
@@ -165,7 +165,7 @@ describe("ledger modals (visual)", () => {
       "Changes apply from December on. November keeps its own budgets.",
     );
     expect(document.querySelector(".BudgetTotal")?.textContent).toContain(
-      "Spent in november: 81,200 JPY.",
+      "Spent in November: 81,200 JPY.",
     );
     await v.sizes("categories with budgets from last month");
   });

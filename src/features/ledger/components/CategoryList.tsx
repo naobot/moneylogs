@@ -27,8 +27,7 @@ import { MAX_CATEGORY_NAME_LENGTH } from "@/utils/ledger";
 import { categoryNameError, isFixedCategory, MAX_CATEGORIES } from "@/utils/ledgerCategories";
 import { isActiveSublog } from "@/utils/sublogs";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
-import { monthName } from "@/features/ledger/buddy/monthReview";
-import { LastMonthSpent, shortMonthName } from "./lastMonthSpent";
+import { fullMonthName, LastMonthSpent, shortMonthName } from "./lastMonthSpent";
 import "@/features/ledger/sublogs/sublogs.scss";
 
 type CategoryListProps = {
@@ -110,7 +109,7 @@ export const CategoryList = ({
         </span>
         {lastMonth && (
           <span className="CategoryManager__cell CategoryManager__cell--ref keep-case">
-            <span className="sr-only">spent in {monthName(lastMonth.month)}: </span>
+            <span className="sr-only">spent in {fullMonthName(lastMonth.month)}: </span>
             <AmountLines amounts={lastMonth.summary.byCategory[category.id]} />
           </span>
         )}

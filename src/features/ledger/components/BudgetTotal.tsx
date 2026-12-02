@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { FocusEvent, useRef, useState } from "react";
 
 import SectionLabel from "@/components/SectionLabel";
 import { InlineSelect } from "@/components/Select";
@@ -8,8 +8,7 @@ import { CURRENCIES } from "@/utils/currency";
 import { budgetFieldError, roundBudget } from "@/utils/ledgerCategories";
 import { parseAmount } from "@/utils/ledgerEntries";
 import { allocationLine, allocationOf } from "@/utils/monthlyBudget";
-import { monthName } from "@/features/ledger/buddy/monthReview";
-import { LastMonthSpent, spentText } from "./lastMonthSpent";
+import { fullMonthName, LastMonthSpent, spentText } from "./lastMonthSpent";
 import RemoveButton from "./RemoveButton";
 
 type BudgetTotalProps = {
@@ -69,6 +68,21 @@ export const BudgetTotal = ({
   const valueOf = (currency: Currency) =>
     drafts[currency] ?? (totals[currency] !== undefined ? String(totals[currency]) : "");
 
+  // A new total's amount and its currency picker are one choice: moving between them
+  // mustn't save, or the amount would land in the old currency (and the picker vanish
+  // with the row) before the switch. The row saves once focus leaves it, on Enter, or
+  // on Done. A press on the picker can blur the amount without naming where focus goes
+  // (Safari), so it's flagged on pointerdown, which comes before the blur.
+  const pickerPressed = useRef(false);
+  const leavesRow = (e: FocusEvent<HTMLElement>) => {
+    const next = e.relatedTarget;
+    return !(next instanceof Node && e.currentTarget.closest(".BudgetTotal__row")?.contains(next));
+  };
+  const commitNewOnLeave = (e: FocusEvent<HTMLElement>) => {
+    if (pickerPressed.current || !leavesRow(e)) return;
+    onCommit();
+  };
+
   const pick = (next: Currency) => {
     // Whatever was typed moves with the field to the new currency.
     const typed = drafts[newCurrency];
@@ -81,13 +95,10 @@ export const BudgetTotal = ({
 
   return (
     <section className="BudgetTotal" aria-label="monthly total">
-      <SectionLabel
-        as="h3"
-        aside={<SectionLabel.Action onClick={onHelper}>budget helper</SectionLabel.Action>}
-      >
-        monthly total
-      </SectionLabel>
-      <div className="BudgetTotal__body">
+      {/* The heading and the fields stay pinned under the window's header while the
+          categories scroll beneath (the whole band, on wide screens). */}
+      <div className="BudgetTotal__head">
+        <SectionLabel as="h3">monthly total</SectionLabel>
         <ul className="BudgetTotal__rows">
           {rows.map((currency, i) => {
             const isNew = showNew && currency === newCurrency;
@@ -107,7 +118,8 @@ export const BudgetTotal = ({
                     autoFocus={autoFocus && i === 0}
                     value={raw}
                     onChange={(e) => onChange(currency, e.target.value)}
-                    onBlur={onCommit}
+                    onFocus={() => (pickerPressed.current = false)}
+                    onBlur={isNew ? commitNewOnLeave : onCommit}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") onCommit();
                     }}
@@ -118,6 +130,11 @@ export const BudgetTotal = ({
                       aria-label="monthly total currency"
                       value={currency}
                       onChange={(c) => pick(c as Currency)}
+                      onPointerDown={() => (pickerPressed.current = true)}
+                      onBlur={(e) => {
+                        pickerPressed.current = false;
+                        commitNewOnLeave(e);
+                      }}
                       options={unset.map((c) => ({ value: c, label: c }))}
                     />
                   ) : (
@@ -147,6 +164,8 @@ export const BudgetTotal = ({
             {anotherOpen ? "[− another currency]" : "[+ another currency]"}
           </button>
         )}
+      </div>
+      <div className="BudgetTotal__aside">
         <div className="BudgetTotal__notes" role="status">
           {set.length === 0 && (
             <p className="CategoryDetail__help">
@@ -169,10 +188,16 @@ export const BudgetTotal = ({
           })}
           {lastMonth && (
             <p className="CategoryDetail__help keep-case">
-              Spent in {monthName(lastMonth.month)}: {spentText(lastMonth.summary.totals)}.
+              Spent in {fullMonthName(lastMonth.month)}: {spentText(lastMonth.summary.totals)}.
             </p>
           )}
         </div>
+        <p className="CategoryDetail__help">
+          Not sure what to set?{" "}
+          <button type="button" className="BudgetTotal__helper" onClick={onHelper}>
+            Help me set a budget
+          </button>
+        </p>
       </div>
     </section>
   );

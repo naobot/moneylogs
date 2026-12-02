@@ -461,7 +461,7 @@ describe("CategoryManager as the budget editor", () => {
       el.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
-  const leave = (el: HTMLInputElement) => {
+  const leave = (el: HTMLElement) => {
     act(() => {
       el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     });
@@ -541,6 +541,34 @@ describe("CategoryManager as the budget editor", () => {
     expect(totalOps()).toEqual([[{ currency: "CAD", amount: 3000 }]]);
   });
 
+  it("doesn't save a typed total in the old currency while switching to another", async () => {
+    render({ onSave });
+    const picker = () =>
+      document.querySelector<HTMLSelectElement>('[aria-label="monthly total currency"]')!;
+    type(totalField(), "3000");
+    // Keyboard: tab from the amount to its picker.
+    act(() => {
+      totalField().dispatchEvent(
+        new FocusEvent("focusout", { bubbles: true, relatedTarget: picker() }),
+      );
+    });
+    // Pointer (Safari: the blur names no target): the press comes first.
+    act(() => {
+      picker().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    leave(totalField());
+    await settle();
+    expect(onSave).not.toHaveBeenCalled();
+    act(() => {
+      picker().value = "CAD";
+      picker().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(totalField("CAD").value).toBe("3000");
+    leave(picker());
+    await settle();
+    expect(totalOps()).toEqual([[{ currency: "CAD", amount: 3000 }]]);
+  });
+
   it("adds a total in a second currency, keeping the first", () => {
     render({ totals: { JPY: 200000 } });
     expect(document.querySelector('[aria-label="monthly total currency"]')).toBeNull();
@@ -567,20 +595,20 @@ describe("CategoryManager as the budget editor", () => {
       },
     });
     expect(rows()).toEqual([
-      "Foodbudget: 30,000 JPYspent in november: 6,400 JPY›",
-      "Transportbudget: –nonespent in november: –none›",
+      "Foodbudget: 30,000 JPYspent in November: 6,400 JPY›",
+      "Transportbudget: –nonespent in November: –none›",
     ]);
     expect(document.querySelector(".CategoryManager__heads")?.textContent).toBe(
       "budget/monov spent",
     );
-    expect(status()).toContain("Spent in november: 31,250 JPY.");
+    expect(status()).toContain("Spent in November: 31,250 JPY.");
     act(() =>
       Array.from(document.querySelectorAll<HTMLButtonElement>(".CategoryManager__select"))
         .find((b) => b.textContent?.startsWith("Food"))!
         .click(),
     );
     expect(document.querySelector(".CategoryDetail")?.textContent).toContain(
-      "Spent in november: 6,400 JPY.",
+      "Spent in November: 6,400 JPY.",
     );
   });
 

@@ -1254,11 +1254,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 // The month's total budget: a field per currency (label left, amount right), then what
 // the category budgets leave of it and last month's spending.
 .BudgetTotal {
-  &__body {
+  // The heading, the fields and [+ another currency]: pinned (see below).
+  &__head {
     display: flex;
     flex-direction: column;
     gap: ui(0.35em);
-    padding-top: ui(0.35em);
   }
 
   &__rows {
@@ -1275,36 +1275,93 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     gap: ui(0.25em) ui(1em);
   }
 
+  // The notes, then the way into the helper.
+  &__aside,
   &__notes {
     display: flex;
     flex-direction: column;
     gap: ui(0.25em);
   }
 
-  // Wide: the fields under the list's column, the notes under the detail's.
-  .CategoryManager--wide & {
-    &__body {
-      display: grid;
-      grid-template-columns: $category-panes;
-      grid-template-areas:
-        "rows notes"
-        "more notes";
-      gap: ui(0.25em) ui(2em);
-      align-items: start;
-    }
+  &__aside {
+    margin-top: ui(0.5em);
+  }
 
-    &__rows {
-      grid-area: rows;
-    }
+  // Into the budget helper: a link in the sentence under the total (dashed underline,
+  // like "Make it a sublog").
+  &__helper {
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-decoration: underline dashed;
+    text-underline-offset: 0.2em;
 
-    .CategoryDetail__drawerToggle {
-      grid-area: more;
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
     }
+  }
+}
 
-    &__notes {
-      grid-area: notes;
-      padding-top: ui(0.4em);
-    }
+// Pinned under the window's sticky header while the categories scroll beneath. It
+// starts close under the header (10px, not the body's 16–18px) and ends on a rule.
+$budget-pinned-top: 10px;
+
+// Phones: just the heading and fields (the notes scroll away). The window's top and
+// the section give up their boxes so the head sticks across the whole list.
+.CategoryManager:not(.CategoryManager--wide) {
+  .CategoryManager__top,
+  .BudgetTotal {
+    display: contents;
+  }
+
+  .BudgetTotal__head {
+    position: sticky;
+    top: var(--tap-target);
+    // Over the rows (drag transforms layer them); level with the header, which comes
+    // first and never overlaps it.
+    z-index: 1;
+    padding: $budget-pinned-top 0 ui(0.5em);
+    background: var(--paper);
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  // First in the body (no note above it): up into the body's top padding.
+  .CategoryManager__top:not(:has(.BudgetNote)) .BudgetTotal__head {
+    margin-top: calc(#{$budget-pinned-top} - 16px);
+  }
+
+  .BudgetTotal__aside {
+    margin-bottom: 22px;
+  }
+}
+
+// Wide: the whole band (it's short), fields under the list's column and the notes
+// over the detail's.
+.CategoryManager--wide {
+  .CategoryManager__top {
+    position: sticky;
+    top: var(--tap-target);
+    z-index: 1; // over the rows, as on phones
+    margin-top: calc(#{$budget-pinned-top} - 18px);
+    padding: $budget-pinned-top 0 ui(0.75em);
+    background: var(--paper);
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  .BudgetTotal {
+    display: grid;
+    grid-template-columns: $category-panes;
+    gap: 0 ui(2em);
+    align-items: start;
+  }
+
+  // Level with the first field, under the heading's rule.
+  .BudgetTotal__aside {
+    margin-top: calc(1.5em + var(--gap-inside));
   }
 }
 

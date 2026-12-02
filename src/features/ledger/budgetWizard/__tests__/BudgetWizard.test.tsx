@@ -216,7 +216,7 @@ describe("Categories window with the budget helper", () => {
 
   it("says which step it's on in the sheet's header", () => {
     renderBudgets(customised());
-    click(button("budget helper"));
+    click(button("Help me set a budget"));
     const title = () => document.querySelector(".Modal__title")?.textContent;
     expect(title()).toBe("set a budget · step 1 of 5");
     click(button("Start"));
@@ -227,7 +227,7 @@ describe("Categories window with the budget helper", () => {
   it("warns about the category reset on the plan step, then saves it with the budgets in one write", async () => {
     const onSave = vi.fn<(ops: CategoryOp[]) => Promise<unknown>>(async () => {});
     renderBudgets(customised(), onSave);
-    click(button("budget helper"));
+    click(button("Help me set a budget"));
     walkToPlan();
     // Using the plan saves straight away, so the reset is spelled out right there.
     expect(document.body.textContent).toContain("Using it will reset your categories");
@@ -258,7 +258,7 @@ describe("Categories window with the budget helper", () => {
   it("goes back to the categories untouched from the helper's first step", async () => {
     const onSave = vi.fn<(ops: CategoryOp[]) => Promise<unknown>>(async () => {});
     renderBudgets(defaults(), onSave);
-    click(button("budget helper"));
+    click(button("Help me set a budget"));
     click(button("Back to categories"));
     await act(async () => {});
     expect(document.querySelector('[aria-label="Active categories"]')).not.toBeNull();
