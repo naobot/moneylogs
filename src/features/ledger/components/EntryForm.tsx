@@ -20,8 +20,8 @@ import Amount from "@/components/Amount";
 import Button from "@/components/Button";
 import Field from "@/components/Field";
 import PickerText from "@/components/PickerText";
-import Check from "@/components/Check";
 import Select from "@/components/Select";
+import Switch from "@/components/Switch";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
@@ -242,28 +242,17 @@ const EntryFormFields = ({
             onChange={(date) => set({ date })}
           />
         </div>
-        {/* Money in is the exception: a quiet [ ] in the date's row, so the form keeps
-            its rows and spending stays the default (PR #342 review). */}
-        <div className="EntryForm__cell EntryForm__cell--kind">
-          <Check
-            className="EntryForm__credit"
-            checked={credit}
-            onChange={(on) => setKind(on ? "credit" : "spend")}
+        {onFold && (
+          <button
+            type="button"
+            className="EntryForm__fold"
+            aria-label="Close entry form"
+            aria-expanded
+            onClick={onFold}
           >
-            money in
-          </Check>
-          {onFold && (
-            <button
-              type="button"
-              className="EntryForm__fold"
-              aria-label="Close entry form"
-              aria-expanded
-              onClick={onFold}
-            >
-              [-]
-            </button>
-          )}
-        </div>
+            [-]
+          </button>
+        )}
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}
           <Select
@@ -303,6 +292,14 @@ const EntryFormFields = ({
           />
         </div>
         <div className="EntryForm__actions">
+          {/* Money in is the exception: a quiet switch beside the action it changes, so
+              the form keeps its rows and spending stays the default (PR #342 review). */}
+          <Switch
+            className="EntryForm__credit"
+            label="money in"
+            checked={credit}
+            onChange={(on) => setKind(on ? "credit" : "spend")}
+          />
           {onCancel && (
             // With a mouse, a bare × (PR #330 review); phones keep the word to tap.
             <Button

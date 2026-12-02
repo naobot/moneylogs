@@ -343,6 +343,8 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 
   &__fold {
+    grid-area: fold;
+    justify-self: end;
     // Phones pull its tap area into the padding so [-] lines up with the edge of the
     // boxes; wider screens leave it the padding (PR #336 review: too close to the edge).
     margin-right: -14px;
@@ -368,13 +370,13 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // The date (with [ ] money in and [-] across from it), category | amount, the note
-  // across, then the action.
+  // The date (and [-]), category | amount, the note across, then the action (with the
+  // money-in switch before it).
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "date kind"
+      "date fold"
       "category amount"
       "note note"
       "actions actions";
@@ -385,7 +387,7 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       grid-template-areas:
-        "date date kind"
+        "date date fold"
         "category amount amount"
         "note note actions";
       gap: 10px 12px;
@@ -395,8 +397,8 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   // Editing an entry in a wide list: one row, like the row it replaces.
   @media (min-width: constants.$breakpoint-xl) {
     &--edit .EntryForm__fields {
-      grid-template-columns: auto auto 9.5em 10.5em minmax(8em, 1fr) auto;
-      grid-template-areas: "date kind category amount note actions";
+      grid-template-columns: auto 9.5em 10.5em minmax(8em, 1fr) auto;
+      grid-template-areas: "date category amount note actions";
     }
   }
 
@@ -408,15 +410,6 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     &--date {
       grid-area: date;
       display: flex;
-    }
-
-    // [ ] money in, then [-] at the edge; the row the date already takes.
-    &--kind {
-      grid-area: kind;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: var(--gap-between);
     }
 
     &--category {
@@ -457,15 +450,17 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // Small and muted until it's ticked: nothing new to read for people who only log
+  // The money-in switch, before the action it changes (PR #342 review: a toggle, away
+  // from [-]). Small and muted while off: nothing new to read for people who only log
   // spending.
   &__credit {
+    flex-shrink: 0;
     gap: var(--gap-inside);
     font-size: var(--phone-small);
     color: var(--ink-muted);
     white-space: nowrap;
 
-    &:has(:checked) {
+    &:has([aria-checked="true"]) {
       color: var(--ink);
     }
   }
@@ -513,7 +508,7 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
     &--edit .EntryForm__fields {
       grid-template-columns:
-        auto auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
+        auto minmax(0, 8.5em) minmax(0, 9.5em) minmax(6em, 1fr)
         auto;
     }
   }

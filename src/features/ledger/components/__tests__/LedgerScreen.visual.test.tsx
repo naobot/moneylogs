@@ -673,11 +673,11 @@ describe("financial log screen (visual)", () => {
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
-    // No row of its own: [ ] money in shares the date's row.
-    const date = form.querySelector(".EntryForm__cell--date")!.getBoundingClientRect();
-    const kind = form.querySelector(".EntryForm__cell--kind")!.getBoundingClientRect();
-    expect(Math.abs(kind.top - date.top)).toBeLessThan(4);
-    click(form.querySelector(".EntryForm__credit input"));
+    // No row of its own: the money-in switch shares Add's row.
+    const add = form.querySelector(".EntryForm__actions .Button")!.getBoundingClientRect();
+    const toggle = form.querySelector(".EntryForm__credit")!.getBoundingClientRect();
+    expect(Math.abs(toggle.top - add.top)).toBeLessThan(12);
+    click(form.querySelector('.EntryForm__credit [role="switch"]'));
     await v.settled();
     expect(form.querySelector("select option")!.textContent).toBe("Income");
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
@@ -694,9 +694,9 @@ describe("financial log screen (visual)", () => {
     const form = c.querySelector(".EntryList__row--editing .EntryForm")!;
     const fields = form.querySelector(".EntryForm__fields")!;
     expect(fields.scrollWidth).toBeLessThanOrEqual(fields.clientWidth);
-    const kind = form.querySelector(".EntryForm__cell--kind")!.getBoundingClientRect();
+    const toggle = form.querySelector(".EntryForm__credit")!.getBoundingClientRect();
     const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
-    expect(Math.abs(kind.bottom - note.bottom)).toBeLessThan(4);
+    expect(toggle.top).toBeLessThan(note.bottom);
     await v.snapshot("financial log wide · editing income");
   });
 

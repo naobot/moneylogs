@@ -132,7 +132,7 @@ describe("EntryForm", () => {
     expect(field("Date").value).toBe("2026-11-08");
   });
 
-  const moneyIn = () => container.querySelector<HTMLInputElement>(".EntryForm__credit input")!;
+  const moneyIn = () => container.querySelector<HTMLButtonElement>('[role="switch"]')!;
 
   it("offers income only for money in, and logs a refund against a category", async () => {
     const onSubmit = render();
@@ -148,7 +148,7 @@ describe("EntryForm", () => {
       expect.objectContaining({ amount: 300, categoryId: "food", kind: "credit" }),
     );
     // The next entry is spending again.
-    expect(moneyIn().checked).toBe(false);
+    expect(moneyIn().getAttribute("aria-checked")).toBe("false");
   });
 
   it("logs income, then goes back to spending in a real category", async () => {
@@ -163,7 +163,7 @@ describe("EntryForm", () => {
     expect(field("Category").value).toBe("food");
   });
 
-  it("leaves income when money in is unticked", () => {
+  it("leaves income when money in is switched off", () => {
     render();
     act(() => moneyIn().click());
     setValue(field("Category"), INCOME_CATEGORY);
