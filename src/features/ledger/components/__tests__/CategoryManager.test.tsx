@@ -237,6 +237,18 @@ describe("CategoryManager", () => {
     ]);
   });
 
+  it("leaves the whole window from the confirmation's ×; its back returns to the category", () => {
+    open("Food");
+    act(() => byLabel("Archive Food").click());
+    act(() => button("back").click());
+    expect(document.querySelector(".CategoryDetail")).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => byLabel("Archive Food").click());
+    act(() => document.querySelector<HTMLButtonElement>(".Modal__button--close")!.click());
+    expect(onClose).toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("deletes an unused active category after confirming", async () => {
     open("Transport");
     await act(async () => byLabel("Delete Transport").click());
