@@ -20,7 +20,7 @@ import Amount from "@/components/Amount";
 import Button from "@/components/Button";
 import Field from "@/components/Field";
 import PickerText from "@/components/PickerText";
-import Segmented from "@/components/Segmented";
+import Check from "@/components/Check";
 import Select from "@/components/Select";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
@@ -43,11 +43,6 @@ type EntryFormProps = {
 
 /** The picker's "edit categories…" option: never a category id. */
 export const EDIT_CATEGORIES = "__edit_categories";
-
-const KIND_OPTIONS = [
-  { id: "spend", label: "spent" },
-  { id: "credit", label: "money in" },
-] as const;
 
 /** Tour steps that point into the add form, which has to be open for them. */
 const FORM_TARGETS: ReadonlySet<LedgerTourTarget> = new Set([
@@ -247,25 +242,27 @@ const EntryFormFields = ({
             onChange={(date) => set({ date })}
           />
         </div>
-        {onFold && (
-          <button
-            type="button"
-            className="EntryForm__fold"
-            aria-label="Close entry form"
-            aria-expanded
-            onClick={onFold}
-          >
-            [-]
-          </button>
-        )}
+        {/* Money in is the exception: a quiet [ ] in the date's row, so the form keeps
+            its rows and spending stays the default (PR #342 review). */}
         <div className="EntryForm__cell EntryForm__cell--kind">
-          <Segmented
-            aria-label="Spent or money in"
-            weight="sub"
-            options={KIND_OPTIONS}
-            value={values.kind}
-            onChange={setKind}
-          />
+          <Check
+            className="EntryForm__credit"
+            checked={credit}
+            onChange={(on) => setKind(on ? "credit" : "spend")}
+          >
+            money in
+          </Check>
+          {onFold && (
+            <button
+              type="button"
+              className="EntryForm__fold"
+              aria-label="Close entry form"
+              aria-expanded
+              onClick={onFold}
+            >
+              [-]
+            </button>
+          )}
         </div>
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}

@@ -672,12 +672,13 @@ describe("financial log screen (visual)", () => {
     expect(c.querySelector(".SectionLabel--today")!.textContent).toContain("1,340 JPY");
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
-    const money = [...c.querySelectorAll<HTMLButtonElement>(".EntryForm .Segmented__option")].find(
-      (b) => b.textContent === "money in",
-    )!;
-    click(money);
-    await v.settled();
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    // No row of its own: [ ] money in shares the date's row.
+    const date = form.querySelector(".EntryForm__cell--date")!.getBoundingClientRect();
+    const kind = form.querySelector(".EntryForm__cell--kind")!.getBoundingClientRect();
+    expect(Math.abs(kind.top - date.top)).toBeLessThan(4);
+    click(form.querySelector(".EntryForm__credit input"));
+    await v.settled();
     expect(form.querySelector("select option")!.textContent).toBe("Income");
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · money in");

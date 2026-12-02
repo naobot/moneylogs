@@ -343,8 +343,6 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 
   &__fold {
-    grid-area: fold;
-    justify-self: end;
     // Phones pull its tap area into the padding so [-] lines up with the edge of the
     // boxes; wider screens leave it the padding (PR #336 review: too close to the edge).
     margin-right: -14px;
@@ -370,14 +368,13 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // The date (and [-]), spent | money in, category | amount, the note across, then the
-  // action.
+  // The date (with [ ] money in and [-] across from it), category | amount, the note
+  // across, then the action.
   &__fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "date fold"
-      "kind kind"
+      "date kind"
       "category amount"
       "note note"
       "actions actions";
@@ -388,7 +385,7 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       grid-template-areas:
-        "date kind fold"
+        "date date kind"
         "category amount amount"
         "note note actions";
       gap: 10px 12px;
@@ -413,8 +410,13 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       display: flex;
     }
 
+    // [ ] money in, then [-] at the edge; the row the date already takes.
     &--kind {
       grid-area: kind;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--gap-between);
     }
 
     &--category {
@@ -452,6 +454,19 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       > .Button:last-child {
         flex: 0 0 auto;
       }
+    }
+  }
+
+  // Small and muted until it's ticked: nothing new to read for people who only log
+  // spending.
+  &__credit {
+    gap: var(--gap-inside);
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+    white-space: nowrap;
+
+    &:has(:checked) {
+      color: var(--ink);
     }
   }
 

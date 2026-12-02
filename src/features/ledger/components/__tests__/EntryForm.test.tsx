@@ -132,10 +132,7 @@ describe("EntryForm", () => {
     expect(field("Date").value).toBe("2026-11-08");
   });
 
-  const kindButton = (label: string) =>
-    Array.from(container.querySelectorAll<HTMLButtonElement>(".Segmented__option")).find(
-      (b) => b.textContent === label,
-    )!;
+  const moneyIn = () => container.querySelector<HTMLInputElement>(".EntryForm__credit input")!;
 
   it("offers income only for money in, and logs a refund against a category", async () => {
     const onSubmit = render();
@@ -143,7 +140,7 @@ describe("EntryForm", () => {
       Array.from((field("Category") as HTMLSelectElement).options).map((o) => o.value);
     expect(values()).not.toContain(INCOME_CATEGORY);
 
-    act(() => kindButton("money in").click());
+    act(() => moneyIn().click());
     expect(values()).toEqual([INCOME_CATEGORY, "food", "transport"]);
     setValue(field("Amount"), "300");
     await act(async () => addButton().click());
@@ -151,12 +148,12 @@ describe("EntryForm", () => {
       expect.objectContaining({ amount: 300, categoryId: "food", kind: "credit" }),
     );
     // The next entry is spending again.
-    expect(kindButton("spent").getAttribute("aria-pressed")).toBe("true");
+    expect(moneyIn().checked).toBe(false);
   });
 
   it("logs income, then goes back to spending in a real category", async () => {
     const onSubmit = render();
-    act(() => kindButton("money in").click());
+    act(() => moneyIn().click());
     setValue(field("Category"), INCOME_CATEGORY);
     setValue(field("Amount"), "250000");
     await act(async () => addButton().click());
@@ -166,11 +163,11 @@ describe("EntryForm", () => {
     expect(field("Category").value).toBe("food");
   });
 
-  it("leaves income when switched back to spent", () => {
+  it("leaves income when money in is unticked", () => {
     render();
-    act(() => kindButton("money in").click());
+    act(() => moneyIn().click());
     setValue(field("Category"), INCOME_CATEGORY);
-    act(() => kindButton("spent").click());
+    act(() => moneyIn().click());
     expect(field("Category").value).toBe("food");
   });
 
