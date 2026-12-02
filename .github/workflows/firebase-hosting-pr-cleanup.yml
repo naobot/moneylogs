@@ -1,0 +1,40 @@
+# Firebase Hosting allows 50 preview channels per site; past that, new PR previews fail
+# with "channel quota reached". Each PR's previews go as soon as it's merged or closed,
+# instead of waiting out their 3-day expiry.
+name: Remove Firebase preview on PR close
+on:
+  pull_request:
+    types: [closed]
+permissions:
+  contents: read
+jobs:
+  remove_preview:
+    # Same condition as the deploy: fork PRs never get a preview (or the secret).
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.18"
+      - name: Delete this PR's preview channels
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MONEYLOGS_89EBF }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          # action-hosting-deploy names a PR's channel pr<number>-<branch> (sanitised and
+          # cut short), so match the prefix; the dash keeps pr35 from matching pr352.
+          channels=$(npx --yes firebase-tools@latest hosting:channel:list \
+              --project moneylogs-89ebf --json \
+            | jq -r --arg p "pr${PR_NUMBER}-" \
+              '.result.channels[].name | split("/") | last | select(startswith($p))')
+          if [ -z "$channels" ]; then
+            echo "No preview channels for PR #${PR_NUMBER}."
+            exit 0
+          fi
+          for channel in $channels; do
+            echo "Deleting $channel"
+            npx --yes firebase-tools@latest hosting:channel:delete "$channel" \
+              --project moneylogs-89ebf --force
+          done
