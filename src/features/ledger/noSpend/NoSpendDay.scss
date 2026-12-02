@@ -38,6 +38,12 @@
     }
   }
 
+  // Saving: full ink, not the dimmed "unavailable" look; the dots say it's working.
+  &--saving:disabled {
+    opacity: 1;
+    cursor: progress;
+  }
+
   &--confirmed {
     border-style: dotted;
   }
