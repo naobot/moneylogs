@@ -291,21 +291,23 @@ describe("EntryForm on phones", () => {
     expect(bar()!.textContent).toContain("Sun 8 Nov · JPY");
   });
 
-  it("opens from the bar on the amount, folds back with [-], and remembers", () => {
+  it("opens from the bar on the amount and folds back with [-]", () => {
     act(() => root.render(<EntryForm mode="add" {...props} />));
     act(() => bar()!.click());
     expect(container.querySelector("form")).not.toBeNull();
     expect(document.activeElement).toBe(container.querySelector(".Amount__input"));
 
-    // Left open, it's open next time.
+    act(() => container.querySelector<HTMLButtonElement>(".EntryForm__fold")!.click());
+    expect(bar()).not.toBeNull();
+  });
+
+  it("starts closed on every visit, even if left open last time", () => {
+    act(() => root.render(<EntryForm mode="add" {...props} />));
+    act(() => bar()!.click());
     act(() => root.unmount());
     root = createRoot(container);
     act(() => root.render(<EntryForm mode="add" {...props} />));
-    expect(container.querySelector("form")).not.toBeNull();
-    // Open from before isn't a tap to add: no focus, so no keyboard popping up.
-    expect(document.activeElement).toBe(document.body);
-
-    act(() => container.querySelector<HTMLButtonElement>(".EntryForm__fold")!.click());
+    expect(container.querySelector("form")).toBeNull();
     expect(bar()).not.toBeNull();
   });
 

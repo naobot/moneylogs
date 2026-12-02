@@ -4,6 +4,9 @@
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
+// The categories window's list | detail split (the list carries the columns).
+$category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
+
 // The financial log (2026-11 audit, screens S1–S2). Phones: the striped title bar with the
 // entries | stats toggle flush under it, then one column edge to edge. Medium and wide:
 // sidebar · main · aside, the aside holding the buddy and the breakdown.
@@ -623,15 +626,17 @@
     overflow-wrap: anywhere;
   }
 
+  // The note follows Display → entries (size and alignment), like post text.
   &__note {
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: var(--phone-small);
+    font-size: calc(var(--phone-small) * var(--entry-scale));
+    text-align: var(--entry-text-align);
     color: var(--ink-muted);
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       grid-column: 2;
-      font-size: inherit;
+      font-size: calc(1em * var(--entry-scale));
     }
   }
 
@@ -773,7 +778,7 @@
 
   &__list {
     list-style: none;
-    margin: var(--gap-inside) 0 0;
+    margin: 0;
     padding: 0;
 
     // Archived: dotted, for things in the past.
@@ -827,10 +832,14 @@
   }
 
   // The whole row (bar the handle) opens the category.
+  // The name, then the columns; when a name won't fit beside them (narrow screen, large
+  // text), the columns wrap under it, still on the right.
   &__select {
+    position: relative; // holds the cells' sr-only labels (they'd escape the scroller)
     flex: 1;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: ui(0.5em);
     padding: ui(0.45em) ui(0.25em);
@@ -855,11 +864,12 @@
     }
   }
 
+  // Words stay whole (so the columns wrap first); one too long for the row still breaks.
   &__nameText {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 6em;
+    max-width: 100%;
     font-weight: 700;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 
     &--archived {
       font-weight: 400;
@@ -867,16 +877,73 @@
     }
   }
 
-  // Status read at a glance: "fixed", "30,000 JPY/mo".
+  // "fixed", after the name.
   &__tag {
-    flex-shrink: 0;
     font-size: type-floor(0.75em);
-    opacity: 0.7; // muted text floor
+    font-weight: 400;
+    color: var(--ink-muted);
     white-space: nowrap;
+
+    .CategoryManager__row--selected & {
+      color: inherit;
+    }
+  }
+
+  // A row's columns (its budget, last month's spending) and their heads above the list:
+  // right-aligned amounts, one currency per line.
+  &__cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    width: 6.5em;
+    font-size: type-floor(0.8em);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+
+    // Last month: a reference, so muted (but legible on the inverted selected row).
+    &--ref {
+      color: var(--ink-muted);
+
+      .CategoryManager__row--selected & {
+        color: inherit;
+      }
+    }
+  }
+
+  // The columns and the chevron: one unit, so they wrap together, kept to the right.
+  &__cols {
+    display: flex;
+    align-items: center;
+    gap: ui(0.5em);
+    margin-left: auto;
+  }
+
+  &__amount {
+    white-space: nowrap;
+  }
+
+  &__none {
+    opacity: 0.7; // muted text floor
+  }
+
+  // The column heads line up with the cells: the rows' gap, and room for the chevron.
+  &__heads {
+    display: flex;
+    justify-content: flex-end;
+    gap: ui(0.5em);
+    padding: ui(0.35em) calc(ui(0.25em) + ui(0.5em) + 1ch) 0 0;
+
+    .CategoryManager__cell {
+      font-size: type-floor(0.75em);
+      color: var(--ink-muted);
+    }
   }
 
   &__chevron {
     flex-shrink: 0;
+    width: 1ch;
+    text-align: center;
     opacity: 0.7;
   }
 
@@ -909,37 +976,20 @@
     font-size: type-floor(0.8em);
   }
 
-  // "‹ categories" over one category: the sections' 22px below, which also keeps its
-  // grown 44px hit area off the first field's label.
-  &__back {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    margin-bottom: 14px;
-    padding: 0;
-    font: inherit;
-    font-size: var(--phone-small);
-    color: var(--ink);
-    background: none;
-    border: 0;
-    cursor: pointer;
-
-    @include hover("&:focus-visible") {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
-    }
-  }
-
-  // Saved-as-you-go status, left of Done.
+  // "saving automatically…" at the left while a write is in flight, then back, Done.
   .Modal__footer {
-    justify-content: space-between;
     align-items: center;
-    gap: ui(1em);
   }
 
   &__status {
+    margin-right: auto;
     font-size: type-floor(0.8em);
-    opacity: 0.7; // muted text floor
+    color: var(--ink-muted);
+
+    // Idle: no box (so no gap before the buttons), but still a live region.
+    &:empty {
+      display: contents;
+    }
   }
 
   &__subheading {
@@ -957,10 +1007,11 @@
     }
   }
 
-  // Wide screens: list | detail, split by a container rule.
+  // Wide screens: list | detail, split by a container rule. The list carries the
+  // columns, so it gets the larger share.
   &__panes {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: $category-panes;
     gap: 0 ui(1em);
     align-items: start;
   }
@@ -972,10 +1023,14 @@
   }
 }
 
-// A tool modal with room for two panes, from tablet width up.
+// A tool modal with room for two panes, from tablet width up; roomier on wide screens.
 .Modal__content.CategoryManager--wide {
   @media (min-width: constants.$breakpoint-md) {
-    max-width: 760px;
+    max-width: 820px;
+  }
+
+  @media (min-width: constants.$breakpoint-xl) {
+    max-width: 960px;
   }
 }
 
@@ -1173,69 +1228,165 @@
   }
 }
 
-// The Budgets window: the Categories window's list + detail (see .CategoryManager),
-// plus the way into the budget helper.
-.BudgetManager {
-  // The monthly total above the category list: label left, amount right.
-  &__total {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: ui(1em);
-    margin-bottom: ui(0.6em);
-    padding-bottom: ui(0.6em);
-    border-bottom: var(--border-hairline) dashed var(--ink);
-  }
-
-  // The total's label, with last month's spending under it.
-  &__label {
-    display: flex;
-    flex-direction: column;
-    gap: ui(0.15em);
-  }
-
-  // A row's budget, with last month's spending under it.
-  &__tags {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    flex-shrink: 0;
-    gap: ui(0.15em);
-  }
-
-  // Last month's spending: a reference, so muted.
-  &__ref {
-    margin: 0;
-    font-size: type-floor(0.75em);
-    color: var(--ink-muted);
-    white-space: nowrap;
-  }
-
-  // Entry to the budget helper: a quiet, centred text link, not a framed button.
-  &__helper {
-    display: block;
-    margin: 0 auto ui(0.75em);
-    padding: 0;
-    font: inherit;
-    font-size: type-floor(0.85em);
-    color: var(--ink);
-    background: none;
-    border: none;
-    text-decoration: underline dashed;
-    text-underline-offset: 0.2em;
-    cursor: pointer;
-
-    @include hover("&:focus-visible") {
-      text-decoration-style: solid;
-    }
+// The Categories window's budget parts (it is also the budget editor): the monthly total
+// above the list (BudgetTotal), and the helper's notice.
+.CategoryManager {
+  // Above the list; on wide screens across both panes, ending on the panes' rule.
+  &__top {
+    margin-bottom: 22px;
   }
 
   // After using a helper plan: that it's saved.
   &__notice {
-    margin: 0 0 ui(0.75em);
+    margin: ui(0.75em) 0 0;
     padding: ui(0.5em) ui(0.75em);
     border: var(--border-rule) dashed var(--ink);
     font-size: type-floor(0.8em);
+  }
+}
+
+// The month's total budget: a field per currency (label left, amount right), then what
+// the category budgets leave of it and last month's spending.
+.BudgetTotal {
+  // The heading, the fields and [+ another currency]: pinned (see below).
+  &__head {
+    display: flex;
+    flex-direction: column;
+    gap: ui(0.35em);
+  }
+
+  &__rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: ui(0.25em) ui(1em);
+  }
+
+  // The notes, then the way into the helper.
+  &__aside,
+  &__notes {
+    display: flex;
+    flex-direction: column;
+    gap: ui(0.25em);
+  }
+
+  &__aside {
+    margin-top: ui(0.5em);
+  }
+
+  // Into the budget helper: a link in the sentence under the total (dashed underline,
+  // like "Make it a sublog").
+  &__helper {
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-decoration: underline dashed;
+    text-underline-offset: 0.2em;
+
+    @include hover("&:focus-visible, &:active") {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+}
+
+// Pinned under the window's sticky header while the categories scroll beneath. It
+// starts close under the header (10px, not the body's 16–18px) and ends on a rule.
+$budget-pinned-top: 10px;
+
+// Pinned only while it leaves the list room (usePinnedFits: --pinTotal); otherwise it
+// scrolls with the list. Over the rows (drag transforms layer them); level with the
+// header, which comes first and never overlaps it.
+.CategoryManager--pinTotal:not(.CategoryManager--wide) .BudgetTotal__head,
+.CategoryManager--pinTotal.CategoryManager--wide .CategoryManager__top {
+  position: sticky;
+  top: var(--tap-target);
+  z-index: 1;
+}
+
+// Phones: just the heading and fields (the notes scroll away). The window's top and
+// the section give up their boxes so the head sticks across the whole list.
+.CategoryManager:not(.CategoryManager--wide) {
+  .CategoryManager__top,
+  .BudgetTotal {
+    display: contents;
+  }
+
+  .BudgetTotal__head {
+    padding: $budget-pinned-top 0 ui(0.5em);
+    background: var(--paper);
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  // First in the body (no note above it): up into the body's top padding.
+  .CategoryManager__top:not(:has(.BudgetNote)) .BudgetTotal__head {
+    margin-top: calc(#{$budget-pinned-top} - 16px);
+  }
+
+  .BudgetTotal__aside {
+    margin-bottom: 22px;
+  }
+}
+
+// Wide: the whole band (it's short), fields under the list's column and the notes
+// over the detail's.
+.CategoryManager--wide {
+  .CategoryManager__top {
+    margin-top: calc(#{$budget-pinned-top} - 18px);
+    padding: $budget-pinned-top 0 ui(0.75em);
+    background: var(--paper);
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  .BudgetTotal {
+    display: grid;
+    grid-template-columns: $category-panes;
+    gap: 0 ui(2em);
+    align-items: start;
+  }
+
+  // Level with the first field, under the heading's rule.
+  .BudgetTotal__aside {
+    margin-top: calc(1.5em + var(--gap-inside));
+  }
+}
+
+// A bare × that removes a budget or total straight away: 44px to tap, the glyph alone
+// shows. The spacer keeps an unsaved field's amount lined up with the saved ones.
+.RemoveButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  min-height: var(--tap-target);
+  margin: 0 -6px 0 calc(-1 * ui(0.25em));
+  padding: 0;
+  font: inherit;
+  font-size: 1.15em;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  @include hover("&:focus-visible") {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
   }
 }
 
@@ -1250,15 +1401,10 @@
 }
 
 // The budget helper needs more room than a tool modal: wider from tablet width up.
-.Modal__content.BudgetManager--wizard {
+.Modal__content.CategoryManager--wizard {
   @media (min-width: constants.$breakpoint-md) {
     max-width: 760px;
   }
-}
-
-// The monthly total modal: the intro above the field.
-.MonthlyTotal__intro {
-  margin: 0 0 ui(0.6em);
 }
 
 // One budget amount (right-aligned) with its currency: a fixed unit or a picker.
@@ -1277,6 +1423,12 @@
   }
 
   &__unit {
+    min-width: 2.5em;
+    font-size: type-floor(0.85em);
+  }
+
+  // The currency picker, matched to the fixed unit's size so rows line up.
+  &__currency {
     min-width: 2.5em;
     font-size: type-floor(0.85em);
   }

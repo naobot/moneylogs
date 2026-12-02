@@ -8,21 +8,21 @@ import { storage } from "@/platform";
  * CSS lives in src/tokens.scss under :root[data-theme="<id>"] (Paper has no attribute).
  */
 export const COLOUR_THEMES = [
-  "amber",
   "blueprint",
   "riso",
   "gilt",
-  "mint",
   "lavender",
   "peach",
   "butter",
   "aqua",
   "meadow",
-  "aurora",
+  "wisteria",
+  "coral",
+  "ochre",
+  "persimmon",
   "phosphor",
   "midnight",
-  "oxblood",
-  "forest",
+  "amber",
 ] as const;
 export type ColourTheme = (typeof COLOUR_THEMES)[number];
 export type Theme = "paper" | "night" | ColourTheme;
@@ -31,7 +31,7 @@ export type Theme = "paper" | "night" | ColourTheme;
 export type ThemeTone = "light" | "dark";
 
 /** How the /me picker groups the colour themes. */
-export const THEME_FAMILIES = ["retro", "pastel", "aero", "after dark"] as const;
+export const THEME_FAMILIES = ["retro", "pastel", "kasane", "after dark"] as const;
 export type ThemeFamily = (typeof THEME_FAMILIES)[number];
 
 type ThemeInfo = { label: string; tone: ThemeTone };
@@ -40,21 +40,21 @@ export const THEMES: Record<Theme, ThemeInfo> &
   Record<ColourTheme, ThemeInfo & { family: ThemeFamily }> = {
   paper: { label: "Paper", tone: "light" },
   night: { label: "Night shift", tone: "dark" },
-  amber: { label: "Amber CRT", tone: "dark", family: "retro" },
   blueprint: { label: "Blueprint", tone: "dark", family: "retro" },
   riso: { label: "Riso", tone: "light", family: "retro" },
   gilt: { label: "Gilt", tone: "dark", family: "retro" },
-  mint: { label: "Mint", tone: "light", family: "pastel" },
   lavender: { label: "Lavender", tone: "light", family: "pastel" },
   peach: { label: "Peach", tone: "light", family: "pastel" },
   butter: { label: "Butter", tone: "light", family: "pastel" },
-  aqua: { label: "Aqua", tone: "light", family: "aero" },
-  meadow: { label: "Meadow", tone: "light", family: "aero" },
-  aurora: { label: "Aurora", tone: "dark", family: "aero" },
+  aqua: { label: "Aqua", tone: "light", family: "pastel" },
+  meadow: { label: "Meadow", tone: "light", family: "pastel" },
+  wisteria: { label: "Wisteria", tone: "light", family: "kasane" },
+  coral: { label: "Coral", tone: "dark", family: "kasane" },
+  ochre: { label: "Ochre", tone: "dark", family: "kasane" },
+  persimmon: { label: "Persimmon", tone: "dark", family: "kasane" },
   phosphor: { label: "Phosphor", tone: "dark", family: "after dark" },
   midnight: { label: "Midnight", tone: "dark", family: "after dark" },
-  oxblood: { label: "Oxblood", tone: "dark", family: "after dark" },
-  forest: { label: "Forest", tone: "dark", family: "after dark" },
+  amber: { label: "Amber", tone: "dark", family: "after dark" },
 };
 
 /** The colour themes of one family, in picker order. */

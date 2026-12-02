@@ -272,6 +272,15 @@ describe("LogActionsModal", () => {
       expect(deleteCall).not.toHaveBeenCalled();
     });
 
+    it("leaves altogether from the confirmation's ×, without deleting", () => {
+      render("uid-1");
+      startDelete();
+      type("Tokyo");
+      act(() => document.querySelector<HTMLButtonElement>(".Modal__button--close")!.click());
+      expect(onClose).toHaveBeenCalled();
+      expect(deleteCall).not.toHaveBeenCalled();
+    });
+
     it("starts at Manage again after being closed and reopened", () => {
       render("uid-1");
       startDelete();

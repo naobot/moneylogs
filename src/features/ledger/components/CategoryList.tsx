@@ -21,11 +21,13 @@ import { CSS } from "@dnd-kit/utilities";
 
 import Button from "@/components/Button";
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
-import { formatTotals } from "@/utils/ledgerEntries";
+import { Currency } from "@/types/user";
+import { formatAmount } from "@/utils/ledgerEntries";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/utils/ledger";
 import { categoryNameError, isFixedCategory, MAX_CATEGORIES } from "@/utils/ledgerCategories";
 import { isActiveSublog } from "@/utils/sublogs";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
+import { fullMonthName, LastMonthSpent, shortMonthName } from "./lastMonthSpent";
 import "@/features/ledger/sublogs/sublogs.scss";
 
 type CategoryListProps = {
@@ -44,11 +46,16 @@ type CategoryListProps = {
   onAdd: (name: string) => void;
   /** Shows the "Make it a sublog" line under the add form. */
   onSublogHelp?: () => void;
+  /** Above the list: the monthly total and the way into the budget helper. */
+  top?: ReactNode;
+  /** Last month's spending, shown under each active category's budget; null until read. */
+  lastMonth?: LastMonthSpent | null;
 };
 
 /**
- * The categories, each row a button that opens its detail. Status (fixed, budget) is
- * spelled out on the row so it reads at a glance without opening anything.
+ * The categories, each row a button that opens its detail. Status (fixed, budget, and
+ * last month's spending to set the budget against) is spelled out on the row so it reads
+ * at a glance without opening anything.
  */
 export const CategoryList = ({
   active,
@@ -61,6 +68,8 @@ export const CategoryList = ({
   onMove,
   onAdd,
   onSublogHelp,
+  top,
+  lastMonth,
 }: CategoryListProps) => {
   const [newName, setNewName] = useState("");
   const addError = newName.trim() ? categoryNameError(newName, all) : undefined;
@@ -88,31 +97,54 @@ export const CategoryList = ({
     );
   };
 
-  const summary = (category: LedgerCategory) => {
+  // Each row's columns: its budget, and last month's spending to set it against.
+  const cells = (category: LedgerCategory) => {
+    if (category.archived) return null;
     const budget = budgets.get(category.id);
-    const scheduled = scheduleCounts?.get(category.id) ?? 0;
     return (
       <>
-        {!category.archived && isFixedCategory(category) && (
-          <small
-            className="CategoryManager__tag"
-            aria-label={scheduled ? `fixed, ${scheduled} scheduled` : undefined}
-          >
-            {scheduled ? `fixed · ${scheduled}↻` : "fixed"}
-          </small>
-        )}
-        {!category.archived && budget && Object.keys(budget).length > 0 && (
-          <small className="CategoryManager__tag keep-case">{formatTotals(budget)}/mo</small>
+        <span className="CategoryManager__cell keep-case">
+          <span className="sr-only">budget: </span>
+          <AmountLines amounts={budget} />
+        </span>
+        {lastMonth && (
+          <span className="CategoryManager__cell CategoryManager__cell--ref keep-case">
+            <span className="sr-only">spent in {fullMonthName(lastMonth.month)}: </span>
+            <AmountLines amounts={lastMonth.summary.byCategory[category.id]} />
+          </span>
         )}
       </>
     );
   };
 
+  const fixedTag = (category: LedgerCategory) => {
+    if (category.archived || !isFixedCategory(category)) return null;
+    const scheduled = scheduleCounts?.get(category.id) ?? 0;
+    return (
+      <small
+        className="CategoryManager__tag"
+        aria-label={scheduled ? `fixed, ${scheduled} scheduled` : undefined}
+      >
+        {scheduled ? `fixed · ${scheduled}↻` : "fixed"}
+      </small>
+    );
+  };
+
   return (
     <div className="CategoryManager__listPane">
+      {top}
       <SectionLabel as="h3" aside={<span className="CategoryManager__aside">drag to reorder</span>}>
         categories
       </SectionLabel>
+      {/* Column heads for the rows' budget and last month's spending. */}
+      <div className="CategoryManager__heads" aria-hidden="true">
+        <span className="CategoryManager__cell">budget/mo</span>
+        {lastMonth && (
+          <span className="CategoryManager__cell CategoryManager__cell--ref">
+            {shortMonthName(lastMonth.month)} spent
+          </span>
+        )}
+      </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={active.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="CategoryManager__list" aria-label="Active categories">
@@ -127,8 +159,9 @@ export const CategoryList = ({
                   category={category}
                   selected={selectedId === category.id}
                   onSelect={onSelect}
+                  tag={fixedTag(category)}
                 >
-                  {summary(category)}
+                  {cells(category)}
                 </SelectButton>
               </SortableRow>
             ))}
@@ -211,11 +244,15 @@ export const SelectButton = ({
   category,
   selected,
   onSelect,
+  tag,
   children,
 }: {
   category: LedgerCategory;
   selected: boolean;
   onSelect: (id: string) => void;
+  /** Beside the name: "fixed". */
+  tag?: ReactNode;
+  /** The row's columns, after the name. */
   children?: ReactNode;
 }) => (
   <button
@@ -236,10 +273,13 @@ export const SelectButton = ({
       ) : (
         category.name
       )}
+      {tag && <> {tag}</>}
     </span>
-    {children}
-    <span className="CategoryManager__chevron" aria-hidden="true">
-      ›
+    <span className="CategoryManager__cols">
+      {children}
+      <span className="CategoryManager__chevron" aria-hidden="true">
+        ›
+      </span>
     </span>
   </button>
 );
@@ -279,6 +319,27 @@ const SortableRow = ({
       {children}
     </li>
   );
+};
+
+/** One amount per line ("120 USD", "64 CAD"), or a muted "–" when there's nothing. */
+const AmountLines = ({ amounts }: { amounts: CurrencyAmounts | undefined }) => {
+  const lines = Object.entries(amounts ?? {}).filter(([, n]) => (n ?? 0) > 0) as [
+    Currency,
+    number,
+  ][];
+  if (lines.length === 0) {
+    return (
+      <span className="CategoryManager__none">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">none</span>
+      </span>
+    );
+  }
+  return lines.map(([currency, n]) => (
+    <span key={currency} className="CategoryManager__amount">
+      {formatAmount(n, currency)}
+    </span>
+  ));
 };
 
 export default CategoryList;

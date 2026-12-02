@@ -60,7 +60,10 @@
   --phone-micro: 0.6875rem; // 11px
 
   // Entry text: set per device in the /me Display drawer (src/utils/displayPrefs.ts).
-  --entry-font-size: 1em;
+  // --entry-font-size for text that sits at the surrounding size (posts); --entry-scale
+  // to multiply a size of its own (a financial entry's note).
+  --entry-scale: 1;
+  --entry-font-size: calc(1em * var(--entry-scale));
   --entry-text-align: left;
 
   // ---- text size: set per device in the /me Display drawer (src/utils/displayPrefs.ts) ----
@@ -176,13 +179,13 @@
 
 // Display prefs for entry text, text size and UI size, written to <html> by src/utils/displayPrefs.ts.
 :root[data-entry-size="s"] {
-  --entry-font-size: 0.85em;
+  --entry-scale: 0.85;
 }
 :root[data-entry-size="l"] {
-  --entry-font-size: 1.15em;
+  --entry-scale: 1.15;
 }
 :root[data-entry-size="xl"] {
-  --entry-font-size: 1.3em;
+  --entry-scale: 1.3;
 }
 :root[data-text-size="s"] {
   --text-scale: 0.9;
@@ -297,34 +300,8 @@
 // Colour themes, in the order of THEMES in src/utils/theme.ts. Every theme block matches
 // any element, not just :root, so a swatch can wear a theme inside another. Check a new
 // pair and generate its icon filters with `node scripts/theme-inks.mjs <paper> <sheet>
-// <ink>`: --ink-muted must stay >= 5:1 on paper and sheet.
-
-// Amber CRT: soft amber phosphor on a warm black.
-[data-theme="amber"] {
-  @include two-inks(
-    #1c1408,
-    #221a0c,
-    #e8b060,
-    rgba(0, 0, 0, 0.5),
-    brightness(0) saturate(100%) invert(96%) sepia(57%) saturate(7305%) hue-rotate(310deg)
-      brightness(93%) contrast(96%),
-    brightness(0) saturate(100%) invert(6%) sepia(10%) saturate(4556%) hue-rotate(3deg)
-      brightness(95%) contrast(94%),
-    dark
-  );
-  @include chart-palette(
-    #bc9865,
-    #aa6f5f,
-    #a2b77f,
-    #b37b9a,
-    #63b5b4,
-    #7c81b6,
-    #b0a7ea,
-    #50886b,
-    #bdbdbd
-  );
-  @include accent(#f9a90c, #5d3e03);
-}
+// <ink>`: --ink-muted must stay >= 5:1 on paper and sheet (3.5:1 for the kasane family, with
+// --soft; see scripts/soft-themes.mjs).
 
 // Blueprint: chalk-white lines on cyanotype blue.
 [data-theme="blueprint"] {
@@ -405,33 +382,6 @@
     #747474
   );
   @include accent(#ffbe11, #232427);
-}
-
-// Mint: pastel. Bottle green on mint.
-[data-theme="mint"] {
-  @include two-inks(
-    #e2f5ea,
-    #f1fbf5,
-    #0c2e20,
-    rgba(0, 0, 0, 0.2),
-    brightness(0) saturate(100%) invert(11%) sepia(11%) saturate(3648%) hue-rotate(108deg)
-      brightness(92%) contrast(91%),
-    brightness(0) saturate(100%) invert(94%) sepia(12%) saturate(265%) hue-rotate(83deg)
-      brightness(103%) contrast(92%),
-    light
-  );
-  @include chart-palette(
-    #7fc2a4,
-    #be7e7e,
-    #d5bf85,
-    #939ed4,
-    #7dc3de,
-    #bb8e63,
-    #f1abd2,
-    #329e9e,
-    #808080
-  );
-  @include accent(#067551, #5bffb7);
 }
 
 // Lavender: pastel. Deep violet on lavender.
@@ -515,7 +465,7 @@
   @include accent(#7c6505, #ffdd3b);
 }
 
-// Aqua: aero. Deep ocean blue on clear sky.
+// Aqua: pastel. Deep ocean blue on clear sky.
 [data-theme="aqua"] {
   @include two-inks(
     #d9f2fb,
@@ -542,7 +492,7 @@
   @include accent(#046aa4, #07d1ff);
 }
 
-// Meadow: aero. Forest green on spring grass.
+// Meadow: pastel. Forest green on spring grass.
 [data-theme="meadow"] {
   @include two-inks(
     #e5f6d4,
@@ -569,31 +519,114 @@
   @include accent(#157702, #c5ff7d);
 }
 
-// Aurora: aero after dark. Pale glassy cyan on deep teal.
-[data-theme="aurora"] {
+// Kasane: the paired inks of traditional dyes, kept close to the pairs: these four are
+// held to 3.5:1 for --ink-muted (and links) instead of 5:1, see scripts/soft-themes.mjs.
+// Wisteria: kasane. Crimson on wisteria grey.
+[data-theme="wisteria"] {
   @include two-inks(
-    #052a43,
-    #093553,
-    #b0dcec,
+    #c6c5e5,
+    #d3d3e7,
+    #861a1f,
+    rgba(0, 0, 0, 0.2),
+    brightness(0) saturate(100%) invert(12%) sepia(38%) saturate(6593%) hue-rotate(346deg)
+      brightness(93%) contrast(92%),
+    brightness(0) saturate(100%) invert(85%) sepia(7%) saturate(815%) hue-rotate(202deg)
+      brightness(94%) contrast(91%),
+    light
+  );
+  @include chart-palette(
+    #897cb2,
+    #1e7777,
+    #c28180,
+    #86773d,
+    #699a72,
+    #8b5d81,
+    #3e9cb7,
+    #904e37,
+    #58565f
+  );
+  @include accent(#ad272d, #b0a9ff);
+}
+
+// Coral: kasane. Coral on umber.
+[data-theme="coral"] {
+  @include two-inks(
+    #362c23,
+    #3c3329,
+    #ff9d7e,
     rgba(0, 0, 0, 0.5),
-    brightness(0) saturate(100%) invert(87%) sepia(12%) saturate(607%) hue-rotate(155deg)
-      brightness(95%) contrast(95%),
-    brightness(0) saturate(100%) invert(11%) sepia(15%) saturate(7498%) hue-rotate(184deg)
-      brightness(92%) contrast(96%),
+    brightness(0) saturate(100%) invert(61%) sepia(68%) saturate(337%) hue-rotate(324deg)
+      brightness(100%) contrast(104%),
+    brightness(0) saturate(100%) invert(14%) sepia(15%) saturate(849%) hue-rotate(346deg)
+      brightness(102%) contrast(91%),
     dark
   );
   @include chart-palette(
-    #7fc2a4,
-    #9a87bc,
-    #82cfe1,
-    #ca8da4,
-    #babc80,
-    #779bc9,
-    #dfb5f2,
-    #958d5f,
-    #d4d4d4
+    #d2918b,
+    #a37f4d,
+    #d2a2cd,
+    #8f9d64,
+    #69bac3,
+    #8f83b8,
+    #c9bc73,
+    #348f94,
+    #c7c7c7
   );
-  @include accent(#1bd1ff, #015a8d);
+  @include accent(#ff7c52, #764301);
+}
+
+// Ochre: kasane. Yellow ochre on dusky plum.
+[data-theme="ochre"] {
+  @include two-inks(
+    #422f3a,
+    #493541,
+    #dfac5e,
+    rgba(0, 0, 0, 0.5),
+    brightness(0) saturate(100%) invert(66%) sepia(7%) saturate(2378%) hue-rotate(356deg)
+      brightness(104%) contrast(98%),
+    brightness(0) saturate(100%) invert(18%) sepia(7%) saturate(1865%) hue-rotate(274deg)
+      brightness(94%) contrast(90%),
+    dark
+  );
+  @include chart-palette(
+    #bca169,
+    #429599,
+    #e3a19b,
+    #948dc3,
+    #90b888,
+    #6291ba,
+    #80c3f2,
+    #b26963,
+    #747474
+  );
+  @include accent(#f0a504, #8f1b6c);
+}
+
+// Persimmon: kasane. Persimmon orange on celadon green.
+[data-theme="persimmon"] {
+  @include two-inks(
+    #395040,
+    #405746,
+    #ffce92,
+    rgba(0, 0, 0, 0.5),
+    brightness(0) saturate(100%) invert(82%) sepia(26%) saturate(684%) hue-rotate(335deg)
+      brightness(101%) contrast(103%),
+    brightness(0) saturate(100%) invert(28%) sepia(13%) saturate(807%) hue-rotate(86deg)
+      brightness(93%) contrast(89%),
+    dark
+  );
+  @include chart-palette(
+    #dfad73,
+    #4e8c90,
+    #c28378,
+    #a5a4dc,
+    #85b286,
+    #a87aa3,
+    #73c3cc,
+    #9c834b,
+    #c4c4c4
+  );
+  @include accent(#ffb652, #02753f);
 }
 
 // Phosphor: soft green P1 phosphor on a terminal black.
@@ -650,56 +683,29 @@
   @include accent(#9b9fff, #4842b0);
 }
 
-// Oxblood: blush on burgundy.
-[data-theme="oxblood"] {
+// Amber: soft amber phosphor on a warm black.
+[data-theme="amber"] {
   @include two-inks(
-    #2a0e12,
-    #331419,
-    #f4c7b9,
+    #1c1408,
+    #221a0c,
+    #e8b060,
     rgba(0, 0, 0, 0.5),
-    brightness(0) saturate(100%) invert(97%) sepia(35%) saturate(1378%) hue-rotate(295deg)
-      brightness(96%) contrast(98%),
-    brightness(0) saturate(100%) invert(8%) sepia(7%) saturate(6325%) hue-rotate(306deg)
-      brightness(91%) contrast(99%),
+    brightness(0) saturate(100%) invert(96%) sepia(57%) saturate(7305%) hue-rotate(310deg)
+      brightness(93%) contrast(96%),
+    brightness(0) saturate(100%) invert(6%) sepia(10%) saturate(4556%) hue-rotate(3deg)
+      brightness(95%) contrast(94%),
     dark
   );
   @include chart-palette(
-    #d2918b,
-    #a37f4d,
-    #d2a2cd,
-    #8f9d64,
-    #69bac3,
-    #8f83b8,
-    #c9bc73,
-    #348f94,
-    #c7c7c7
+    #bc9865,
+    #aa6f5f,
+    #a2b77f,
+    #b37b9a,
+    #63b5b4,
+    #7c81b6,
+    #b0a7ea,
+    #50886b,
+    #bdbdbd
   );
-  @include accent(#ff8661, #a2193d);
-}
-
-// Forest: lichen on pine.
-[data-theme="forest"] {
-  @include two-inks(
-    #18221a,
-    #1e2a20,
-    #d3e4c0,
-    rgba(0, 0, 0, 0.5),
-    brightness(0) saturate(100%) invert(95%) sepia(11%) saturate(496%) hue-rotate(36deg)
-      brightness(93%) contrast(93%),
-    brightness(0) saturate(100%) invert(10%) sepia(34%) saturate(408%) hue-rotate(79deg)
-      brightness(91%) contrast(93%),
-    dark
-  );
-  @include chart-palette(
-    #96ae7f,
-    #9f8056,
-    #e7ada3,
-    #60a1b0,
-    #b89fcc,
-    #629a82,
-    #72d1e7,
-    #9170ab,
-    #747474
-  );
-  @include accent(#bcf26f, #026a30);
+  @include accent(#f9a90c, #5d3e03);
 }

@@ -80,7 +80,7 @@ export const LedgerInvitePage = () => {
 
   return (
     <>
-      <Modal isOpen={canAttemptJoin}>
+      <Modal isOpen={canAttemptJoin} onClose={() => navigate("/dashboard")}>
         <Modal.Header>{joinFailed ? "Couldn't join" : "Join a financial log"}</Modal.Header>
         <Modal.Body>
           {joinFailed ? (
@@ -96,6 +96,11 @@ export const LedgerInvitePage = () => {
           )}
         </Modal.Body>
         <Modal.Actions>
+          <Button
+            onClick={() => navigate("/dashboard")}
+            variant="secondary"
+            text={joinFailed ? "close" : "cancel"}
+          />
           {!joinFailed && (
             <Button
               onClick={handleJoin}
@@ -105,7 +110,6 @@ export const LedgerInvitePage = () => {
               disabled={joinLedger.isLoading || !user}
             />
           )}
-          <Button onClick={() => navigate("/dashboard")} variant="secondary" text="Back" />
         </Modal.Actions>
       </Modal>
       <Modal isOpen={showJoinedModal} onClose={() => navigate(`/l/${ledgerId}`)}>

@@ -264,11 +264,11 @@ export const EntryList = ({
           )}
         </Modal.Body>
         <Modal.Actions>
-          <Modal.CancelButton text="Nevermind" />
+          <Modal.CancelButton />
           <Button
             onClick={() => void confirmDelete()}
             text="Delete"
-            variant="primary"
+            variant="danger"
             loading={isDeleting}
           />
         </Modal.Actions>

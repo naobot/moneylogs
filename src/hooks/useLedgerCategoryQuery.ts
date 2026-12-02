@@ -38,7 +38,7 @@ export const useLedgerCategoryQuery = () => {
     ops: ReadonlyArray<CategoryOp>;
     totalOps?: ReadonlyArray<TotalOp>;
     month: string;
-  }): Promise<LedgerCategory[]> => {
+  }): Promise<{ categories: LedgerCategory[]; budgetsChanged: boolean }> => {
     const ledgerRef = doc(db, "ledgers", ledgerId);
     const previous = shiftMonth(month, -1);
     const snapshotRef = doc(db, "ledgers", ledgerId, "budgetSnapshots", previous);
@@ -50,11 +50,10 @@ export const useLedgerCategoryQuery = () => {
       const next = applyCategoryOps(latest, ops);
       const nextTotals = applyTotalOps(latestTotals, totalOps);
       const changedTotals = totalsChanged(latestTotals, nextTotals);
+      // Archiving, restoring or deleting a budgeted category changes which budgets count too.
+      const changedBudgets = budgetsChanged(latest, next) || changedTotals;
       // Reads go before writes in a transaction.
-      if (
-        (budgetsChanged(latest, next) || changedTotals) &&
-        !(await tx.get(snapshotRef)).exists()
-      ) {
+      if (changedBudgets && !(await tx.get(snapshotRef)).exists()) {
         const { budgets, names, monthlyBudget } = snapshotOf(previous, latest, latestTotals);
         tx.set(snapshotRef, { budgets, names, monthlyBudget, snapshotAt: serverTimestamp() });
       }
@@ -62,7 +61,7 @@ export const useLedgerCategoryQuery = () => {
         categories: next,
         ...(changedTotals ? { monthlyBudget: nextTotals } : {}),
       });
-      return next;
+      return { categories: next, budgetsChanged: changedBudgets };
     });
   };
 

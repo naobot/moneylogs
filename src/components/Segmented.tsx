@@ -21,8 +21,7 @@ export type SegmentedOption<Id extends string> = {
 
 type SegmentedProps<Id extends string> = {
   options: ReadonlyArray<SegmentedOption<Id>>;
-  /** null: none chosen, when the choice is made elsewhere (a member's log, not the digest). */
-  value: Id | null;
+  value: Id;
   /** Called with a button option's id (link options navigate instead). */
   onChange?: (id: Id) => void;
   /** Names the group: "View", "Period", "Text size". */

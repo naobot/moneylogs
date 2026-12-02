@@ -51,18 +51,6 @@ describe("Segmented", () => {
     expect(onChange).toHaveBeenCalledWith("year");
   });
 
-  it("can have none chosen, and then any option reports", () => {
-    const onChange = vi.fn();
-    render(<Segmented aria-label="Period" value={null} onChange={onChange} options={PERIODS} />);
-    for (const { label } of PERIODS)
-      expect(getByRole(container, "button", { name: label })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
-    act(() => getByRole(container, "button", { name: "month" }).click());
-    expect(onChange).toHaveBeenCalledWith("month");
-  });
-
   it("doesn't report choosing what's already chosen", () => {
     const onChange = vi.fn();
     render(<Segmented aria-label="Period" value="month" onChange={onChange} options={PERIODS} />);

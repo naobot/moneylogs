@@ -92,10 +92,11 @@ const DeleteLogModal = ({
         {error && <p className="error-message">{error}</p>}
       </Modal.Body>
       <Modal.Actions>
-        <Modal.CancelButton text="Back" />
+        <Modal.CancelButton />
         <Button
           text={deletion.isLoading ? "Deleting" : "Delete"}
           size="sm"
+          variant="danger"
           loading={deletion.isLoading}
           disabled={!canDelete}
           onClick={() => void handleDelete()}

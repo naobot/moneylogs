@@ -1,5 +1,6 @@
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
+import { formatAmount } from "@/utils/ledgerEntries";
 import { monthKeyOf } from "@/utils/ledger";
 import { isValidBudgetAmount, roundBudget } from "@/utils/ledgerCategories";
 import { budgetsFor } from "@/utils/ledgerStats";
@@ -50,4 +51,30 @@ export const allocationOf = (
   const { total: allocated } = budgetsFor(categories, currency);
   const left = Math.round((total - allocated) * 100) / 100;
   return { allocated, unallocated: Math.max(0, left), over: Math.max(0, -left) };
+};
+
+/** How the category budgets sit within the total being typed. */
+export const allocationLine = ({
+  amount,
+  allocated,
+  unallocated,
+  over,
+  currency,
+}: {
+  amount: number | null;
+  allocated: number;
+  unallocated: number;
+  over: number;
+  currency: Currency;
+}): string => {
+  if (amount === null) {
+    return allocated > 0
+      ? `Without a total, your budget is what your category budgets add up to (${formatAmount(allocated, currency)}).`
+      : "Without a total or category budgets, nothing is budgeted.";
+  }
+  if (allocated <= 0) return "No category budgets yet, so it's all one pot.";
+  if (over > 0) {
+    return `Your category budgets add up to ${formatAmount(allocated, currency)}, ${formatAmount(over, currency)} more than this.`;
+  }
+  return `${formatAmount(allocated, currency)} is set aside in category budgets, leaving ${formatAmount(unallocated, currency)} for everything else.`;
 };

@@ -13,6 +13,10 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 ## Decisions made in review (these win over the notes below)
 
 - No dotted line around the budget buddy in the budget wizard.
+- **The way out of a modal (Dec 2026 audit).** Every modal has the × at the right of its black header (`Modal.Header` shows it by default): it leaves without doing anything, like Escape or the backdrop. Hide it only where leaving isn't a choice.
+- **Back to a previous view in the same window** (a category's detail → the list) is a "‹" before the title (`Modal.Header back`), plus "back" at the left of the footer. Never use "back" for leaving the modal.
+- **The footer's left (secondary) button is named for what it does:** "cancel" leaves without doing the pending action (forms, confirms; not "Nevermind"), "close" leaves a window with nothing to confirm (log actions, invites, knick-knacks), "back" returns to a previous view in the window. "Not now" only where putting it off is a real choice (confirm email, the currency prompt). Way-out buttons are always secondary; the main action comes last.
+- **Destructive confirms use the danger button** (3px frame): delete entry, post, account, log; unfriend.
 
 ## Canvas notes
 

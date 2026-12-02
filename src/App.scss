@@ -74,7 +74,7 @@ html {
 // always centred whatever the alignment; code keeps its own left edge.
 .LogPosts__posts__item__content,
 .PostPreview,
-.DisplaySample {
+.DisplayPreview__note {
   .wmde-markdown {
     font-size: var(--entry-font-size) !important;
     text-align: var(--entry-text-align);
@@ -1299,6 +1299,39 @@ input[type="search"] {
 
     @media (min-width: constants.$breakpoint-md) {
       font-size: 0.9375rem; // 15px
+    }
+  }
+
+  // Back to a previous view in the same window: "‹" before the title (the caret turned
+  // to point left), the bar's full height to tap. The title then sits right after it.
+  &__header--back {
+    padding-left: 0;
+
+    @media (min-width: constants.$breakpoint-md) {
+      padding-left: 0;
+    }
+  }
+
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    .Icon {
+      transform: rotate(90deg);
+    }
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--inverse-ink);
+      outline-offset: -4px;
     }
   }
 

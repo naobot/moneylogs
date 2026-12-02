@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vite-plus/test";
 import TOKENS_SCSS from "@/tokens.scss?raw";
+import SOFT_THEMES_MJS from "../../../scripts/soft-themes.mjs?raw";
 import {
   COLOUR_THEMES,
   THEME_FAMILIES,
@@ -102,6 +103,12 @@ describe("colour theme registry", () => {
   it("puts every colour theme in exactly one family, in registry order", () => {
     expect(THEME_FAMILIES.flatMap(themesInFamily)).toEqual([...COLOUR_THEMES]);
     for (const id of COLOUR_THEMES) expect(THEMES[id].family).toBeTruthy();
+  });
+
+  it("holds exactly the kasane family to the softer contrast bar (scripts/soft-themes.mjs)", () => {
+    const list = SOFT_THEMES_MJS.match(/SOFT_THEMES = new Set\(\[([^\]]*)\]\)/)?.[1] ?? "";
+    const soft = [...list.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+    expect(soft).toEqual(themesInFamily("kasane"));
   });
 });
 

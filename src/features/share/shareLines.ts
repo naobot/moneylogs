@@ -347,6 +347,27 @@ export const breakdownSlices = ({
     : slices;
 };
 
+/** What a pie's key shows beside each name: its share in percent, or the amount behind it. */
+export type PieFigures = "percent" | "amounts";
+
+/**
+ * Whole percentages for shares (fractions of 1), rounded so they add up to 100 (the
+ * biggest remainders round up). A slice too small to reach 1% says "<1%", never "0%".
+ */
+export const percentLabels = (shares: ReadonlyArray<number>): string[] => {
+  const total = shares.reduce((sum, s) => sum + s, 0);
+  if (total <= 0) return shares.map(() => "");
+  const exact = shares.map((s) => (s / total) * 100);
+  const whole = exact.map(Math.floor);
+  const short = 100 - whole.reduce((sum, w) => sum + w, 0);
+  exact
+    .map((x, i) => ({ i, rest: x - whole[i] }))
+    .sort((a, b) => b.rest - a.rest)
+    .slice(0, short)
+    .forEach(({ i }) => whole[i]++);
+  return whole.map((w, i) => (w === 0 && shares[i] > 0 ? "<1%" : `${w}%`));
+};
+
 /**
  * One of the knick-knacks the person has kept (seen), each item equally likely however
  * many copies they hold; null with none. Counts never reach the card.
