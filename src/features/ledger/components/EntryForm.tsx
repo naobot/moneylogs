@@ -292,11 +292,13 @@ const EntryFormFields = ({
           />
         </div>
         <div className="EntryForm__actions">
-          {/* Money in is the exception: a quiet switch beside the action it changes, so
-              the form keeps its rows and spending stays the default (PR #342 review). */}
+          {/* Money in is the exception: a small spent | received switch beside the
+              action it changes, so the form keeps its rows and spending stays the
+              default (PR #342 review). */}
           <Switch
             className="EntryForm__credit"
             label="money in"
+            states={{ off: "spent", on: "received" }}
             checked={credit}
             onChange={(on) => setKind(on ? "credit" : "spend")}
           />

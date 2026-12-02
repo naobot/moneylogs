@@ -47,6 +47,31 @@ describe("Switch", () => {
   });
 });
 
+describe("Switch with words on its track", () => {
+  it("shows the current word, keeps its label for screen readers", () => {
+    render(
+      <Switch
+        label="money in"
+        states={{ off: "spent", on: "received" }}
+        checked={false}
+        onChange={() => {}}
+      />,
+    );
+    getByRole(container, "switch", { name: "money in" });
+    expect(container.querySelector(".Switch__text")).toHaveClass("sr-only");
+    expect(container.querySelector(".Switch__word--shown")).toHaveTextContent("spent");
+    render(
+      <Switch
+        label="money in"
+        states={{ off: "spent", on: "received" }}
+        checked
+        onChange={() => {}}
+      />,
+    );
+    expect(container.querySelector(".Switch__word--shown")).toHaveTextContent("received");
+  });
+});
+
 describe("Check", () => {
   it("is a real checkbox named by its row, with the text-mode mark hidden", () => {
     const onChange = vi.fn();

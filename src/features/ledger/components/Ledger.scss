@@ -450,19 +450,10 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // The money-in switch, before the action it changes (PR #342 review: a toggle, away
-  // from [-]). Small and muted while off: nothing new to read for people who only log
-  // spending.
+  // The spent | received switch, before the action it changes (PR #342 review: a
+  // toggle with its words on it, away from [-]).
   &__credit {
     flex-shrink: 0;
-    gap: var(--gap-inside);
-    font-size: var(--phone-small);
-    color: var(--ink-muted);
-    white-space: nowrap;
-
-    &:has([aria-checked="true"]) {
-      color: var(--ink);
-    }
   }
 
   // Editing an entry in the list: the same form, a little tighter.
