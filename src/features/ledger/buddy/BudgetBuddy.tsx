@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import cx from "classnames";
 
-import Icon from "@/components/Icon";
 import { bubbleClassName } from "@/components/bubbleClassName";
 import Popover from "@/components/Popover";
 import Button from "@/components/Button";
@@ -254,6 +253,12 @@ export const BudgetBuddy = ({
         onPointerLeave={(e) => isMousePointer(e) && ignore()}
         onClick={poke}
       >
+        {/* Found something: an inverted [!] box ahead of the face, hopping until heard. */}
+        {find && !revealing && (
+          <span className="BudgetBuddy__found" aria-hidden="true">
+            !
+          </span>
+        )}
         {/* Keyed by face, so each new expression bounces once as it appears. */}
         <span
           key={face}
@@ -262,11 +267,6 @@ export const BudgetBuddy = ({
         >
           {face}
         </span>
-        {find && !revealing && (
-          <span className="BudgetBuddy__found" aria-hidden="true">
-            <Icon type="warning" size={14} />
-          </span>
-        )}
       </button>
       <Popover
         anchor={anchor}
