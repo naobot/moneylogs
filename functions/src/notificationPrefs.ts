@@ -42,12 +42,19 @@ export const isNotificationEnabled = (
 };
 
 /**
+ * Whether a budget alert is about one category rather than the month's total. Those
+ * always carry the category's id; the name can be empty, so it isn't the signal.
+ */
+export const isCategoryScoped = (notification: { categoryId?: unknown }): boolean =>
+  typeof notification.categoryId === "string" && notification.categoryId !== "";
+
+/**
  * Whether a stored inbox notification is pushed to the person's phones: its type is on,
  * and a per-category budget alert also needs budget_category. Unknown types say no.
  */
 export const isPushEnabled = (
   userData: { notificationPrefs?: unknown } | undefined,
-  notification: { type?: unknown; categoryName?: unknown },
+  notification: { type?: unknown; categoryId?: unknown; [field: string]: unknown },
 ): boolean => {
   const type = notification.type;
   if (
@@ -58,9 +65,7 @@ export const isPushEnabled = (
     return false;
   }
   if (!isNotificationEnabled(userData, type as NotificationPrefKey)) return false;
-  const categoryScoped =
-    typeof notification.categoryName === "string" && notification.categoryName !== "";
-  return !categoryScoped || isNotificationEnabled(userData, "budget_category");
+  return !isCategoryScoped(notification) || isNotificationEnabled(userData, "budget_category");
 };
 
 /**

@@ -38,10 +38,11 @@ describe("notification preferences (functions)", () => {
   });
 
   it("pushes a per-category budget alert only with budget_category on", () => {
-    const alert = { type: "budget_exceeded", categoryName: "Food" };
+    const alert = { type: "budget_exceeded", categoryId: "c1", categoryName: "Food" };
     expect(isPushEnabled(undefined, { type: "budget_exceeded" })).toBe(true);
-    expect(isPushEnabled(undefined, { type: "budget_exceeded", categoryName: "" })).toBe(true);
     expect(isPushEnabled(undefined, alert)).toBe(false);
+    // An unnamed category is still a category.
+    expect(isPushEnabled(undefined, { ...alert, categoryName: "" })).toBe(false);
     expect(isPushEnabled({ notificationPrefs: { budget_category: true } }, alert)).toBe(true);
     expect(
       isPushEnabled(
