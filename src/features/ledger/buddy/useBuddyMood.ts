@@ -6,7 +6,7 @@ import { useNow } from "@/hooks/useNow";
 import { Ledger } from "@/types/ledger";
 import { shiftMonth, todayInTz } from "@/utils/ledger";
 import { buddyMood } from "./buddyMood";
-import { useBuddyLocal } from "./buddyLocal";
+import { useBuddyLocal } from "./useBuddyLocal";
 
 const localHourIn = (now: dayjs.Dayjs, timezone?: string | null): number => {
   try {
