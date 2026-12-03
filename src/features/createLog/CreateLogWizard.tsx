@@ -547,7 +547,7 @@ export const CreateLogWizard = () => {
             <dd>{state.mode === "social" ? "Social log group" : "Financial log"}</dd>
             <dt>Title</dt>
             <dd>{state.title.trim()}</dd>
-            <dt>Participants</dt>
+            <dt>People</dt>
             <dd>{state.maxParticipants === 1 ? "Just you" : `Up to ${state.maxParticipants}`}</dd>
             {invitees.length > 0 && (
               <>

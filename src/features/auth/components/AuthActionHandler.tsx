@@ -34,7 +34,7 @@ const reportUnexpected = (err: unknown, action: string) => {
   }
 };
 
-/** Back to login after a reset, still headed wherever the reset link said (not /login itself). */
+/** Back to sign in after a reset, still headed wherever the reset link said (not /login itself). */
 const loginState = (continuePath: string | null) => {
   const from = continuePath && !continuePath.startsWith("/login") ? continuePath : undefined;
   return { view: "login", from };
@@ -46,7 +46,7 @@ const missingCode = () =>
 const LinkProblem = ({ message }: { message: string }) => (
   <div className="InfoBox AuthAction__problem">
     <AuthErrorMessage message={message} />
-    <Button text="Back to login" variant="secondary" to="/login" state={{ view: "forgot" }} />
+    <Button text="Back to sign in" variant="secondary" to="/login" state={{ view: "forgot" }} />
   </div>
 );
 
@@ -128,7 +128,7 @@ export const ResetPassword = ({ oobCode, continuePath }: Omit<AuthAction, "mode"
       return (
         <div className="InfoBox AuthAction__done">
           <p role="status">Your password has been changed.</p>
-          <Button text="Log in" variant="primary" to="/login" state={loginState(continuePath)} />
+          <Button text="Sign in" variant="primary" to="/login" state={loginState(continuePath)} />
         </div>
       );
     case "form":
@@ -273,7 +273,7 @@ export const EmailAction = ({
             <AuthErrorMessage message={resetError} />
           </>
         )}
-        <Button text="Log in" variant="primary" to="/login" state={{ view: "login" }} />
+        <Button text="Sign in" variant="primary" to="/login" state={{ view: "login" }} />
       </div>
     );
   }

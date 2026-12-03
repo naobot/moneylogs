@@ -62,7 +62,7 @@ const LoginHandler = ({ redirectTo, onForgotPassword }: LoginHandlerProps) => {
       <AuthErrorMessage message={loginError} />
       <Button
         onClick={() => handleLogin()}
-        text="Login"
+        text="Sign in"
         loading={loginPending}
         disabled={!email || !password}
         variant="primary"
