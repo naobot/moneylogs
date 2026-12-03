@@ -121,10 +121,15 @@ describe("lines about today", () => {
 
   it("never praises a day that's only unlogged", () => {
     for (const partOfDay of ["morning", "afternoon", "evening"] as const) {
-      for (const line of dayLines(day({ spending: "none", yesterday: "none", partOfDay }))) {
-        expect(line).not.toMatch(/proud|amazing|win/);
+      for (const yesterday of ["none", "unknown", "light", "usual", "heavy"] as const) {
+        for (const line of dayLines(day({ spending: "none", yesterday, partOfDay }))) {
+          expect(line).not.toMatch(/proud|amazing|win|calm|balance/);
+        }
       }
     }
+    expect(dayLines(day({ yesterday: "heavy", noSpend: true })).join(" ")).toMatch(
+      /yesterday was a big one/,
+    );
     expect(dayLines(day({ spending: "none", noSpend: true })).join(" ")).toMatch(/no-spend day/);
   });
 

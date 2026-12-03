@@ -170,7 +170,8 @@ const DAY_LINES: DayLine[] = [
 
   // Today next to yesterday.
   (d) =>
-    d.yesterday === "heavy" && (d.spending === "none" || d.spending === "light")
+    // An empty log isn't a calm day (it may be forgotten): only a light or confirmed one.
+    d.yesterday === "heavy" && (d.spending === "light" || d.noSpend)
       ? "yesterday was a big one, but today's calm so far. nice balance~"
       : null,
   (d) =>
