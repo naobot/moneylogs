@@ -270,7 +270,6 @@ const travellingEditor = () => (
     <LogPostEditor
       type="new"
       groupId="g1"
-      userId="u-me"
       isCreateNewEntrySet={() => {}}
       setCurrentlyEditingPostId={() => {}}
       timezone="Europe/Lisbon"

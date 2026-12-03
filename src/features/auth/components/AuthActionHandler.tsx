@@ -30,7 +30,7 @@ const errorCode = (err: unknown) => (err as { code?: string })?.code;
 
 const reportUnexpected = (err: unknown, action: string) => {
   if (!isExpectedActionError(errorCode(err))) {
-    reportError(err, { feature: "account", action });
+    reportError(err, { feature: "account", action, toast: false });
   }
 };
 
@@ -231,7 +231,7 @@ export const EmailAction = ({
     } catch (err) {
       const code = errorCode(err);
       if (!isExpectedResetRequestError(code)) {
-        reportError(err, { feature: "account", action: "recover_email_reset" });
+        reportError(err, { feature: "account", action: "recover_email_reset", toast: false });
       }
       setResetError(getResetEmailErrorMessage(code));
     } finally {

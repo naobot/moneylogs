@@ -147,7 +147,11 @@ const LogsSummary = ({
         // Start the analytics processing
         await processAnalytics({ groupId: group.id });
       } catch (error) {
-        reportError(error, { feature: "log_analytics", action: "process_group_analytics" });
+        reportError(error, {
+          feature: "log_analytics",
+          action: "process_group_analytics",
+          toast: false,
+        });
         setAnalyticsError(error instanceof Error ? error.message : "Unknown error");
         setProcessingState(null);
         // setHasStartedProcessing(false) // Reset on error so user can retry

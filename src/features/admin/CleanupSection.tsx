@@ -36,7 +36,7 @@ export const CleanupSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const failed = (err: unknown) => {
-    reportError(err, { feature: "admin", action: "cleanup_list" });
+    reportError(err, { feature: "admin", action: "cleanup_list", toast: false });
     setError(adminErrorMessage(err));
   };
 

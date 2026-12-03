@@ -102,7 +102,7 @@ describe("ForgotPasswordHandler", () => {
     expect(container.querySelector(".AuthError")!.textContent).toContain("Couldn't send");
     expect(mockReportError).toHaveBeenCalledWith(
       { code: "auth/internal-error" },
-      { feature: "account", action: "forgot_password" },
+      { feature: "account", action: "forgot_password", toast: false },
     );
   });
 

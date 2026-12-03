@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { noteErrorToastShown } from "@/utils/errorToast";
 
 export type ToastVariant = "error" | "success";
 
@@ -20,6 +21,7 @@ export const useToast = () => {
 
   const showToast = useCallback(
     (message: string = "An error has occurred", variant: ToastVariant = "error") => {
+      if (variant === "error") noteErrorToastShown();
       nextId += 1;
       const id = `${Date.now()}-${nextId}`;
       setToasts((prev) =>

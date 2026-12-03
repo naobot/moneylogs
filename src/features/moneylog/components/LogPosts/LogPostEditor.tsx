@@ -52,7 +52,6 @@ const LogPostEditor = forwardRef(
       type,
       postId = null,
       groupId,
-      userId,
       isPinned,
       isCreateNewEntrySet,
       setCurrentlyEditingPostId,
@@ -68,7 +67,6 @@ const LogPostEditor = forwardRef(
       type: "edit" | "new";
       postId?: string | null;
       groupId: string;
-      userId: string;
       isCreateNewEntrySet: Dispatch<SetStateAction<boolean>>;
       setCurrentlyEditingPostId: Dispatch<SetStateAction<string | null>>;
       content?: string | null;
@@ -88,8 +86,8 @@ const LogPostEditor = forwardRef(
     ref: React.ForwardedRef<HTMLDivElement>,
   ) => {
     const { user } = useCurrentUser();
-    // The signed-in author, not `userId`: that's whichever member's tab is showing, and
-    // can change for a render while this editor is still open.
+    // The signed-in author, never the open tab's member: a tab opened from the member row
+    // or a post link is a public profile with no auth id.
     const authUid = user?.userId;
 
     const theme = useTheme();
@@ -226,14 +224,14 @@ const LogPostEditor = forwardRef(
     const resetRows = () => setRowsFromOutside([{ currency: postStartCurrency(user), amount: 0 }]);
 
     const handleNewLogPost = async () => {
-      if (!newEntryContent) {
+      if (!newEntryContent || !authUid) {
         return;
       }
 
       try {
         await addNewLogPost.mutate({
           groupId,
-          userId,
+          userId: authUid,
           logData: {
             amounts: normaliseAmounts(rows),
             currency: primaryCurrency,

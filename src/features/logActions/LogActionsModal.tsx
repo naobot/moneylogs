@@ -113,7 +113,12 @@ export const LogActionsModal = ({
       // Who may delete, or a log already gone, is explained in the modal; not a bug.
       const code = err instanceof FirebaseError ? err.code.replace("functions/", "") : "";
       if (!["permission-denied", "not-found", "failed-precondition"].includes(code)) {
-        reportError(err, { feature: "log_actions", action: "delete_log", tags: { kind } });
+        reportError(err, {
+          feature: "log_actions",
+          action: "delete_log",
+          tags: { kind },
+          toast: false,
+        });
       }
       setDeleteError(deleteErrorMessage(err));
     }
@@ -145,6 +150,7 @@ export const LogActionsModal = ({
         feature: "log_actions",
         action: archived ? "unarchive" : "archive",
         tags: { kind },
+        toast: false,
       });
       setFailed(true);
     }

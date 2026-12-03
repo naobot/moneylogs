@@ -40,7 +40,7 @@ export const DeleteAccountSection = ({
       onDeleted();
     } catch (err) {
       if (!isExpectedAdminError(err)) {
-        reportError(err, { feature: "admin", action: "delete_account" });
+        reportError(err, { feature: "admin", action: "delete_account", toast: false });
       }
       setError(adminErrorMessage(err));
     }

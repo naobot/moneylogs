@@ -202,7 +202,7 @@ describe("AuthActionHandler", () => {
       expect(container.querySelector(".AuthError")).not.toBeNull();
       expect(mocks.reportError).toHaveBeenCalledWith(
         { code: "auth/internal-error" },
-        { feature: "account", action: "apply_verifyEmail" },
+        { feature: "account", action: "apply_verifyEmail", toast: false },
       );
     });
 

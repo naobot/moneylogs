@@ -36,7 +36,7 @@ export const SaveGuestAccount = () => {
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (!isExpectedGuestSaveError(code)) {
-        reportError(err, { feature: "account", action: "save_guest_account" });
+        reportError(err, { feature: "account", action: "save_guest_account", toast: false });
       }
       setError(getGuestSaveErrorMessage(code));
       setPending(false);

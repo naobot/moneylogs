@@ -37,7 +37,7 @@ export const AdminPage = () => {
       setUser(await lookup.mutate(q.trim()));
     } catch (err) {
       if (!isExpectedAdminError(err)) {
-        reportError(err, { feature: "admin", action: "lookup_user" });
+        reportError(err, { feature: "admin", action: "lookup_user", toast: false });
       }
       setUser(null);
       setLookupError(adminErrorMessage(err));

@@ -39,7 +39,12 @@ const DeleteLogModal = ({
       onDeleted();
     } catch (err) {
       if (!isExpectedAdminError(err)) {
-        reportError(err, { feature: "admin", action: "delete_log", tags: { kind: log.kind } });
+        reportError(err, {
+          feature: "admin",
+          action: "delete_log",
+          tags: { kind: log.kind },
+          toast: false,
+        });
       }
       setError(adminErrorMessage(err));
     }
