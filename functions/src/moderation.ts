@@ -22,12 +22,16 @@ import {
   type CopiedDoc,
   excerpt,
   imagePathsIn,
+  ownedImagePaths,
   parseBlockRequest,
   parseReportRequest,
   parseResolveRequest,
   reportEmail,
   REPORTS_PER_DAY,
+  reportedText,
+  reportedVersion,
   reportSnapshot,
+  type ReportSnapshot,
   reportTargetPath,
   type ReportReason,
   type ReportTarget,
@@ -135,7 +139,10 @@ export const reportContent = onCall(
         reason: req.reason,
         ...(req.note ? { note: req.note } : {}),
         // As reported, so an edit afterwards can't hide it from the moderator.
-        snapshot: reportSnapshot(req.targetType, target.data()),
+        snapshot: reportSnapshot(req.targetType, target.data(), {
+          bucket: getStorage().bucket().name,
+          logId,
+        }),
         status: "open",
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -232,9 +239,15 @@ export type AdminReport = {
   createdAt: string | null;
 };
 
-/** The text of what a report points at, now. */
-const currentText = (targetType: ReportTarget, target: DocumentSnapshot): string =>
-  reportSnapshot(targetType, target.exists ? target.data() : undefined).content;
+/** Whether what a report points at has been edited since it was reported. */
+const editedSince = (
+  targetType: ReportTarget,
+  target: DocumentSnapshot,
+  snapshot: Partial<ReportSnapshot> | undefined,
+): boolean =>
+  target.exists &&
+  typeof snapshot?.version === "string" &&
+  reportedVersion(targetType, target.data()) !== snapshot.version;
 
 /** Open reports, newest first, each with a short look at what was reported. */
 export const adminReportsList = onCall(
@@ -253,9 +266,10 @@ export const adminReportsList = onCall(
             .doc(r.targetUserDocId as string)
             .get(),
         ]);
-        const text = currentText(r.targetType as ReportTarget, target);
+        const targetType = r.targetType as ReportTarget;
+        const text = reportedText(targetType, target.exists ? target.data() : undefined);
         const images = target.get("images");
-        const snapshot = r.snapshot as { content?: string } | undefined;
+        const snapshot = r.snapshot as Partial<ReportSnapshot> | undefined;
         return {
           id: d.id,
           targetType: r.targetType,
@@ -268,10 +282,7 @@ export const adminReportsList = onCall(
           note: r.note ?? null,
           excerpt: excerpt(text),
           images: Array.isArray(images) ? images.length : 0,
-          reported:
-            snapshot && typeof snapshot.content === "string" && snapshot.content !== text
-              ? excerpt(snapshot.content)
-              : null,
+          reported: editedSince(targetType, target, snapshot) ? excerpt(snapshot?.content) : null,
           gone: !target.exists,
           createdAt: r.createdAt?.toDate?.().toISOString() ?? null,
         };
@@ -315,10 +326,32 @@ const adminImageUrl = async (path: string): Promise<string | null> => {
   return `${host}/v0/b/${file.bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 };
 
+/** Every log image still linked from the log's posts and comments (after a removal). */
+const imagesLinkedInLog = async (
+  db: Firestore,
+  logId: string,
+  bucket: string,
+): Promise<Set<string>> => {
+  const linked = new Set<string>();
+  const posts = await db
+    .collection("log_posts")
+    .where("group", "==", db.collection("log_groups").doc(logId))
+    .get();
+  for (const post of posts.docs) {
+    for (const path of imagePathsIn(post.data(), bucket, logId)) linked.add(path);
+    if (!post.get("commentCount")) continue;
+    for (const comment of (await post.ref.collection("comments").get()).docs) {
+      for (const path of imagePathsIn(comment.data(), bucket, logId)) linked.add(path);
+    }
+  }
+  return linked;
+};
+
 /**
  * After a moderator deletes a post or comment: the comment previews it left in people's
  * inboxes go (a post's comments' too), and its images get new download tokens so links
- * handed out earlier stop working. The files stay, for a restore. Safe to repeat.
+ * handed out earlier stop working: only images it owns (ownedImagePaths), never a file
+ * another post still links. The files stay, for a restore. Safe to repeat.
  */
 const cleanUpAfterRemoval = async (
   db: Firestore,
@@ -351,8 +384,17 @@ const cleanUpAfterRemoval = async (
     await bulk.close();
   }
 
+  if (!logId) return;
   const bucket = getStorage().bucket();
-  const paths = new Set(docs.flatMap((d) => imagePathsIn(d.data, bucket.name, logId)));
+  const found = new Set(docs.flatMap((d) => imagePathsIn(d.data, bucket.name, logId)));
+  // Only images the removed content owns: another post may link the same file.
+  const hasInline = [...found].some((path) => path.startsWith("inline/"));
+  const paths = ownedImagePaths(
+    found,
+    logId,
+    targetType === "post" ? targetPath.split("/").pop()! : null,
+    hasInline ? await imagesLinkedInLog(db, logId, bucket.name) : new Set(),
+  );
   let failures = 0;
   for (const path of paths) {
     try {
@@ -370,9 +412,11 @@ const cleanUpAfterRemoval = async (
 };
 
 export type AdminReportDetail = {
-  /** The text as reported (bounded), and now, if it's still there. */
+  /** The text as reported (bounded), and now in full, if it's still there. */
   reportedContent: string;
   currentContent: string | null;
+  /** Edited since it was reported (text or photos, anywhere in it). */
+  changed: boolean;
   /** Links a moderator can open, for the images as reported and now. */
   reportedImages: string[];
   currentImages: string[];
@@ -396,20 +440,27 @@ export const adminReportDetail = onCall(
     const targetType = report.get("targetType") as ReportTarget;
     const logId = (report.get("logId") as string | undefined) ?? null;
     const target = await db.doc(report.get("targetPath") as string).get();
-    const snapshot = (report.get("snapshot") ?? { content: "", images: [] }) as {
-      content: string;
-      images: string[];
-    };
+    const snapshot = (report.get("snapshot") ?? {}) as Partial<ReportSnapshot>;
     const bucket = getStorage().bucket().name;
-    const links = async (data: Record<string, unknown>) =>
-      (await Promise.all(imagePathsIn(data, bucket, logId).map(adminImageUrl))).filter(
+    const links = async (paths: Iterable<string>) =>
+      (await Promise.all([...new Set(paths)].map(adminImageUrl))).filter(
         (url): url is string => !!url,
       );
+    // As reported: the photos, and the inline images found in the whole text when it
+    // was reported (the kept text may be cut before them).
+    const reportedPaths = [
+      ...imagePathsIn({ images: snapshot.images ?? [] }, bucket, logId),
+      ...(snapshot.imagePaths ?? []),
+    ];
     const detail: AdminReportDetail = {
-      reportedContent: snapshot.content,
-      currentContent: target.exists ? currentText(targetType, target) : null,
-      reportedImages: await links({ images: snapshot.images, content: snapshot.content }),
-      currentImages: target.exists && targetType !== "profile" ? await links(target.data()!) : [],
+      reportedContent: snapshot.content ?? "",
+      currentContent: target.exists ? reportedText(targetType, target.data()) : null,
+      changed: editedSince(targetType, target, snapshot),
+      reportedImages: await links(reportedPaths),
+      currentImages:
+        target.exists && targetType !== "profile"
+          ? await links(imagePathsIn(target.data()!, bucket, logId))
+          : [],
     };
     return detail;
   }),

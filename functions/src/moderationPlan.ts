@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * Pure rules for reporting content and blocking people (moderation.ts), kept free of the
  * SDK so root Vitest can test them. App Store guideline 1.2: anyone can report a post,
@@ -244,30 +246,73 @@ export const imagePathsIn = (
 export const REPORT_SNAPSHOT_MAX = 4000;
 export const REPORT_SNAPSHOT_IMAGES_MAX = 20;
 
-export type ReportSnapshot = { content: string; images: string[] };
-
 /**
  * What was reported, as the reporter saw it: kept on the (server-only) report so an edit
- * afterwards can't hide it from the moderator. A profile keeps its name and place.
+ * afterwards can't hide it from the moderator. The text is cut at REPORT_SNAPSHOT_MAX,
+ * so `version` (a digest of the whole thing) is what tells an edit apart, and
+ * `imagePaths` holds the log's images from the whole text, wherever they sit in it.
  */
+export type ReportSnapshot = {
+  content: string;
+  images: string[];
+  imagePaths: string[];
+  version: string;
+};
+
+/** The whole text of what a report points at: a post or comment's, a profile's name and place. */
+export const reportedText = (
+  targetType: ReportTarget,
+  data: Record<string, unknown> | undefined,
+): string => {
+  if (!data) return "";
+  if (targetType === "profile") {
+    return [data.displayName, data.displayLocation]
+      .filter((x) => typeof x === "string" && x)
+      .join(" · ");
+  }
+  return typeof data.content === "string" ? data.content : "";
+};
+
+const imageLinks = (data: Record<string, unknown> | undefined): string[] =>
+  Array.isArray(data?.images) ? (data.images.filter((u) => typeof u === "string") as string[]) : [];
+
+/** A digest of everything reportable in it: its whole text and its photos. */
+export const reportedVersion = (
+  targetType: ReportTarget,
+  data: Record<string, unknown> | undefined,
+): string =>
+  createHash("sha256")
+    .update(JSON.stringify([reportedText(targetType, data), imageLinks(data)]))
+    .digest("hex");
+
 export const reportSnapshot = (
   targetType: ReportTarget,
   data: Record<string, unknown> | undefined,
-): ReportSnapshot => {
-  if (!data) return { content: "", images: [] };
-  const text =
-    targetType === "profile"
-      ? [data.displayName, data.displayLocation]
-          .filter((x) => typeof x === "string" && x)
-          .join(" · ")
-      : typeof data.content === "string"
-        ? data.content
-        : "";
-  const images = Array.isArray(data.images)
-    ? (data.images.filter((u) => typeof u === "string") as string[]).slice(
-        0,
-        REPORT_SNAPSHOT_IMAGES_MAX,
-      )
-    : [];
-  return { content: text.slice(0, REPORT_SNAPSHOT_MAX), images };
-};
+  storage: { bucket: string; logId: string | null },
+): ReportSnapshot => ({
+  content: reportedText(targetType, data).slice(0, REPORT_SNAPSHOT_MAX),
+  images: imageLinks(data).slice(0, REPORT_SNAPSHOT_IMAGES_MAX),
+  imagePaths:
+    data && targetType !== "profile"
+      ? imagePathsIn(data, storage.bucket, storage.logId).slice(0, REPORT_SNAPSHOT_IMAGES_MAX)
+      : [],
+  version: reportedVersion(targetType, data),
+});
+
+/**
+ * Of the images in what a moderator removed, the ones it owns, whose links may be
+ * revoked: a processed photo only under the removed post's own folder
+ * (images/{logId}/{postId}/), and an inline image (which records no owner) only when
+ * nothing left in the log still links it. Anything else belongs to someone else's post.
+ */
+export const ownedImagePaths = (
+  paths: Iterable<string>,
+  logId: string,
+  removedPostId: string | null,
+  stillLinked: ReadonlySet<string>,
+): string[] =>
+  [...paths].filter((path) =>
+    path.startsWith(`images/${logId}/`)
+      ? !!removedPostId && path.startsWith(`images/${logId}/${removedPostId}/`)
+      : path.startsWith(`inline/${logId}/`) && !stillLinked.has(path),
+  );

@@ -77,10 +77,8 @@ const ReportReview = ({ reportId }: { reportId: string }) => {
 
   if (error) return <p className="error-message">{error}</p>;
   if (!detail) return <p className="Admin__muted">loading…</p>;
-  const changed =
-    detail.currentContent !== null &&
-    (detail.currentContent !== detail.reportedContent ||
-      detail.currentImages.join() !== detail.reportedImages.join());
+  // The server compares the whole of it, so an edit past the kept text still shows.
+  const changed = detail.currentContent !== null && detail.changed;
   return (
     <>
       <ReviewBlock
@@ -115,12 +113,15 @@ export const ReportsSection = ({
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  // Bumped on each refresh, so an open review reads the report again with the list.
+  const [loadCount, setLoadCount] = useState(0);
 
   const load = async () => {
     setError(null);
     setLoading(true);
     try {
       setReports((await adminReportsList()).data.reports);
+      setLoadCount((n) => n + 1);
     } catch (err) {
       reportError(err, { feature: "admin", action: "reports_list", toast: false });
       setError(adminErrorMessage(err));
@@ -224,7 +225,7 @@ export const ReportsSection = ({
                     </span>
                   )}
                   {r.note && <span className="Admin__muted keep-case">reporter: “{r.note}”</span>}
-                  {reviewing === r.id && <ReportReview reportId={r.id} />}
+                  {reviewing === r.id && <ReportReview key={loadCount} reportId={r.id} />}
                 </span>
                 <span className="Admin__actions">
                   <RowButton onClick={() => setReviewing(reviewing === r.id ? null : r.id)}>

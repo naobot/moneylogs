@@ -5,7 +5,9 @@ import {
   excerpt,
   EXCERPT_MAX,
   imagePathsIn,
+  ownedImagePaths,
   REPORT_SNAPSHOT_MAX,
+  reportedVersion,
   reportSnapshot,
   NOTE_MAX,
   parseBlockRequest,
@@ -224,23 +226,74 @@ describe("imagePathsIn", () => {
 });
 
 describe("reportSnapshot", () => {
+  const storage = { bucket: "b.appspot.com", logId: "L" };
+  const link = (path: string) =>
+    `https://firebasestorage.googleapis.com/v0/b/b.appspot.com/o/${encodeURIComponent(path)}?alt=media&token=t`;
+
   it("keeps a post's text, bounded, and its images", () => {
-    const snap = reportSnapshot("post", {
-      content: "x".repeat(REPORT_SNAPSHOT_MAX + 5),
-      images: ["u", 3],
-    });
+    const snap = reportSnapshot(
+      "post",
+      { content: "x".repeat(REPORT_SNAPSHOT_MAX + 5), images: ["u", 3] },
+      storage,
+    );
     expect(snap.content).toHaveLength(REPORT_SNAPSHOT_MAX);
     expect(snap.images).toEqual(["u"]);
   });
 
+  it("keeps an inline photo placed past the text cut-off", () => {
+    const content = `${"x".repeat(REPORT_SNAPSHOT_MAX + 200)} ![p](${link("inline/L/9.png")})`;
+    const snap = reportSnapshot("post", { content }, storage);
+    expect(snap.content).not.toContain("inline");
+    expect(snap.imagePaths).toEqual(["inline/L/9.png"]);
+  });
+
   it("keeps a profile's name and place", () => {
-    expect(reportSnapshot("profile", { displayName: "Ann", displayLocation: "Oslo" })).toEqual({
-      content: "Ann · Oslo",
-      images: [],
-    });
+    expect(
+      reportSnapshot("profile", { displayName: "Ann", displayLocation: "Oslo" }, storage),
+    ).toMatchObject({ content: "Ann · Oslo", images: [], imagePaths: [] });
   });
 
   it("is empty when the target is gone", () => {
-    expect(reportSnapshot("comment", undefined)).toEqual({ content: "", images: [] });
+    expect(reportSnapshot("comment", undefined, storage)).toMatchObject({
+      content: "",
+      images: [],
+      imagePaths: [],
+    });
+  });
+});
+
+describe("reportedVersion", () => {
+  const long = "x".repeat(REPORT_SNAPSHOT_MAX + 100);
+
+  it("is the same for an unchanged long post", () => {
+    expect(reportedVersion("post", { content: long })).toBe(
+      reportedVersion("post", { content: long }),
+    );
+  });
+
+  it("changes for an edit past the cut-off, and for a changed photo", () => {
+    expect(reportedVersion("post", { content: `${long}a` })).not.toBe(
+      reportedVersion("post", { content: `${long}b` }),
+    );
+    expect(reportedVersion("post", { content: "a", images: ["u1"] })).not.toBe(
+      reportedVersion("post", { content: "a", images: ["u2"] }),
+    );
+  });
+});
+
+describe("ownedImagePaths", () => {
+  it("revokes only the removed post's photos and inline images nothing else links", () => {
+    expect(
+      ownedImagePaths(
+        ["images/L/p1/a.webp", "images/L/p2/b.webp", "inline/L/1.png", "inline/L/2.png"],
+        "L",
+        "p1",
+        new Set(["inline/L/2.png"]),
+      ),
+    ).toEqual(["images/L/p1/a.webp", "inline/L/1.png"]);
+  });
+
+  it("never revokes a processed photo for a removed comment", () => {
+    expect(ownedImagePaths(["images/L/p1/a.webp"], "L", null, new Set())).toEqual([]);
   });
 });
