@@ -71,7 +71,6 @@ export const InvitePage = () => {
       track("join_log", { log_kind: "social" });
       void writeSelfNotification({
         userDocId: loggedInUser.id,
-        prefs: loggedInUser.notificationPrefs,
         type: "log_joined",
         groupId,
         groupName: title,

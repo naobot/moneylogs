@@ -4,7 +4,6 @@ import {
   engagementAchievementId,
   engagementNotificationId,
 } from "./engagement";
-import { isNotificationEnabled } from "./notificationPrefs";
 import { reportError } from "./sentry";
 
 /**
@@ -30,14 +29,12 @@ export const awardEngagementOnce = async ({
     const [user, held] = await Promise.all([tx.get(userRef), tx.get(achievementRef)]);
     if (!user.exists || held.exists) return false;
     tx.create(achievementRef, { type, unlockedAt: FieldValue.serverTimestamp() });
-    if (isNotificationEnabled(user.data(), "achievement_earned")) {
-      tx.set(userRef.collection("notifications").doc(engagementNotificationId(type)), {
-        type: "achievement_earned",
-        achievement: type,
-        createdAt: FieldValue.serverTimestamp(),
-        readAt: null,
-      });
-    }
+    tx.set(userRef.collection("notifications").doc(engagementNotificationId(type)), {
+      type: "achievement_earned",
+      achievement: type,
+      createdAt: FieldValue.serverTimestamp(),
+      readAt: null,
+    });
     return true;
   });
 };

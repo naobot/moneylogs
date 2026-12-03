@@ -6,11 +6,9 @@ import {
   diffReactions,
   NotifiablePost,
   notificationRecipients,
-  postAuthorId,
   postAuthorRecipients,
   reactionNotificationId,
 } from "./notifications";
-import { isNotificationEnabled } from "./notificationPrefs";
 import { reportError, withSentry } from "./sentry";
 
 /**
@@ -36,19 +34,13 @@ export const notifyOnReaction = onDocumentUpdated(
     const notificationsOf = (userId: string) =>
       db.collection("users").doc(userId).collection("notifications");
 
-    // Display names for everyone who just reacted (usually one person), and the author's
-    // preferences.
+    // Display names for everyone who just reacted (usually one person).
     const actorIds = [...new Set(added.map((change) => change.userId))];
     const actorNames = new Map<string, string>();
-    const authorId = postAuthorId(post);
-    let authorWantsReactions = false;
     if (added.length) {
-      const ids = [...new Set([...actorIds, ...(authorId ? [authorId] : [])])];
-      const snaps = await db.getAll(...ids.map((id) => db.collection("users").doc(id)));
+      const snaps = await db.getAll(...actorIds.map((id) => db.collection("users").doc(id)));
       for (const snap of snaps) {
-        const data = snap.data();
-        actorNames.set(snap.id, (data?.displayName as string | undefined) ?? "Someone");
-        if (snap.id === authorId) authorWantsReactions = isNotificationEnabled(data, "reaction");
+        actorNames.set(snap.id, (snap.get("displayName") as string | undefined) ?? "Someone");
       }
     }
 
@@ -64,7 +56,6 @@ export const notifyOnReaction = onDocumentUpdated(
         emoji,
       });
       const id = reactionNotificationId(postId, userId, emoji);
-      if (!authorWantsReactions) continue;
       for (const recipient of postAuthorRecipients(post, userId)) {
         writes.push((batch) =>
           batch.set(notificationsOf(recipient).doc(id), {

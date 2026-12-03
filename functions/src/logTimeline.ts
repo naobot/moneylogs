@@ -6,7 +6,6 @@
  *
  * Dependency-free (Intl, no dayjs) so it can be unit tested from the root Vitest run.
  */
-import { isNotificationEnabled } from "./notificationPrefs";
 
 const HOUR_MS = 3_600_000;
 export const DAY_MS = 24 * HOUR_MS;
@@ -84,7 +83,7 @@ export type TimelineGroup = {
   endMs: number;
 };
 
-export type TimelineMember = { timezone?: unknown; notificationPrefs?: unknown };
+export type TimelineMember = { timezone?: unknown };
 
 export const personalEndMs = (group: TimelineGroup, timezone?: unknown): number => {
   if (group.endWallClock && typeof timezone === "string" && timezone) {
@@ -131,7 +130,6 @@ export const timelineNotificationsFor = (
   };
 
   if (end > now && end - now < ENDING_SOON_MS) {
-    if (!isNotificationEnabled(member, "log_ending")) return [];
     return [
       {
         id: timelineNotificationId("log_ending", group.id),
@@ -140,7 +138,6 @@ export const timelineNotificationsFor = (
     ];
   }
   if (end <= now && now - end < ENDED_LOOKBACK_MS) {
-    if (!isNotificationEnabled(member, "log_ended")) return [];
     return [
       {
         id: timelineNotificationId("log_ended", group.id),

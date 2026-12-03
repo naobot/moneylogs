@@ -70,7 +70,7 @@ const main = async () => {
   const notify = isNotificationEnabled(user.data(), "gift_received");
   console.log(
     `${count} × ${item} from ${FOREST_SPIRIT_NAME} to user ${user.id} ` +
-      `(${user.get("displayName") ?? "no name"}), ${notify ? "with" : "without"} a notification` +
+      `(${user.get("displayName") ?? "no name"}), ${notify ? "with" : "without"} push + email` +
       `${write ? "" : " (dry run, pass --write to write)"}`,
   );
   if (!write) return;

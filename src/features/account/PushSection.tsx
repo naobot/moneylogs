@@ -22,8 +22,8 @@ const PUSH_LABELS: Record<PushState, string> = {
 
 /**
  * Push notifications on this phone (native app only). Nothing is asked of the OS until
- * the person turns it on here. What gets pushed follows the same per-type preferences
- * as the inbox, plus the evening reminder (functions/src/eveningReminder.ts), which is
+ * the person turns it on here. What gets pushed follows the per-type preferences in
+ * NotificationsSection, plus the evening reminder (functions/src/eveningReminder.ts), which is
  * push only and has its own switch here.
  */
 export const PushSection = ({ onChange }: { onChange?: (state: PushState) => void }) => {
@@ -85,7 +85,7 @@ export const PushSection = ({ onChange }: { onChange?: (state: PushState) => voi
       <p className="NotificationsSection__hint">
         {state === "blocked"
           ? "Allow notifications for moneylogs in your phone's settings, then turn them on here."
-          : "Pops up on this phone the moment something reaches your inbox. The types below choose what does."}
+          : "Pops up on this phone the moment something happens. The types below choose what does."}
       </p>
       {state === "on" && (
         <Switch

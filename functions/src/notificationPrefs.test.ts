@@ -3,6 +3,7 @@ import {
   EMAIL_PREF_DEFAULTS,
   isEmailEnabled,
   isNotificationEnabled,
+  isPushEnabled,
   NEVER_EMAILED,
   NOTIFICATION_PREF_DEFAULTS,
 } from "./notificationPrefs";
@@ -24,6 +25,30 @@ describe("notification preferences (functions)", () => {
     expect(isNotificationEnabled({ notificationPrefs: { comment: false } }, "comment")).toBe(false);
     expect(isNotificationEnabled({ notificationPrefs: { comment: "no" } }, "comment")).toBe(true);
     expect(isNotificationEnabled({ notificationPrefs: null }, "budget_category")).toBe(false);
+  });
+
+  it("pushes a notification only when its type is on", () => {
+    expect(isPushEnabled(undefined, { type: "comment" })).toBe(true);
+    expect(isPushEnabled({ notificationPrefs: { comment: false } }, { type: "comment" })).toBe(
+      false,
+    );
+    expect(isPushEnabled(undefined, { type: "mystery" })).toBe(false);
+    expect(isPushEnabled(undefined, { type: "budget_category" })).toBe(false);
+    expect(isPushEnabled(undefined, {})).toBe(false);
+  });
+
+  it("pushes a per-category budget alert only with budget_category on", () => {
+    const alert = { type: "budget_exceeded", categoryName: "Food" };
+    expect(isPushEnabled(undefined, { type: "budget_exceeded" })).toBe(true);
+    expect(isPushEnabled(undefined, { type: "budget_exceeded", categoryName: "" })).toBe(true);
+    expect(isPushEnabled(undefined, alert)).toBe(false);
+    expect(isPushEnabled({ notificationPrefs: { budget_category: true } }, alert)).toBe(true);
+    expect(
+      isPushEnabled(
+        { notificationPrefs: { budget_category: true, budget_exceeded: false } },
+        alert,
+      ),
+    ).toBe(false);
   });
 
   it("has the same email defaults and never-emailed types as the client", () => {

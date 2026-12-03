@@ -18,7 +18,6 @@ import {
   planRequest,
   planRespond,
 } from "./friendsPlan";
-import { isNotificationEnabled } from "./notificationPrefs";
 import { awardMilestoneOnce } from "./awardMilestone";
 import { FIRST_FRIEND } from "./milestones";
 import { reportError, withSentryCall } from "./sentry";
@@ -75,15 +74,13 @@ export const writeAccepted = (
   }
   tx.delete(inbox(db, other.id).doc(friendRequestNotificationId(me.id)));
   tx.delete(inbox(db, me.id).doc(friendRequestNotificationId(other.id)));
-  if (isNotificationEnabled(other.data(), "friend_accepted")) {
-    tx.set(inbox(db, other.id).doc(friendAcceptedNotificationId(me.id)), {
-      type: "friend_accepted",
-      actorId: me.id,
-      actorName: (me.get("displayName") as string | undefined) ?? "someone",
-      createdAt: FieldValue.serverTimestamp(),
-      readAt: null,
-    });
-  }
+  tx.set(inbox(db, other.id).doc(friendAcceptedNotificationId(me.id)), {
+    type: "friend_accepted",
+    actorId: me.id,
+    actorName: (me.get("displayName") as string | undefined) ?? "someone",
+    createdAt: FieldValue.serverTimestamp(),
+    readAt: null,
+  });
 };
 
 /** Resolve the caller's and the other person's user docs, or throw. */
@@ -133,15 +130,13 @@ const apply = (tx: Transaction, action: FriendAction, { db, me, other, pairRef }
         status: "pending",
         createdAt: FieldValue.serverTimestamp(),
       });
-      if (isNotificationEnabled(other.data(), "friend_request")) {
-        tx.set(inbox(db, other.id).doc(friendRequestNotificationId(me.id)), {
-          type: "friend_request",
-          actorId: me.id,
-          actorName: meName,
-          createdAt: FieldValue.serverTimestamp(),
-          readAt: null,
-        });
-      }
+      tx.set(inbox(db, other.id).doc(friendRequestNotificationId(me.id)), {
+        type: "friend_request",
+        actorId: me.id,
+        actorName: meName,
+        createdAt: FieldValue.serverTimestamp(),
+        readAt: null,
+      });
       return;
     }
     case "accept":

@@ -1,6 +1,5 @@
 import { DocumentSnapshot, FieldValue, Firestore, Transaction } from "firebase-admin/firestore";
 import { milestoneAchievementId, milestoneNotificationId } from "./milestones";
-import { isNotificationEnabled } from "./notificationPrefs";
 
 /**
  * Write a milestone knick-knack (source "milestone", so the buddy reveals it and it
@@ -30,15 +29,13 @@ export const writeMilestone = (
   });
   // What the knick-knack is stays a surprise for the buddy to reveal: the notification
   // names the achievement only.
-  if (isNotificationEnabled(user.data(), "milestone_earned")) {
-    tx.set(userRef.collection("notifications").doc(milestoneNotificationId(item)), {
-      type: "milestone_earned",
-      item,
-      findId: findRef.id,
-      createdAt: FieldValue.serverTimestamp(),
-      readAt: null,
-    });
-  }
+  tx.set(userRef.collection("notifications").doc(milestoneNotificationId(item)), {
+    type: "milestone_earned",
+    item,
+    findId: findRef.id,
+    createdAt: FieldValue.serverTimestamp(),
+    readAt: null,
+  });
 };
 
 /**

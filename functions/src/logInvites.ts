@@ -9,7 +9,6 @@ import {
   parseInviteRequest,
   planInvites,
 } from "./logInvitesPlan";
-import { isNotificationEnabled } from "./notificationPrefs";
 import { withSentryCall } from "./sentry";
 import { requireConfirmedEmail } from "./confirmEmail";
 
@@ -78,8 +77,7 @@ export const inviteFriendsToLog = onCall(
       : [];
     const batch = db.batch();
     for (const friend of friends) {
-      // Switched off: still counts as invited, so the inviter isn't told otherwise.
-      if (!friend.exists || !isNotificationEnabled(friend.data(), "log_invite")) continue;
+      if (!friend.exists) continue;
       batch.set(inbox(db, friend.id).doc(logInviteNotificationId(req.logId)), {
         type: "log_invite",
         logKind: req.logKind,

@@ -14,12 +14,8 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
-import { AppNotification, LogKind, NotificationPrefs } from "@/types/notification";
-import {
-  countUnread,
-  isNotificationEnabled,
-  LATEST_NOTIFICATIONS_LIMIT,
-} from "@/utils/notificationTypes";
+import { AppNotification, LogKind } from "@/types/notification";
+import { countUnread, LATEST_NOTIFICATIONS_LIMIT } from "@/utils/notificationTypes";
 import { useFirebaseCollection } from "./useFirebase";
 import { reportError } from "@/utils/reportError";
 
@@ -187,13 +183,11 @@ export const buildSelfNotification = (args: {
  */
 export const writeSelfNotification = async (args: {
   userDocId: string;
-  prefs: NotificationPrefs | undefined;
   type: SelfNotificationType;
   groupId: string;
   groupName: string;
   logKind: LogKind;
 }) => {
-  if (!isNotificationEnabled(args.prefs, args.type)) return;
   try {
     await setDoc(
       doc(

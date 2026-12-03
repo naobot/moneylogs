@@ -161,7 +161,7 @@ export const sendEmailDigests = onSchedule(
           since,
         );
         // Unopened gifts ride along in every digest until they're opened. They don't book
-        // one themselves; with gift notifications switched off in-app, they're left out.
+        // one themselves; with gift notifications switched off, they're left out.
         const gifts = isNotificationEnabled(claimed, "gift_received")
           ? await waitingGiftsOf(db, userRef)
           : [];
