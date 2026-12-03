@@ -71,14 +71,14 @@ export const acceptInvite = onCall(
     if (!other.exists || typeof other.get("userId") !== "string") {
       throw new HttpsError("not-found", "No such invite.");
     }
-    // Blocked either way: a dead link, so neither can tell.
-    if (await isBlockedEitherWay(db, me.id, other.id)) {
-      throw new HttpsError("not-found", "No such invite.");
-    }
-
     const pairRef = db.collection("friendships").doc(pairId(me.id, other.id));
     const action = await db.runTransaction(async (tx) => {
       const pair = await tx.get(pairRef);
+      // Blocked either way: a dead link, so neither can tell. In the transaction, so a
+      // block made meanwhile can't slip through.
+      if (await isBlockedEitherWay(db, me.id, other.id, tx)) {
+        throw new HttpsError("not-found", "No such invite.");
+      }
       const next = planInvite(friendState(pair.exists ? pair.data() : undefined, me.id));
       if (next === "noop") return next;
       writeAccepted(

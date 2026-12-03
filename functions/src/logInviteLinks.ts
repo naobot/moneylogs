@@ -134,21 +134,6 @@ export const previewLogInvite = onCall(
 );
 
 /**
- * Someone a member of the log has blocked (its creator or anyone who joined) can't join
- * it, even with the link. Reads as a dead link, so they can't tell why.
- */
-const refuseIfBlockedByAMember = async (
-  db: Firestore,
-  logRef: DocumentReference,
-  meId: string,
-): Promise<void> => {
-  const members = memberIdsOf((await logRef.get()).get("members"));
-  if (await blockedByAMember(db, meId, members)) {
-    throw new HttpsError("not-found", "This invite link doesn't work.");
-  }
-};
-
-/**
  * Join through an invite link or an in-app invite: you're added to `members` (and its
  * uid copy), the log goes on your list, and the in-app invite is cleared.
  */
@@ -162,11 +147,16 @@ export const joinLog = onCall(
     const db = getFirestore();
     const me = await callerUserDoc(db, uid);
     const logRef = db.collection("log_groups").doc(req.logId);
-    await refuseIfBlockedByAMember(db, logRef, me.id);
 
     return db.runTransaction(async (tx) => {
       const { log, facts } = await readJoinFacts(db, tx, logRef, me, req.code);
       const user = await tx.get(me.ref);
+      // Someone a member has blocked (its creator or anyone who joined) can't join, even
+      // with the link; it reads as a dead link. In the transaction, so a block made
+      // mid-join still counts.
+      if (await blockedByAMember(db, me.id, memberIdsOf(log.get("members")), tx)) {
+        throw new HttpsError("not-found", "This invite link doesn't work.");
+      }
       const state = joinState(facts);
       if (state === "invalid") throw new HttpsError("not-found", "This invite link doesn't work.");
       if (state === "ended") {

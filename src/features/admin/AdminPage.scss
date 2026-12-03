@@ -165,6 +165,35 @@
     font-size: type-floor(0.9em);
   }
 
+  // A report in full (ReportReview): the text as reported, its images, and what it
+  // says now if edited since.
+  &__review {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) 0;
+    border-top: var(--border-hairline) dotted var(--ink);
+  }
+
+  &__reviewText {
+    margin: 0;
+    white-space: pre-wrap;
+    font-size: type-floor(0.9em);
+  }
+
+  &__reviewImages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+
+    img {
+      display: block;
+      max-width: 10rem;
+      max-height: 10rem;
+      border: var(--border-hairline) solid var(--ink);
+    }
+  }
+
   &__confirm {
     display: flex;
     flex-direction: column;

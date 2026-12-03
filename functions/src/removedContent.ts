@@ -5,11 +5,15 @@ import {
   Firestore,
   getFirestore,
   Timestamp,
+  Transaction,
 } from "firebase-admin/firestore";
 import { audit, requireAdmin } from "./admin";
 import {
+  authorIdsIn,
+  type CopiedDoc,
   excerpt,
   parseRestoreRequest,
+  REMOVED_MAX_DOCS,
   REMOVED_COPY_MAX_BYTES,
   removedExpireAtMs,
   restoreOrder,
@@ -21,30 +25,34 @@ import { withSentryCall } from "./sentry";
  * removed_content/{id}: a copy of a post or comment deleted from the /admin reports queue,
  * with everything under it, kept REMOVED_KEEP_DAYS so a mistaken delete can be restored.
  * Server-only (no rule allows it). A TTL policy on expireAt (firestore.indexes.json)
- * deletes it after that, and deleting the author's account deletes it at once.
- * Images aren't copied: deleting a post leaves its files in Storage, so a restored post
- * shows them again.
+ * deletes it after that. Deleting the author's account deletes it at once; deleting the
+ * account of someone who only commented anonymises their part (deleteAccount.ts).
+ * Images aren't copied: deleting a post leaves its files in Storage, with new download
+ * tokens so earlier links stop working (moderation.ts), and a restored post shows them
+ * again because the app looks image links up by path.
  */
 
 const removed = (db: Firestore) => db.collection("removed_content");
 
-type CopiedDoc = { path: string; data: Record<string, unknown> };
-
-/** The document and every document under it. */
-const collectTree = async (ref: DocumentReference): Promise<CopiedDoc[]> => {
-  const snap = await ref.get();
+/** The document and every document under it, read in the transaction. */
+const collectTree = async (tx: Transaction, ref: DocumentReference): Promise<CopiedDoc[]> => {
+  const snap = await tx.get(ref);
   const out: CopiedDoc[] = snap.exists ? [{ path: ref.path, data: snap.data()! }] : [];
   for (const collection of await ref.listCollections()) {
-    for (const child of (await collection.get()).docs) out.push(...(await collectTree(child.ref)));
+    for (const child of (await tx.get(collection)).docs) {
+      out.push(...(await collectTree(tx, child.ref)));
+    }
   }
   return out;
 };
 
 /**
- * Copy what's about to be deleted into removed_content. Throws, before anything is
- * deleted, when it's too big to keep in one document.
+ * Delete a post or comment, with everything under it, and keep a copy in
+ * removed_content, in one transaction: the copy is exactly what was deleted, so a reply
+ * landing mid-removal is either in both or in neither. Throws, deleting nothing, when
+ * it's too big to keep in one document. Null if it was already gone.
  */
-export const keepRemovedCopy = async (
+export const removeKeepingCopy = async (
   db: Firestore,
   target: DocumentReference,
   meta: {
@@ -54,26 +62,36 @@ export const keepRemovedCopy = async (
     logId: string | null;
     adminUid: string;
   },
-): Promise<string> => {
-  const docs = await collectTree(target);
-  if (JSON.stringify(docs).length > REMOVED_COPY_MAX_BYTES) {
-    throw new HttpsError(
-      "failed-precondition",
-      "Too big to keep a restorable copy, so nothing was deleted. Delete it from the console.",
-    );
-  }
-  const ref = await removed(db).add({
-    targetPath: target.path,
-    targetType: meta.targetType,
-    reportId: meta.reportId,
-    authorUserDocId: meta.authorUserDocId,
-    logId: meta.logId,
-    removedBy: meta.adminUid,
-    removedAt: FieldValue.serverTimestamp(),
-    expireAt: Timestamp.fromMillis(removedExpireAtMs(Date.now())),
-    docs,
+): Promise<{ removedId: string; docs: CopiedDoc[] } | null> => {
+  const copyRef = removed(db).doc();
+  const parentPost = meta.targetType === "comment" ? target.parent.parent! : null;
+  return db.runTransaction(async (tx) => {
+    const docs = await collectTree(tx, target);
+    if (!docs.length) return null;
+    const parent = parentPost ? await tx.get(parentPost) : null;
+    if (docs.length > REMOVED_MAX_DOCS || JSON.stringify(docs).length > REMOVED_COPY_MAX_BYTES) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Too big to keep a restorable copy, so nothing was deleted. Delete it from the console.",
+      );
+    }
+    tx.set(copyRef, {
+      targetPath: target.path,
+      targetType: meta.targetType,
+      reportId: meta.reportId,
+      authorUserDocId: meta.authorUserDocId,
+      // Everyone who wrote any of it, so deleting their account anonymises it here too.
+      authorIds: authorIdsIn(docs),
+      logId: meta.logId,
+      removedBy: meta.adminUid,
+      removedAt: FieldValue.serverTimestamp(),
+      expireAt: Timestamp.fromMillis(removedExpireAtMs(Date.now())),
+      docs,
+    });
+    for (const d of docs) tx.delete(db.doc(d.path));
+    if (parent?.exists) tx.update(parent.ref, { commentCount: FieldValue.increment(-1) });
+    return { removedId: copyRef.id, docs };
   });
-  return ref.id;
 };
 
 export type AdminRemoved = {

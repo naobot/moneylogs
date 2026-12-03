@@ -1,5 +1,13 @@
 import { HttpsError } from "firebase-functions/v2/https";
-import type { Firestore } from "firebase-admin/firestore";
+import type { DocumentReference, DocumentSnapshot, Firestore } from "firebase-admin/firestore";
+
+/**
+ * Where block docs are read from: the database, or a transaction. Read inside the
+ * transaction that acts on the answer (a join, a friendship), a block committed meanwhile
+ * either shows up or makes the transaction retry, so it can't slip through between the
+ * check and the write.
+ */
+type Reader = { getAll: (...refs: DocumentReference[]) => Promise<DocumentSnapshot[]> };
 
 /**
  * Block checks for every way of reaching someone (see moderation.ts). Kept apart from
@@ -11,8 +19,13 @@ export const blocksRef = (db: Firestore, userDocId: string) =>
   db.collection("users").doc(userDocId).collection("blocks");
 
 /** Whether either person has blocked the other. */
-export const isBlockedEitherWay = async (db: Firestore, a: string, b: string): Promise<boolean> => {
-  const [ab, ba] = await db.getAll(blocksRef(db, a).doc(b), blocksRef(db, b).doc(a));
+export const isBlockedEitherWay = async (
+  db: Firestore,
+  a: string,
+  b: string,
+  reader: Reader = db,
+): Promise<boolean> => {
+  const [ab, ba] = await reader.getAll(blocksRef(db, a).doc(b), blocksRef(db, b).doc(a));
   return ab.exists || ba.exists;
 };
 
@@ -20,8 +33,13 @@ export const isBlockedEitherWay = async (db: Firestore, a: string, b: string): P
  * Throws if either person has blocked the other. The message is deliberately vague, so
  * the person reaching out can't tell they've been blocked.
  */
-export const assertNotBlocked = async (db: Firestore, a: string, b: string): Promise<void> => {
-  if (await isBlockedEitherWay(db, a, b)) {
+export const assertNotBlocked = async (
+  db: Firestore,
+  a: string,
+  b: string,
+  reader: Reader = db,
+): Promise<void> => {
+  if (await isBlockedEitherWay(db, a, b, reader)) {
     throw new HttpsError("permission-denied", "Couldn't send that.", { reason: "unavailable" });
   }
 };
@@ -31,9 +49,10 @@ export const blockersAmong = async (
   db: Firestore,
   actorId: string,
   candidates: readonly string[],
+  reader: Reader = db,
 ): Promise<Set<string>> => {
   if (!candidates.length) return new Set();
-  const snaps = await db.getAll(...candidates.map((id) => blocksRef(db, id).doc(actorId)));
+  const snaps = await reader.getAll(...candidates.map((id) => blocksRef(db, id).doc(actorId)));
   return new Set(candidates.filter((_, i) => snaps[i].exists));
 };
 
@@ -62,11 +81,13 @@ export const blockedByAMember = async (
   db: Firestore,
   joinerDocId: string,
   memberDocIds: readonly string[],
+  reader: Reader = db,
 ): Promise<boolean> =>
   (
     await blockersAmong(
       db,
       joinerDocId,
       memberDocIds.filter((id) => id !== joinerDocId),
+      reader,
     )
   ).size > 0;

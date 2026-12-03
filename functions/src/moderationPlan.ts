@@ -138,3 +138,136 @@ export const parseRestoreRequest = (data: unknown): { removedId: string } | null
   const removedId = (data as { removedId?: unknown } | null)?.removedId;
   return typeof removedId === "string" && DOC_ID.test(removedId) ? { removedId } : null;
 };
+
+/** A document of what a moderator removed, as kept in removed_content. */
+export type CopiedDoc = { path: string; data: Record<string, unknown> };
+
+/** The author's user doc id of a post (`author`) or comment (`authorId`), if any. */
+const copiedAuthorId = (data: Record<string, unknown>): string | null => {
+  const ref = (data.author ?? data.authorId) as { id?: unknown } | undefined;
+  return typeof ref?.id === "string" ? ref.id : null;
+};
+
+/**
+ * Everyone who wrote something in a removed copy (the post and its comments), so that
+ * deleting any of their accounts can find the copy and anonymise their part of it.
+ */
+export const authorIdsIn = (docs: readonly CopiedDoc[]): string[] => [
+  ...new Set(docs.map((d) => copiedAuthorId(d.data)).filter((id): id is string => !!id)),
+];
+
+/**
+ * A removed copy with the given people anonymised as account deletion does to live
+ * content: their name on what they wrote, and their comment subscriptions. Null if
+ * nothing of theirs is in it.
+ */
+export const anonymiseCopiedDocs = (
+  docs: readonly CopiedDoc[],
+  userDocIds: ReadonlySet<string>,
+  deletedName: string,
+): CopiedDoc[] | null => {
+  let changed = false;
+  const out = docs.map((d) => {
+    const data = { ...d.data };
+    const author = copiedAuthorId(data);
+    if (author && userDocIds.has(author) && data.authorName !== deletedName) {
+      data.authorName = deletedName;
+      changed = true;
+    }
+    if (Array.isArray(data.commentSubscribers)) {
+      const kept = (data.commentSubscribers as { id?: unknown }[]).filter(
+        (ref) => !(typeof ref?.id === "string" && userDocIds.has(ref.id)),
+      );
+      if (kept.length !== data.commentSubscribers.length) {
+        data.commentSubscribers = kept;
+        changed = true;
+      }
+    }
+    return { path: d.path, data };
+  });
+  return changed ? out : null;
+};
+
+/**
+ * Removing a post or comment and keeping its copy happen in one transaction, so the
+ * copy is exactly what was removed. Firestore caps a commit's writes; past this many
+ * documents (with the copy and a count update) it's refused, and nothing is deleted.
+ */
+export const REMOVED_MAX_DOCS = 450;
+
+const URL_IN_TEXT = /https?:\/\/[^\s)"'<>\]]+/g;
+
+/**
+ * The bucket paths of a log's own images in a post or comment: its processed photos
+ * (`images`) and images linked in its text. As src/utils/storageImages.ts reads them,
+ * limited to this log's folders.
+ */
+export const imagePathsIn = (
+  data: Record<string, unknown>,
+  bucket: string,
+  logId: string | null,
+): string[] => {
+  if (!logId) return [];
+  const urls = [
+    ...(Array.isArray(data.images) ? data.images.filter((u) => typeof u === "string") : []),
+    ...(typeof data.content === "string" ? (data.content.match(URL_IN_TEXT) ?? []) : []),
+  ] as string[];
+  const paths = new Set<string>();
+  for (const url of urls) {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    let path: string | null = null;
+    const prefix = `/v0/b/${bucket}/o/`;
+    try {
+      if (parsed.pathname.startsWith(prefix)) {
+        path = decodeURIComponent(parsed.pathname.slice(prefix.length));
+      } else if (
+        parsed.hostname === "storage.googleapis.com" &&
+        parsed.pathname.startsWith(`/${bucket}/`)
+      ) {
+        path = decodeURIComponent(parsed.pathname.slice(bucket.length + 2));
+      }
+    } catch {
+      continue;
+    }
+    if (!path || path.includes("..")) continue;
+    if (path.startsWith(`inline/${logId}/`) || path.startsWith(`images/${logId}/`)) paths.add(path);
+  }
+  return [...paths];
+};
+
+/** How much of the reported text a report keeps, as it was when reported. */
+export const REPORT_SNAPSHOT_MAX = 4000;
+export const REPORT_SNAPSHOT_IMAGES_MAX = 20;
+
+export type ReportSnapshot = { content: string; images: string[] };
+
+/**
+ * What was reported, as the reporter saw it: kept on the (server-only) report so an edit
+ * afterwards can't hide it from the moderator. A profile keeps its name and place.
+ */
+export const reportSnapshot = (
+  targetType: ReportTarget,
+  data: Record<string, unknown> | undefined,
+): ReportSnapshot => {
+  if (!data) return { content: "", images: [] };
+  const text =
+    targetType === "profile"
+      ? [data.displayName, data.displayLocation]
+          .filter((x) => typeof x === "string" && x)
+          .join(" · ")
+      : typeof data.content === "string"
+        ? data.content
+        : "";
+  const images = Array.isArray(data.images)
+    ? (data.images.filter((u) => typeof u === "string") as string[]).slice(
+        0,
+        REPORT_SNAPSHOT_IMAGES_MAX,
+      )
+    : [];
+  return { content: text.slice(0, REPORT_SNAPSHOT_MAX), images };
+};

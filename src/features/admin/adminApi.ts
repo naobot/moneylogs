@@ -111,12 +111,29 @@ export type AdminReport = {
   logId: string | null;
   reason: "spam" | "harassment" | "sexual_violent" | "other";
   note: string | null;
+  /** The content now. */
   excerpt: string;
   images: number;
+  /** The content as reported, when it has been edited since, else null. */
+  reported: string | null;
   /** Already deleted (by its author or another admin). */
   gone: boolean;
   createdAt: string | null;
 };
+
+/** One report in full: text and image links as reported and as they are now. */
+export type AdminReportDetail = {
+  reportedContent: string;
+  currentContent: string | null;
+  reportedImages: string[];
+  currentImages: string[];
+};
+
+/** A report in full, images included, even from a members-only log. */
+export const adminReportDetail = httpsCallable<{ reportId: string }, AdminReportDetail>(
+  functions,
+  "adminReportDetail",
+);
 
 /** Open reports, newest first. */
 export const adminReportsList = httpsCallable<void, { reports: AdminReport[] }>(

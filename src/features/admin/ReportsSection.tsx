@@ -10,6 +10,8 @@ import { reportError } from "@/utils/reportError";
 import {
   adminErrorMessage,
   AdminReport,
+  adminReportDetail,
+  AdminReportDetail,
   adminReportsList,
   adminResolveReport,
   isExpectedAdminError,
@@ -25,6 +27,74 @@ const REASONS: Record<AdminReport["reason"], string> = {
 /** Where to see it in the app. */
 const linkFor = (r: AdminReport): string | null =>
   r.targetType === "profile" ? `/u/${r.targetUserDocId}` : r.logId ? `/g/${r.logId}` : null;
+
+/** Text and images, as a moderator reviews them. */
+const ReviewBlock = ({
+  label,
+  text,
+  images,
+}: {
+  label: string;
+  text: string;
+  images: string[];
+}) => (
+  <div className="Admin__review">
+    <strong>{label}</strong>
+    <p className="Admin__reviewText keep-case">{text || "(no text)"}</p>
+    {images.length > 0 && (
+      <div className="Admin__reviewImages">
+        {images.map((src) => (
+          <a key={src} href={src} target="_blank" rel="noreferrer noopener">
+            <img src={src} alt="reported image" loading="lazy" />
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+);
+
+/**
+ * Everything a report points at, as reported and as it is now, images included: the
+ * server gives links that work even for a members-only log the admin isn't in.
+ */
+const ReportReview = ({ reportId }: { reportId: string }) => {
+  const [detail, setDetail] = useState<AdminReportDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    adminReportDetail({ reportId })
+      .then(({ data }) => live && setDetail(data))
+      .catch((err) => {
+        if (!live) return;
+        reportError(err, { feature: "admin", action: "report_detail", toast: false });
+        setError(adminErrorMessage(err));
+      });
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  if (error) return <p className="error-message">{error}</p>;
+  if (!detail) return <p className="Admin__muted">loading…</p>;
+  const changed =
+    detail.currentContent !== null &&
+    (detail.currentContent !== detail.reportedContent ||
+      detail.currentImages.join() !== detail.reportedImages.join());
+  return (
+    <>
+      <ReviewBlock
+        label="as reported"
+        text={detail.reportedContent}
+        images={detail.reportedImages}
+      />
+      {changed && (
+        <ReviewBlock label="now" text={detail.currentContent ?? ""} images={detail.currentImages} />
+      )}
+      {detail.currentContent === null && <p className="Admin__muted">deleted since.</p>}
+    </>
+  );
+};
 
 /**
  * Open reports (functions/src/moderation.ts), newest first. Each new one is also emailed
@@ -44,6 +114,7 @@ export const ReportsSection = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<string | null>(null);
 
   const load = async () => {
     setError(null);
@@ -146,9 +217,19 @@ export const ReportsSection = ({
                       {r.images > 0 && ` [${r.images} image${r.images === 1 ? "" : "s"}]`}
                     </q>
                   )}
+                  {r.reported !== null && (
+                    <span className="Admin__muted">
+                      edited since; as reported:{" "}
+                      <q className="Admin__excerpt keep-case">{r.reported || "(no text)"}</q>
+                    </span>
+                  )}
                   {r.note && <span className="Admin__muted keep-case">reporter: “{r.note}”</span>}
+                  {reviewing === r.id && <ReportReview reportId={r.id} />}
                 </span>
                 <span className="Admin__actions">
+                  <RowButton onClick={() => setReviewing(reviewing === r.id ? null : r.id)}>
+                    {reviewing === r.id ? "hide" : "review"}
+                  </RowButton>
                   {r.targetUid && (
                     <RowButton onClick={() => onLookUp(r.targetUid!)}>look up</RowButton>
                   )}

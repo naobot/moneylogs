@@ -1,22 +1,33 @@
+import { randomUUID } from "node:crypto";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions";
-import { DocumentSnapshot, FieldValue, getFirestore } from "firebase-admin/firestore";
+import { DocumentSnapshot, FieldValue, Firestore, getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { apply, callerUserDoc } from "./friends";
 import { pairId } from "./friendsPlan";
 import { audit, requireAdmin } from "./admin";
 import { blocksRef } from "./blocks";
-import { deleteTreeRootLast } from "./deleteTree";
-import { keepRemovedCopy } from "./removedContent";
+import { removeKeepingCopy } from "./removedContent";
+import { canViewLogAs } from "./logVisibilityPlan";
+import { memberIdsOf } from "./logInvitesPlan";
+import {
+  commentNotificationId,
+  notificationRecipients,
+  type NotifiablePost,
+} from "./notifications";
 import { APP_URL, RESEND_API_KEY, sendEmail } from "./email/resend";
 import { reportError, withSentryCall } from "./sentry";
 import {
+  type CopiedDoc,
   excerpt,
+  imagePathsIn,
   parseBlockRequest,
   parseReportRequest,
   parseResolveRequest,
   reportEmail,
   REPORTS_PER_DAY,
+  reportSnapshot,
   reportTargetPath,
   type ReportReason,
   type ReportTarget,
@@ -88,6 +99,18 @@ export const reportContent = onCall(
     const logId = ((post?.get("group") as { id?: string } | undefined)?.id ?? null) as
       | string
       | null;
+    // Only what you can see: someone who lost access to a members-only log (or never had
+    // it) gets the same answer as for something deleted.
+    if (req.targetType !== "profile") {
+      const log = logId ? await db.collection("log_groups").doc(logId).get() : null;
+      const viewer = {
+        uid,
+        anonymous: request.auth?.token.firebase?.sign_in_provider === "anonymous",
+      };
+      if (!log?.exists || !canViewLogAs(log.data(), viewer)) {
+        throw new HttpsError("not-found", "That's no longer there.");
+      }
+    }
 
     const countRef = db.collection("report_counts").doc(uid);
     const reportRef = db.collection("reports").doc();
@@ -111,6 +134,8 @@ export const reportContent = onCall(
         logId,
         reason: req.reason,
         ...(req.note ? { note: req.note } : {}),
+        // As reported, so an edit afterwards can't hide it from the moderator.
+        snapshot: reportSnapshot(req.targetType, target.data()),
         status: "open",
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -136,15 +161,21 @@ export const reportContent = onCall(
   }),
 );
 
-/** Resolve the caller and the person they're blocking, or throw. */
-const blockParties = async (uid: string | undefined, data: unknown) => {
+/** Resolve the caller and the id of the person they're blocking or unblocking, or throw. */
+const blockCaller = async (uid: string | undefined, data: unknown) => {
   if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
   const req = parseBlockRequest(data);
   if (!req) throw new HttpsError("invalid-argument", "Expected { otherUserDocId }.");
   const db = getFirestore();
   const me = await callerUserDoc(db, uid);
   if (me.id === req.otherUserDocId) throw new HttpsError("invalid-argument", "That's you.");
-  const other = await db.collection("users").doc(req.otherUserDocId).get();
+  return { db, me, otherId: req.otherUserDocId };
+};
+
+/** As blockCaller, and the person must still have an account (a new block). */
+const blockParties = async (uid: string | undefined, data: unknown) => {
+  const { db, me, otherId } = await blockCaller(uid, data);
+  const other = await db.collection("users").doc(otherId).get();
   if (!other.exists) throw new HttpsError("not-found", "No such user.");
   return { db, me, other };
 };
@@ -169,11 +200,14 @@ export const blockUser = onCall(
   }),
 );
 
-/** Unblock someone. Doesn't make you friends again. */
+/**
+ * Unblock someone. Doesn't make you friends again. Works after they've deleted their
+ * account too, so the entry can be cleared from your list.
+ */
 export const unblockUser = onCall(
   withSentryCall("unblockUser", async (request) => {
-    const { db, me, other } = await blockParties(request.auth?.uid, request.data);
-    await blocksRef(db, me.id).doc(other.id).delete();
+    const { db, me, otherId } = await blockCaller(request.auth?.uid, request.data);
+    await blocksRef(db, me.id).doc(otherId).delete();
     return { blocked: false };
   }),
 );
@@ -189,11 +223,18 @@ export type AdminReport = {
   logId: string | null;
   reason: ReportReason;
   note: string | null;
+  /** The content now. */
   excerpt: string;
   images: number;
+  /** The content as reported, when it has changed since (an edit), else null. */
+  reported: string | null;
   gone: boolean;
   createdAt: string | null;
 };
+
+/** The text of what a report points at, now. */
+const currentText = (targetType: ReportTarget, target: DocumentSnapshot): string =>
+  reportSnapshot(targetType, target.exists ? target.data() : undefined).content;
 
 /** Open reports, newest first, each with a short look at what was reported. */
 export const adminReportsList = onCall(
@@ -212,11 +253,9 @@ export const adminReportsList = onCall(
             .doc(r.targetUserDocId as string)
             .get(),
         ]);
-        const text =
-          r.targetType === "profile"
-            ? [target.get("displayName"), target.get("displayLocation")].filter(Boolean).join(" · ")
-            : target.get("content");
+        const text = currentText(r.targetType as ReportTarget, target);
         const images = target.get("images");
+        const snapshot = r.snapshot as { content?: string } | undefined;
         return {
           id: d.id,
           targetType: r.targetType,
@@ -229,6 +268,10 @@ export const adminReportsList = onCall(
           note: r.note ?? null,
           excerpt: excerpt(text),
           images: Array.isArray(images) ? images.length : 0,
+          reported:
+            snapshot && typeof snapshot.content === "string" && snapshot.content !== text
+              ? excerpt(snapshot.content)
+              : null,
           gone: !target.exists,
           createdAt: r.createdAt?.toDate?.().toISOString() ?? null,
         };
@@ -236,6 +279,139 @@ export const adminReportsList = onCall(
     );
     reports.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
     return { reports };
+  }),
+);
+
+/**
+ * Who may have a comment notification about a post: its author, its subscribers, and
+ * (in case someone unsubscribed since) the log's members.
+ */
+const inboxesFor = async (
+  db: Firestore,
+  post: NotifiablePost | undefined,
+  logId: string | null,
+) => {
+  const ids = new Set(post ? notificationRecipients(post, "") : []);
+  if (logId) {
+    const log = await db.collection("log_groups").doc(logId).get();
+    for (const id of memberIdsOf(log.get("members"))) ids.add(id);
+  }
+  return [...ids];
+};
+
+/** A download link a moderator can open, whoever may see the log. */
+const adminImageUrl = async (path: string): Promise<string | null> => {
+  const file = getStorage().bucket().file(path);
+  const [exists] = await file.exists();
+  if (!exists) return null;
+  const [meta] = await file.getMetadata();
+  let token = String(meta.metadata?.firebaseStorageDownloadTokens ?? "").split(",")[0];
+  if (!token) {
+    token = randomUUID();
+    await file.setMetadata({ metadata: { firebaseStorageDownloadTokens: token } });
+  }
+  const emulator = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+  const host = emulator ? `http://${emulator}` : "https://firebasestorage.googleapis.com";
+  return `${host}/v0/b/${file.bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+};
+
+/**
+ * After a moderator deletes a post or comment: the comment previews it left in people's
+ * inboxes go (a post's comments' too), and its images get new download tokens so links
+ * handed out earlier stop working. The files stay, for a restore. Safe to repeat.
+ */
+const cleanUpAfterRemoval = async (
+  db: Firestore,
+  targetType: ReportTarget,
+  targetPath: string,
+  logId: string | null,
+  docs: readonly CopiedDoc[],
+): Promise<void> => {
+  const commentIds = docs
+    .filter((d) => /\/comments\/[^/]+$/.test(d.path))
+    .map((d) => d.path.split("/").pop()!);
+  const post =
+    targetType === "post"
+      ? docs.find((d) => d.path === targetPath)?.data
+      : (await db.doc(targetPath).parent.parent!.get()).data();
+  if (commentIds.length) {
+    const inboxes = await inboxesFor(db, post as NotifiablePost | undefined, logId);
+    const bulk = db.bulkWriter();
+    for (const userId of inboxes) {
+      for (const commentId of commentIds) {
+        void bulk.delete(
+          db
+            .collection("users")
+            .doc(userId)
+            .collection("notifications")
+            .doc(commentNotificationId(commentId)),
+        );
+      }
+    }
+    await bulk.close();
+  }
+
+  const bucket = getStorage().bucket();
+  const paths = new Set(docs.flatMap((d) => imagePathsIn(d.data, bucket.name, logId)));
+  let failures = 0;
+  for (const path of paths) {
+    try {
+      const file = bucket.file(path);
+      await file.setMetadata({ metadata: { firebaseStorageDownloadTokens: randomUUID() } });
+      // Processed before token links: a public object at a plain URL.
+      if (path.startsWith("images/")) await file.makePrivate();
+    } catch (error) {
+      if ((error as { code?: number })?.code === 404) continue;
+      failures++;
+      reportError(error, { action: "revoke_removed_image", level: "warning", extra: { path } });
+    }
+  }
+  if (failures) throw new Error(`Couldn't revoke ${failures} image link(s) for ${targetPath}`);
+};
+
+export type AdminReportDetail = {
+  /** The text as reported (bounded), and now, if it's still there. */
+  reportedContent: string;
+  currentContent: string | null;
+  /** Links a moderator can open, for the images as reported and now. */
+  reportedImages: string[];
+  currentImages: string[];
+};
+
+/**
+ * One report in full, for the moderator: the reported text and images as they were
+ * reported and as they are now, with image links that work whoever may see the log, so a
+ * members-only log can be reviewed without joining it.
+ */
+export const adminReportDetail = onCall(
+  withSentryCall("adminReportDetail", async (request) => {
+    requireAdmin(request);
+    const reportId = (request.data as { reportId?: unknown } | null)?.reportId;
+    if (typeof reportId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(reportId)) {
+      throw new HttpsError("invalid-argument", "Expected { reportId }.");
+    }
+    const db = getFirestore();
+    const report = await db.collection("reports").doc(reportId).get();
+    if (!report.exists) throw new HttpsError("not-found", "No such report.");
+    const targetType = report.get("targetType") as ReportTarget;
+    const logId = (report.get("logId") as string | undefined) ?? null;
+    const target = await db.doc(report.get("targetPath") as string).get();
+    const snapshot = (report.get("snapshot") ?? { content: "", images: [] }) as {
+      content: string;
+      images: string[];
+    };
+    const bucket = getStorage().bucket().name;
+    const links = async (data: Record<string, unknown>) =>
+      (await Promise.all(imagePathsIn(data, bucket, logId).map(adminImageUrl))).filter(
+        (url): url is string => !!url,
+      );
+    const detail: AdminReportDetail = {
+      reportedContent: snapshot.content,
+      currentContent: target.exists ? currentText(targetType, target) : null,
+      reportedImages: await links({ images: snapshot.images, content: snapshot.content }),
+      currentImages: target.exists && targetType !== "profile" ? await links(target.data()!) : [],
+    };
+    return detail;
   }),
 );
 
@@ -262,24 +438,26 @@ export const adminResolveReport = onCall(
       if (targetType === "profile") {
         throw new HttpsError("failed-precondition", "Delete the account to remove a profile.");
       }
-      const target = db.doc(targetPath);
-      if ((await target.get()).exists) {
-        // A copy first, so a mistaken delete can be put back (removedContent.ts).
-        removedId = await keepRemovedCopy(db, target, {
-          targetType,
-          reportId: req.reportId,
-          authorUserDocId: (report.get("targetUserDocId") as string | undefined) ?? null,
-          logId: (report.get("logId") as string | undefined) ?? null,
-          adminUid,
-        });
-        if (targetType === "post") {
-          await deleteTreeRootLast(db, target);
-        } else {
-          const batch = db.batch();
-          batch.delete(target);
-          batch.update(target.parent.parent!, { commentCount: FieldValue.increment(-1) });
-          await batch.commit();
-        }
+      const logId = (report.get("logId") as string | undefined) ?? null;
+      // Deleted with a copy kept, in one transaction, so a mistaken delete can be put
+      // back as it was (removedContent.ts).
+      const removal = await removeKeepingCopy(db, db.doc(targetPath), {
+        targetType,
+        reportId: req.reportId,
+        authorUserDocId: (report.get("targetUserDocId") as string | undefined) ?? null,
+        logId,
+        adminUid,
+      });
+      if (removal) {
+        removedId = removal.removedId;
+        // The copies of it elsewhere: comment previews in inboxes, and image links.
+        // Retried by hand only, so failures are reported, never thrown: it's deleted.
+        await cleanUpAfterRemoval(db, targetType, targetPath, logId, removal.docs).catch((error) =>
+          reportError(error, {
+            action: "report_removal_cleanup",
+            extra: { removedId: removal.removedId },
+          }),
+        );
       }
     }
 

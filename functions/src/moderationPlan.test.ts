@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vite-plus/test";
 import {
+  anonymiseCopiedDocs,
+  authorIdsIn,
   excerpt,
   EXCERPT_MAX,
+  imagePathsIn,
+  REPORT_SNAPSHOT_MAX,
+  reportSnapshot,
   NOTE_MAX,
   parseBlockRequest,
   parseReportRequest,
@@ -134,5 +139,108 @@ describe("removed content copies", () => {
     expect(parseRestoreRequest({ removedId: "abc" })).toEqual({ removedId: "abc" });
     expect(parseRestoreRequest({ removedId: "a/b" })).toBeNull();
     expect(parseRestoreRequest(null)).toBeNull();
+  });
+});
+
+describe("authorIdsIn", () => {
+  it("lists each post and comment author once", () => {
+    expect(
+      authorIdsIn([
+        { path: "log_posts/p", data: { author: { id: "a" } } },
+        { path: "log_posts/p/comments/c1", data: { authorId: { id: "b" } } },
+        { path: "log_posts/p/comments/c2", data: { authorId: { id: "a" } } },
+        { path: "log_posts/p/x/y", data: {} },
+      ]),
+    ).toEqual(["a", "b"]);
+  });
+});
+
+describe("anonymiseCopiedDocs", () => {
+  const docs = [
+    {
+      path: "log_posts/p",
+      data: {
+        author: { id: "a" },
+        authorName: "Ann",
+        commentSubscribers: [{ id: "a" }, { id: "b" }],
+      },
+    },
+    { path: "log_posts/p/comments/c1", data: { authorId: { id: "b" }, authorName: "Bo" } },
+  ];
+
+  it("renames what the deleted person wrote and drops their subscription", () => {
+    const out = anonymiseCopiedDocs(docs, new Set(["b"]), "deleted user");
+    expect(out?.[0].data.authorName).toBe("Ann");
+    expect(out?.[0].data.commentSubscribers).toEqual([{ id: "a" }]);
+    expect(out?.[1].data.authorName).toBe("deleted user");
+  });
+
+  it("is null when nothing of theirs is in it", () => {
+    expect(anonymiseCopiedDocs(docs, new Set(["z"]), "deleted user")).toBeNull();
+  });
+});
+
+describe("imagePathsIn", () => {
+  const bucket = "b.appspot.com";
+  const link = (path: string) =>
+    `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(path)}?alt=media&token=t`;
+
+  it("finds the log's processed photos and images linked in the text", () => {
+    expect(
+      imagePathsIn(
+        {
+          images: [link("images/L/p/a.webp")],
+          content: `hi ![x](${link("inline/L/1.png")}) and https://example.com/z.png`,
+        },
+        bucket,
+        "L",
+      ),
+    ).toEqual(["images/L/p/a.webp", "inline/L/1.png"]);
+  });
+
+  it("reads legacy public object links", () => {
+    expect(
+      imagePathsIn(
+        { images: [`https://storage.googleapis.com/${bucket}/images/L/p/a.webp`] },
+        bucket,
+        "L",
+      ),
+    ).toEqual(["images/L/p/a.webp"]);
+  });
+
+  it("ignores another log's images, other buckets and bad links", () => {
+    expect(
+      imagePathsIn(
+        {
+          images: [link("images/OTHER/p/a.webp"), "not a url", link("images/L/../x")],
+          content: "https://firebasestorage.googleapis.com/v0/b/other/o/images%2FL%2Fa",
+        },
+        bucket,
+        "L",
+      ),
+    ).toEqual([]);
+    expect(imagePathsIn({ images: [link("images/L/p/a.webp")] }, bucket, null)).toEqual([]);
+  });
+});
+
+describe("reportSnapshot", () => {
+  it("keeps a post's text, bounded, and its images", () => {
+    const snap = reportSnapshot("post", {
+      content: "x".repeat(REPORT_SNAPSHOT_MAX + 5),
+      images: ["u", 3],
+    });
+    expect(snap.content).toHaveLength(REPORT_SNAPSHOT_MAX);
+    expect(snap.images).toEqual(["u"]);
+  });
+
+  it("keeps a profile's name and place", () => {
+    expect(reportSnapshot("profile", { displayName: "Ann", displayLocation: "Oslo" })).toEqual({
+      content: "Ann · Oslo",
+      images: [],
+    });
+  });
+
+  it("is empty when the target is gone", () => {
+    expect(reportSnapshot("comment", undefined)).toEqual({ content: "", images: [] });
   });
 });

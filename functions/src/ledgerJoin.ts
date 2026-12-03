@@ -23,11 +23,10 @@ export const joinLedger = onCall(
     const ledgerRef = db.collection("ledgers").doc(req.ledgerId);
     const gone = () => new HttpsError("not-found", "This invite link doesn't work.");
 
-    const before = await ledgerRef.get();
-    if (await blockedByAMember(db, me.id, memberIdsOf(before.get("members")))) throw gone();
-
     return db.runTransaction(async (tx) => {
       const ledger = await tx.get(ledgerRef);
+      // In the transaction, so a member blocking you mid-join still turns you away.
+      if (await blockedByAMember(db, me.id, memberIdsOf(ledger.get("members")), tx)) throw gone();
       const title = (ledger.get("title") as string | undefined) ?? "";
       const state = ledgerJoinState(ledger.data(), uid);
       if (state === "gone") throw gone();

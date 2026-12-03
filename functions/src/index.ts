@@ -612,6 +612,7 @@ export {
   blockUser,
   unblockUser,
   adminReportsList,
+  adminReportDetail,
   adminResolveReport,
 } from "./moderation";
 export { friendsByActivity } from "./friendsByActivity";

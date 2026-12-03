@@ -167,11 +167,12 @@ const run = async (
   { checkBlocks = false } = {},
 ) => {
   const p = await parties(uid, data);
-  // Reaching out (asking, or accepting) is refused if either has blocked the other.
-  if (checkBlocks) await assertNotBlocked(p.db, p.me.id, p.other.id);
   let accepted = false;
   const result = await p.db.runTransaction(async (tx) => {
     const pair = await tx.get(p.pairRef);
+    // Reaching out (asking, or accepting) is refused if either has blocked the other.
+    // Read in the transaction, so a block made meanwhile can't slip through.
+    if (checkBlocks) await assertNotBlocked(p.db, p.me.id, p.other.id, tx);
     const state = friendState(pair.exists ? pair.data() : undefined, p.me.id);
     const action = plan(state, p.accept);
     if (action === "invalid") {

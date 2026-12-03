@@ -220,9 +220,14 @@ const LogPostItemComponent = ({
   const isSelected = selectedPostId === post.id;
   const commentCount = post?.commentCount ?? 0;
   // Someone else's post: report it, or block them (App Store guideline 1.2). Signed-in
-  // people only; spectators have no account to report from.
-  const canModerate = !!loggedInUser?.id && !!user?.id && loggedInUser.id !== user.id;
-  const authorBlocked = blocks.has(user?.id);
+  // people only; spectators have no account to report from. By the post's author id, not
+  // the member profile, which is gone once its author deletes their account: the post
+  // stays, still reportable, and still hidden if you'd blocked them.
+  const authorId = post.author?.id;
+  const canModerate = !!loggedInUser?.id && !!authorId && loggedInUser.id !== authorId;
+  const authorBlocked = blocks.has(authorId);
+  // A new block needs an account to block.
+  const canBlock = !authorBlocked && !!user?.id;
 
   const item = (
     <>
@@ -290,7 +295,7 @@ const LogPostItemComponent = ({
                 <MenuItem icon="warning" onSelect={() => setModerating("report")}>
                   report post
                 </MenuItem>
-                {!authorBlocked && (
+                {canBlock && (
                   <MenuItem onSelect={() => setModerating("block")}>block this person</MenuItem>
                 )}
               </Menu>
@@ -418,7 +423,7 @@ const LogPostItemComponent = ({
         <ReportModal
           target={{ targetType: "post", targetId: post.id }}
           onClose={() => setModerating(null)}
-          onBlock={authorBlocked ? undefined : () => setModerating("block")}
+          onBlock={canBlock ? () => setModerating("block") : undefined}
         />
       )}
       {moderating === "block" && user?.id && (

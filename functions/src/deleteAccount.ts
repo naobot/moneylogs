@@ -16,6 +16,7 @@ import {
   planSocialExit,
 } from "./deleteAccountPlan";
 import { commentNotificationId, notificationRecipients } from "./notifications";
+import { anonymiseCopiedDocs, type CopiedDoc } from "./moderationPlan";
 import { friendAcceptedNotificationId, friendRequestNotificationId } from "./friendsPlan";
 import { purgeLog } from "./purgeLog";
 import { reportError, withSentryCall } from "./sentry";
@@ -264,6 +265,7 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
       }
     }
     // Moderation's restorable copies of their removed posts and comments (removedContent.ts).
+    const copiesSeen = new Set<string>();
     for (const me of userDocIds) {
       const copies = await db
         .collection("removed_content")
@@ -271,6 +273,29 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
         .get();
       for (const copy of copies.docs) {
         bulk.delete(copy.ref).catch(failures.record(`delete removed copy ${copy.id}`));
+      }
+      // Someone else's removed post they commented on: anonymised as the live one is,
+      // so restoring it doesn't bring their name back.
+      const mentions = await db
+        .collection("removed_content")
+        .where("authorIds", "array-contains", me)
+        .get();
+      for (const copy of mentions.docs) {
+        if (userDocIds.has(copy.get("authorUserDocId") as string) || copiesSeen.has(copy.id)) {
+          continue;
+        }
+        copiesSeen.add(copy.id);
+        const docs = anonymiseCopiedDocs(
+          (copy.get("docs") ?? []) as CopiedDoc[],
+          userDocIds,
+          DELETED_USER_NAME,
+        );
+        const authorIds = ((copy.get("authorIds") ?? []) as string[]).filter(
+          (id) => !userDocIds.has(id),
+        );
+        bulk
+          .update(copy.ref, { ...(docs ? { docs } : {}), authorIds })
+          .catch(failures.record(`anonymise removed copy ${copy.id}`));
       }
     }
     await bulk.close();
