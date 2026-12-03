@@ -28,6 +28,8 @@ type UpdateUserProfileArgs = {
   defaultCurrency?: Currency;
   /** Set when a place was picked: its fields, or null for a bare zone. Absent: untouched. */
   placeFields?: PlaceFields | null;
+  /** The buddy's weather, holiday and season lines (absent on the doc = on). */
+  buddyLocal?: boolean;
 };
 
 /** Top-level user-doc fields that onboarding, prompts and tours write piecemeal. */
@@ -45,6 +47,7 @@ export type UserFieldsPatch = UpdateData<{
   "tutorials.sublogIntro": FieldValue;
   emailPaused: boolean;
   checkInReminder: boolean;
+  buddyLocal: boolean;
   showFriends: boolean;
   hideFromFriendLists: boolean;
 }> &
@@ -96,6 +99,7 @@ export const useUserQuery = () => {
     timezonePlace,
     defaultCurrency,
     placeFields,
+    buddyLocal,
   }: UpdateUserProfileArgs): Promise<void> => {
     console.log("✍️ executing write on users collection");
 
@@ -107,6 +111,7 @@ export const useUserQuery = () => {
       timezonePlace: timezonePlace || deleteField(),
       ...placeFieldsPatch(timezonePlace, placeFields),
       ...(defaultCurrency ? { defaultCurrency } : {}),
+      ...(buddyLocal === undefined ? {} : { buddyLocal }),
     });
   };
 

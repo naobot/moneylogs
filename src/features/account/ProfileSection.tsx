@@ -14,6 +14,7 @@ import ControlledInput from "@/components/ControlledInput";
 import CopyTextArea from "@/features/layout/components/CopyTextArea";
 import CurrencySelect from "@/components/CurrencySelect";
 import PlacePicker from "@/components/PlacePicker";
+import Switch from "@/components/Switch";
 import { Currency } from "@/types/user";
 import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
 import { PlaceFields, placeFieldsForSave } from "@/utils/placeCoords";
@@ -33,6 +34,7 @@ export const ProfileSection = () => {
   const [newTimezonePlace, setNewTimezonePlace] = useState<string>();
   // The place picked since the last save, so its coordinates get saved with it.
   const [pickedPlace, setPickedPlace] = useState<Place | null>(null);
+  const [newBuddyLocal, setNewBuddyLocal] = useState(true);
   // The display location we last filled in from a pick, so later picks keep it in step
   // until the user writes their own.
   const [suggestedLocation, setSuggestedLocation] = useState<string>();
@@ -56,6 +58,7 @@ export const ProfileSection = () => {
       timezonePlace?: string;
       defaultCurrency: Currency;
       placeFields?: PlaceFields | null;
+      buddyLocal: boolean;
     }) => {
       await updateUserProfile.mutate(userData);
       // New entries in the personal log start in its own default, so keep it in step.
@@ -72,6 +75,9 @@ export const ProfileSection = () => {
       );
 
       track("update_profile");
+      if (userData.buddyLocal !== (user?.buddyLocal !== false)) {
+        track("buddy_local", { on: userData.buddyLocal });
+      }
     },
   );
 
@@ -86,6 +92,7 @@ export const ProfileSection = () => {
       setNewTimezone(user?.timezone);
     }
     setNewTimezonePlace(user?.timezonePlace);
+    setNewBuddyLocal(user?.buddyLocal !== false);
     if (user?.defaultCurrency) {
       setNewDefaultCurrency(user.defaultCurrency);
     }
@@ -114,6 +121,7 @@ export const ProfileSection = () => {
         timezonePlace: newTimezonePlace,
         defaultCurrency: newDefaultCurrency,
         placeFields: pickedPlace ? await placeFieldsForSave(pickedPlace) : undefined,
+        buddyLocal: newBuddyLocal,
       });
       setPickedPlace(null);
 
@@ -168,6 +176,15 @@ export const ProfileSection = () => {
         <p className="ProfileFields__hint">
           Picking a place fills this in. Write your own, or clear it to show nothing.
         </p>
+
+        {(user?.placeCoords || pickedPlace?.kind === "city") && (
+          <Switch
+            label="buddy talks about the weather here"
+            checked={newBuddyLocal}
+            onChange={setNewBuddyLocal}
+            hint="Your budget buddy mentions the weather, public holidays and season where you're based. Only a rough location (about 10 km) is used to look up the forecast, and nobody else sees it."
+          />
+        )}
 
         {newDisplayName.length > 0 && (
           <p>

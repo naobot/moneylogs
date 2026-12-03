@@ -204,6 +204,110 @@ const DAY_LINES: DayLine[] = [
       : null,
 ];
 
+// Where they live: weather, holidays and the season (buddyLocal.ts). Only there when a
+// city is saved and the setting is on; the weather and holidays only once they've loaded.
+const today = (d: DayFacts) => d.local?.weather?.today;
+const tomorrow = (d: DayFacts) => d.local?.weather?.tomorrow;
+/** Talk about today's weather before the evening, and tomorrow's after. */
+const daytime = (d: DayFacts) => d.partOfDay !== "evening";
+
+const LOCAL_LINES: DayLine[] = [
+  // Today's weather.
+  (d) =>
+    daytime(d) && today(d)?.sky === "rain"
+      ? "rainy one today… delivery apps get extra sneaky on days like this~"
+      : null,
+  (d) =>
+    daytime(d) && today(d)?.sky === "rain"
+      ? "rain outside! a cosy day in is free and nice ♪"
+      : null,
+  (d) =>
+    daytime(d) && today(d)?.sky === "storm"
+      ? "stormy out there! let's stay in where it's dry (and cheap)."
+      : null,
+  (d) =>
+    daytime(d) && today(d)?.sky === "snow"
+      ? "snow today!! hot cocoa at home tastes better anyway~"
+      : null,
+  (d) =>
+    daytime(d) && today(d)?.sky === "fog" ? "foggy out… even the shops look sleepy today." : null,
+  (d) => {
+    const w = today(d);
+    return daytime(d) && w?.sky === "clear" && (w.temp === "mild" || w.temp === "warm")
+      ? "sunny and lovely out! a walk is the best free treat ♪"
+      : null;
+  },
+  (d) =>
+    daytime(d) && today(d)?.temp === "hot"
+      ? "it's a hot one! iced drinks add up fast… just saying (=^･ω･^=)"
+      : null,
+  (d) =>
+    daytime(d) && today(d)?.temp === "freezing"
+      ? "brrr, freezing out. a good day for leftovers and blankets~"
+      : null,
+  (d) => {
+    const w = today(d);
+    return daytime(d) && w?.temp === "cold" && !w.wet
+      ? "chilly today. scarf on, wallet in pocket~"
+      : null;
+  },
+  (d) => {
+    const w = today(d);
+    return daytime(d) && w?.sky === "cloudy" && !w.wet
+      ? "a grey sort of day. good for tidying up the log, maybe?"
+      : null;
+  },
+
+  // Tomorrow's, in the evening.
+  (d) => {
+    const w = tomorrow(d);
+    return !daytime(d) && w?.wet && w.sky !== "snow"
+      ? "rain tomorrow, says the sky… maybe pack a lunch and an umbrella?"
+      : null;
+  },
+  (d) =>
+    !daytime(d) && tomorrow(d)?.sky === "snow"
+      ? "snow coming tomorrow! cocoa at home beats the café~"
+      : null,
+  (d) => {
+    const w = tomorrow(d);
+    return !daytime(d) && w?.sky === "clear" && (w.temp === "mild" || w.temp === "warm")
+      ? "tomorrow looks sunny ♪ a free day out, maybe?"
+      : null;
+  },
+  (d) =>
+    !daytime(d) && tomorrow(d)?.temp === "hot"
+      ? "tomorrow's going to be hot. fill a water bottle tonight?"
+      : null,
+
+  // Public holidays.
+  (d) => {
+    const name = d.local?.holiday?.today;
+    return name ? `it's ${name} today! holidays are sneaky with the wallet~` : null;
+  },
+  (d) => {
+    const name = d.local?.holiday?.today;
+    return name ? `happy ${name}! enjoy it, i'll keep an eye on the budget ♡` : null;
+  },
+  (d) => {
+    const name = d.local?.holiday?.tomorrow;
+    return name && d.partOfDay !== "morning"
+      ? `${name} tomorrow! a little budget for it might help~`
+      : null;
+  },
+
+  // The season where they live.
+  (d) => (d.season === "winter" ? "winter's here… cosy nights in are the cheapest kind ♡" : null),
+  (d) => (d.season === "winter" ? "short days, long naps. very winter of us~" : null),
+  (d) =>
+    d.season === "spring"
+      ? "spring! everything's blooming, including the urge to shop. careful~"
+      : null,
+  (d) => (d.season === "summer" ? "summer days! lots of free fun outside ♪" : null),
+  (d) => (d.season === "summer" ? "long summer evenings… perfect for picnics, not patios~" : null),
+  (d) => (d.season === "autumn" ? "autumn leaves! crunchy walks cost nothing~" : null),
+];
+
 const SLEEPY = ["zzz… mrrp? oh, it's you.", "five more minutes…", "*yawn* …you're up late."];
 
 /** After bedtime, everything it says comes with a yawn first. */
@@ -214,7 +318,9 @@ const drowsy = (said: string, asleep: boolean, n: number): string =>
 export const dayLines = (facts: BuddyFacts): string[] => {
   const { day } = facts;
   if (!day) return [];
-  return DAY_LINES.map((line) => line(day, facts)).filter((line): line is string => !!line);
+  return [...DAY_LINES, ...LOCAL_LINES]
+    .map((line) => line(day, facts))
+    .filter((line): line is string => !!line);
 };
 
 /**
