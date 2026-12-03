@@ -18,6 +18,7 @@ import Field from "@/components/Field";
 
 import LogTitleSection from "./LogTitleSection";
 import LogVisibilitySection from "./LogVisibilitySection";
+import LogInviteLinkSection from "./LogInviteLinkSection";
 import type { LogVisibility } from "@/utils/logVisibility";
 
 import "./LogActions.scss";
@@ -234,7 +235,10 @@ export const LogActionsModal = ({
       <Modal.Body>
         {isCreator && <LogTitleSection logId={logId} logTitle={logTitle} kind={kind} />}
         {kind === "social" && visibility && (
-          <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
+          <>
+            <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
+            <LogInviteLinkSection logId={logId} logTitle={logTitle} canReset={isCreator} />
+          </>
         )}
 
         <section className="LogActions__section">

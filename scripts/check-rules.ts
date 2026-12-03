@@ -103,7 +103,7 @@ const logData = (creator: User, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** Join the way the invite page does (joinGroupFn): prepend yourself. */
+/** A client adding itself to a log, as the invite page did before joinLog. */
 const join = (logRef: ReturnType<typeof doc>, user: User, uid = user.uid) =>
   runTransaction(db, async (tx) => {
     const snap = await tx.get(logRef);
@@ -112,6 +112,17 @@ const join = (logRef: ReturnType<typeof doc>, user: User, uid = user.uid) =>
       memberUids: [uid, ...(snap.data()!.memberUids ?? [])],
     });
   });
+
+/** Joining as the joinLog callable does (Admin SDK): `members` newest first. */
+const serverJoin = (logRef: ReturnType<typeof doc>, members: User[]) =>
+  ownerWrite(
+    `log_groups/${logRef.id}`,
+    {
+      members: members.map((m) => docPath(`users/${m.id}`)),
+      memberUids: members.map((m) => m.uid),
+    },
+    { merge: true },
+  );
 
 async function main() {
   const alice = await makeUser("alice");
@@ -153,8 +164,8 @@ async function main() {
 
   await signInAs(bob);
   await denied("a non-creator renaming", () => updateDoc(logRef, { title: "pwned" }));
-  await denied("joining with someone else's uid in memberUids", () => join(logRef, bob, carol.uid));
-  await allowed("joining through the invite page", () => join(logRef, bob));
+  await denied("joining by adding yourself (only joinLog adds members)", () => join(logRef, bob));
+  await serverJoin(logRef, [bob, alice]);
 
   // A guest (anonymous sign-in, src/features/auth/guest.ts) with their own user doc.
   const { user: guestAuth } = await signInAnonymously(auth);
@@ -176,10 +187,9 @@ async function main() {
     updateDoc(logRef, { members: [mallory.ref, alice.ref] }),
   );
   await denied("a member deleting the log", () => deleteDoc(logRef));
-  await allowed("joining the last free place", () => join(logRef, mallory));
+  await serverJoin(logRef, [mallory, bob, alice]);
 
   await signInAs(carol);
-  await denied("joining a full log", () => join(logRef, carol));
   // A reference nested under your own user doc ends in someone else's id.
   const nested = (owner: User, victim: User) =>
     doc(db, "users", owner.id, "achievements", victim.id);
@@ -682,6 +692,15 @@ async function main() {
   );
   await denied("the creator rewriting memberUids", () =>
     updateDoc(settingLog, { memberUids: [alice.uid] }),
+  );
+
+  console.log("\nlog invite codes");
+  await ownerWrite("log_invites/abcdefghij", { logId: settingLog.id });
+  await denied("a member reading an invite code", () =>
+    getDoc(doc(db, "log_invites", "abcdefghij")),
+  );
+  await denied("a client making an invite code", () =>
+    setDoc(doc(db, "log_invites", "zzzzzzzzzz"), { logId: settingLog.id }),
   );
 
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");

@@ -58,6 +58,11 @@
   &__visibilityRows {
     align-self: stretch;
   }
+
+  // The invite link's copy field runs the sheet's width.
+  &__inviteLink .CopyField {
+    align-self: stretch;
+  }
 }
 
 .ArchivedLogs {

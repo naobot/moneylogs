@@ -2,7 +2,7 @@ import { PUBLIC_HOST } from "@/platform";
 
 /** Path prefixes the OS hands to the app (the same list as .well-known and the manifest). */
 const APP_PATHS = [
-  /^\/g\/[^/]+(\/invite)?\/?$/,
+  /^\/g\/[^/]+(\/invite|\/join\/[^/]+)?\/?$/,
   /^\/l\/[^/]+(\/(stats|invite))?\/?$/,
   /^\/notifications\/?$/,
 ];

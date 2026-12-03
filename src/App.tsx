@@ -235,6 +235,17 @@ const App = () => {
                   </CheckAuth>
                 }
               />
+              {/* A log's invite link: the code is what lets someone join (logInviteLinks). */}
+              <Route
+                path="/g/:groupId/join/:code"
+                element={
+                  <CheckAuth fallback={<Landing invite="log" />} guests={<GuestInvite />}>
+                    <KeyByParam param="code">
+                      <InvitePage />
+                    </KeyByParam>
+                  </CheckAuth>
+                }
+              />
               <Route
                 path="/l/:ledgerId"
                 element={

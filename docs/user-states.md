@@ -40,7 +40,7 @@ behind as "deleted user", just as it would in production.
 **Invite links** (the seed prints them; the friend code is fixed):
 
 - friend: `http://localhost:5173/invite/alice-0001`
-- social log: `/g/<roommates id>/invite` (Alice's ongoing log)
+- social log: `/g/<roommates id>/join/roommates1` (Alice's ongoing log; its invite link, from Manage → invite link). The bare `/g/<id>/invite` only works for someone with an in-app invite to it.
 - financial log: `/l/<home id>/invite` (Alice + Bob's shared log)
 
 **Device state.** Tips, theme and drafts live in the browser (`ML__*` keys), so a
@@ -57,7 +57,7 @@ values in bold. Those are the ones that get missed.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account stage | signed out · **guest** (anonymous sign-in, no email yet) · **onboarding pending** · **just onboarded** · established · **lapsed**                                               | `isAnonymous` (Firebase Auth), `onboardingPending`, `tutorials.*`, `createdAt`, `logLastViewedAt`                                                                                                                                                                             |
 | Email         | confirmed (all seeded users, `lapsed@`) · **unconfirmed** (`fresh@`, `empty@`): no friend requests, invite link, gifts or log invites · grandfathered (made before 23 Nov 2026) | Firebase Auth `emailVerified` + `metadata.creationTime` (`src/utils/confirmedEmail.ts`)                                                                                                                                                                                       |
-| How they came | **direct sign-up** · **friend invite** · **log invite** · **ledger invite** · spectator link                                                                                    | `/invite/:code`, `/g/:id/invite`, `/l/:id/invite`, `?next=` through the wizard                                                                                                                                                                                                |
+| How they came | **direct sign-up** · **friend invite** · **log invite** · **ledger invite** · spectator link                                                                                    | `/invite/:code`, `/g/:id/join/:code` (log invite link), `/g/:id/invite` (in-app invite), `/l/:id/invite`, `?next=` through the wizard                                                                                                                                         |
 | Content       | **nothing at all** · **personal log only** · one group log · many logs · archived logs · a group log open to anyone with the link (default) / **signed in** / **members only**  | `groups`, `personalLedgerId`, ledgers `memberUids`, log_groups `memberUids` (server-kept) and `visibility`                                                                                                                                                                    |
 | Social        | **no friends** · friends · pending requests · **no knick-knacks** · finds · **friends list hidden** (default) / shown · **left off others' lists**                              | `friendships`, `users/{id}/knickknacks`, `users.knickKnacksKept`, `users.showFriends`, `users.hideFromFriendLists`, `friendLists/{id}`, `nudges`                                                                                                                              |
 | This month    | **no entries yet** · under budget · near / over budget · **no budgets set**                                                                                                     | ledger `months/{YYYY-MM}`, category budgets                                                                                                                                                                                                                                   |
@@ -155,6 +155,7 @@ As: signed out, in a private window.
   - "People signed in": signed out, "This log is private" offers sign-in and comes back. As a **guest** it asks them to save their account. An account (`empty@`) sees it as a spectator.
   - "Only members": everyone but members gets "Only its members can see it".
   - Its creator (Alice) sees the three choices; another member (Bob) sees the setting, read-only.
+- Manage → "invite link": any member can copy it; only the creator can reset it, after which the old link says "This invite link doesn't work".
 
 ### F6b. Friends on a profile
 
