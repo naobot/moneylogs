@@ -325,11 +325,6 @@
     &__actions {
       display: flex;
       gap: var(--gap-between);
-      max-width: 420px;
-
-      @media (max-width: calc(constants.$breakpoint-md - 1px)) {
-        max-width: none;
-      }
 
       .Button {
         justify-content: center;
