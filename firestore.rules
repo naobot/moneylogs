@@ -113,6 +113,9 @@ service cloud.firestore {
       // else, and only while there's room. Not as a guest: joining someone else's log
       // needs a saved account (guests may still spectate, and post in their own logs).
       allow update: if hasAccount()
+        // Not into a members-only log: knowing its id mustn't be a way in. (The invite
+        // link, which replaces this rule with server-side joins, is how people join one.)
+        && resource.data.get('visibility', 'link') != 'members'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
         // The uid copy may gain only the joiner (old app builds leave it alone and
         // syncLogMemberUids catches up).

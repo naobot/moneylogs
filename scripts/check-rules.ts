@@ -674,6 +674,9 @@ async function main() {
   await allowed("the creator limiting it to members", () =>
     updateDoc(settingLog, { visibility: "members" }),
   );
+  await signInAs(carol);
+  await denied("an account joining a members-only log by its id", () => join(settingLog, carol));
+  await signInAs(alice);
   await allowed("the creator opening it to anyone with the link again", () =>
     updateDoc(settingLog, { visibility: "link" }),
   );
