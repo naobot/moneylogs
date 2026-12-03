@@ -246,7 +246,7 @@ export const BudgetBuddy = ({
         aria-label={
           find && !revealing
             ? "Budget buddy found something! Click to hear about it."
-            : `Budget buddy: ${feeling}. Click to hear how the month is going.`
+            : `Budget buddy: ${feeling}. Click to hear how today and the month are going.`
         }
         aria-haspopup="dialog"
         aria-expanded={!!bubble}

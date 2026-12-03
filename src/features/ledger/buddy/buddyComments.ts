@@ -1,4 +1,4 @@
-import { BuddyFacts, BuddyState } from "./buddyMood";
+import { BuddyFacts, BuddyState, DayFacts } from "./buddyMood";
 import type { CheckIn } from "./buddyCheckIn";
 import { BuddyMood } from "./faces";
 
@@ -113,19 +113,121 @@ const LINES: Record<BuddyMood, Line[]> = {
   ],
 };
 
+/**
+ * Lines about today rather than the month: today's spending against a usual day, yesterday,
+ * the weekday, the time of day. Each one is in the pool only when it fits, so a day's
+ * pool is its own handful.
+ */
+type DayLine = (d: DayFacts, f: BuddyFacts) => string | null;
+
+const DAY_LINES: DayLine[] = [
+  // Today, confirmed as a no-spend day.
+  (d) => (d.noSpend ? "a no-spend day today ♡ i'm still purring about it" : null),
+  (d) => (d.noSpend ? "today's a no-spend day. the wallet is having a lovely nap~" : null),
+
+  // Nothing logged yet. Not the same as nothing spent, so it never praises this.
+  (d) =>
+    !d.noSpend && d.spending === "none" && d.partOfDay === "morning"
+      ? "good morning! a brand new day, nothing logged yet ♪"
+      : null,
+  (d) =>
+    !d.noSpend && d.spending === "none" && d.partOfDay === "morning"
+      ? "a fresh day! the wallet's still yawning~"
+      : null,
+  (d) =>
+    !d.noSpend && d.spending === "none" && d.partOfDay === "afternoon"
+      ? "afternoon already, and nothing logged yet. a quiet one, or did something slip past us?"
+      : null,
+  (d) =>
+    !d.noSpend && d.spending === "none" && d.partOfDay === "evening"
+      ? "the log's been empty all day… if nothing got spent, tell me with “nothing spent today” ♡"
+      : null,
+
+  // Something logged today.
+  (d) => (d.spending === "light" ? "today's been a light one so far ♪" : null),
+  (d) => (d.spending === "light" ? "barely anything spent today. tiptoe, tiptoe~" : null),
+  (d) =>
+    d.spending === "light" && d.partOfDay === "evening"
+      ? "a lighter day than usual. i'm counting that as a win ♡"
+      : null,
+  (d) => (d.spending === "usual" ? "a pretty normal day so far. steady paws~" : null),
+  (d) =>
+    d.spending === "usual" ? "today looks like most days. nothing to fuss about, mrrp." : null,
+  (d) =>
+    d.spending === "heavy"
+      ? "today's been a big spending day, huh? hope it was something nice!"
+      : null,
+  (d) =>
+    d.spending === "heavy"
+      ? "oof, today's heavier than usual. a treat, or one of those chores?"
+      : null,
+  (d, f) =>
+    d.spending === "heavy" && f.hasBudget
+      ? "a big day today. maybe tomorrow can be a quiet one? (´・ω・`)"
+      : null,
+  (d) =>
+    d.spending === "unknown" ? "some spending logged today. thanks for keeping me posted ♪" : null,
+
+  // Today next to yesterday.
+  (d) =>
+    d.yesterday === "heavy" && (d.spending === "none" || d.spending === "light")
+      ? "yesterday was a big one, but today's calm so far. nice balance~"
+      : null,
+  (d) =>
+    d.yesterday === "heavy" && d.spending === "heavy"
+      ? "two big days in a row… my whiskers are twitching."
+      : null,
+  (d) =>
+    d.yesterday === "light" && d.spending !== "heavy"
+      ? "yesterday was nice and light. shall we do it again? ♪"
+      : null,
+
+  // The weekday.
+  (d) => (d.weekday === 1 ? "monday again. a fresh week of crumbs to count~" : null),
+  (d) => (d.weekday === 3 ? "halfway through the week! *big stretch*" : null),
+  (d) => (d.weekday === 5 ? "it's friday!! careful, weekends are sneaky with the wallet ♪" : null),
+  (d) =>
+    d.weekday === 0 || d.weekday === 6
+      ? "weekend mode~ you have fun, i'll guard the receipts."
+      : null,
+  (d) =>
+    d.weekday === 0 && d.partOfDay === "evening"
+      ? "sunday evening… a cosy night in sounds nice, doesn't it?"
+      : null,
+
+  // Where in the month we are.
+  (d) => (d.dayOfMonth === 1 ? "first day of the month! everything's fresh and shiny ✧" : null),
+  (_, f) => (f.daysLeft <= 1 ? "last day of the month! let's finish it gently~" : null),
+  (d) =>
+    d.dayOfMonth === 15
+      ? "halfway through the month already? time flies when you're counting crumbs."
+      : null,
+];
+
 const SLEEPY = ["zzz… mrrp? oh, it's you.", "five more minutes…", "*yawn* …you're up late."];
 
 /** After bedtime, everything it says comes with a yawn first. */
 const drowsy = (said: string, asleep: boolean, n: number): string =>
   asleep ? `${SLEEPY[n % SLEEPY.length]} ${said}` : said;
 
+/** The lines about today that fit; none without day facts. */
+export const dayLines = (facts: BuddyFacts): string[] => {
+  const { day } = facts;
+  if (!day) return [];
+  return DAY_LINES.map((line) => line(day, facts)).filter((line): line is string => !!line);
+};
+
 /**
- * Stable for the day (seed), and moves to the next line on each click (nth). Lines
- * whose facts are missing are skipped.
+ * Stable for the day (seed), and moves to the next line on each click (nth). Clicks take
+ * turns between today and the month, starting with today; when one has nothing to say,
+ * the other fills in. Lines whose facts are missing are skipped.
  */
 export const buddyComment = ({ mood, asleep, facts, seed }: BuddyState, nth = 0): string => {
-  const lines = LINES[mood].map((line) => line(facts)).filter((line): line is string => !!line);
-  const said = lines.length ? lines[(seed + nth) % lines.length] : "mrrp?";
+  const month = LINES[mood].map((line) => line(facts)).filter((line): line is string => !!line);
+  const day = dayLines(facts);
+  const pool = !day.length || (nth % 2 === 1 && month.length) ? month : day;
+  const turn = day.length && month.length ? Math.floor(nth / 2) : nth;
+  const said = pool.length ? pool[(seed + turn) % pool.length] : "mrrp?";
   return drowsy(said, asleep, seed + nth);
 };
 

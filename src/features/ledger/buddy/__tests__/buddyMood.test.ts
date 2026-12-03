@@ -8,6 +8,7 @@ import {
   moodForChange,
   moodForPace,
   confirmedNoSpendStreak,
+  partOfDay,
 } from "../buddyMood";
 import { FACES, MOOD_SCALE } from "../faces";
 
@@ -180,7 +181,10 @@ describe("buddyMood quirks", () => {
   });
 
   it("gives the same answer all day, for the same ledger", () => {
-    expect(moodAt(575)).toEqual(moodAt(575, budgeted, { localHour: 18 }));
+    const { facts: noon, ...rest } = moodAt(575);
+    const { facts: evening, ...restLater } = moodAt(575, budgeted, { localHour: 18 });
+    expect(rest).toEqual(restLater);
+    expect({ ...noon, day: undefined }).toEqual({ ...evening, day: undefined });
     expect(daySeed("l1", TODAY)).toBe(daySeed("l1", TODAY));
     expect(daySeed("l1", TODAY)).not.toBe(daySeed("l1", "2026-11-16"));
   });
@@ -277,6 +281,42 @@ describe("buddyMood with fixed costs", () => {
     ];
     expect(stateOn({ food: { CAD: 5000 } }, "2026-11-01", onlyRent).mood).toBe("content");
     expect(stateOn({ housing: { CAD: 1600 } }, "2026-11-01", onlyRent).mood).toBe("alarmed");
+  });
+});
+
+describe("day facts", () => {
+  it("describes today alongside the month", () => {
+    // Nov 15 2026 is a Sunday; spending only on the 15th, with no history before it.
+    const { day } = moodAt(300, budgeted, {
+      localHour: 19,
+      confirmedNoSpend: new Set(["2026-11-14"]),
+    }).facts;
+    expect(day).toEqual({
+      spending: "unknown",
+      yesterday: "none",
+      noSpend: false,
+      weekday: 0,
+      dayOfMonth: 15,
+      partOfDay: "evening",
+    });
+  });
+
+  it("compares today with the days before it", () => {
+    const days = ["08", "09", "10", "11", "12", "13", "14", "15"];
+    const current = monthDoc("2026-11", { food: { CAD: 800 } }, days); // 100 a day
+    expect(moodAt(0, budgeted, { current }).facts.day?.spending).toBe("usual");
+  });
+
+  it("splits the day into morning, afternoon and evening", () => {
+    expect([4, 5, 11, 12, 16, 17, 23].map(partOfDay)).toEqual([
+      "evening",
+      "morning",
+      "morning",
+      "afternoon",
+      "afternoon",
+      "evening",
+      "evening",
+    ]);
   });
 });
 

@@ -5,10 +5,11 @@ import {
   CHECK_IN_LINES,
   NO_SPEND_LINES,
   buddyNoSpendComment,
+  dayLines,
   daysLeftInWords,
   shareInWords,
 } from "../buddyComments";
-import type { BuddyFacts, BuddyState } from "../buddyMood";
+import type { BuddyFacts, BuddyState, DayFacts } from "../buddyMood";
 import { ASLEEP_HOVER_FACE, FACES, HOVER_FACES, MOOD_SCALE } from "../faces";
 
 const budgetFacts: BuddyFacts = {
@@ -85,6 +86,69 @@ describe("buddyComment", () => {
     expect(line.startsWith("zzz") || line.startsWith("five") || line.startsWith("*yawn*")).toBe(
       true,
     );
+  });
+});
+
+describe("lines about today", () => {
+  const day = (d: Partial<DayFacts>): BuddyFacts => ({
+    ...budgetFacts,
+    day: {
+      spending: "usual",
+      yesterday: "usual",
+      noSpend: false,
+      weekday: 2,
+      dayOfMonth: 12,
+      partOfDay: "afternoon",
+      ...d,
+    },
+  });
+
+  it("takes turns with the month lines, starting with today", () => {
+    const facts = day({ spending: "heavy" });
+    const today = dayLines(facts);
+    const clicks = Array.from({ length: 4 }, (_, nth) => say("content", facts, nth));
+    expect(today).toContain(clicks[0]);
+    expect(today).not.toContain(clicks[1]);
+    expect(today).toContain(clicks[2]);
+    expect(clicks[0]).not.toBe(clicks[2]);
+  });
+
+  it("talks about how today's spending compares", () => {
+    expect(dayLines(day({ spending: "heavy" })).join(" ")).toMatch(/big spending day/);
+    expect(dayLines(day({ spending: "light" })).join(" ")).toMatch(/light one/);
+    expect(dayLines(day({ spending: "usual" })).join(" ")).toMatch(/normal day/);
+  });
+
+  it("never praises a day that's only unlogged", () => {
+    for (const partOfDay of ["morning", "afternoon", "evening"] as const) {
+      for (const line of dayLines(day({ spending: "none", yesterday: "none", partOfDay }))) {
+        expect(line).not.toMatch(/proud|amazing|win/);
+      }
+    }
+    expect(dayLines(day({ spending: "none", noSpend: true })).join(" ")).toMatch(/no-spend day/);
+  });
+
+  it("knows the weekday, yesterday and the month's edges", () => {
+    expect(dayLines(day({ weekday: 5 })).join(" ")).toMatch(/friday/);
+    expect(dayLines(day({ weekday: 6 })).join(" ")).toMatch(/weekend/);
+    expect(dayLines(day({ yesterday: "heavy", spending: "light" })).join(" ")).toMatch(
+      /yesterday was a big one/,
+    );
+    expect(dayLines(day({ dayOfMonth: 1 })).join(" ")).toMatch(/first day of the month/);
+    expect(dayLines({ ...day({}), daysLeft: 1 }).join(" ")).toMatch(/last day of the month/);
+  });
+
+  it("always has something to say, with no numbers", () => {
+    for (const spending of ["none", "unknown", "light", "usual", "heavy"] as const) {
+      for (let weekday = 0; weekday < 7; weekday++) {
+        for (const mood of moods) {
+          const line = say(mood, day({ spending, weekday }), weekday);
+          expect(line.length).toBeGreaterThan(0);
+          expect(line).not.toMatch(/undefined|null|NaN|\{/);
+        }
+        for (const line of dayLines(day({ spending, weekday }))) expect(line).not.toMatch(/\d/);
+      }
+    }
   });
 });
 
