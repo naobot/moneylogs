@@ -52,6 +52,15 @@ export const FETCH_CLAIM_MS = 15 * 1000;
 /** A country with no holidays on file (unsupported, or the fetch failed) is retried daily. */
 export const HOLIDAY_RETRY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * What saved coordinates belong to: "Kyoto, Japan|Asia/Tokyo". Saved with them (client and
+ * backfill); null when there's no city to belong to. Keep in step with src/utils/placeCoords.ts.
+ */
+export const placeKeyOf = (timezonePlace: unknown, timezone: unknown): string | null =>
+  typeof timezonePlace === "string" && timezonePlace && typeof timezone === "string" && timezone
+    ? `${timezonePlace}|${timezone}`
+    : null;
+
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 
 /**
@@ -62,6 +71,9 @@ export const parseUserPlace = (
   data: Record<string, unknown> | undefined,
 ): { coords: PlaceCoords; country: string | null; timezone: string | null } | null => {
   if (!data || data.buddyLocal === false) return null;
+  // The coordinates only count while they belong to the city and zone on file: an older
+  // client that changes the city (or picks a bare zone) leaves them behind unchanged.
+  if (data.placeKey !== placeKeyOf(data.timezonePlace, data.timezone)) return null;
   const coords = data.placeCoords as Partial<PlaceCoords> | undefined;
   if (!coords || !finite(coords.lat) || !finite(coords.lon)) return null;
   if (Math.abs(coords.lat) > 90 || Math.abs(coords.lon) > 180) return null;
@@ -83,7 +95,8 @@ export const openMeteoUrl = ({ lat, lon }: PlaceCoords): string => {
     longitude: (Math.round(lon * 10) / 10).toFixed(1),
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
     timezone: "auto",
-    forecast_days: "2",
+    // Three days, so a forecast fetched before midnight still has the new tomorrow.
+    forecast_days: "3",
   });
   return `https://api.open-meteo.com/v1/forecast?${params}`;
 };
@@ -146,16 +159,27 @@ export const dayWeather = (day: ForecastDay): DayWeather => {
   };
 };
 
-export const weatherFresh = (cached: CachedWeather | undefined, now: number): boolean =>
-  !!cached?.days?.length && now - cached.fetchedAt < WEATHER_TTL_MS;
+/** Fresh: fetched lately, and covering every date asked about (today and tomorrow). */
+export const weatherFresh = (
+  cached: CachedWeather | undefined,
+  now: number,
+  needed: readonly string[] = [],
+): boolean =>
+  !!cached?.days?.length &&
+  now - (cached.fetchedAt ?? 0) < WEATHER_TTL_MS &&
+  needed.every((date) => cached.days!.some((d) => d.date === date));
 
 /** Another request is fetching this right now. */
 export const claimHeld = (cached: { claimedAt?: number } | undefined, now: number): boolean =>
   !!cached?.claimedAt && now - cached.claimedAt < FETCH_CLAIM_MS;
 
 /** Whether to try fetching a cell now: stale, not just failed, and nobody else fetching. */
-export const shouldFetchWeather = (cached: CachedWeather | undefined, now: number): boolean =>
-  !weatherFresh(cached, now) &&
+export const shouldFetchWeather = (
+  cached: CachedWeather | undefined,
+  now: number,
+  needed: readonly string[] = [],
+): boolean =>
+  !weatherFresh(cached, now, needed) &&
   !(cached?.failedAt && now - cached.failedAt < WEATHER_RETRY_MS) &&
   !claimHeld(cached, now);
 
@@ -205,4 +229,42 @@ export const buildBuddyLocal = ({
     };
   }
   return out;
+};
+
+/**
+ * Fresh weather fetches one account may set off in a day, by distinct cell. Moving city a
+ * couple of times is fine; writing made-up coordinates over and over only gets what's
+ * already cached.
+ */
+export const MAX_FETCH_CELLS_PER_USER_DAY = 3;
+/** All weather fetches in a (UTC) day: half Open-Meteo's free 10,000, whatever happens. */
+export const MAX_WEATHER_FETCHES_PER_DAY = 5000;
+
+/** users/{id}/buddy/localCells: the cells this account set off fetches for today. */
+export type UserCells = { day: string; cells: string[] };
+/** weather_budget/{day}: weather fetches made that (UTC) day. */
+export type WeatherBudget = { count: number };
+
+export const utcDay = (now: number): string => new Date(now).toISOString().slice(0, 10);
+
+/** Whether this account may set off a fetch for `cell` today, and the record to keep. */
+export const userCellAllowed = (
+  doc: Partial<UserCells> | undefined,
+  day: string,
+  cell: string,
+  max = MAX_FETCH_CELLS_PER_USER_DAY,
+): { allowed: boolean; next: UserCells | null } => {
+  const cells = doc?.day === day && Array.isArray(doc.cells) ? doc.cells : [];
+  if (cells.includes(cell)) return { allowed: true, next: null };
+  if (cells.length >= max) return { allowed: false, next: null };
+  return { allowed: true, next: { day, cells: [...cells, cell] } };
+};
+
+/** Whether the day's budget has room for one more fetch, and its count after taking it. */
+export const takeWeatherBudget = (
+  doc: Partial<WeatherBudget> | undefined,
+  max = MAX_WEATHER_FETCHES_PER_DAY,
+): { allowed: boolean; count: number } => {
+  const count = typeof doc?.count === "number" ? doc.count : 0;
+  return count >= max ? { allowed: false, count } : { allowed: true, count: count + 1 };
 };

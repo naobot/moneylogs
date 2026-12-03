@@ -716,6 +716,9 @@ async function main() {
   await denied("writing the holiday cache", () =>
     setDoc(doc(db, "holiday_cache", "JP_2026"), { fetchedAt: 0, holidays: [] }),
   );
+  await denied("raising the weather budget", () =>
+    setDoc(doc(db, "weather_budget", "2026-12-03"), { count: 0 }),
+  );
 
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");
   process.exit(failures ? 1 : 0);

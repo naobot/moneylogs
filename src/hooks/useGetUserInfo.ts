@@ -50,6 +50,8 @@ export type UserData = {
   placeCoords?: { lat: number; lon: number };
   /** The picked city's ISO country code, for the buddy's holidays. Private. */
   placeCountry?: string;
+  /** "label|timezone" the coordinates were saved for (placeKeyOf); unused once it differs. */
+  placeKey?: string;
   /** The buddy talks about weather and holidays where they live (absent = on). */
   buddyLocal?: boolean;
   pinnedPosts?: {

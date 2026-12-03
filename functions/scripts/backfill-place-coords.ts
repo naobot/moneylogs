@@ -22,7 +22,7 @@
 //     Clears the fields this backfill wrote, only where they're still what it wrote
 //     (someone who has re-picked a city since keeps theirs).
 //   npx tsx scripts/backfill-place-coords.ts --prune [--write]
-//     Clears placeCoords/placeCountry wherever they no longer fit timezonePlace (no place,
+//     Clears placeCoords/placeCountry/placeKey wherever they no longer fit timezonePlace (no place,
 //     or no bundled place of that name at those coordinates). For after a rollback to a
 //     client that changes the city without updating them.
 //
@@ -54,7 +54,14 @@ type CityData = {
   rows: [string, string, number, number][];
 };
 type Coords = { lat: number; lon: number };
-type ManifestEntry = { uid: string; place: string; placeCoords: Coords; placeCountry: string };
+type ManifestEntry = {
+  uid: string;
+  place: string;
+  placeCoords: Coords;
+  placeCountry: string;
+  /** "label|timezone" the coordinates belong to (placeKeyOf in buddyLocalPlan.ts). */
+  placeKey: string;
+};
 
 // Paths from functions/, where it's run.
 const read = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -108,7 +115,11 @@ const updateIfUnchanged = async (
   }
 };
 
-const CLEAR = { placeCoords: FieldValue.delete(), placeCountry: FieldValue.delete() };
+const CLEAR = {
+  placeCoords: FieldValue.delete(),
+  placeCountry: FieldValue.delete(),
+  placeKey: FieldValue.delete(),
+};
 const suffix = write ? ": ✅ written" : " (dry run, pass --write to write)";
 
 const backfill = async (users: QueryDocumentSnapshot[]) => {
@@ -128,11 +139,13 @@ const backfill = async (users: QueryDocumentSnapshot[]) => {
       place,
       placeCoords: coordsOf(match.row)!,
       placeCountry: cities.rows[match.row][1],
+      placeKey: `${place}|${user.get("timezone")}`,
     };
     if (write) {
       const ok = await updateIfUnchanged(user, {
         placeCoords: entry.placeCoords,
         placeCountry: entry.placeCountry,
+        placeKey: entry.placeKey,
       });
       if (!ok) {
         changed++;
@@ -193,6 +206,9 @@ const stale = (user: QueryDocumentSnapshot): boolean => {
   if (typeof place !== "string" || !place) return true;
   const saved = user.get("placeCoords");
   const timezone = user.get("timezone");
+  // Saved for a different city or zone (an older client changed them): stale, whatever
+  // the coordinates say.
+  if (user.get("placeKey") !== `${place}|${timezone}`) return true;
   return !(byLabel.get(place) ?? []).some((row) => {
     const c = coordsOf(row);
     return (
@@ -205,7 +221,9 @@ const stale = (user: QueryDocumentSnapshot): boolean => {
 };
 
 const pruneStale = async (users: QueryDocumentSnapshot[]) => {
-  const withCoords = users.filter((u) => u.get("placeCoords") || u.get("placeCountry"));
+  const withCoords = users.filter(
+    (u) => u.get("placeCoords") || u.get("placeCountry") || u.get("placeKey"),
+  );
   let cleared = 0;
   for (const user of withCoords) {
     if (!stale(user)) continue;

@@ -25,9 +25,26 @@ describe("seasonOf", () => {
 
 describe("cachedFor", () => {
   const now = 1_000_000_000_000;
-  const entry = { day: "2026-12-03", cell: "35.0_135.8", fetchedAt: now - 1000, data: {} };
-  const ask = (raw: unknown, at = now, day = "2026-12-03", cell = "35.0_135.8") =>
-    cachedFor(typeof raw === "string" ? raw : JSON.stringify(raw), { day, cell, now: at });
+  const entry = {
+    day: "2026-12-03",
+    cell: "35.0_135.8",
+    country: "JP",
+    fetchedAt: now - 1000,
+    data: {},
+  };
+  const ask = (
+    raw: unknown,
+    at = now,
+    day = "2026-12-03",
+    cell = "35.0_135.8",
+    country: string | null = "JP",
+  ) =>
+    cachedFor(typeof raw === "string" ? raw : JSON.stringify(raw), {
+      day,
+      cell,
+      country,
+      now: at,
+    });
 
   it("keeps an answer for the same day and city, for a few hours", () => {
     expect(ask(entry)).toEqual(entry);
@@ -39,8 +56,18 @@ describe("cachedFor", () => {
     expect(ask(entry, now, "2026-12-03", "43.7_-79.4")).toBeNull();
   });
 
+  it("asks again after moving across a border within the same cell", () => {
+    // Windsor, Canada and Detroit, United States share 42.3_-83.0, not holidays.
+    const windsor = { ...entry, cell: "42.3_-83.0", country: "CA" };
+    expect(ask(windsor, now, "2026-12-03", "42.3_-83.0", "CA")).toEqual(windsor);
+    expect(ask(windsor, now, "2026-12-03", "42.3_-83.0", "US")).toBeNull();
+    // Kept before the country was recorded: asked again once.
+    const { country: _, ...older } = windsor;
+    expect(ask(older, now, "2026-12-03", "42.3_-83.0", "CA")).toBeNull();
+  });
+
   it("shrugs off nothing or junk", () => {
-    expect(cachedFor(null, { day: "2026-12-03", cell: "x", now })).toBeNull();
+    expect(cachedFor(null, { day: "2026-12-03", cell: "x", country: null, now })).toBeNull();
     expect(ask("{not json")).toBeNull();
     expect(ask({ ...entry, fetchedAt: "soon" })).toBeNull();
   });

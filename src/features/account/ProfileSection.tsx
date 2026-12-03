@@ -17,7 +17,7 @@ import PlacePicker from "@/components/PlacePicker";
 import Switch from "@/components/Switch";
 import { Currency } from "@/types/user";
 import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
-import { PlaceFields, placeFieldsForSave } from "@/utils/placeCoords";
+import { boundPlace, PlaceFields, placeFieldsForSave } from "@/utils/placeCoords";
 import { ledgerStartCurrency } from "@/utils/currency";
 import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
@@ -58,7 +58,8 @@ export const ProfileSection = () => {
       timezonePlace?: string;
       defaultCurrency: Currency;
       placeFields?: PlaceFields | null;
-      buddyLocal: boolean;
+      /** Only when the switch changed: an untouched (or hidden) switch never writes. */
+      buddyLocal?: boolean;
     }) => {
       await updateUserProfile.mutate(userData);
       // New entries in the personal log start in its own default, so keep it in step.
@@ -75,9 +76,7 @@ export const ProfileSection = () => {
       );
 
       track("update_profile");
-      if (userData.buddyLocal !== (user?.buddyLocal !== false)) {
-        track("buddy_local", { on: userData.buddyLocal });
-      }
+      if (userData.buddyLocal !== undefined) track("buddy_local", { on: userData.buddyLocal });
     },
   );
 
@@ -131,7 +130,9 @@ export const ProfileSection = () => {
           pickedPlace && pickedLabel(pickedPlace) === newTimezonePlace
             ? await placeFieldsForSave(pickedPlace)
             : undefined,
-        buddyLocal: newBuddyLocal,
+        // Written only when changed, so a save made before the profile loaded (switch on
+        // by default) can't undo an earlier opt-out.
+        buddyLocal: newBuddyLocal !== (user?.buddyLocal !== false) ? newBuddyLocal : undefined,
       });
       setPickedPlace(null);
 
@@ -187,7 +188,7 @@ export const ProfileSection = () => {
           Picking a place fills this in. Write your own, or clear it to show nothing.
         </p>
 
-        {(user?.placeCoords || pickedPlace?.kind === "city") && (
+        {(boundPlace(user) || pickedPlace?.kind === "city") && (
           <Switch
             label="buddy talks about the weather here"
             checked={newBuddyLocal}

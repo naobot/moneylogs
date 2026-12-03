@@ -32,7 +32,14 @@ export const seasonOf = (month: number, hemisphere: Hemisphere): Season => {
 /** How long an answer is kept on this device (the server caches the forecast as long). */
 export const LOCAL_TTL_MS = 3 * 60 * 60 * 1000;
 
-export type Cached = { day: string; cell: string; fetchedAt: number; data: BuddyLocal | null };
+/** One kept answer: for one day, place (cell + country, as holidays go by country) and account. */
+export type Cached = {
+  day: string;
+  cell: string;
+  country: string | null;
+  fetchedAt: number;
+  data: BuddyLocal | null;
+};
 
 export const keyFor = (userDocId: string) => `ML__buddy_local_${userDocId}`;
 
@@ -42,11 +49,14 @@ export const cellOf = ({ lat, lon }: { lat: number; lon: number }) =>
 /** A kept answer still holds for the same day and city, for a few hours. */
 export const cachedFor = (
   raw: string | null,
-  { day, cell, now }: { day: string; cell: string; now: number },
+  { day, cell, country, now }: { day: string; cell: string; country: string | null; now: number },
 ): Cached | null => {
   try {
     const cached = JSON.parse(raw ?? "null") as Cached | null;
+    // Windsor and Detroit share a cell but not holidays; an answer kept from before the
+    // country was recorded doesn't match either, so it's asked again once.
     if (!cached || cached.day !== day || cached.cell !== cell) return null;
+    if (cached.country !== country) return null;
     if (typeof cached.fetchedAt !== "number" || now - cached.fetchedAt >= LOCAL_TTL_MS) {
       return null;
     }

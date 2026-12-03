@@ -14,6 +14,7 @@ const { updateUserProfile, state } = vi.hoisted(() => ({
       timezonePlace: "Kyoto, Japan",
       placeCoords: { lat: 35, lon: 135.8 },
       placeCountry: "JP",
+      placeKey: "Kyoto, Japan|Asia/Tokyo",
     } as Record<string, unknown>,
   },
 }));
@@ -118,7 +119,11 @@ describe("ProfileSection", () => {
     expect(lastSave()).toMatchObject({
       timezone: "Europe/Paris",
       timezonePlace: "Paris, France",
-      placeFields: { placeCoords: { lat: 48.9, lon: 2.3 }, placeCountry: "FR" },
+      placeFields: {
+        placeCoords: { lat: 48.9, lon: 2.3 },
+        placeCountry: "FR",
+        placeKey: "Paris, France|Europe/Paris",
+      },
     });
   });
 
@@ -132,5 +137,39 @@ describe("ProfileSection", () => {
     await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
     expect(lastSave()).toMatchObject({ timezone: "Asia/Tokyo", timezonePlace: "Kyoto, Japan" });
     expect(lastSave().placeFields).toBeUndefined();
+  });
+});
+
+describe("ProfileSection and the weather switch", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("never turns it back on by saving the profile", async () => {
+    state.user = { ...state.user, buddyLocal: false };
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <ProfileSection />
+        </MemoryRouter>,
+      ),
+    );
+    const button = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Set my user profile"),
+    )!;
+    await act(async () => button.click());
+    await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+    expect(updateUserProfile.mock.calls.at(-1)![0].buddyLocal).toBeUndefined();
   });
 });

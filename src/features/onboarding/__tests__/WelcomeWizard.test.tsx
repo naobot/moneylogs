@@ -145,6 +145,7 @@ describe("WelcomeWizard", () => {
       displayLocation: "Tokyo",
       placeCoords: "<deleteField>",
       placeCountry: "<deleteField>",
+      placeKey: "<deleteField>",
     });
 
     expect(question()).toMatch(/how should things look/);
@@ -210,6 +211,7 @@ describe("WelcomeWizard", () => {
         displayLocation: "Kansai",
         placeCoords: { lat: 48.9, lon: 2.3 },
         placeCountry: "FR",
+        placeKey: "Paris, France|Europe/Paris",
       }),
     );
   });

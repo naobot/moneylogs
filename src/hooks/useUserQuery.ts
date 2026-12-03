@@ -40,6 +40,7 @@ export type UserFieldsPatch = UpdateData<{
   timezonePlace: string | FieldValue;
   placeCoords: PlaceCoords | FieldValue;
   placeCountry: string | FieldValue;
+  placeKey: string | FieldValue;
   defaultCurrency: Currency;
   onboardingPending: boolean | FieldValue;
   avatar: string[] | null;

@@ -421,9 +421,10 @@ service cloud.firestore {
     match /config/{docId} {
       allow read: if true;
     }
-    // weather_cache/{cell} and holiday_cache/{country}_{year} (the budget buddy's weather
-    // and holidays, functions/src/buddyLocal.ts) have no match on purpose: only the Admin
-    // SDK reads or writes them. Clients get words through the buddyLocalDay callable.
+    // weather_cache/{cell}, holiday_cache/{country}_{year} and weather_budget/{day} (the
+    // budget buddy's weather and holidays, functions/src/buddyLocal.ts) have no match on
+    // purpose: only the Admin SDK reads or writes them, as with users/{id}/buddy/localCells
+    // (each account's daily fetch allowance). Clients get words through buddyLocalDay.
 
     // ---------------------------------------------------------------------
     // Financial mode — members only.

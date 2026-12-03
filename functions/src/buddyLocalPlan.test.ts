@@ -8,15 +8,20 @@ import {
   nextDay,
   openMeteoUrl,
   parseNager,
+  placeKeyOf,
   parseOpenMeteo,
   parseUserPlace,
   FETCH_CLAIM_MS,
   shouldFetchHolidays,
   shouldFetchWeather,
   skyOf,
+  takeWeatherBudget,
   tempOf,
+  userCellAllowed,
+  utcDay,
   WEATHER_RETRY_MS,
   WEATHER_TTL_MS,
+  weatherFresh,
 } from "./buddyLocalPlan";
 
 const NOW = Date.UTC(2026, 11, 3, 12);
@@ -26,6 +31,8 @@ describe("parseUserPlace", () => {
     placeCoords: { lat: 35, lon: 135.8 },
     placeCountry: "JP",
     timezone: "Asia/Tokyo",
+    timezonePlace: "Kyoto, Japan",
+    placeKey: "Kyoto, Japan|Asia/Tokyo",
   };
 
   it("reads the caller's place", () => {
@@ -44,6 +51,17 @@ describe("parseUserPlace", () => {
     expect(parseUserPlace({ ...user, placeCoords: { lat: "35", lon: 1 } })).toBeNull();
   });
 
+  it("ignores coordinates left behind by an older client", () => {
+    // Switched to a bare zone: the city label went, the coordinates stayed.
+    expect(parseUserPlace({ ...user, timezonePlace: undefined, timezone: "UTC" })).toBeNull();
+    // Switched to another city (Osaka), with the same zone but Kyoto's coordinates.
+    expect(parseUserPlace({ ...user, timezonePlace: "Osaka, Japan" })).toBeNull();
+    // Coordinates from before the key was saved.
+    expect(parseUserPlace({ ...user, placeKey: undefined })).toBeNull();
+    expect(placeKeyOf("Kyoto, Japan", "Asia/Tokyo")).toBe("Kyoto, Japan|Asia/Tokyo");
+    expect(placeKeyOf("", "Asia/Tokyo")).toBeNull();
+  });
+
   it("goes without holidays when the country isn't a code", () => {
     expect(parseUserPlace({ ...user, placeCountry: "Japan" })?.country).toBeNull();
   });
@@ -54,6 +72,7 @@ describe("cells", () => {
     expect(cellKey({ lat: 35.04, lon: 135.76 })).toBe("35.0_135.8");
     expect(cellKey({ lat: -33.87, lon: 151.2 })).toBe("-33.9_151.2");
     expect(openMeteoUrl({ lat: 35.04, lon: 135.76 })).toContain("latitude=35.0&longitude=135.8");
+    expect(openMeteoUrl({ lat: 35, lon: 135.8 })).toContain("forecast_days=3");
   });
 });
 
@@ -194,5 +213,55 @@ describe("buildBuddyLocal", () => {
     expect(buildBuddyLocal({ today: "2026-12-25", days: [], holidays })).toEqual({
       holiday: { today: "Christmas Day" },
     });
+  });
+});
+
+describe("forecasts across midnight", () => {
+  // Fetched at 23:45 on Monday the 7th (place time): Monday, Tuesday and Wednesday.
+  const days = ["2026-12-07", "2026-12-08", "2026-12-09"].map((date) => ({
+    date,
+    code: 0,
+    tMax: 5,
+    tMin: 0,
+    rain: 0,
+  }));
+  const fetchedAt = NOW - 75 * 60 * 1000; // an hour and a quarter ago
+
+  it("still serves a forecast fetched before midnight that covers the new tomorrow", () => {
+    expect(weatherFresh({ fetchedAt, days }, NOW, ["2026-12-08", "2026-12-09"])).toBe(true);
+  });
+
+  it("refetches one that doesn't, however recent", () => {
+    const twoDays = days.slice(0, 2);
+    expect(weatherFresh({ fetchedAt, days: twoDays }, NOW, ["2026-12-08", "2026-12-09"])).toBe(
+      false,
+    );
+    expect(
+      shouldFetchWeather({ fetchedAt, days: twoDays }, NOW, ["2026-12-08", "2026-12-09"]),
+    ).toBe(true);
+  });
+});
+
+describe("fetch allowances", () => {
+  const day = utcDay(NOW);
+
+  it("lets an account set off fetches for a few cells a day", () => {
+    let doc: { day: string; cells: string[] } | undefined;
+    for (const cell of ["a", "b", "c"]) {
+      const { allowed, next } = userCellAllowed(doc, day, cell);
+      expect(allowed).toBe(true);
+      doc = next ?? doc;
+    }
+    expect(userCellAllowed(doc, day, "d")).toEqual({ allowed: false, next: null });
+    // A cell it already has is fine, without booking anything new.
+    expect(userCellAllowed(doc, day, "b")).toEqual({ allowed: true, next: null });
+    // A new day starts over.
+    expect(userCellAllowed(doc, "2026-12-04", "d").allowed).toBe(true);
+  });
+
+  it("stops at the day's overall budget", () => {
+    expect(takeWeatherBudget(undefined, 2)).toEqual({ allowed: true, count: 1 });
+    expect(takeWeatherBudget({ count: 1 }, 2)).toEqual({ allowed: true, count: 2 });
+    expect(takeWeatherBudget({ count: 2 }, 2)).toEqual({ allowed: false, count: 2 });
   });
 });

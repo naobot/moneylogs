@@ -1,4 +1,4 @@
-import { DocumentReference, Firestore, getFirestore } from "firebase-admin/firestore";
+import { DocumentReference, Firestore, getFirestore, Transaction } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { callerUserRef } from "./checkIn";
 import { dayIn } from "./knickknacks";
@@ -14,6 +14,7 @@ import {
   Holiday,
   holidayYears,
   nagerUrl,
+  nextDay,
   openMeteoUrl,
   parseNager,
   parseOpenMeteo,
@@ -21,6 +22,11 @@ import {
   PlaceCoords,
   shouldFetchHolidays,
   shouldFetchWeather,
+  takeWeatherBudget,
+  userCellAllowed,
+  UserCells,
+  utcDay,
+  WeatherBudget,
 } from "./buddyLocalPlan";
 import { reportError, withSentryCall } from "./sentry";
 
@@ -43,13 +49,36 @@ const readOrClaim = async <T extends { claimedAt?: number }>(
   ref: DocumentReference,
   shouldFetch: (cached: T | undefined, now: number) => boolean,
   now: number,
+  /** Reads (and books) any allowance a fetch needs; false: serve what's on file. */
+  allowed?: (tx: Transaction) => Promise<boolean>,
 ): Promise<{ cached: T | undefined; claimed: boolean }> =>
   db.runTransaction(async (tx) => {
     const cached = (await tx.get(ref)).data() as T | undefined;
     if (!shouldFetch(cached, now)) return { cached, claimed: false };
+    if (allowed && !(await allowed(tx))) return { cached, claimed: false };
     tx.set(ref, { claimedAt: now }, { merge: true });
     return { cached, claimed: true };
   });
+
+/**
+ * A weather fetch has to fit both the caller's allowance (a few cells a day) and the day's
+ * overall budget, booked in the claim's transaction so concurrent requests can't overrun
+ * them. All reads come before the writes, as transactions require.
+ */
+const weatherAllowance =
+  (db: Firestore, userRef: DocumentReference, cell: string, now: number) =>
+  async (tx: Transaction): Promise<boolean> => {
+    const day = utcDay(now);
+    const cellsRef = userRef.collection("buddy").doc("localCells");
+    const budgetRef = db.collection("weather_budget").doc(day);
+    const [cellsSnap, budgetSnap] = await Promise.all([tx.get(cellsRef), tx.get(budgetRef)]);
+    const user = userCellAllowed(cellsSnap.data() as Partial<UserCells> | undefined, day, cell);
+    const budget = takeWeatherBudget(budgetSnap.data() as Partial<WeatherBudget> | undefined);
+    if (!user.allowed || !budget.allowed) return false;
+    if (user.next) tx.set(cellsRef, user.next);
+    tx.set(budgetRef, { count: budget.count } satisfies WeatherBudget);
+    return true;
+  };
 
 const CLAIM_POLL_MS = 1000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -78,11 +107,21 @@ const awaitClaimed = async <T>(
  */
 const cachedWeather = async (
   db: Firestore,
+  userRef: DocumentReference,
   coords: PlaceCoords,
+  today: string,
   now: number,
 ): Promise<ForecastDay[]> => {
-  const ref = db.collection("weather_cache").doc(cellKey(coords));
-  const { cached, claimed } = await readOrClaim(db, ref, shouldFetchWeather, now);
+  const cell = cellKey(coords);
+  const ref = db.collection("weather_cache").doc(cell);
+  const needed = [today, nextDay(today)];
+  const { cached, claimed } = await readOrClaim<CachedWeather>(
+    db,
+    ref,
+    (c, at) => shouldFetchWeather(c, at, needed),
+    now,
+    weatherAllowance(db, userRef, cell, now),
+  );
   if (!claimed) {
     if (cached?.days?.length || !claimHeld(cached, now)) return cached?.days ?? [];
     const settled = await awaitClaimed<CachedWeather>(
@@ -147,7 +186,7 @@ export const buddyLocalDay = onCall(
     const now = Date.now();
     const today = dayIn(now, place.timezone);
     const [days, holidays] = await Promise.all([
-      cachedWeather(db, place.coords, now),
+      cachedWeather(db, userRef, place.coords, today, now),
       place.country
         ? Promise.all(
             holidayYears(today).map((year) => cachedHolidays(db, place.country!, year, now)),

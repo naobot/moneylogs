@@ -3,6 +3,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "@/config/firebase-config";
 import { useCurrentUser } from "@/contexts";
 import { storage } from "@/platform";
+import { boundPlace } from "@/utils/placeCoords";
 import { BuddyLocal, Cached, cachedFor, cellOf, keyFor } from "./buddyLocal";
 
 const buddyLocalDay = httpsCallable<void, BuddyLocal | null>(functions, "buddyLocalDay");
@@ -17,20 +18,21 @@ const inFlight = new Map<string, Promise<BuddyLocal | null>>();
  */
 export const useBuddyLocal = (today: string, now: number): BuddyLocal | null => {
   const { user } = useCurrentUser();
-  const coords = user?.placeCoords;
-  const enabled = !!coords && user?.buddyLocal !== false;
-  const cell = coords ? cellOf(coords) : "";
+  const place = boundPlace(user);
+  const enabled = !!place && user?.buddyLocal !== false;
+  const cell = place ? cellOf(place.coords) : "";
+  const country = place?.country ?? null;
   const userDocId = user?.id ?? "";
   const [fetched, setFetched] = useState<Cached | null>(null);
 
   const kept = enabled
-    ? cachedFor(storage.get(keyFor(userDocId)), { day: today, cell, now })
+    ? cachedFor(storage.get(keyFor(userDocId)), { day: today, cell, country, now })
     : null;
   const stale = enabled && !kept;
 
   useEffect(() => {
     if (!stale || !userDocId) return;
-    const flight = `${userDocId}:${cell}:${today}`;
+    const flight = `${userDocId}:${cell}:${country}:${today}`;
     let request = inFlight.get(flight);
     if (!request) {
       request = buddyLocalDay()
@@ -41,7 +43,7 @@ export const useBuddyLocal = (today: string, now: number): BuddyLocal | null => 
     let cancelled = false;
     request
       .then((data) => {
-        const entry: Cached = { day: today, cell, fetchedAt: Date.now(), data };
+        const entry: Cached = { day: today, cell, country, fetchedAt: Date.now(), data };
         storage.set(keyFor(userDocId), JSON.stringify(entry));
         if (!cancelled) setFetched(entry);
       })
@@ -50,9 +52,11 @@ export const useBuddyLocal = (today: string, now: number): BuddyLocal | null => 
     return () => {
       cancelled = true;
     };
-  }, [stale, userDocId, cell, today]);
+  }, [stale, userDocId, cell, country, today]);
 
   if (!enabled) return null;
   if (kept) return kept.data;
-  return fetched && fetched.day === today && fetched.cell === cell ? fetched.data : null;
+  return fetched && fetched.day === today && fetched.cell === cell && fetched.country === country
+    ? fetched.data
+    : null;
 };

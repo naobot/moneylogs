@@ -7,6 +7,7 @@ import { Ledger } from "@/types/ledger";
 import { shiftMonth, todayInTz } from "@/utils/ledger";
 import { buddyMood } from "./buddyMood";
 import { useBuddyLocal } from "./useBuddyLocal";
+import { boundPlace } from "@/utils/placeCoords";
 
 const localHourIn = (now: dayjs.Dayjs, timezone?: string | null): number => {
   try {
@@ -44,7 +45,7 @@ export const useBuddyMood = (ledger: Pick<Ledger, "id" | "categories" | "monthly
 
   // Where they live: the season from their city, the weather and holidays from the server.
   // Neither holds the buddy up.
-  const coords = user?.buddyLocal !== false ? user?.placeCoords : undefined;
+  const coords = user?.buddyLocal !== false ? boundPlace(user)?.coords : undefined;
   const hemisphere = coords ? (coords.lat < 0 ? "south" : "north") : null;
   const local = useBuddyLocal(today, now.valueOf());
 
