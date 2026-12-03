@@ -29,15 +29,24 @@
     }
   }
 
-  // It found something: the warning icon beside the face, bouncing until it's heard
-  // (the drawer's alerts use the same).
+  // It found something: a "!" in an inverted box ahead of the face (inversion = new, tap
+  // me), hopping until it's heard.
   &__found {
     display: inline-flex;
-    margin-left: ui(0.3em);
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5em;
+    height: 1.5em;
+    margin-right: ui(0.4em);
     vertical-align: middle;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--inverse-ink);
+    background: var(--inverse-surface);
+    border-radius: var(--radius-none);
 
     @media (prefers-reduced-motion: no-preference) {
-      animation: buddy-bounce 0.9s ease-out infinite;
+      animation: buddy-found-hop 1s ease-out infinite;
     }
   }
 
@@ -62,6 +71,24 @@
   }
   70% {
     transform: translateY(1px);
+  }
+}
+
+// A bigger hop than the face's, with a pause on the ground between hops.
+@keyframes buddy-found-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  20% {
+    transform: translateY(-6px);
+  }
+  35% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-2px);
   }
 }
 

@@ -89,7 +89,10 @@ describe("knick-knack sheets (visual)", () => {
     );
     await v.settled();
     const buddy = v.container.querySelector<HTMLButtonElement>(".BudgetBuddy")!;
-    expect(buddy.querySelector(".BudgetBuddy__found .Icon")).not.toBeNull();
+    // The ! box sits to the left of the face.
+    const found = buddy.querySelector(".BudgetBuddy__found")!;
+    expect(found.textContent).toBe("!");
+    expect(found.nextElementSibling).toHaveClass("BudgetBuddy__face");
     act(() => buddy.click());
     await v.settled();
     const teaser = document.querySelector(".BuddyBubble__teaser")!;
