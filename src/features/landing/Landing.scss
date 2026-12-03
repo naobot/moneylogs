@@ -3,7 +3,8 @@
 
 // Logged-out landing page (2026-11 audit, S11). Left-aligned and on the ground: the hero
 // with one main action, example screens in striped windows, feature points as rows on
-// dashed rules, how it works on numbered squares. One column, capped at the main width.
+// dashed rules, how it works on numbered squares. One column, capped at the main width;
+// on wide screens the hero's actions take a second column beside the pitch.
 .Landing {
   gap: 36px;
   padding: 24px 8px 32px;
@@ -33,6 +34,20 @@
       font-size: 40px; // the spec's wordmark, as on /login
       line-height: 1.1;
     }
+
+    // Wide: the wordmark and pitch on the left, the actions beside them on the right.
+    @media (min-width: constants.$breakpoint-md) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+      column-gap: 48px;
+      align-items: center;
+    }
+  }
+
+  &__intro {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
 
   &__pitch {
@@ -45,6 +60,11 @@
       font-size: var(--phone-small);
       color: var(--ink-muted);
     }
+
+    // Tablets: the one column runs the full width rather than stopping short at the left.
+    @media (max-width: calc(constants.$breakpoint-md - 1px)) {
+      max-width: none;
+    }
   }
 
   // Create an account fills the row; sign in · try without an account split the next.
@@ -54,6 +74,16 @@
     gap: var(--gap-between);
     max-width: 420px;
     padding-top: var(--gap-inside);
+
+    @media (max-width: calc(constants.$breakpoint-md - 1px)) {
+      max-width: none;
+    }
+
+    // Wide: the second column, centred on the wordmark and pitch.
+    @media (min-width: constants.$breakpoint-md) {
+      max-width: none;
+      padding-top: 0;
+    }
 
     // Border-box: a Button's padding and frame would otherwise sit outside its 100%
     // and push the page sideways on phones.
@@ -71,14 +101,20 @@
 
   // Side by side while both fit; stacked when large text would push one into the other.
   &__also {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--gap-between);
 
     .Button {
+      flex: 1 1 160px;
       min-width: 0;
       white-space: normal;
       text-align: center;
+    }
+
+    // The guest option's terms line and any error take a row of their own.
+    > :not(.Button) {
+      flex-basis: 100%;
     }
   }
 
@@ -289,7 +325,6 @@
     &__actions {
       display: flex;
       gap: var(--gap-between);
-      max-width: 420px;
 
       .Button {
         justify-content: center;
