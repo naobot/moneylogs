@@ -21,6 +21,7 @@ vi.mock("@/hooks/useRegisterNewUser", () => ({
 import { Landing } from "../Landing";
 import { PHONE, useVisualHarness } from "@/test/visual";
 
+const TABLET = { width: 820, height: 1180 };
 const WIDE = { width: 1440, height: 900 };
 
 describe("landing (visual)", () => {
@@ -63,11 +64,29 @@ describe("landing (visual)", () => {
     await v.sizes("landing invite");
   });
 
-  it("wide: one column at the main width", async () => {
+  it("tablet: one column across the full width", async () => {
+    await v.viewport(TABLET);
+    v.render(screen("/", <Landing />));
+    await v.settled();
+    const hero = v.container.querySelector(".Landing__hero")!.getBoundingClientRect();
+    const actions = v.container.querySelector(".Landing__actions")!.getBoundingClientRect();
+    expect(actions.width).toBe(hero.width);
+    expect(actions.top).toBeGreaterThan(
+      v.container.querySelector(".Landing__pitch--more")!.getBoundingClientRect().bottom,
+    );
+    await v.snapshot("landing tablet");
+  });
+
+  it("wide: the main width, with the actions in a second column beside the pitch", async () => {
     await v.viewport(WIDE);
     v.render(screen("/", <Landing />));
     await v.settled();
-    expect(v.container.querySelector(".Landing__hero")!.getBoundingClientRect().width).toBe(800);
+    const hero = v.container.querySelector(".Landing__hero")!.getBoundingClientRect();
+    const pitch = v.container.querySelector(".Landing__pitch")!.getBoundingClientRect();
+    const actions = v.container.querySelector(".Landing__actions")!.getBoundingClientRect();
+    expect(hero.width).toBe(800);
+    expect(actions.left).toBeGreaterThan(pitch.right);
+    expect(actions.right).toBe(hero.right);
     await v.snapshot("landing wide");
   });
 });
