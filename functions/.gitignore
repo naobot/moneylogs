@@ -8,3 +8,5 @@ typings/
 # Node.js dependency directory
 node_modules/
 *.local
+# backfill-place-coords manifests (user ids + coarse locations; keep local)
+backfill-place-coords-*.json
