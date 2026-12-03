@@ -1,10 +1,8 @@
 import { ReactNode, useState } from "react";
 
 import Button from "@/components/Button";
-import CopyField from "@/components/CopyField";
 import Modal from "@/components/Modal";
 import SectionLabel from "@/components/SectionLabel";
-import ShareLinkButton from "@/features/layout/components/ShareLinkButton";
 import { useConfirmEmail } from "@/features/account/confirmEmail/confirmEmailContext";
 import { useToastContext } from "@/hooks/useToastContext";
 import type { LogKind } from "@/types/notification";
@@ -13,6 +11,7 @@ import { isEmailUnconfirmedError } from "@/utils/confirmedEmail";
 import { reportError } from "@/utils/reportError";
 
 import { FriendPicker } from "./FriendPicker";
+import { InviteLinkField } from "./InviteLinkField";
 import { inviteFriendsToLog } from "./logInvites";
 import "./invites.scss";
 
@@ -25,8 +24,13 @@ type InviteSheetProps = {
   /** Already in the log: left out of the friends list. */
   memberIds: ReadonlyArray<string>;
   spotsLeft: number;
-  /** The join link to share. */
-  url: string;
+  /** The join link to share; undefined while it's being fetched. */
+  url?: string;
+  /** The link couldn't be fetched. */
+  linkFailed?: boolean;
+  /** Retire the link for a new one (a social log's creator); omit to not offer it. */
+  onResetLink?: () => void;
+  resettingLink?: boolean;
   /** What the link is for and who should get it, under "or share a link". */
   linkNotes: ReactNode;
 };
@@ -45,6 +49,9 @@ export const InviteSheet = ({
   memberIds,
   spotsLeft,
   url,
+  linkFailed = false,
+  onResetLink,
+  resettingLink = false,
   linkNotes,
 }: InviteSheetProps) => {
   const { showToast } = useToastContext();
@@ -112,8 +119,13 @@ export const InviteSheet = ({
             or share a link
           </SectionLabel>
           <div className="InviteSheet__notes">{linkNotes}</div>
-          <CopyField value={url} aria-label="Invite link" shareContent="log_invite" />
-          <ShareLinkButton title={`Join ${logTitle} on moneylogs`} url={url} />
+          <InviteLinkField
+            url={url}
+            failed={linkFailed}
+            logTitle={logTitle}
+            onReset={onResetLink}
+            resetting={resettingLink}
+          />
         </section>
       </Modal.Body>
       <Modal.Actions>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import { Ledger, LedgerEntry } from "@/types/ledger";
 import { sortEntries } from "@/utils/ledgerEntries";
@@ -110,13 +110,17 @@ const pulledInLog = async (
   const snaps = await Promise.all(
     chunk(entryIds, IDS_PER_QUERY).map((ids) =>
       getDocs(
-        query(collection(db, "log_posts"), where("pulledEntryIds", "array-contains-any", ids)),
+        // Filtered on the log too: that's what lets the rules check who can read it.
+        query(
+          collection(db, "log_posts"),
+          where("group", "==", doc(db, "log_groups", groupId)),
+          where("pulledEntryIds", "array-contains-any", ids),
+        ),
       ),
     ),
   );
   const posts = snaps
     .flatMap((snap) => snap.docs.map((d) => d.data()))
-    .filter((p) => p.group?.id === groupId)
     .map((p) => ({ author: p.author, pulledEntryIds: p.pulledEntryIds as string[] | undefined }));
   return pulledIdsIn(posts, authorDocId);
 };

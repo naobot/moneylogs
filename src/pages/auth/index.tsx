@@ -14,7 +14,12 @@ import LoginHandler from "@/features/auth/components/LoginHandler";
 import RegistrationHandler from "@/features/auth/components/RegistrationHandler";
 import ForgotPasswordHandler from "@/features/auth/components/ForgotPasswordHandler";
 import TryAsGuest from "@/features/auth/components/TryAsGuest";
-import { AuthLocationState, initialAuthView, sanitizeRedirect } from "@/features/auth/authRedirect";
+import {
+  AuthLocationState,
+  initialAuthView,
+  isInvitePath,
+  sanitizeRedirect,
+} from "@/features/auth/authRedirect";
 import "@/features/auth/LoginPage.scss";
 
 /**
@@ -94,7 +99,7 @@ const AuthForms = ({ signedIn }: { signedIn: boolean }) => {
       {currentView === "register" && <RegistrationHandler redirectTo={redirectTo} />}
       {/* Not on the way to an invite (accepting one needs a real account), and not over a
           signed-in account (e.g. back here through the history): it would replace it. */}
-      {!signedIn && !redirectTo?.includes("/invite") && (
+      {!signedIn && !isInvitePath(redirectTo) && (
         <section className="LoginPage__guest" aria-labelledby="login-guest">
           <SectionLabel id="login-guest">just looking?</SectionLabel>
           <p>Try it first, and save your account later if you like it.</p>

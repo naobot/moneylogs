@@ -9,6 +9,7 @@ import { ManageTarget } from "@/features/logActions/manageTarget";
 import { Group } from "@/types/user";
 import { Ledger } from "@/types/ledger";
 import { bySoonestEnding, bySoonestStarting } from "@/utils/groupBoundaries";
+import { logVisibility } from "@/utils/logVisibility";
 
 type MyLogsSectionProps = {
   ledgers: Array<Ledger>;
@@ -33,6 +34,11 @@ export const MyLogsSection = ({
 }: MyLogsSectionProps) => {
   const [managing, setManaging] = useState<ManageTarget | null>(null);
   const close = () => setManaging(null);
+  // The target is a snapshot from when Manage opened; a visibility change shows through
+  // the live lists.
+  const liveGroup = managing
+    ? [...ongoing, ...upcoming, ...past, ...archivedGroups].find((g) => g.id === managing.id)
+    : undefined;
 
   return (
     <>
@@ -92,6 +98,7 @@ export const MyLogsSection = ({
           logTitle={managing.title}
           kind={managing.kind}
           creatorUid={managing.creatorUid}
+          visibility={liveGroup ? logVisibility(liveGroup) : managing.visibility}
         />
       )}
     </>

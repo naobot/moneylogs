@@ -58,6 +58,11 @@ export const purgeLog = async (
     // Posts and their comment subcollections.
     for (const post of posts.docs) await deleteTreeRootLast(db, post.ref, bulk);
     bulk.delete(db.collection("processing").doc(id)).catch(recordFailure("delete processing doc"));
+    // Its invite link (logInviteLinks.ts).
+    const codes = await db.collection("log_invites").where("logId", "==", id).get();
+    for (const code of codes.docs) {
+      bulk.delete(code.ref).catch(recordFailure("delete invite code"));
+    }
   }
 
   // Participants' bookkeeping, achievements and notifications for this log.

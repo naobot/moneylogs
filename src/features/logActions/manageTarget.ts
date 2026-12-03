@@ -1,6 +1,7 @@
 import { Group } from "@/types/user";
 import { Ledger } from "@/types/ledger";
 import { creatorUid } from "@/utils/logOwnership";
+import { logVisibility, LogVisibility } from "@/utils/logVisibility";
 
 import type { LogKind } from "./LogActionsModal";
 
@@ -10,6 +11,8 @@ export type ManageTarget = {
   title: string;
   kind: LogKind;
   creatorUid?: string;
+  /** Social logs only: who can see it. */
+  visibility?: LogVisibility;
 };
 
 export const manageTargetForGroup = (group: Group): ManageTarget => ({
@@ -17,6 +20,7 @@ export const manageTargetForGroup = (group: Group): ManageTarget => ({
   title: group.title,
   kind: "social",
   creatorUid: creatorUid(group, "social"),
+  visibility: logVisibility(group),
 });
 
 export const manageTargetForLedger = (ledger: Ledger): ManageTarget => ({

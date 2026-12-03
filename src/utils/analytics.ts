@@ -34,7 +34,11 @@ export type AnalyticsEvents = {
   archive_log: { log_kind: LogKindParam; archived: boolean };
   delete_log: { log_kind: LogKindParam };
   rename_log: { log_kind: LogKindParam };
+  /** A social log's creator changed who can see it (utils/logVisibility). */
+  change_log_visibility: { visibility: "link" | "signed_in" | "members" };
   invite_friends_to_log: { log_kind: LogKindParam; invited_friends: number };
+  /** A social log's creator retired its invite link for a new one. */
+  reset_log_invite: Record<string, never>;
 
   // Social logs
   add_post: { travelling: boolean };
@@ -182,6 +186,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/u/:userDocId", title: "profile" },
   { pattern: "/invite/:code", title: "friend invite" },
   { pattern: "/g/:groupId/invite", title: "social log invite" },
+  { pattern: "/g/:groupId/join/:code", title: "social log invite link" },
   { pattern: "/g/:groupId", title: "social log" },
   { pattern: "/l/:ledgerId/stats", title: "financial log stats" },
   { pattern: "/l/:ledgerId/invite", title: "financial log invite" },

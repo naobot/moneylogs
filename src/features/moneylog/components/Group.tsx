@@ -41,10 +41,11 @@ import { useDateFormat } from "@/utils/dateFormat";
 import { MemberNamesContext, MemberProfilesContext } from "./LogPosts/memberNames";
 import type { PostFocus } from "./LogPosts/LogPosts";
 import { reportError } from "@/utils/reportError";
-import { shareUrl } from "@/utils/shareUrl";
+import { useLogInviteLink } from "@/features/invites/logInviteLinks";
 import { storage } from "@/platform";
 import InviteSheet from "@/features/invites/InviteSheet";
 import { parseReferenceArray } from "@/utils/helpers";
+import { logVisibility } from "@/utils/logVisibility";
 
 import "./Group.scss";
 import { COLUMNS_QUERY } from "@/utils/mediaQueries";
@@ -65,6 +66,7 @@ export const Group = ({
   isSpectator?: boolean;
 }) => {
   const { user: loggedInUser } = useCurrentUser();
+  const isCreator = !!loggedInUser && loggedInUser.userId === creatorUid(group, "social");
   // const { pathname } = useLocation()
   const { updateViewTrackingFn } = useUserQuery();
   const { formatDate, formatDateTime } = useDateFormat();
@@ -89,6 +91,7 @@ export const Group = ({
   );
   const [displaySummary, setDisplaySummary] = useState(() => absoluteEnd(group).isBefore(dayjs()));
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const inviteLink = useLogInviteLink(groupId, showInviteModal && !isSpectator);
   const [showManageModal, setShowManageModal] = useState(false);
   const [showEndWarningModal, setShowEndWarningModal] = useState(false);
   // A post linked from a notification (?post=&comment=), once it's been found.
@@ -587,6 +590,7 @@ export const Group = ({
             logTitle={group.title}
             kind="social"
             creatorUid={creatorUid(group, "social")}
+            visibility={logVisibility(group)}
           />
         )}
         {groupId && showInviteModal && (
@@ -598,11 +602,14 @@ export const Group = ({
             logTitle={group.title}
             memberIds={parseReferenceArray(group.members ?? []).map((ref) => ref.id)}
             spotsLeft={(group.max_participants ?? 0) - (group.members?.length ?? 0)}
-            url={shareUrl(`/g/${groupId}/invite`)}
+            url={inviteLink.url}
+            linkFailed={inviteLink.failed}
+            onResetLink={isCreator ? () => void inviteLink.reset() : undefined}
+            resettingLink={inviteLink.resetting}
             linkNotes={
               <>
-                <p>Send it to those you want to invite to post in this log group.</p>
-                <p>Don't share it with anyone you don't want posting!</p>
+                <p>Anyone with this link can join this log group and post in it.</p>
+                <p>Only share it with people you'd like posting. You can reset it from Manage.</p>
               </>
             }
           />

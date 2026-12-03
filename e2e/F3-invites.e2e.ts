@@ -1,6 +1,7 @@
 // F3. Signing up through an invite (docs/user-states.md)
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { deleteAccountIfExists, PERSONAS, resetPersona } from "../scripts/personas";
+import { ROOMMATES_INVITE_CODE } from "../scripts/emulator";
 import { VARIANTS } from "./support/env";
 import {
   completeWelcome,
@@ -90,14 +91,14 @@ describe.each(VARIANTS)("F3 invites ($id)", (variant) => {
     );
     const { page } = w;
     try {
-      const invitePath = `/g/${ids.roommatesGroupId}/invite`;
+      const invitePath = `/g/${ids.roommatesGroupId}/join/${ROOMMATES_INVITE_CODE}`;
       await signUpFromInvite(w, invitePath, "group");
       await waitForPath(page, new RegExp(`^${invitePath}`));
       await modal(page).getByText("Welcome to").waitFor();
       await w.step("join-prompt");
       await button(modal(page), "Join").click();
 
-      await page.waitForURL((url) => !url.pathname.endsWith("/invite"), { timeout: 20_000 });
+      await page.waitForURL((url) => !url.pathname.includes("/join/"), { timeout: 20_000 });
       await page.getByText("Roommates - Vancouver House").first().waitFor();
       await w.step("after-join");
       w.done();

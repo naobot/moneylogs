@@ -2,9 +2,10 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onObjectFinalized } from "firebase-functions/v2/storage";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
+import { getDownloadURL, getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/https";
 import sharp from "sharp";
+import { randomUUID } from "node:crypto";
 import {
   buildCommentNotification,
   chunk,
@@ -20,6 +21,7 @@ import { reportError, withSentry, withSentryCall } from "./sentry";
 import { postAmounts } from "./postAmounts";
 import { postsForAnalytics, isValidTimeZone, isWellFormedPost } from "./analyticsPosts";
 import { absoluteEndMs } from "./logTimeline";
+import { canViewLogAs } from "./logVisibilityPlan";
 
 initializeApp();
 const db = getFirestore();
@@ -234,12 +236,19 @@ export const processUploadedImage = onObjectFinalized(
       const outputPath = `images/${groupId}/${postId}/${filenameNoExt}.webp`;
       const outputFile = adminStorage.bucket(bucket).file(outputPath);
 
+      // With a download token: getDownloadURL (below) refuses a file that has none.
       await outputFile.save(outputBuffer, {
-        metadata: { contentType: "image/webp" },
+        metadata: {
+          contentType: "image/webp",
+          metadata: { firebaseStorageDownloadTokens: randomUUID() },
+        },
       });
-      await outputFile.makePublic();
-
-      const downloadUrl = `https://storage.googleapis.com/${bucket}/${outputPath}`;
+      // A token URL, not a public object. Whoever holds the URL can fetch the image, so
+      // it's handed out only inside the post (firestore.rules let only the log's
+      // readers see it), and storage.rules stop anyone else fetching the path. Images
+      // processed before this were made public and keep their storage.googleapis.com
+      // URLs.
+      const downloadUrl = await getDownloadURL(outputFile);
 
       const postRef = db.collection("log_posts").doc(postId);
       await postRef.update({
@@ -287,6 +296,13 @@ export const processGroupAnalytics = onCall(
     const groupRef = db.collection("log_groups").doc(groupId);
     const group = await groupRef.get();
     if (!group.exists) throw new HttpsError("not-found", "No such log.");
+    // Only someone who may see the log (its visibility) gets it summarised; to anyone
+    // else a private log looks like no log at all.
+    const viewer = {
+      uid: request.auth.uid,
+      anonymous: request.auth.token.firebase?.sign_in_provider === "anonymous",
+    };
+    if (!canViewLogAs(group.data(), viewer)) throw new HttpsError("not-found", "No such log.");
     const storedEnd = group.get("end") as Timestamp | undefined;
     if (!storedEnd) throw new HttpsError("failed-precondition", "This log hasn't ended yet.");
     // Wall-clock logs: `end` is the creator's instant, but later timezones keep posting
@@ -585,8 +601,10 @@ export { requestFriend, respondFriend, removeFriend } from "./friends";
 export { friendsByActivity } from "./friendsByActivity";
 export { getInviteCode, acceptInvite } from "./invites";
 export { inviteFriendsToLog } from "./logInvites";
+export { getLogInviteCode, previewLogInvite, joinLog } from "./logInviteLinks";
 export { giftKnickKnack } from "./gifts";
 export { awardSocialLogJoin } from "./awardSocialLogJoin";
+export { revokeLogImageLinks } from "./revokeLogImageLinks";
 export { syncLogMemberUids } from "./syncLogMemberUids";
 export { scheduleEmailDigest, sendEmailDigests } from "./emailDigest";
 export { emailUnsubscribe } from "./emailUnsubscribe";

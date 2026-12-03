@@ -3,8 +3,9 @@
  * free of the SDK so root Vitest can test them.
  *
  * An invite is a `log_invite` notification in the friend's inbox that links to the log's
- * existing join page (/g/{id}/invite or /l/{id}/invite). It grants nothing by itself:
- * joining still goes through that page, the same as following a shared invite link.
+ * join page (/g/{id}/invite or /l/{id}/invite). Joining still goes through that page. For
+ * a social log the notification is also the invitation itself: joinLog lets its holder
+ * in without the log's invite code (logInviteLinksPlan.ts).
  */
 
 export type LogKind = "social" | "ledger";

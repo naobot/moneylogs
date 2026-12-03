@@ -25,13 +25,16 @@ import {
   doc,
   deleteField,
   getDoc,
+  getDocs,
   increment,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   setLogLevel,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from "firebase/firestore";
 import { auth, db, docPath, ownerWrite } from "./emulator";
@@ -101,7 +104,7 @@ const logData = (creator: User, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** Join the way the invite page does (joinGroupFn): prepend yourself. */
+/** A client adding itself to a log, as the invite page did before joinLog. */
 const join = (logRef: ReturnType<typeof doc>, user: User, uid = user.uid) =>
   runTransaction(db, async (tx) => {
     const snap = await tx.get(logRef);
@@ -110,6 +113,17 @@ const join = (logRef: ReturnType<typeof doc>, user: User, uid = user.uid) =>
       memberUids: [uid, ...(snap.data()!.memberUids ?? [])],
     });
   });
+
+/** Joining as the joinLog callable does (Admin SDK): `members` newest first. */
+const serverJoin = (logRef: ReturnType<typeof doc>, members: User[]) =>
+  ownerWrite(
+    `log_groups/${logRef.id}`,
+    {
+      members: members.map((m) => docPath(`users/${m.id}`)),
+      memberUids: members.map((m) => m.uid),
+    },
+    { merge: true },
+  );
 
 async function main() {
   const alice = await makeUser("alice");
@@ -151,8 +165,8 @@ async function main() {
 
   await signInAs(bob);
   await denied("a non-creator renaming", () => updateDoc(logRef, { title: "pwned" }));
-  await denied("joining with someone else's uid in memberUids", () => join(logRef, bob, carol.uid));
-  await allowed("joining through the invite page", () => join(logRef, bob));
+  await denied("joining by adding yourself (only joinLog adds members)", () => join(logRef, bob));
+  await serverJoin(logRef, [bob, alice]);
 
   // A guest (anonymous sign-in, src/features/auth/guest.ts) with their own user doc.
   const { user: guestAuth } = await signInAnonymously(auth);
@@ -174,10 +188,9 @@ async function main() {
     updateDoc(logRef, { members: [mallory.ref, alice.ref] }),
   );
   await denied("a member deleting the log", () => deleteDoc(logRef));
-  await allowed("joining the last free place", () => join(logRef, mallory));
+  await serverJoin(logRef, [mallory, bob, alice]);
 
   await signInAs(carol);
-  await denied("joining a full log", () => join(logRef, carol));
   // A reference nested under your own user doc ends in someone else's id.
   const nested = (owner: User, victim: User) =>
     doc(db, "users", owner.id, "achievements", victim.id);
@@ -591,6 +604,108 @@ async function main() {
     setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-09"), snapshotData()),
   );
   await denied("an entry while the ledger is being deleted", () => addDoc(entries, entryData()));
+
+  console.log("\nwho can see a social log (visibility)");
+  const visibleLog = async (visibility?: string) => {
+    const ref = doc(collection(db, "log_groups"));
+    await ownerWrite(`log_groups/${ref.id}`, {
+      title: "secret trip",
+      max_participants: 5,
+      end: new Date(Date.now() + 24 * 3_600_000),
+      createdBy: alice.uid,
+      members: [docPath(`users/${alice.id}`), docPath(`users/${bob.id}`)],
+      memberUids: [alice.uid, bob.uid],
+      ...(visibility ? { visibility } : {}),
+    });
+    const post = doc(collection(db, "log_posts"));
+    await ownerWrite(`log_posts/${post.id}`, {
+      group: docPath(`log_groups/${ref.id}`),
+      author: docPath(`users/${alice.id}`),
+      content: "hi",
+    });
+    const comment = doc(collection(db, "log_posts", post.id, "comments"));
+    await ownerWrite(`log_posts/${post.id}/comments/${comment.id}`, {
+      authorId: docPath(`users/${bob.id}`),
+      content: "nice",
+    });
+    await ownerWrite(`processing/${ref.id}`, { step: "x", percentage: 10 });
+    return { ref, comment };
+  };
+  type Reader = { name: string; signIn: () => Promise<unknown> };
+  const readers: Reader[] = [
+    { name: "signed out", signIn: () => signOut(auth) },
+    { name: "a guest", signIn: () => signInAnonymously(auth) },
+    { name: "an account", signIn: () => signInAs(mallory) },
+    { name: "a member", signIn: () => signInAs(bob) },
+  ];
+  const sees: Record<string, string[]> = {
+    unset: ["signed out", "a guest", "an account", "a member"],
+    link: ["signed out", "a guest", "an account", "a member"],
+    signed_in: ["an account", "a member"],
+    members: ["a member"],
+  };
+  for (const visibility of ["unset", "link", "signed_in", "members"]) {
+    const { ref, comment } = await visibleLog(visibility === "unset" ? undefined : visibility);
+    for (const reader of readers) {
+      await reader.signIn();
+      const check = sees[visibility].includes(reader.name) ? allowed : denied;
+      const label = `${visibility}: ${reader.name}`;
+      await check(`${label} reading the log`, () => getDoc(ref));
+      await check(`${label} reading its posts`, () =>
+        getDocs(query(collection(db, "log_posts"), where("group", "==", ref))),
+      );
+      await check(`${label} reading a comment`, () => getDoc(comment));
+      await check(`${label} reading analytics progress`, () =>
+        getDoc(doc(db, "processing", ref.id)),
+      );
+    }
+  }
+  await signInAs(bob);
+  await allowed("a member listing their logs by memberUids", () =>
+    getDocs(query(collection(db, "log_groups"), where("memberUids", "array-contains", bob.uid))),
+  );
+  await signInAs(mallory);
+  await denied("querying posts without saying which log", () =>
+    getDocs(query(collection(db, "log_posts"), where("content", "==", "hi"))),
+  );
+  await denied("a non-member listing logs that include members-only ones", () =>
+    getDocs(query(collection(db, "log_groups"), where("title", "==", "secret trip"))),
+  );
+  await signOut(auth);
+  await allowed("reading a log that doesn't exist (shows not found)", () =>
+    getDoc(doc(db, "log_groups", "no-such-log")),
+  );
+
+  const { ref: settingLog } = await visibleLog();
+  await signInAs(bob);
+  await denied("a member who isn't the creator changing who can see it", () =>
+    updateDoc(settingLog, { visibility: "members" }),
+  );
+  await signInAs(alice);
+  await allowed("the creator limiting it to members", () =>
+    updateDoc(settingLog, { visibility: "members" }),
+  );
+  await signInAs(carol);
+  await denied("an account joining a members-only log by its id", () => join(settingLog, carol));
+  await signInAs(alice);
+  await allowed("the creator opening it to anyone with the link again", () =>
+    updateDoc(settingLog, { visibility: "link" }),
+  );
+  await denied("a visibility that doesn't exist", () =>
+    updateDoc(settingLog, { visibility: "public" }),
+  );
+  await denied("the creator rewriting memberUids", () =>
+    updateDoc(settingLog, { memberUids: [alice.uid] }),
+  );
+
+  console.log("\nlog invite codes");
+  await ownerWrite("log_invites/abcdefghij", { logId: settingLog.id });
+  await denied("a member reading an invite code", () =>
+    getDoc(doc(db, "log_invites", "abcdefghij")),
+  );
+  await denied("a client making an invite code", () =>
+    setDoc(doc(db, "log_invites", "zzzzzzzzzz"), { logId: settingLog.id }),
+  );
 
   // The buddy's weather and holiday caches are server-only (functions/src/buddyLocal.ts).
   await denied("reading the weather cache", () => getDoc(doc(db, "weather_cache", "35.0_135.8")));

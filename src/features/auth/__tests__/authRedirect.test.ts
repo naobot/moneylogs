@@ -2,6 +2,7 @@ import { describe, it, expect } from "vite-plus/test";
 import {
   initialAuthView,
   inviteSignInState,
+  isInvitePath,
   placeholderDisplayName,
   sanitizeRedirect,
   welcomePath,
@@ -103,5 +104,29 @@ describe("inviteSignInState", () => {
     for (const path of ["/", "/about", "/g/g1", "/l/l1/stats", "/g/invited-trip"]) {
       expect(inviteSignInState(path)).toBeUndefined();
     }
+  });
+});
+
+describe("isInvitePath", () => {
+  it("knows every invite, including a log's invite link", () => {
+    for (const path of [
+      "/invite/abcdefghij",
+      "/g/g1/invite",
+      "/l/l1/invite",
+      "/g/g1/join/abcdefghij",
+      "/g/g1/invite?ref=email",
+    ]) {
+      expect(isInvitePath(path)).toBe(true);
+    }
+  });
+
+  it("leaves other pages alone", () => {
+    for (const path of ["/g/g1", "/dashboard", "/me#logs", undefined]) {
+      expect(isInvitePath(path)).toBe(false);
+    }
+  });
+
+  it("lands someone opening a log's invite link on registration", () => {
+    expect(initialAuthView({ from: "/g/g1/join/abcdefghij" })).toBe("register");
   });
 });
