@@ -1,142 +1,193 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useCurrentUser } from "@/contexts";
-import { needsProfileSetup, parseReferenceArray } from "@/utils/helpers";
-import { useLogGroupQuery } from "@/hooks/useLogGroupQuery";
+import { needsProfileSetup } from "@/utils/helpers";
 import { useGetGroup } from "@/hooks/useGetGroup";
 import { writeSelfNotification } from "@/hooks/useNotifications";
-import { clearLogInvite } from "@/features/invites/logInvites";
-import { LogNotFound } from "@/features/logActions/LogNotFound";
+import {
+  joinLog,
+  joinRefusal,
+  JoinPreview,
+  previewLogInvite,
+} from "@/features/invites/logInviteLinks";
 import { Group } from "@/features/moneylog/components/Group";
+import { useForgetLastPage } from "@/features/startPage/StartPage";
 
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
+import { LoadingDots } from "@/components/LoadingDots";
 import { reportError } from "@/utils/reportError";
 import { track } from "@/utils/analytics";
 
+/**
+ * Joining a social log, from its invite link (/g/:groupId/join/:code) or from a friend's
+ * in-app invite (/g/:groupId/invite, no code). The server says what this person may see
+ * (previewLogInvite): someone without a working invitation learns nothing about the log,
+ * however visible it is. Where they can read the log anyway, it shows behind the modal.
+ */
 export const InvitePage = () => {
   const navigate = useNavigate();
-  const { groupId } = useParams();
-  const { group, isSuccess: isSuccessGroup, isError } = useGetGroup(groupId);
-  const { user: loggedInUser, isLoading: userLoading } = useCurrentUser();
-  const { joinGroup } = useLogGroupQuery();
+  const { groupId, code } = useParams();
+  const { user: loggedInUser } = useCurrentUser();
+  // Only to show the log behind the modal; a private log just isn't shown.
+  const { group, isSuccess: canReadLog } = useGetGroup(groupId);
 
-  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [preview, setPreview] = useState<JoinPreview | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [joinFailed, setJoinFailed] = useState(false);
   const [showJoinedModal, setShowJoinedModal] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const asked = useRef(false);
 
-  const isProcessingJoin = joinGroup.isLoading;
+  useForgetLastPage(preview?.state === "invalid");
 
-  const memberIds = useMemo(() => {
-    if (!group?.members) return [];
-    return parseReferenceArray(group.members).map((ref) => ref.id);
-  }, [group?.members]);
+  useEffect(() => {
+    if (!groupId || asked.current) return;
+    asked.current = true;
+    previewLogInvite(groupId, code)
+      .then(setPreview)
+      .catch((err) => {
+        reportError(err, { feature: "log_invites", action: "preview_invite" });
+        setPreviewFailed(true);
+      });
+  }, [groupId, code]);
 
-  const currentUserIsMember = useMemo(
-    () => memberIds.includes(loggedInUser?.id ?? ""),
-    [loggedInUser, memberIds],
-  );
+  useEffect(() => {
+    if (preview?.state === "member" && groupId && !showJoinedModal) {
+      void navigate(`/g/${groupId}`, { replace: true });
+    }
+  }, [preview, groupId, navigate, showJoinedModal]);
 
-  const handleJoinGroup = async () => {
-    if (!loggedInUser || !groupId) return;
+  const title = preview && preview.state !== "invalid" ? preview.title : "";
+
+  const handleJoin = async () => {
+    if (!loggedInUser || !groupId || joining) return;
+    setJoining(true);
+    setJoinFailed(false);
     try {
-      await joinGroup.mutate({ currentUserId: loggedInUser.userId, groupId });
+      await joinLog(groupId, code);
       track("join_log", { log_kind: "social" });
       void writeSelfNotification({
         userDocId: loggedInUser.id,
         prefs: loggedInUser.notificationPrefs,
         type: "log_joined",
         groupId,
-        groupName: group?.title ?? "",
+        groupName: title,
         logKind: "social",
       });
-      clearLogInvite(loggedInUser.id, groupId).catch((err) =>
-        reportError(err, { feature: "log_invites", action: "clear_invite" }),
-      );
-      if (needsProfileSetup(loggedInUser)) {
-        setShowInviteModal(false);
-        setShowJoinedModal(true);
-      } else {
-        void navigate("/dashboard");
-      }
+      if (needsProfileSetup(loggedInUser)) setShowJoinedModal(true);
+      else void navigate(`/g/${groupId}`);
     } catch (error) {
-      reportError(error, { feature: "log_group", action: "join_group" });
+      const refusal = joinRefusal(error);
+      if (refusal && preview && preview.state !== "invalid") {
+        setPreview(refusal === "invalid" ? { state: "invalid" } : { ...preview, state: refusal });
+      } else {
+        reportError(error, { feature: "log_group", action: "join_group" });
+        setJoinFailed(true);
+      }
+    } finally {
+      setJoining(false);
     }
   };
 
-  useEffect(() => {
-    if (currentUserIsMember && groupId && !showJoinedModal) {
-      void navigate(`/g/${groupId}`, { replace: true });
-    }
-  }, [currentUserIsMember, groupId, navigate, showJoinedModal]);
+  if (previewFailed) {
+    return (
+      <div className="Content__body">
+        <h3>Couldn't open this invite</h3>
+        <p>Please check your connection and try the link again.</p>
+      </div>
+    );
+  }
+  if (!preview || preview.state === "member") {
+    return (
+      <div className="Content__body" aria-busy="true">
+        <p>
+          opening the invite
+          <LoadingDots label="" />
+        </p>
+      </div>
+    );
+  }
+  if (preview.state === "invalid") {
+    return (
+      <div className="Content__body">
+        <h3>This invite link doesn't work</h3>
+        <p>
+          {code
+            ? "It may have been reset, or the log deleted."
+            : "Logs are joined through their invite link now."}{" "}
+          Ask a member of the log for its current invite link.
+        </p>
+        <p>
+          <Link to="/dashboard">Back home</Link>
+        </p>
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    // Not until we know who you are: a member would otherwise see "Join" before the
-    // redirect to the log.
-    if (isSuccessGroup && group?.members && !userLoading && !currentUserIsMember) {
-      setShowInviteModal(true);
-    }
-  }, [currentUserIsMember, isSuccessGroup, group?.members, userLoading]);
-
-  if (isError) return <LogNotFound />;
-
+  const open = preview.state === "open";
   return (
     <>
-      {isSuccessGroup && group && groupId && (
-        <Group group={group} groupId={groupId} isSpectator={true} />
-      )}
-      {isSuccessGroup && group && groupId && !currentUserIsMember && (
-        <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)}>
-          <Modal.Header>
-            {group.members.length < group.max_participants ? (
-              <>
-                Welcome to <span className="keep-case">{group.title}</span>
-              </>
-            ) : (
-              "Group full"
-            )}
-          </Modal.Header>
-          <Modal.Body>
-            {group.members.length < group.max_participants ? (
-              <p>You've been invited to join this moneylog group!</p>
-            ) : (
-              <>
-                <p>Sorry, this group is already full :(</p>
-                <p>Were you sent here by accident?</p>
-              </>
-            )}
-          </Modal.Body>
-          <Modal.Actions>
-            {group.members.length < group.max_participants ? (
-              <>
-                {/* Not joining: stay and look around, as anyone can. */}
-                <Modal.CancelButton />
-                <Button
-                  onClick={handleJoinGroup}
-                  variant="primary"
-                  text="Join"
-                  loading={isProcessingJoin}
-                />
-              </>
-            ) : (
-              <Button onClick={() => navigate("/dashboard")} variant="secondary" text="close" />
-            )}
-          </Modal.Actions>
-        </Modal>
-      )}
-      {group && (
-        <Modal isOpen={showJoinedModal} onClose={() => setShowJoinedModal(false)}>
-          <Modal.Header>
-            You have joined <span className="keep-case">{group.title}</span>!
-          </Modal.Header>
-          <Modal.Body>
-            <p>Please set up your user profile.</p>
-          </Modal.Body>
-          <Modal.Actions>
-            <Button onClick={() => navigate("/me")} variant="primary" text="Set up my profile" />
-          </Modal.Actions>
-        </Modal>
-      )}
+      {canReadLog && group && groupId && <Group group={group} groupId={groupId} isSpectator />}
+      <Modal
+        isOpen={!dismissed && !showJoinedModal}
+        onClose={() => (canReadLog ? setDismissed(true) : void navigate("/dashboard"))}
+      >
+        <Modal.Header>
+          {open ? (
+            <>
+              Welcome to <span className="keep-case">{title}</span>
+            </>
+          ) : preview.state === "full" ? (
+            "Log full"
+          ) : (
+            "Log ended"
+          )}
+        </Modal.Header>
+        <Modal.Body>
+          {open ? (
+            <p>
+              You've been invited to join <span className="keep-case">{title}</span>.{" "}
+              {preview.memberCount} {preview.memberCount === 1 ? "person is" : "people are"} in it,
+              with {preview.spotsLeft} spot{preview.spotsLeft === 1 ? "" : "s"} left.
+            </p>
+          ) : preview.state === "full" ? (
+            <p>Sorry, this log is already full.</p>
+          ) : (
+            <p>This log has ended, so nobody new can join it.</p>
+          )}
+          {joinFailed && <p className="error-message">Couldn't join. Please try again.</p>}
+        </Modal.Body>
+        <Modal.Actions>
+          {open ? (
+            <>
+              {/* Not joining: look around if the log is open to them, else go home. */}
+              <Modal.CancelButton text={canReadLog ? "not now" : "back home"} />
+              <Button
+                onClick={() => void handleJoin()}
+                variant="primary"
+                text="Join"
+                loading={joining}
+              />
+            </>
+          ) : (
+            <Button onClick={() => navigate("/dashboard")} variant="secondary" text="close" />
+          )}
+        </Modal.Actions>
+      </Modal>
+      <Modal isOpen={showJoinedModal} onClose={() => setShowJoinedModal(false)}>
+        <Modal.Header>
+          You have joined <span className="keep-case">{title}</span>!
+        </Modal.Header>
+        <Modal.Body>
+          <p>Please set up your user profile.</p>
+        </Modal.Body>
+        <Modal.Actions>
+          <Button onClick={() => navigate("/me")} variant="primary" text="Set up my profile" />
+        </Modal.Actions>
+      </Modal>
     </>
   );
 };

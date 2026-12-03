@@ -43,6 +43,7 @@ import {
   docPath,
   markEmailVerified,
   ownerWrite,
+  ROOMMATES_INVITE_CODE,
   type Value,
 } from "./emulator";
 import { PERSONAS, PERSONA_KEYS, resetPersona } from "./personas";
@@ -1105,7 +1106,7 @@ async function personaliseAlice(
  */
 const ALICE_INVITE_CODE = "alice-0001";
 
-async function createInvites() {
+async function createInvites(groupIds: Record<string, string>) {
   await ownerWrite(`invites/${ALICE_INVITE_CODE}`, {
     inviterId: users.alice.docId,
     createdAt: new Date(NOW - 20 * DAY),
@@ -1116,6 +1117,14 @@ async function createInvites() {
     { merge: true },
   );
   console.log(`✅ Alice's invite link (${ALICE_INVITE_CODE})`);
+
+  // The roommates log's invite link, like getLogInviteCode makes.
+  await ownerWrite(`log_invites/${ROOMMATES_INVITE_CODE}`, {
+    logId: groupIds.roommates,
+    createdBy: users.alice.uid,
+    createdAt: new Date(NOW - 20 * DAY),
+  });
+  console.log(`✅ Roommates invite link (${ROOMMATES_INVITE_CODE})`);
 }
 
 // ---------------------------------------------------------------------------
@@ -1355,7 +1364,7 @@ async function seedEmulator() {
     await writeNotifications(groupIds, ledgerIds);
 
     console.log("\n✉️  Invites");
-    await createInvites();
+    await createInvites(groupIds);
 
     console.log("\n🎁 Friends and knick-knacks");
     await createFriendsAndKnickKnacks(ledgerIds);
@@ -1387,7 +1396,9 @@ async function seedEmulator() {
     console.log("\n🐣 New users (same password): fresh@, empty@, lapsed@test.com. Invite links to");
     console.log("   sign up or join through (docs/user-states.md has the flows to walk):");
     console.log(`   - friend: ${APP_URL}/invite/${ALICE_INVITE_CODE}`);
-    console.log(`   - social log: ${APP_URL}/g/${groupIds.roommates}/invite`);
+    console.log(
+      `   - social log: ${APP_URL}/g/${groupIds.roommates}/join/${ROOMMATES_INVITE_CODE}`,
+    );
     console.log(`   - financial log: ${APP_URL}/l/${ledgerIds.home}/invite`);
 
     console.log("\n🔗 Emulator UI: http://127.0.0.1:1331/");

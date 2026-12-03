@@ -16,6 +16,8 @@ export const FUNCTIONS_URL = "http://localhost:5001";
 export const APP_URL = "http://localhost:5173";
 /** Every seeded and persona account signs in with this. */
 export const PASSWORD = "test123";
+/** The seeded roommates log's invite link code (log_invites/), fixed across sessions. */
+export const ROOMMATES_INVITE_CODE = "roommates1";
 
 const app = initializeApp({
   apiKey: "mock-api-key",

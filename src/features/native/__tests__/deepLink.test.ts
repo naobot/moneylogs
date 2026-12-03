@@ -4,6 +4,9 @@ import { deepLinkPath } from "../deepLink";
 describe("deepLinkPath", () => {
   it("opens invites, logs and notifications on moneylogs.app", () => {
     expect(deepLinkPath("https://moneylogs.app/g/abc/invite")).toBe("/g/abc/invite");
+    expect(deepLinkPath("https://moneylogs.app/g/abc/join/abcdefghij")).toBe(
+      "/g/abc/join/abcdefghij",
+    );
     expect(deepLinkPath("https://moneylogs.app/l/xyz")).toBe("/l/xyz");
     expect(deepLinkPath("https://moneylogs.app/l/xyz/stats?month=2026-11")).toBe(
       "/l/xyz/stats?month=2026-11",

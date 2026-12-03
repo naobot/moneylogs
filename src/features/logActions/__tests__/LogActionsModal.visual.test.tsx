@@ -25,6 +25,15 @@ vi.mock("@/hooks/useLogGroupQuery", () => ({
   }),
 }));
 
+vi.mock("@/features/invites/logInviteLinks", () => ({
+  useLogInviteLink: () => ({
+    url: "https://moneylogs.app/g/g1/join/abcdefghij",
+    failed: false,
+    resetting: false,
+    reset: async () => true,
+  }),
+}));
+
 import LogActionsModal from "../LogActionsModal";
 import { useVisualHarness } from "@/test/visual";
 
@@ -87,6 +96,9 @@ describe("LogActionsModal (visual)", () => {
     const rows = section.querySelectorAll(".RadioRows__row");
     expect(rows).toHaveLength(3);
     expect(rows[2].classList.contains("RadioRows__row--chosen")).toBe(true);
+    const link = document.querySelector(".LogActions__inviteLink")!;
+    expect(link.querySelector("input")?.value).toContain("/join/");
+    expect(link.textContent).toContain("reset link");
     await v.sizes("manage social log visibility");
   });
 
@@ -107,6 +119,10 @@ describe("LogActionsModal (visual)", () => {
     const section = document.querySelector(".LogActions__visibility")!;
     expect(section.querySelector(".RadioRows")).toBeNull();
     expect(section.textContent).toContain("Only the log's creator can change this.");
+    // Any member can share the link; only the creator can reset it.
+    const link = document.querySelector(".LogActions__inviteLink")!;
+    expect(link.querySelector("input")).not.toBeNull();
+    expect(link.textContent).not.toContain("reset link");
     await v.snapshot("manage social log visibility member");
   });
 });
