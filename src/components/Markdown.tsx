@@ -2,7 +2,7 @@ import MDEditor from "@uiw/react-md-editor";
 import type { ComponentProps } from "react";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
-import StorageImage from "./StorageImage";
+import { StorageImage, StorageLink } from "./StorageImage";
 
 type MarkdownProps = ComponentProps<typeof MDEditor.Markdown>;
 type PluggableList = Parameters<NonNullable<MarkdownProps["pluginsFilter"]>>[1];
@@ -33,9 +33,11 @@ const pluginsFilter = (type: "rehype" | "remark", plugins: PluggableList): Plugg
 
 type Props = Omit<MarkdownProps, "pluginsFilter">;
 
-// Images in posts look their link up fresh (StorageImage), so a revoked token never shows.
+// The log's images, shown or linked, get their current link (StorageImage), so a
+// revoked token is never what's used.
 const components: MarkdownProps["components"] = {
   img: ({ node: _node, ...props }) => <StorageImage {...props} />,
+  a: ({ node: _node, ...props }) => <StorageLink {...props} />,
 };
 
 const Markdown = (props: Props) => (

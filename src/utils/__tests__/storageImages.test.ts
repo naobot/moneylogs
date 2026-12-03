@@ -47,4 +47,19 @@ describe("storageImagePath", () => {
       storageImagePath(`https://storage.googleapis.com/${BUCKET}/images/g1/p1/x.webp`, undefined),
     ).toBeNull();
   });
+
+  it("treats a link with a bad percent escape as no image path, without throwing", () => {
+    expect(
+      storageImagePath(
+        `https://storage.googleapis.com/${BUCKET}/images/g1/p1/receipt%FF.webp`,
+        BUCKET,
+      ),
+    ).toBeNull();
+    expect(
+      storageImagePath(
+        `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/inline%2Fg1%2F%FF.jpg`,
+        BUCKET,
+      ),
+    ).toBeNull();
+  });
 });
