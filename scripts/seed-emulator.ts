@@ -19,7 +19,6 @@ import {
   doc,
   setDoc,
   updateDoc,
-  arrayUnion,
   serverTimestamp,
   Timestamp,
   DocumentReference,
@@ -1022,12 +1021,11 @@ async function createLedgers() {
     } else {
       ref = await addDoc(collection(db, "ledgers"), data);
     }
+    // Joining goes through joinLedger, as the invite page does (the rules don't let
+    // clients add themselves).
     for (const joiner of ledger.joiners) {
       await signInAs(joiner);
-      await updateDoc(ref, {
-        members: arrayUnion(userRef(joiner)),
-        memberUids: arrayUnion(users[joiner].uid),
-      });
+      await httpsCallable(functions, "joinLedger")({ ledgerId: ref.id });
     }
     ids[ledger.key] = ref.id;
   }

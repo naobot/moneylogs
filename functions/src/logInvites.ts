@@ -11,6 +11,7 @@ import {
 } from "./logInvitesPlan";
 import { withSentryCall } from "./sentry";
 import { requireConfirmedEmail } from "./confirmEmail";
+import { blockedEitherWayAmong } from "./blocks";
 
 /**
  * Invite friends into a log you're in: each one gets a `log_invite` notification that
@@ -59,11 +60,13 @@ export const inviteFriendsToLog = onCall(
     const pairs = await db.getAll(
       ...req.friendIds.map((id) => db.collection("friendships").doc(pairId(me.id, id))),
     );
+    // Blocking unfriends, so this is a backstop: a blocked pair is never "friends" here.
+    const blocked = await blockedEitherWayAmong(db, me.id, req.friendIds);
     const acceptedFriendIds = new Set(
       pairs
         .filter((p) => p.exists && p.get("status") === "accepted")
         .map((p) => (p.get("users") as string[]).find((id) => id !== me.id))
-        .filter((id): id is string => !!id),
+        .filter((id): id is string => !!id && !blocked.has(id)),
     );
     const plan = planInvites({
       inviterId: me.id,

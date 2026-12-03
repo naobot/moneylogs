@@ -34,3 +34,11 @@
     text-align: left;
   }
 }
+
+// Under a sign-up button: agreeing to the terms (TermsAgreement.tsx).
+.TermsAgreement {
+  margin: 0;
+  font-size: var(--phone-caption);
+  color: var(--ink-muted);
+  text-align: center;
+}

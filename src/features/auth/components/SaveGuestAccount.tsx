@@ -9,6 +9,7 @@ import { describePasswordRequirements } from "@/features/auth/passwordRequiremen
 import { useCurrentUser } from "@/contexts";
 import { getGuestSaveErrorMessage, isExpectedGuestSaveError, saveGuestAccount } from "../guest";
 import { reportError } from "@/utils/reportError";
+import TermsAgreement from "./TermsAgreement";
 import { track } from "@/utils/analytics";
 
 /**
@@ -75,6 +76,7 @@ export const SaveGuestAccount = () => {
         variant="primary"
         className="AuthForm__submit"
       />
+      <TermsAgreement action="saving your account" />
     </form>
   );
 };

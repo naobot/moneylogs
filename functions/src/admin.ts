@@ -42,7 +42,7 @@ import { asList, INACTIVE_DAYS, planCleanupDelete } from "./accountCleanupPlan";
  * `admin_actions` (no client access: rules deny by default).
  */
 
-const requireAdmin = (request: CallableRequest): string => {
+export const requireAdmin = (request: CallableRequest): string => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
   if (!isAdminToken(request.auth?.token)) {
@@ -51,7 +51,7 @@ const requireAdmin = (request: CallableRequest): string => {
   return uid;
 };
 
-const audit = (
+export const audit = (
   db: Firestore,
   adminUid: string,
   action: string,

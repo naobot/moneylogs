@@ -15,8 +15,8 @@ import { track } from "@/utils/analytics";
 
 /**
  * Non-members can't read a financial log (security rules), so the invite screen can't
- * show its title or remaining spots. Joining is a blind write that the rules accept only
- * while there's room; a rejection means the log is full or the link is wrong.
+ * show its title or remaining spots. Joining goes through the joinLedger function; a
+ * refusal means the log is full or the link doesn't work.
  */
 export const LedgerInvitePage = () => {
   const navigate = useNavigate();
@@ -40,10 +40,7 @@ export const LedgerInvitePage = () => {
     if (!user || !ledgerId) return;
     setJoinFailed(false);
     try {
-      const title = await joinLedger.mutate({
-        ledgerId,
-        member: { uid: user.userId, userDocId: user.id },
-      });
+      const title = await joinLedger.mutate({ ledgerId });
       track("join_log", { log_kind: "financial" });
       void writeSelfNotification({
         userDocId: user.id,

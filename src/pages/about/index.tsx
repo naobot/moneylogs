@@ -46,7 +46,8 @@ export const About = () => {
           </p>
         )}
         <p>
-          <Link to="/privacy">How moneylogs handles your data</Link>.
+          <Link to="/privacy">How moneylogs handles your data</Link> and the{" "}
+          <Link to="/terms">terms of use</Link>.
         </p>
       </div>
 

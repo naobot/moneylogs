@@ -89,6 +89,9 @@ export type AnalyticsEvents = {
   open_knickknack_collection: Record<string, never>;
   send_nudge: { kind: "poke" | "cheer" };
   read_nudge: Record<string, never>;
+  /** A post, comment or profile reported (src/features/moderation). */
+  report_content: { content_type: "post" | "comment" | "profile" };
+  block_user: { action: "block" | "unblock" };
   share: { method: "copy"; content_type: ShareContent };
   share_card: {
     card: "daily" | "breakdown";
@@ -178,6 +181,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/auth/action", title: "auth action" },
   { pattern: "/about", title: "about" },
   { pattern: "/privacy", title: "privacy" },
+  { pattern: "/terms", title: "terms" },
   { pattern: "/create", title: "create log" },
   { pattern: "/welcome", title: "welcome" },
   { pattern: "/me", title: "me" },

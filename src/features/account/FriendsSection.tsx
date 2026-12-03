@@ -1,6 +1,6 @@
 import SectionLabel from "@/components/SectionLabel";
 import Switch from "@/components/Switch";
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import { useCurrentUser } from "@/contexts";
@@ -14,6 +14,9 @@ import RowButton from "@/components/RowButton";
 import ProfileLink from "@/features/profile/ProfileLink";
 import { useFriendAction } from "@/features/profile/useFriendAction";
 import InviteLink from "@/features/invites/InviteLink";
+import { useBlocks } from "@/features/moderation/useBlocks";
+import { useUnblock } from "@/features/moderation/useUnblock";
+import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
 
 const PersonRow = ({
   id,
@@ -75,6 +78,35 @@ const FriendsPrivacy = () => {
 };
 
 /**
+ * People you've blocked, each with unblock. Nothing at all until you've blocked someone.
+ * Unblocking doesn't make you friends again.
+ */
+const BlockedPeople = () => {
+  const blocks = useBlocks();
+  const ids = [...blocks.ids];
+  const profiles = useProfiles(ids);
+  const { unblock, pending } = useUnblock();
+  if (!ids.length) return null;
+  return (
+    <div>
+      <SectionLabel as="h3">blocked</SectionLabel>
+      <ul className="FriendsSection__list">
+        {ids.map((id) => (
+          <PersonRow key={id} id={id} profiles={profiles}>
+            <RowButton
+              disabled={!!pending}
+              onClick={() => void unblock(id, profileName(profiles, id) ?? undefined)}
+            >
+              unblock
+            </RowButton>
+          </PersonRow>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/**
  * Friends and friend requests on /me, with your invite link. Adding happens from someone's
  * profile (linked from shared logs, or a profile link they sent you) or through your invite
  * link, which makes whoever opens it your friend; answering requests happens here too.
@@ -83,6 +115,7 @@ export const FriendsSection = () => {
   const { friends, incoming, outgoing, entries, isLoading } = useFriendships();
   const profiles = useProfiles(entries.map((e) => e.userDocId));
   const { run, pending } = useFriendAction();
+  const [blocking, setBlocking] = useState<string | null>(null);
 
   if (isLoading) return null;
 
@@ -109,6 +142,9 @@ export const FriendsSection = () => {
                   onClick={() => void run(`decline-${id}`, () => respondFriend(id, false))}
                 >
                   decline
+                </RowButton>
+                <RowButton disabled={!!pending} onClick={() => setBlocking(id)}>
+                  block
                 </RowButton>
               </PersonRow>
             ))}
@@ -156,7 +192,17 @@ export const FriendsSection = () => {
         </div>
       )}
 
+      <BlockedPeople />
+
       <FriendsPrivacy />
+
+      {blocking && (
+        <BlockConfirmModal
+          userDocId={blocking}
+          name={profileName(profiles, blocking) ?? "this person"}
+          onClose={() => setBlocking(null)}
+        />
+      )}
     </div>
   );
 };

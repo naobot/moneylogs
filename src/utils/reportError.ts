@@ -14,6 +14,7 @@ export type Feature =
   | "profile"
   | "log_post"
   | "friends"
+  | "moderation"
   | "log_invites"
   | "budget_buddy"
   | "ledger"

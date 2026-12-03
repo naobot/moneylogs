@@ -19,6 +19,11 @@ import { useDateFormat } from "@/utils/dateFormat";
 import { inZone } from "@/utils/timezone";
 import { scrollWithinPane, slideTo } from "./scrollPostToTop";
 import { useCommentsAside } from "./commentsAside";
+import Menu, { MenuItem } from "@/components/Menu";
+import { useBlocks } from "@/features/moderation/useBlocks";
+import HiddenByBlock from "@/features/moderation/HiddenByBlock";
+import ReportModal from "@/features/moderation/ReportModal";
+import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
 
 /** Comments are short: the box says so near the limit. */
 const COMMENT_MAX_LENGTH = 400;
@@ -145,6 +150,7 @@ const LogPostComments = ({
             <CommentBubble
               key={comment.id}
               elRef={setRef(comment.id)}
+              postId={postId}
               comment={comment}
               isAuthors={comment?.authorId?.id === currentLogAuthorId}
               colorMode={markdownColorMode(theme, comment?.authorId?.id === currentLogAuthorId)}
@@ -194,6 +200,7 @@ const LogPostComments = ({
 };
 
 type CommentBubbleProps = {
+  postId: string;
   comment: Comment;
   /** Written by the post's author: the bubble inverts. */
   isAuthors: boolean;
@@ -201,9 +208,17 @@ type CommentBubbleProps = {
   elRef?: (el: HTMLElement | null) => void;
 };
 
-/** One comment: the commenter's avatar speaking a bubble with their name and time. */
-const CommentBubble = ({ comment, isAuthors, colorMode, elRef }: CommentBubbleProps) => {
+/**
+ * One comment: the commenter's avatar speaking a bubble with their name and time, and a
+ * ⋯ to report it or block them when it's someone else's.
+ */
+const CommentBubble = ({ postId, comment, isAuthors, colorMode, elRef }: CommentBubbleProps) => {
   const { user } = useCurrentUser();
+  const blocks = useBlocks();
+  const [moderating, setModerating] = useState<"report" | "block" | null>(null);
+  const authorId = comment.authorId?.id;
+  const canModerate = !!user?.id && !!authorId && user.id !== authorId;
+  const authorBlocked = blocks.has(authorId);
   const { formatTime } = useDateFormat();
   const profile = useMemberProfile(comment.authorId?.id);
   const name = comment.authorName ?? profile?.displayName;
@@ -211,7 +226,7 @@ const CommentBubble = ({ comment, isAuthors, colorMode, elRef }: CommentBubblePr
     ? formatTime(inZone(comment.createdAt.seconds * 1000, user?.timezone))
     : null;
 
-  return (
+  const bubble = (
     <article
       ref={elRef}
       className={cx("LogPostComments__item", { "LogPostComments__item--highlight": isAuthors })}
@@ -222,14 +237,60 @@ const CommentBubble = ({ comment, isAuthors, colorMode, elRef }: CommentBubblePr
       </div>
       <div className="LogPostComments__bubble">
         <div className="LogPostComments__meta">
-          <strong className="keep-case">{name}</strong>
-          {at && <span className="LogPostComments__time"> · {at}</span>}
+          <span>
+            <strong className="keep-case">{name}</strong>
+            {at && <span className="LogPostComments__time"> · {at}</span>}
+          </span>
+          {canModerate && (
+            <Menu
+              aria-label="Comment actions"
+              align="end"
+              trigger={(trigger) => (
+                <button
+                  type="button"
+                  {...trigger}
+                  className={cx(trigger.className, "LogPostComments__more")}
+                  aria-label="comment actions"
+                  title="comment actions"
+                >
+                  ⋯
+                </button>
+              )}
+            >
+              <MenuItem icon="warning" onSelect={() => setModerating("report")}>
+                report comment
+              </MenuItem>
+              {!authorBlocked && (
+                <MenuItem onSelect={() => setModerating("block")}>block this person</MenuItem>
+              )}
+            </Menu>
+          )}
         </div>
         <div className="LogPostComments__item__body" data-color-mode={colorMode}>
           <Markdown source={comment.content} />
         </div>
       </div>
+      {moderating === "report" && (
+        <ReportModal
+          target={{ targetType: "comment", targetId: postId, commentId: comment.id }}
+          onClose={() => setModerating(null)}
+          onBlock={authorBlocked ? undefined : () => setModerating("block")}
+        />
+      )}
+      {moderating === "block" && authorId && (
+        <BlockConfirmModal
+          userDocId={authorId}
+          name={name ?? "this person"}
+          onClose={() => setModerating(null)}
+        />
+      )}
     </article>
+  );
+
+  return authorBlocked && canModerate ? (
+    <HiddenByBlock what="comment">{bubble}</HiddenByBlock>
+  ) : (
+    bubble
   );
 };
 
