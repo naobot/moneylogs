@@ -26,6 +26,10 @@ const Footer = () => {
         </>
       )}
       <Link to="/privacy">privacy</Link>
+      <span className="Footer__sep" aria-hidden="true">
+        ·
+      </span>
+      <Link to="/terms">terms</Link>
     </footer>
   );
 };

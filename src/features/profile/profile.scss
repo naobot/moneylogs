@@ -83,6 +83,25 @@
   }
 
   // Your own profile's one control: a 1px full-width button.
+  // Someone you've blocked: a line saying so, and unblock.
+  &__blocked {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+
+    p {
+      margin: 0;
+    }
+
+    // A full tap target, like edit profile in the same spot.
+    .Button {
+      justify-content: center;
+      min-height: var(--tap-target);
+      box-sizing: border-box;
+    }
+  }
+
   &__edit {
     justify-content: center;
     min-height: var(--tap-target);

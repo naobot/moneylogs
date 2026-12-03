@@ -7,7 +7,7 @@ import { awardMilestoneOnce } from "./awardMilestone";
 import { FIRST_FRIEND, FIRST_INVITE } from "./milestones";
 import { reportError, withSentryCall } from "./sentry";
 import { rejectGuests, requireConfirmedEmail } from "./confirmEmail";
-import { assertNotBlocked } from "./blocks";
+import { isBlockedEitherWay } from "./blocks";
 
 /**
  * Personal invite links (/invite/{code}). invites/{code} → { inviterId } is closed to
@@ -71,7 +71,10 @@ export const acceptInvite = onCall(
     if (!other.exists || typeof other.get("userId") !== "string") {
       throw new HttpsError("not-found", "No such invite.");
     }
-    await assertNotBlocked(db, me.id, other.id);
+    // Blocked either way: a dead link, so neither can tell.
+    if (await isBlockedEitherWay(db, me.id, other.id)) {
+      throw new HttpsError("not-found", "No such invite.");
+    }
 
     const pairRef = db.collection("friendships").doc(pairId(me.id, other.id));
     const action = await db.runTransaction(async (tx) => {

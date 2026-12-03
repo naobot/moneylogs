@@ -3,7 +3,8 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import dayjs from "@/utils/configuredDayjs";
 
-// S13: a profile in every friend state (phone), and a friend's on wide screens.
+// S13: a profile in every friend state (phone), and a friend's on wide screens; plus
+// someone you've blocked, and the report sheet from the ⋯.
 vi.mock("@/config/firebase-config", () => ({
   auth: { currentUser: null },
   db: {},
@@ -14,7 +15,7 @@ vi.mock("@/config/firebase-config", () => ({
 
 const DAY = 86_400_000;
 const NOW = new Date("2026-11-26T19:00:00+09:00").getTime();
-const state = vi.hoisted(() => ({ friend: "friends" as string }));
+const state = vi.hoisted(() => ({ friend: "friends" as string, blocked: false }));
 
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
@@ -83,6 +84,13 @@ vi.mock("@/features/profile/useShelf", () => ({
 vi.mock("@/features/profile/useGiftsInTransit", () => ({
   useGiftsInTransit: () => ({ gifts: [], isLoading: false }),
 }));
+vi.mock("@/features/moderation/useBlocks", () => ({
+  useBlocks: () => ({
+    ids: new Set(state.blocked ? ["mika"] : []),
+    has: (id?: string | null) => state.blocked && id === "mika",
+    isLoading: false,
+  }),
+}));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
 vi.mock("@/features/account/confirmEmail/confirmEmailContext", () => ({
   useConfirmEmail: () => ({ ensureConfirmed: async () => true, showConfirmEmail: () => {} }),
@@ -108,6 +116,7 @@ describe("profile page (visual)", () => {
 
   beforeEach(() => {
     state.friend = "friends";
+    state.blocked = false;
   });
 
   it("phone: your own, with edit profile", async () => {
@@ -115,6 +124,8 @@ describe("profile page (visual)", () => {
     v.render(page("me"));
     await v.settled();
     expect(v.container.querySelector(".ProfilePage__edit")).not.toBeNull();
+    // Nothing to report or block on your own: no ⋯, and no empty actions label.
+    expect(v.container.querySelector(".TitleBar__actions")).toBeNull();
     await v.sizes("profile me");
   });
 
@@ -125,11 +136,10 @@ describe("profile page (visual)", () => {
       v.render(page());
       await v.settled();
       expect(v.container.querySelector(`.FriendControls--${friend}`)).not.toBeNull();
-      // Only friends get the title bar's ⋯ (unfriend) and "✓ friends" by the avatar.
+      // Everyone else's profile gets the title bar's ⋯ (report, block; unfriend for a
+      // friend). Only friends get "✓ friends" by the avatar.
       const isFriend = friend === "friends";
-      expect(!!v.container.querySelector(".TitleBar .FriendMenu")).toBe(isFriend);
-      // Nothing else to put there, so no empty paper label either.
-      expect(!!v.container.querySelector(".TitleBar__actions")).toBe(isFriend);
+      expect(v.container.querySelector(".TitleBar .FriendMenu")).not.toBeNull();
       expect(v.container.querySelector(".ProfilePage__identity .FriendStatus")?.textContent).toBe(
         isFriend ? "✓ friends" : undefined,
       );
@@ -153,6 +163,52 @@ describe("profile page (visual)", () => {
     expect(sheet.textContent).toContain("Stop being friends with mika?");
     expect(getComputedStyle(sheet.querySelector(".Button--danger")!).borderTopWidth).toBe("3px");
     await v.snapshot("profile friends · unfriend sheet");
+  });
+
+  it("phone: the ⋯'s report sheet", async () => {
+    state.friend = "none";
+    await v.viewport(PHONE);
+    v.render(page());
+    await v.settled();
+    act(() => v.container.querySelector<HTMLElement>(".TitleBar .FriendMenu")!.click());
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((b) => b.textContent?.trim())).toEqual(["report profile", "block"]);
+    act(() => items[0].click());
+    await v.settled();
+    const sheet = document.querySelector("#modal-root .Modal__content")!;
+    expect(sheet.textContent).toContain("Report profile");
+    expect(sheet.querySelectorAll(".RadioRows__row")).toHaveLength(4);
+    await v.sizes("profile · report sheet");
+  });
+
+  it("phone: the block sheet says what blocking does", async () => {
+    await v.viewport(PHONE);
+    v.render(page());
+    await v.settled();
+    act(() => v.container.querySelector<HTMLElement>(".TitleBar .FriendMenu")!.click());
+    const block = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (b) => b.textContent?.trim() === "block",
+    )!;
+    act(() => block.click());
+    await v.settled();
+    const sheet = document.querySelector("#modal-root .Modal__content")!;
+    expect(sheet.textContent).toContain("Block mika?");
+    expect(getComputedStyle(sheet.querySelector(".Button--danger")!).borderTopWidth).toBe("3px");
+    await v.sizes("profile · block sheet");
+  });
+
+  it("phone: someone you've blocked, just who they are and unblock", async () => {
+    state.friend = "none";
+    state.blocked = true;
+    await v.viewport(PHONE);
+    v.render(page());
+    await v.settled();
+    expect(v.container.querySelector(".ProfilePage__blocked")?.textContent).toContain(
+      "you've blocked them.",
+    );
+    expect(v.container.querySelector(".ProfilePage__main")).toBeNull();
+    expect(v.container.querySelector(".FriendControls")).toBeNull();
+    await v.sizes("profile blocked");
   });
 
   it("wide: a friend's, who they are in a column beside the sections", async () => {

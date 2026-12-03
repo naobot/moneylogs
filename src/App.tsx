@@ -38,6 +38,7 @@ import { InvitePage } from "@/pages/group/invite";
 import { LedgerPage, LedgerStatsPage } from "@/pages/ledger";
 import { LedgerInvitePage } from "@/pages/ledger/invite";
 import { Privacy } from "@/pages/privacy";
+import { Terms } from "@/pages/terms";
 import { About } from "@/pages/about";
 import { Notifications } from "@/pages/notifications";
 import { Welcome } from "@/pages/welcome";
@@ -144,6 +145,7 @@ const App = () => {
               <Route path="/auth/action" element={<AuthAction />} />
               <Route path="/about" element={<About />} />
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
               <Route path="/create" element={<CreateNewLog />} />
               <Route
                 path="/welcome"

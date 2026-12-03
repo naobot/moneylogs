@@ -35,6 +35,10 @@ import { postAmounts } from "@/utils/postAmounts";
 import { formatTotals } from "@/utils/ledgerEntries";
 import { pulledIdsIn } from "@/utils/pullLines";
 import StorageImage from "@/components/StorageImage";
+import { useBlocks } from "@/features/moderation/useBlocks";
+import HiddenByBlock from "@/features/moderation/HiddenByBlock";
+import ReportModal from "@/features/moderation/ReportModal";
+import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
 
 type LogPostsProps = {
   user: UserData;
@@ -124,6 +128,8 @@ const LogPostItemComponent = ({
   const { user: loggedInUser } = useCurrentUser();
   const [isShowDeleteWarning, setIsShowDeleteWarning] = useState(false);
   const [showPinWarning, setShowPinWarning] = useState(false);
+  const [moderating, setModerating] = useState<"report" | "block" | null>(null);
+  const blocks = useBlocks();
 
   const isPinned = useMemo(() => {
     return post.id === user?.pinnedPosts?.[groupId]?.pinnedPost;
@@ -213,8 +219,12 @@ const LogPostItemComponent = ({
   const showPinned = isPinned && !isDigestMode;
   const isSelected = selectedPostId === post.id;
   const commentCount = post?.commentCount ?? 0;
+  // Someone else's post: report it, or block them (App Store guideline 1.2). Signed-in
+  // people only; spectators have no account to report from.
+  const canModerate = !!loggedInUser?.id && !!user?.id && loggedInUser.id !== user.id;
+  const authorBlocked = blocks.has(user?.id);
 
-  return (
+  const item = (
     <>
       {/* A post (2026-11 audit, S4): a card on sheet. Who and when at the top, the
           amount at the bottom, comments as a 44px text button beside the reactions. */}
@@ -260,6 +270,30 @@ const LogPostItemComponent = ({
                   <Icon type="pin" size={16} fill="white" />
                 </span>
               </button>
+            )}
+            {canModerate && !canEdit && (
+              <Menu
+                aria-label="Post actions"
+                align="end"
+                trigger={(trigger) => (
+                  <button
+                    type="button"
+                    {...trigger}
+                    className={cx(trigger.className, "Post__more")}
+                    aria-label="post actions"
+                    title="post actions"
+                  >
+                    ⋯
+                  </button>
+                )}
+              >
+                <MenuItem icon="warning" onSelect={() => setModerating("report")}>
+                  report post
+                </MenuItem>
+                {!authorBlocked && (
+                  <MenuItem onSelect={() => setModerating("block")}>block this person</MenuItem>
+                )}
+              </Menu>
             )}
             {canEdit && (
               <Menu
@@ -380,8 +414,24 @@ const LogPostItemComponent = ({
           />
         </Modal.Actions>
       </Modal>
+      {moderating === "report" && (
+        <ReportModal
+          target={{ targetType: "post", targetId: post.id }}
+          onClose={() => setModerating(null)}
+          onBlock={authorBlocked ? undefined : () => setModerating("block")}
+        />
+      )}
+      {moderating === "block" && user?.id && (
+        <BlockConfirmModal
+          userDocId={user.id}
+          name={user.displayName ?? "this person"}
+          onClose={() => setModerating(null)}
+        />
+      )}
     </>
   );
+
+  return authorBlocked && canModerate ? <HiddenByBlock what="post">{item}</HiddenByBlock> : item;
 };
 
 // Each item renders a markdown body via Markdown (MDEditor), which is comparatively expensive to

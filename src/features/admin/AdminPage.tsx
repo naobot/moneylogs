@@ -13,6 +13,7 @@ import { GiftSection } from "./GiftSection";
 import { LogsSection } from "./LogsSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
 import { CleanupSection } from "./CleanupSection";
+import { ReportsSection } from "./ReportsSection";
 
 import "./AdminPage.scss";
 
@@ -46,6 +47,13 @@ export const AdminPage = () => {
 
   /** Re-read the same account after a change (it may be gone after a delete). */
   const refresh = () => user && void runLookup(user.uid);
+
+  /** "look up" from a list below (reports, cleanup): fill in the account at the top. */
+  const lookUpFromList = (uid: string) => {
+    setQuery(uid);
+    void runLookup(uid);
+    window.scrollTo({ top: 0 });
+  };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -146,13 +154,9 @@ export const AdminPage = () => {
         </>
       )}
 
-      <CleanupSection
-        onLookUp={(uid) => {
-          setQuery(uid);
-          void runLookup(uid);
-          window.scrollTo({ top: 0 });
-        }}
-      />
+      <ReportsSection onLookUp={lookUpFromList} />
+
+      <CleanupSection onLookUp={lookUpFromList} />
     </div>
   );
 };

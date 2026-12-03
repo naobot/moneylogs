@@ -100,6 +100,36 @@ export const adminCleanupDelete = httpsCallable<
   { deleted: boolean; reason: "idle_guest" | "idle_unconfirmed" | "kept" | "gone" }
 >(functions, "adminCleanupDelete", { timeout: 540_000 });
 
+/** One open report (functions/src/moderation.ts), with a short look at what it points at. */
+export type AdminReport = {
+  id: string;
+  targetType: "post" | "comment" | "profile";
+  targetPath: string;
+  targetUserDocId: string;
+  targetUid: string | null;
+  targetName: string | null;
+  logId: string | null;
+  reason: "spam" | "harassment" | "sexual_violent" | "other";
+  note: string | null;
+  excerpt: string;
+  images: number;
+  /** Already deleted (by its author or another admin). */
+  gone: boolean;
+  createdAt: string | null;
+};
+
+/** Open reports, newest first. */
+export const adminReportsList = httpsCallable<void, { reports: AdminReport[] }>(
+  functions,
+  "adminReportsList",
+);
+
+/** Dismiss a report, or delete the post or comment it points at. Closes its duplicates too. */
+export const adminResolveReport = httpsCallable<
+  { reportId: string; action: "dismiss" | "delete_content" },
+  { status: "dismissed" | "actioned"; closed: number }
+>(functions, "adminResolveReport");
+
 /** The server's own message for an HttpsError, else a generic one. */
 export const adminErrorMessage = (err: unknown): string =>
   err instanceof FirebaseError && err.message && !err.code.endsWith("/internal")

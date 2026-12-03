@@ -28,10 +28,18 @@ const fixtures = vi.hoisted(() => ({
   users: [] as Array<Record<string, unknown>>,
   viewer: {} as Record<string, unknown>,
   editorTip: null as string | null,
+  blocked: [] as string[],
 }));
 
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({ user: fixtures.viewer }),
+}));
+vi.mock("@/features/moderation/useBlocks", () => ({
+  useBlocks: () => ({
+    ids: new Set(fixtures.blocked),
+    has: (id?: string | null) => !!id && fixtures.blocked.includes(id),
+    isLoading: false,
+  }),
 }));
 vi.mock("@/contexts/TutorialContext", () => ({
   useTutorial: () => ({
@@ -291,6 +299,7 @@ describe("social log screen (visual)", () => {
     fixtures.users = MEMBERS;
     fixtures.posts = POSTS;
     fixtures.editorTip = null;
+    fixtures.blocked = [];
   });
 
   afterEach(() => {
@@ -566,9 +575,30 @@ describe("social log screen (visual)", () => {
       "ken",
       "nao",
     ]);
-    // Others' posts have no ⋯.
-    expect(c.querySelectorAll(".Post__more")).toHaveLength(1);
+    // Every post has a ⋯: yours to edit or delete, others' to report or block them.
+    expect(c.querySelectorAll(".Post__more")).toHaveLength(4);
+    expect(c.querySelectorAll('.Post__more[aria-label="post actions"]')).toHaveLength(4);
     await v.sizes("social log phone · everyone");
+  });
+
+  it("on a phone, someone you blocked: their posts fold to one dotted line", async () => {
+    fixtures.blocked = ["ken"];
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".LogsMenu__item--all"));
+    await v.settled();
+    const c = v.container;
+    // ken's two posts are folded; mika's and yours stay.
+    expect([...c.querySelectorAll(".Post__author")].map(text)).toEqual(["mika", "nao"]);
+    const hidden = [...c.querySelectorAll<HTMLElement>(".HiddenByBlock")];
+    expect(hidden).toHaveLength(2);
+    expect(text(hidden[0].querySelector("span"))).toBe("hidden: you blocked them");
+    await v.sizes("social log phone · blocked person");
+    // "show" brings just that one back.
+    click(hidden[0].querySelector("button"));
+    await v.settled();
+    expect(c.querySelectorAll(".HiddenByBlock")).toHaveLength(1);
+    expect([...c.querySelectorAll(".Post__author")].map(text)).toContain("ken");
   });
 
   it("on a phone, comments slide up: the post stays lit, the thread runs sideways to the latest", async () => {
@@ -610,10 +640,15 @@ describe("social log screen (visual)", () => {
     // The panel is short: the comments get about the old strip's 180px.
     expect(sheet.getBoundingClientRect().height).toBeLessThanOrEqual(300);
     expect(text(sheet.querySelector(".CommentsSheet__title"))).toBe("comments · 2");
-    expect([...sheet.querySelectorAll(".LogPostComments__meta")].map(text)).toEqual([
-      "nao · 19:52",
-      "mika · 20:05",
-    ]);
+    expect(
+      [...sheet.querySelectorAll(".LogPostComments__meta > span:first-child")].map(text),
+    ).toEqual(["nao · 19:52", "mika · 20:05"]);
+    // Someone else's comment has a ⋯ (report, block); your own doesn't.
+    expect(
+      [...sheet.querySelectorAll(".LogPostComments__meta")].map(
+        (m) => !!m.querySelector(".LogPostComments__more"),
+      ),
+    ).toEqual([false, true]);
     // The post the comments are for is above the scrim; the rest of the feed is under it.
     const post = v.container.querySelector(".Post--selected")!.getBoundingClientRect();
     const hit = document.elementFromPoint(post.left + post.width / 2, post.top + 20);

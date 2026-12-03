@@ -176,6 +176,8 @@ export type AdminReport = {
   targetType: ReportTarget;
   targetPath: string;
   targetUserDocId: string;
+  /** The author's auth uid, for the admin look-up. */
+  targetUid: string | null;
   targetName: string | null;
   logId: string | null;
   reason: ReportReason;
@@ -213,6 +215,7 @@ export const adminReportsList = onCall(
           targetType: r.targetType,
           targetPath: r.targetPath,
           targetUserDocId: r.targetUserDocId,
+          targetUid: (author.get("userId") as string | undefined) ?? null,
           targetName: (author.get("displayName") as string | undefined) ?? null,
           logId: r.logId ?? null,
           reason: r.reason,

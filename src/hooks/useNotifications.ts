@@ -18,6 +18,8 @@ import { AppNotification, LogKind } from "@/types/notification";
 import { countUnread, LATEST_NOTIFICATIONS_LIMIT } from "@/utils/notificationTypes";
 import { useFirebaseCollection } from "./useFirebase";
 import { reportError } from "@/utils/reportError";
+import { useBlocks } from "@/features/moderation/useBlocks";
+import { withoutBlockedActors } from "@/features/moderation/blockFilter";
 
 const notificationsOf = (userDocId: string) => collection(db, "users", userDocId, "notifications");
 
@@ -28,9 +30,11 @@ const toNotification = (d: QueryDocumentSnapshot): AppNotification =>
 /**
  * The latest notifications, live. The unread count comes from this same window rather
  * than a `readAt == null` query. That avoids a composite index, and a badge reading
- * "9+" doesn't need an exact total.
+ * "9+" doesn't need an exact total. Anything from someone you've blocked is left out
+ * (the server stops new ones; this hides what came before).
  */
 export const useLatestNotifications = (userDocId: string | undefined) => {
+  const blocks = useBlocks();
   const result = useFirebaseCollection<AppNotification>({
     queryBuilder: () =>
       userDocId
@@ -50,9 +54,12 @@ export const useLatestNotifications = (userDocId: string | undefined) => {
       reportError(result.error, { feature: "notifications", action: "load_latest" });
   }, [result.isError, result.error]);
 
-  const items = userDocId ? result.data : [];
+  const all = userDocId ? result.data : [];
+  const items = withoutBlockedActors(all, blocks.has);
   return {
     items,
+    /** The whole window, blocked people included: what paging counts from. */
+    window: all,
     unreadCount: countUnread(items),
     isLoading: !!userDocId && !result.isSuccess && !result.isError,
     isError: result.isError,
@@ -68,6 +75,7 @@ const NONE: AppNotification[] = [];
  */
 export const useNotificationFeed = (userDocId: string | undefined) => {
   const latest = useLatestNotifications(userDocId);
+  const blocks = useBlocks();
   // Older pages belong to the user they were fetched for, so switching accounts starts
   // over without an effect to reset them.
   const [olderState, setOlderState] = useState<{
@@ -80,12 +88,12 @@ export const useNotificationFeed = (userDocId: string | undefined) => {
   const older = own ? olderState.items : NONE;
   const olderExhausted = own && olderState.exhausted;
 
-  const latestFull = latest.items.length >= LATEST_NOTIFICATIONS_LIMIT;
+  const latestFull = latest.window.length >= LATEST_NOTIFICATIONS_LIMIT;
   const hasMore = latestFull && !olderExhausted;
 
   const loadMore = useCallback(async () => {
     if (!userDocId || isLoadingMore) return;
-    const last = older[older.length - 1] ?? latest.items[latest.items.length - 1];
+    const last = older[older.length - 1] ?? latest.window[latest.window.length - 1];
     if (!last) return;
     setIsLoadingMore(true);
     try {
@@ -111,10 +119,13 @@ export const useNotificationFeed = (userDocId: string | undefined) => {
     } finally {
       setIsLoadingMore(false);
     }
-  }, [userDocId, isLoadingMore, older, latest.items]);
+  }, [userDocId, isLoadingMore, older, latest.window]);
 
   const latestIds = new Set(latest.items.map((n) => n.id));
-  const items = [...latest.items, ...older.filter((n) => !latestIds.has(n.id))];
+  const items = [
+    ...latest.items,
+    ...withoutBlockedActors(older, blocks.has).filter((n) => !latestIds.has(n.id)),
+  ];
 
   return {
     items,

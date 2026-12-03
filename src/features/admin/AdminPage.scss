@@ -150,6 +150,21 @@
     }
   }
 
+  // A report: what, why and who, then the reported words, quoted.
+  &__reports li {
+    align-items: flex-start;
+  }
+
+  &__reports &__logTitle {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  &__excerpt {
+    font-size: type-floor(0.9em);
+  }
+
   &__confirm {
     display: flex;
     flex-direction: column;
