@@ -237,9 +237,11 @@ export const processUploadedImage = onObjectFinalized(
       await outputFile.save(outputBuffer, {
         metadata: { contentType: "image/webp" },
       });
-      // A token URL, not a public object: anyone the post's log lets read it gets the
-      // URL, but the object itself stays private (log visibility). Images processed
-      // before this were made public and keep their storage.googleapis.com URLs.
+      // A token URL, not a public object. Whoever holds the URL can fetch the image, so
+      // it's handed out only inside the post (firestore.rules let only the log's
+      // readers see it), and storage.rules stop anyone else fetching the path. Images
+      // processed before this were made public and keep their storage.googleapis.com
+      // URLs.
       const downloadUrl = await getDownloadURL(outputFile);
 
       const postRef = db.collection("log_posts").doc(postId);
