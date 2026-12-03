@@ -59,7 +59,6 @@ export const ActiveLog = ({
         <LogPosts
           groupId={groupId}
           user={displayUser}
-          userId={userId ?? displayUser.userId}
           isMyLog={isMyLog}
           logs={logPosts}
           isCreateNewEntry={isCreateNewEntry}

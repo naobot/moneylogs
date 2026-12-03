@@ -230,7 +230,6 @@ const AllLogsDigest = ({
                   type={"edit"}
                   postId={item.id}
                   groupId={groupId}
-                  userId={loggedInUser?.userId ?? ""}
                   isCreateNewEntrySet={isCreateNewEntrySet}
                   setCurrentlyEditingPostId={setCurrentlyEditingPostId}
                   content={item.content}

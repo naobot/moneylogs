@@ -39,7 +39,6 @@ import StorageImage from "@/components/StorageImage";
 type LogPostsProps = {
   user: UserData;
   groupId: string;
-  userId: string;
   logs: LogPost[];
   isCreateNewEntry: boolean;
   isCreateNewEntrySet: Dispatch<React.SetStateAction<boolean>>;
@@ -417,7 +416,6 @@ const LogPosts = memo(
   ({
     groupId,
     user,
-    userId,
     logs,
     isCreateNewEntry = false,
     isCreateNewEntrySet,
@@ -644,7 +642,6 @@ const LogPosts = memo(
             type={"edit"}
             postId={post.id}
             groupId={groupId}
-            userId={userId}
             isCreateNewEntrySet={isCreateNewEntrySet}
             setCurrentlyEditingPostId={setCurrentlyEditingPostId}
             content={post.content}
@@ -689,7 +686,6 @@ const LogPosts = memo(
                 ref={postEditorRef}
                 type="new"
                 groupId={groupId}
-                userId={userId}
                 alreadyPulled={alreadyPulled}
                 isCreateNewEntrySet={isCreateNewEntrySet}
                 setCurrentlyEditingPostId={setCurrentlyEditingPostId}
