@@ -8,6 +8,8 @@
  * here may pull in Firebase.
  */
 
+import { storage } from "@/platform/storage";
+
 export type Sky = "clear" | "cloudy" | "fog" | "rain" | "snow" | "storm";
 export type Temp = "freezing" | "cold" | "mild" | "warm" | "hot";
 export type DayWeather = { sky: Sky; temp: Temp; wet: boolean };
@@ -41,7 +43,17 @@ export type Cached = {
   data: BuddyLocal | null;
 };
 
-export const keyFor = (userDocId: string) => `ML__buddy_local_${userDocId}`;
+const KEY_PREFIX = "ML__buddy_local_";
+
+export const keyFor = (userDocId: string) => `${KEY_PREFIX}${userDocId}`;
+
+/**
+ * Forget every account's kept answer on this device: it holds a rough location (the
+ * city's ~10 km cell and country), which shouldn't outlive the session on a shared device.
+ */
+export const clearBuddyLocal = (): void => {
+  storage.removeWithPrefix(KEY_PREFIX);
+};
 
 export const cellOf = ({ lat, lon }: { lat: number; lon: number }) =>
   `${lat.toFixed(1)}_${lon.toFixed(1)}`;

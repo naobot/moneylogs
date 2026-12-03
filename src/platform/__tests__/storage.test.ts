@@ -58,6 +58,14 @@ describe("storage", () => {
     expect(window.localStorage.getItem("firebase:authUser")).toBe("x");
   });
 
+  it("removes only the keys with a given prefix", () => {
+    window.localStorage.setItem("ML__buddy_local_a", "1");
+    window.localStorage.setItem("ML__buddy_local_b", "2");
+    window.localStorage.setItem("ML__buddy_review_x", "3");
+    expect(storage.removeWithPrefix("ML__buddy_local_")).toBe(2);
+    expect(window.localStorage.getItem("ML__buddy_review_x")).toBe("3");
+  });
+
   it("clears nothing, without throwing, when storage is blocked", () => {
     window.localStorage.setItem("ML__theme", "night");
     vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {

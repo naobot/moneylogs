@@ -19,6 +19,7 @@ import Modal from "@/components/Modal";
 import { reportError } from "@/utils/reportError";
 import { turnPushOff } from "@/features/push/devicePush";
 import { clearPostDraft } from "@/utils/postDraft";
+import { clearBuddyLocal } from "@/features/ledger/buddy/buddyLocal";
 
 const deleteAccountCallable = httpsCallable<void, { deleted: boolean }>(functions, "deleteAccount");
 
@@ -72,6 +73,7 @@ export const DeleteAccountModal = ({ isOpen, onClose }: DeleteAccountModalProps)
       reportError(err, { feature: "account", action: "sign_out_after_delete", level: "warning" }),
     );
     clearPostDraft();
+    clearBuddyLocal();
     showToast("Your account has been deleted.", "success");
     void navigate("/login", { replace: true });
   };

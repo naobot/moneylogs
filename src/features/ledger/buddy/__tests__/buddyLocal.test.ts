@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vite-plus/test";
-import { cachedFor, cellOf, LOCAL_TTL_MS, seasonOf } from "../buddyLocal";
+import { cachedFor, cellOf, clearBuddyLocal, keyFor, LOCAL_TTL_MS, seasonOf } from "../buddyLocal";
 
 describe("seasonOf", () => {
   it("follows the meteorological seasons, flipped south of the equator", () => {
@@ -75,5 +75,18 @@ describe("cachedFor", () => {
   it("names cells the way the server does", () => {
     expect(cellOf({ lat: 35, lon: 135.8 })).toBe("35.0_135.8");
     expect(cellOf({ lat: -33.9, lon: 151.2 })).toBe("-33.9_151.2");
+  });
+});
+
+describe("clearBuddyLocal", () => {
+  it("forgets every account's kept answer and nothing else", () => {
+    window.localStorage.setItem(keyFor("a"), "{}");
+    window.localStorage.setItem(keyFor("b"), "{}");
+    window.localStorage.setItem("ML__theme", "night");
+    clearBuddyLocal();
+    expect(window.localStorage.getItem(keyFor("a"))).toBeNull();
+    expect(window.localStorage.getItem(keyFor("b"))).toBeNull();
+    expect(window.localStorage.getItem("ML__theme")).toBe("night");
+    window.localStorage.clear();
   });
 });

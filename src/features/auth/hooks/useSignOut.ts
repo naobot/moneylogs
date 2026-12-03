@@ -7,6 +7,7 @@ import { reportError } from "@/utils/reportError";
 import { useCurrentUser } from "@/contexts";
 import { turnPushOff } from "@/features/push/devicePush";
 import { clearPostDraft } from "@/utils/postDraft";
+import { clearBuddyLocal } from "@/features/ledger/buddy/buddyLocal";
 import { isGuest } from "@/features/auth/guest";
 import type { AuthLocationState } from "@/features/auth/authRedirect";
 
@@ -33,8 +34,10 @@ export const useSignOut = ({ loginState }: { loginState?: AuthLocationState } = 
       .catch(() => undefined)
       .then(() => signOut(auth))
       .then(() => {
-        // An unsent post can hold private spending pulled from financial logs.
+        // An unsent post can hold private spending pulled from financial logs, and the
+        // buddy's kept weather answer a rough location.
         clearPostDraft();
+        clearBuddyLocal();
         setIsPending(false);
         void navigate("/login", { state: loginState });
       })

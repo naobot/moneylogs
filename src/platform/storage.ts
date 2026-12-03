@@ -73,13 +73,18 @@ export const storage = {
    * many keys were removed.
    */
   clearAppKeys(): number {
+    return storage.removeWithPrefix(APP_KEY_PREFIX);
+  },
+
+  /** Remove every key starting with `prefix`. Returns how many keys were removed. */
+  removeWithPrefix(prefix: string): number {
     try {
       const store = backing();
       if (!store) return 0;
       const keys: string[] = [];
       for (let i = 0; i < store.length; i++) {
         const key = store.key(i);
-        if (key?.startsWith(APP_KEY_PREFIX)) keys.push(key);
+        if (key?.startsWith(prefix)) keys.push(key);
       }
       keys.forEach((key) => store.removeItem(key));
       return keys.length;
