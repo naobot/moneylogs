@@ -67,7 +67,12 @@ const currentUrl = (key: string, path: string): Promise<string> => {
  */
 export const useStorageUrl = (saved: string | undefined) => {
   const path = saved ? storageImagePath(saved, BUCKET) : null;
-  const who = useSyncExternalStore(subscribeToAccount, () => account);
+  const who = useSyncExternalStore(
+    subscribeToAccount,
+    () => account,
+    // Rendering to a string (tests): no account is known.
+    () => account,
+  );
   const key = path ? `${who}|${path}` : null;
   const [resolved, setResolved] = useState<{ for: string; url: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
