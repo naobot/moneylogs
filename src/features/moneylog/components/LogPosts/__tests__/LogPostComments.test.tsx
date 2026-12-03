@@ -2,8 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test"
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 
+const currentUser = vi.hoisted(() => ({
+  user: { id: "u1", userId: "auth1" } as { id: string; userId: string } | null,
+}));
 vi.mock("@/contexts", () => ({
-  useCurrentUser: () => ({ user: { id: "u1", userId: "auth1" } }),
+  useCurrentUser: () => currentUser,
 }));
 vi.mock("@/hooks/useLogPostQuery", () => ({
   useLogPostQuery: () => ({ addComment: { mutate: vi.fn(), isLoading: false } }),
@@ -36,6 +39,7 @@ describe("LogPostComments — commenting affordance", () => {
   });
 
   afterEach(() => {
+    currentUser.user = { id: "u1", userId: "auth1" };
     act(() => root.unmount());
     container.remove();
   });
@@ -43,12 +47,22 @@ describe("LogPostComments — commenting affordance", () => {
   const buttonLabels = () =>
     Array.from(container.querySelectorAll("button")).map((b) => b.textContent);
 
-  it("shows an explanatory notice for a spectator on an ongoing log", () => {
+  it("tells a signed-in non-member that only members can comment", () => {
     act(() =>
       root.render(<LogPostComments {...baseProps} isReadOnly={false} isSpectator={true} />),
     );
-    expect(container.querySelector(".LogPostComments__item--notice")).not.toBeNull();
-    expect(container.textContent).toContain("Only logged in participants can comment");
+    const notice = container.querySelector(".LogPostComments__item--notice");
+    expect(notice?.textContent).toBe("Only members can comment.");
+    expect(buttonLabels()).not.toContain("Send");
+  });
+
+  it("asks a signed-out visitor to sign in if they're a member", () => {
+    currentUser.user = null;
+    act(() =>
+      root.render(<LogPostComments {...baseProps} isReadOnly={false} isSpectator={true} />),
+    );
+    const notice = container.querySelector(".LogPostComments__item--notice");
+    expect(notice?.textContent).toBe("Only members can comment. Sign in if you're one.");
     expect(buttonLabels()).not.toContain("Send");
   });
 

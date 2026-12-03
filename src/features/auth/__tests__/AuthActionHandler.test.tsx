@@ -115,7 +115,7 @@ describe("AuthActionHandler", () => {
       await render(action({}));
       expect(container.querySelector(".AuthError")!.textContent).toContain("expired");
       expect(mocks.reportError).not.toHaveBeenCalled();
-      expect(button("Back to login")).toBeDefined();
+      expect(button("Back to sign in")).toBeDefined();
     });
 
     it("treats a link with no code as invalid without calling Firebase", async () => {
@@ -150,7 +150,7 @@ describe("AuthActionHandler", () => {
 
       expect(mocks.confirmPasswordReset).toHaveBeenCalledWith(mocks.auth, "code-1", "long-enough");
       expect(container.textContent).toContain("Your password has been changed");
-      expect(button("Log in")!.getAttribute("href")).toBe("/login");
+      expect(button("Sign in")!.getAttribute("href")).toBe("/login");
       expect(mocks.signOut).not.toHaveBeenCalled();
     });
 

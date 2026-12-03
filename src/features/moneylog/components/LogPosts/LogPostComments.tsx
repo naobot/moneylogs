@@ -31,7 +31,7 @@ type LogPostCommentsProps = {
   isSuccessComments?: boolean;
   refreshComments?: (postId: string) => Promise<void>;
   isReadOnly: boolean;
-  // Ongoing log, but the viewer can't comment (logged out / not a participant).
+  // Ongoing log, but the viewer can't comment (signed out, or signed in but not a member).
   isSpectator?: boolean;
   /** A comment to scroll to instead of the reply box, from a notification link. */
   focusCommentId?: string;
@@ -153,7 +153,7 @@ const LogPostComments = ({
       </div>
       {!isReadOnly && isSpectator && (
         <p className="LogPostComments__notice LogPostComments__item--notice">
-          Only logged in participants can comment.
+          {user ? "Only members can comment." : "Only members can comment. Sign in if you're one."}
         </p>
       )}
       {!isReadOnly && !isSpectator && (

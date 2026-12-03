@@ -66,7 +66,7 @@ const ForgotPasswordHandler = ({ initialEmail = "", onBack }: ForgotPasswordHand
           its way. Check your inbox (and spam folder).
         </p>
         <Button
-          text="Back to login"
+          text="Back to sign in"
           variant="primary"
           onClick={onBack}
           className="AuthForm__submit"
@@ -101,7 +101,7 @@ const ForgotPasswordHandler = ({ initialEmail = "", onBack }: ForgotPasswordHand
         className="AuthForm__submit"
       />
       <TextButton onClick={onBack} className="AuthForm__aside">
-        back to login
+        back to sign in
       </TextButton>
     </form>
   );
