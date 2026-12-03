@@ -4,6 +4,7 @@ import {
   CHECK_IN_FROM_HOUR,
   checkedInToday,
   dayAmounts,
+  daySpending,
   eveningCheckIn,
   markCheckedIn,
 } from "../buddyCheckIn";
@@ -102,6 +103,39 @@ describe("eveningCheckIn", () => {
     expect(check("2026-11-20", { ...base, "2026-11-20": { CAD: 5, JPY: 2000 } })).toBeNull();
     // Nothing to compare a new currency against.
     expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 5, EUR: 1 } })).toBeNull();
+  });
+});
+
+describe("daySpending", () => {
+  const spending = (date: string, days: Record<string, CurrencyAmounts>) => {
+    const byMonth = docs(days);
+    return daySpending(date, { current: byMonth["2026-11"], previous: byMonth["2026-10"] });
+  };
+
+  it("says none when nothing's logged, and unknown without enough history", () => {
+    expect(spending("2026-11-20", history(5, 90))).toBe("none");
+    expect(spending("2026-11-20", { ...history(4, 90), "2026-11-20": { CAD: 500 } })).toBe(
+      "unknown",
+    );
+  });
+
+  it("sorts a day into light, usual or heavy against a typical spending day", () => {
+    const at = (amount: number) =>
+      spending("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: amount } });
+    expect(at(30)).toBe("light");
+    expect(at(90)).toBe("usual");
+    expect(at(180)).toBe("usual");
+    expect(at(181)).toBe("heavy");
+  });
+
+  it("calls it heavy when any one currency is", () => {
+    const base = { ...history(5, 90), "2026-11-18": { CAD: 90, JPY: 3000 } };
+    expect(spending("2026-11-20", { ...base, "2026-11-20": { CAD: 5, JPY: 9000 } })).toBe("heavy");
+  });
+
+  it("works for yesterday too", () => {
+    const days = { ...history(6, 90, "CAD"), "2026-11-19": { CAD: 400 } };
+    expect(spending("2026-11-19", days)).toBe("heavy");
   });
 });
 

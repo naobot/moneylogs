@@ -9,6 +9,7 @@ import {
   topFlexibleCategory,
 } from "@/utils/ledgerStats";
 import { BuddyMood, FACES, MOOD_SCALE, pick, ScaleMood } from "./faces";
+import { DaySpending, daySpending } from "./buddyCheckIn";
 
 /** The buddy sleeps from 23:00 until 07:00 in the viewer's own timezone. */
 export const BUDDY_SLEEP_FROM = 23;
@@ -16,6 +17,28 @@ export const BUDDY_WAKE_AT = 7;
 
 export const isBuddyAsleep = (localHour: number): boolean =>
   localHour >= BUDDY_SLEEP_FROM || localHour < BUDDY_WAKE_AT;
+
+export type PartOfDay = "morning" | "afternoon" | "evening";
+
+export const partOfDay = (localHour: number): PartOfDay =>
+  localHour >= 5 && localHour < 12
+    ? "morning"
+    : localHour >= 12 && localHour < 17
+      ? "afternoon"
+      : "evening";
+
+/** Today, for the lines about the day rather than the month. */
+export type DayFacts = {
+  /** Today's spending so far against a typical spending day. */
+  spending: DaySpending;
+  yesterday: DaySpending;
+  /** Today was confirmed as a no-spend day. */
+  noSpend: boolean;
+  /** 0 = Sunday. */
+  weekday: number;
+  dayOfMonth: number;
+  partOfDay: PartOfDay;
+};
 
 /** What the speech bubble can talk about. */
 export type BuddyFacts = {
@@ -33,6 +56,8 @@ export type BuddyFacts = {
   noSpendDays: number;
   /** The biggest everyday category; fixed costs (rent, bills) never count. */
   topCategory?: string;
+  /** Absent: only the month lines. */
+  day?: DayFacts;
 };
 
 export type BuddyState = {
@@ -171,6 +196,17 @@ export const buddyMood = ({
     noSpendDays: confirmedNoSpend ? confirmedNoSpendStreak(confirmedNoSpend, today) : 0,
     change: insights?.vsLastMonth?.change ?? null,
     topCategory: focus ? topFlexibleCategory(agg, focus, categories)?.name : undefined,
+    day: {
+      spending: daySpending(today, { current, previous }),
+      yesterday: daySpending(dayjs(today).subtract(1, "day").format("YYYY-MM-DD"), {
+        current,
+        previous,
+      }),
+      noSpend: !!confirmedNoSpend?.has(today),
+      weekday: dayjs(today).day(),
+      dayOfMonth: Number(today.slice(8, 10)),
+      partOfDay: partOfDay(localHour),
+    },
   };
 
   if (!current?.entryCount && !budgeted.some((b) => b.summary.spent > 0)) {
