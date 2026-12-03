@@ -19,6 +19,7 @@ import {
 } from "./logInviteLinksPlan";
 import { absoluteEndMs } from "./logTimeline";
 import { rejectGuests } from "./confirmEmail";
+import { blocksRef } from "./blocks";
 import { withSentryCall } from "./sentry";
 
 /**
@@ -133,6 +134,24 @@ export const previewLogInvite = onCall(
 );
 
 /**
+ * Someone the log's creator has blocked can't join it, even with the link. Reads as a
+ * dead link, so they can't tell why.
+ */
+const refuseIfCreatorBlocked = async (
+  db: Firestore,
+  logRef: DocumentReference,
+  meId: string,
+): Promise<void> => {
+  const createdBy = (await logRef.get()).get("createdBy");
+  if (typeof createdBy !== "string") return;
+  const creator = await db.collection("users").where("userId", "==", createdBy).limit(1).get();
+  if (creator.empty) return;
+  if ((await blocksRef(db, creator.docs[0].id).doc(meId).get()).exists) {
+    throw new HttpsError("not-found", "This invite link doesn't work.");
+  }
+};
+
+/**
  * Join through an invite link or an in-app invite: you're added to `members` (and its
  * uid copy), the log goes on your list, and the in-app invite is cleared.
  */
@@ -146,6 +165,7 @@ export const joinLog = onCall(
     const db = getFirestore();
     const me = await callerUserDoc(db, uid);
     const logRef = db.collection("log_groups").doc(req.logId);
+    await refuseIfCreatorBlocked(db, logRef, me.id);
 
     return db.runTransaction(async (tx) => {
       const { log, facts } = await readJoinFacts(db, tx, logRef, me, req.code);

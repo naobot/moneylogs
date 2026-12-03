@@ -21,6 +21,8 @@ import { postAmounts } from "./postAmounts";
 import { postsForAnalytics, isValidTimeZone, isWellFormedPost } from "./analyticsPosts";
 import { absoluteEndMs } from "./logTimeline";
 import { canViewLogAs } from "./logVisibilityPlan";
+import { blockersAmong } from "./blocks";
+import { withoutBlockers } from "./moderationPlan";
 
 initializeApp();
 const db = getFirestore();
@@ -165,7 +167,13 @@ export const updateCommentMetadata = onDocumentCreated(
       const recipientSnaps = await db.getAll(
         ...candidates.map((id) => db.collection("users").doc(id)),
       );
-      const recipients = recipientSnaps.filter((snap) => snap.exists).map((snap) => snap.id);
+      const existing = recipientSnaps.filter((snap) => snap.exists).map((snap) => snap.id);
+      // Anyone who has blocked the commenter isn't told.
+      const recipients = withoutBlockers(
+        existing,
+        actorId,
+        await blockersAmong(db, actorId, existing),
+      );
       if (!recipients.length) return;
 
       const notification = buildCommentNotification({
@@ -595,6 +603,13 @@ export { mirrorProfile } from "./mirrorProfile";
 export { mirrorShelf } from "./mirrorShelf";
 export { mirrorFriendList } from "./mirrorFriendList";
 export { requestFriend, respondFriend, removeFriend } from "./friends";
+export {
+  reportContent,
+  blockUser,
+  unblockUser,
+  adminReportsList,
+  adminResolveReport,
+} from "./moderation";
 export { friendsByActivity } from "./friendsByActivity";
 export { getInviteCode, acceptInvite } from "./invites";
 export { inviteFriendsToLog } from "./logInvites";

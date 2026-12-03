@@ -1,8 +1,8 @@
 // scripts/check-rules.ts
 //
 // Checks the social-log Firestore rules (log_groups, log_posts, comments, processing),
-// plus ledger schedules, scheduled entries, budget snapshots, the `deleting` guards and the
-// server-only buddy caches,
+// plus ledger schedules, scheduled entries, budget snapshots, the `deleting` guards, the
+// server-only buddy caches, and blocks + reports,
 // against the local emulator: each case is a write the app makes, which must be allowed,
 // or a forged one, which must be denied. Run it after changing firestore.rules:
 //
@@ -718,6 +718,32 @@ async function main() {
   );
   await denied("raising the weather budget", () =>
     setDoc(doc(db, "weather_budget", "2026-12-03"), { count: 0 }),
+  );
+
+  // Blocks and reports (functions/src/moderation.ts): blocks are owner-read, server-written;
+  // reports and their per-day counters are server-only.
+  console.log("\nblocks + reports");
+  await ownerWrite(`users/${alice.id}/blocks/${mallory.id}`, { uid: mallory.uid });
+  await signInAs(alice);
+  await allowed("reading your own blocks", () =>
+    getDocs(collection(db, "users", alice.id, "blocks")),
+  );
+  await denied("blocking someone yourself (only blockUser writes)", () =>
+    setDoc(doc(db, "users", alice.id, "blocks", bob.id), { uid: bob.uid }),
+  );
+  await denied("unblocking yourself (only unblockUser deletes)", () =>
+    deleteDoc(doc(db, "users", alice.id, "blocks", mallory.id)),
+  );
+  await denied("filing a report directly", () =>
+    addDoc(collection(db, "reports"), { targetType: "post", reason: "spam" }),
+  );
+  await denied("reading reports", () => getDocs(collection(db, "reports")));
+  await denied("resetting your report count", () =>
+    setDoc(doc(db, "report_counts", alice.uid), { day: "2026-12-03", count: 0 }),
+  );
+  await signInAs(mallory);
+  await denied("reading who someone else blocked", () =>
+    getDoc(doc(db, "users", alice.id, "blocks", mallory.id)),
   );
 
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");
