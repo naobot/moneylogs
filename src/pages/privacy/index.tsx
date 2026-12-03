@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { EXTERNAL_LINKS } from "@/config/links";
+import BackLink from "@/components/BackLink";
 
 /**
  * Privacy policy, linked from /about, the footer and the app-store listings. Keep it in
@@ -7,6 +8,7 @@ import { EXTERNAL_LINKS } from "@/config/links";
  */
 export const Privacy = () => (
   <div className="AboutPage PrivacyPage">
+    <BackLink />
     <h2>privacy</h2>
     <p>
       <small>Last updated December 3, 2026.</small>

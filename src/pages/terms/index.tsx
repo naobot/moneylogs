@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { EXTERNAL_LINKS } from "@/config/links";
+import BackLink from "@/components/BackLink";
 
 /**
  * Terms of use, linked from sign-up, /about, /privacy and the footer. App Store
@@ -8,6 +9,7 @@ import { EXTERNAL_LINKS } from "@/config/links";
  */
 export const Terms = () => (
   <div className="AboutPage PrivacyPage">
+    <BackLink />
     <h2>terms of use</h2>
     <p>
       <small>Last updated December 3, 2026.</small>

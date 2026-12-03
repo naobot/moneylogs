@@ -1,0 +1,9 @@
+// A text link with a 44px tap height (design system: tap-target), sitting above the title.
+.BackLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  font-size: var(--phone-small);
+  font-weight: 400;
+  color: var(--ink);
+}
