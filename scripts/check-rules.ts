@@ -468,8 +468,17 @@ async function main() {
     }),
   );
   await signInAs(bob);
-  await allowed("bob joining the ledger", () =>
+  await denied("joining a ledger by adding yourself (only joinLedger adds members)", () =>
     updateDoc(ledgerRef, { members: arrayUnion(bob.ref), memberUids: arrayUnion(bob.uid) }),
+  );
+  // Joining as the joinLedger callable does (Admin SDK): appended, creator stays first.
+  await ownerWrite(
+    `ledgers/${ledgerRef.id}`,
+    {
+      members: [alice, bob].map((m) => docPath(`users/${m.id}`)),
+      memberUids: [alice.uid, bob.uid],
+    },
+    { merge: true },
   );
   const scheduleData = (owner: User, overrides: Record<string, unknown> = {}) => ({
     categoryId: "housing",

@@ -52,3 +52,21 @@ export const blockedEitherWayAmong = async (
   for (const d of mine.docs) if (candidates.includes(d.id)) out.add(d.id);
   return out;
 };
+
+/**
+ * Whether anyone in a log has blocked `joinerDocId`. Blocking promises that the blocked
+ * person can't join your logs, whether you created the log or joined it; both joinLog and
+ * joinLedger refuse them as if the link were dead.
+ */
+export const blockedByAMember = async (
+  db: Firestore,
+  joinerDocId: string,
+  memberDocIds: readonly string[],
+): Promise<boolean> =>
+  (
+    await blockersAmong(
+      db,
+      joinerDocId,
+      memberDocIds.filter((id) => id !== joinerDocId),
+    )
+  ).size > 0;

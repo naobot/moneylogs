@@ -614,6 +614,7 @@ export { friendsByActivity } from "./friendsByActivity";
 export { getInviteCode, acceptInvite } from "./invites";
 export { inviteFriendsToLog } from "./logInvites";
 export { getLogInviteCode, previewLogInvite, joinLog } from "./logInviteLinks";
+export { joinLedger } from "./ledgerJoin";
 export { giftKnickKnack } from "./gifts";
 export { awardSocialLogJoin } from "./awardSocialLogJoin";
 export { revokeLogImageLinks } from "./revokeLogImageLinks";

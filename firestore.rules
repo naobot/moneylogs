@@ -519,18 +519,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
         && validLedgerFields(request.resource.data);
 
-      // A signed-in non-member joins via the invite link: they may only add
-      // themselves (via arrayUnion), and only while there's room. Not as a guest.
-      allow update: if signedIn()
-        && !isGuest()
-        && !(request.auth.uid in resource.data.memberUids)
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['members', 'memberUids'])
-        && request.resource.data.memberUids.toSet()
-             == resource.data.memberUids.toSet().union([request.auth.uid].toSet())
-        && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
-        && request.resource.data.members.size() == resource.data.members.size() + 1
-        && request.resource.data.memberUids.size() <= resource.data.max_participants;
+      // Joining through the invite link happens in the joinLedger function, which can
+      // turn away someone a member has blocked; clients can't add themselves.
 
       allow delete: if false;
 
