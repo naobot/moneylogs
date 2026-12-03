@@ -7,7 +7,11 @@
  * people who may see the log. Links to anything else are shown as they are.
  */
 
-/** The bucket path an image link points at, or null if it isn't one of the log's images. */
+/**
+ * The bucket path an image link points at, or null if it isn't one of the log's images.
+ * Never throws: it runs while a post renders, and a bad link must only mean a broken
+ * image.
+ */
 export const storageImagePath = (url: string, bucket: string | undefined): string | null => {
   if (!bucket) return null;
   let parsed: URL;
@@ -30,7 +34,11 @@ export const storageImagePath = (url: string, bucket: string | undefined): strin
     parsed.hostname === "storage.googleapis.com" &&
     parsed.pathname.startsWith(`/${bucket}/`)
   ) {
-    path = decodeURIComponent(parsed.pathname.slice(bucket.length + 2));
+    try {
+      path = decodeURIComponent(parsed.pathname.slice(bucket.length + 2));
+    } catch {
+      return null;
+    }
   }
   if (!path || path.includes("..")) return null;
   return /^(inline|images)\/[^/]+\/.+/.test(path) ? path : null;
