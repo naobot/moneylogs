@@ -3,14 +3,20 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 
 const BUCKET = "test-bucket";
-const lookups = vi.hoisted(() => ({ result: "fresh" as "fresh" | "fail", calls: 0 }));
-vi.mock("@/config/firebase-config", () => ({ storage: {} }));
+const lookups = vi.hoisted(() => ({
+  result: "fresh" as "fresh" | "fail",
+  calls: 0,
+  token: "new",
+}));
+vi.mock("@/config/firebase-config", () => ({ storage: {}, auth: {} }));
+// The app's auth listener: these tests switch accounts by hand (setAccount).
+vi.mock("firebase/auth", () => ({ onAuthStateChanged: () => () => {} }));
 vi.mock("firebase/storage", () => ({
   ref: (_storage: unknown, path: string) => ({ path }),
   getDownloadURL: async ({ path }: { path: string }) => {
     lookups.calls++;
     if (lookups.result === "fail") throw new Error("storage/unauthorized");
-    return `https://fresh.example/${path}?token=new`;
+    return `https://fresh.example/${path}?token=${lookups.token}`;
   },
 }));
 
@@ -18,14 +24,17 @@ vi.mock("firebase/storage", () => ({
 
 let StorageImage: typeof import("../StorageImage").StorageImage;
 let StorageLink: typeof import("../StorageImage").StorageLink;
+let setAccount: typeof import("@/hooks/useStorageUrl").setAccount;
 beforeAll(async () => {
   vi.stubEnv("VITE_FIREBASE_STORAGE_BUCKET", BUCKET);
   ({ StorageImage, StorageLink } = await import("../StorageImage"));
+  ({ setAccount } = await import("@/hooks/useStorageUrl"));
 });
 
 let root: Root | undefined;
+let el: HTMLElement = document.createElement("div");
 const show = async (src: string) => {
-  const el = document.createElement("div");
+  el = document.createElement("div");
   root = createRoot(el);
   await act(async () => root!.render(<StorageImage src={src} alt="" />));
   await act(async () => {});
@@ -69,5 +78,20 @@ describe("StorageImage", () => {
     const [photo, other] = Array.from(el.querySelectorAll("a"));
     expect(photo.getAttribute("href")).toBe("https://fresh.example/inline/g1/c.jpg?token=new");
     expect(other.getAttribute("href")).toBe("https://example.com");
+  });
+
+  it("doesn't keep a link looked up for someone who has since signed out", async () => {
+    lookups.result = "fresh";
+    lookups.token = "member";
+    await act(async () => setAccount("member-uid"));
+    expect(await show(saved("d.jpg"))).toContain("token=member");
+
+    // Signed out, then the next person in this tab: Storage now refuses the lookup.
+    lookups.result = "fail";
+    await act(async () => setAccount("signed-out"));
+    await act(async () => {});
+    // Asked again as nobody: refused, so only the link the post itself saved shows.
+    expect(el.querySelector("img")?.getAttribute("src")).toBe(saved("d.jpg"));
+    lookups.token = "new";
   });
 });
