@@ -111,6 +111,8 @@ describe("PlacePicker", () => {
       name: "Springfield",
       region: "Massachusetts",
       country: "United States",
+      countryCode: "US",
+      row: 2,
       timezone: "America/New_York",
     });
     expect(container.querySelector("[role=listbox]")).toBeNull();

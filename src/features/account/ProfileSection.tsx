@@ -16,6 +16,7 @@ import CurrencySelect from "@/components/CurrencySelect";
 import PlacePicker from "@/components/PlacePicker";
 import { Currency } from "@/types/user";
 import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
+import { PlaceFields, placeFieldsForSave } from "@/utils/placeCoords";
 import { ledgerStartCurrency } from "@/utils/currency";
 import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
@@ -30,6 +31,8 @@ export const ProfileSection = () => {
   const [newDisplayLocation, setNewDisplayLocation] = useState("");
   const [newTimezone, setNewTimezone] = useState<string>();
   const [newTimezonePlace, setNewTimezonePlace] = useState<string>();
+  // The place picked since the last save, so its coordinates get saved with it.
+  const [pickedPlace, setPickedPlace] = useState<Place | null>(null);
   // The display location we last filled in from a pick, so later picks keep it in step
   // until the user writes their own.
   const [suggestedLocation, setSuggestedLocation] = useState<string>();
@@ -52,6 +55,7 @@ export const ProfileSection = () => {
       timezone: string;
       timezonePlace?: string;
       defaultCurrency: Currency;
+      placeFields?: PlaceFields | null;
     }) => {
       await updateUserProfile.mutate(userData);
       // New entries in the personal log start in its own default, so keep it in step.
@@ -88,6 +92,7 @@ export const ProfileSection = () => {
   }, [user]);
 
   const handlePickPlace = (place: Place) => {
+    setPickedPlace(place);
     setNewTimezone(place.timezone);
     setNewTimezonePlace(place.kind === "city" ? placeLabel(place) : undefined);
     const next = nextDisplayLocation(newDisplayLocation, suggestedLocation, place);
@@ -108,7 +113,9 @@ export const ProfileSection = () => {
         timezone: newTimezone,
         timezonePlace: newTimezonePlace,
         defaultCurrency: newDefaultCurrency,
+        placeFields: pickedPlace ? await placeFieldsForSave(pickedPlace) : undefined,
       });
+      setPickedPlace(null);
 
       showToast("Profile updated", "success");
     } catch (err) {

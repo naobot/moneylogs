@@ -46,6 +46,14 @@ vi.mock("@/hooks/usePlaceIndex", async () => {
   return { usePlaceIndex: () => ({ status: "ready", index }) };
 });
 
+// Coordinates for those two rows.
+vi.mock("@/data/city-coords.json", () => ({
+  default: [
+    [350, 1358],
+    [489, 23],
+  ],
+}));
+
 import { WelcomeWizard } from "@/features/onboarding/WelcomeWizard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -135,6 +143,8 @@ describe("WelcomeWizard", () => {
       timezone: "Asia/Tokyo",
       timezonePlace: "<deleteField>",
       displayLocation: "Tokyo",
+      placeCoords: "<deleteField>",
+      placeCountry: "<deleteField>",
     });
 
     expect(question()).toMatch(/how should things look/);
@@ -192,11 +202,16 @@ describe("WelcomeWizard", () => {
     expect(fieldValue("Show my location as")).toBe("Kansai");
 
     await click("Next");
-    expect(updateUserFields).toHaveBeenLastCalledWith("doc-1", {
-      timezone: "Europe/Paris",
-      timezonePlace: "Paris, France",
-      displayLocation: "Kansai",
-    });
+    // The picked city's coordinates load lazily, then save with it.
+    await vi.waitFor(() =>
+      expect(updateUserFields).toHaveBeenLastCalledWith("doc-1", {
+        timezone: "Europe/Paris",
+        timezonePlace: "Paris, France",
+        displayLocation: "Kansai",
+        placeCoords: { lat: 48.9, lon: 2.3 },
+        placeCountry: "FR",
+      }),
+    );
   });
 
   it("resumes at the step in the URL after a refresh", () => {

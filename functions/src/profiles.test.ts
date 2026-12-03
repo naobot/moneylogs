@@ -45,6 +45,9 @@ describe("publicProfile", () => {
       pinnedPosts: { g1: { pinnedPost: "p1" }, g2: "junk" },
       lastUpdated: { g1: posted, g2: "junk" },
       commentSubscriptions: { p1: {} },
+      timezonePlace: "Kyoto, Japan",
+      placeCoords: { lat: 35, lon: 135.8 },
+      placeCountry: "JP",
     });
     expect(profile).toEqual({
       displayName: "Mina",

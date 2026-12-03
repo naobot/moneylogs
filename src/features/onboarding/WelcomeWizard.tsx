@@ -13,6 +13,7 @@ import { sanitizeRedirect } from "@/features/auth/authRedirect";
 import { DisplaySection } from "@/features/account/DisplaySection";
 import dayjs from "@/utils/configuredDayjs";
 import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
+import { placeFieldsForSave, placeFieldsPatch } from "@/utils/placeCoords";
 import { ledgerStartCurrency } from "@/utils/currency";
 import { reportError, trackStep } from "@/utils/reportError";
 
@@ -84,7 +85,10 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
   // user writes their own.
   const [suggestedLocation, setSuggestedLocation] = useState<string>();
 
+  // The place picked on this visit, so its coordinates get saved with it.
+  const [pickedPlace, setPickedPlace] = useState<Place | null>(null);
   const pickPlace = (place: Place) => {
+    setPickedPlace(place);
     const displayLocation = nextDisplayLocation(state.displayLocation, suggestedLocation, place);
     if (displayLocation !== state.displayLocation) setSuggestedLocation(displayLocation);
     update({
@@ -121,6 +125,10 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
           timezone: state.timezone,
           timezonePlace: state.timezonePlace || deleteField(),
           displayLocation: state.displayLocation.trim(),
+          ...placeFieldsPatch(
+            state.timezonePlace,
+            pickedPlace ? await placeFieldsForSave(pickedPlace) : undefined,
+          ),
         });
         return;
       case "display":
