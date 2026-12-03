@@ -228,7 +228,6 @@ export const CreateLogWizard = () => {
         });
         void writeSelfNotification({
           userDocId: user.id,
-          prefs: user.notificationPrefs,
           type: "log_created",
           groupId,
           groupName: title,
@@ -249,7 +248,6 @@ export const CreateLogWizard = () => {
         });
         void writeSelfNotification({
           userDocId: user.id,
-          prefs: user.notificationPrefs,
           type: "log_created",
           groupId: ledgerId,
           groupName: state.title.trim(),

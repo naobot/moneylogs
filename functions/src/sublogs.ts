@@ -31,7 +31,6 @@ import {
 } from "./ledgerRollup";
 import { reportError, withSentry, withSentryCall } from "./sentry";
 import { callerUserDoc, inbox } from "./friends";
-import { isNotificationEnabled } from "./notificationPrefs";
 
 /**
  * Sublogs: a ledger whose spending also counts as one category of another ledger.
@@ -401,7 +400,6 @@ const notifyCounted = async (
     }
     const id = sublogCountedNotificationId(linkId);
     for (const user of users) {
-      if (!isNotificationEnabled(user.data(), "sublog_counted")) continue;
       const box = inbox(db, user.id);
       const batch = db.batch();
       const earlier = await box.where("groupId", "==", data.childId).get();

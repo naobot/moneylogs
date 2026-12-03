@@ -17,8 +17,9 @@ import { isNotificationEnabled } from "./notificationPrefs";
 
 /**
  * Send knick-knacks as gifts from "a forest spirit". They arrive wrapped (unseen) like a
- * friend's gift, with one "gift_received" notification for the lot (unless the person
- * has switched those off), so the push and email digest go out as usual.
+ * friend's gift, with one "gift_received" notification for the lot, so the push and
+ * email digest go out as usual. `notified` says whether the person lets gift
+ * notifications through to push (and email); the inbox always gets it.
  */
 export const sendSpiritGift = async (
   db: Firestore,
@@ -44,7 +45,7 @@ export const sendSpiritGift = async (
     });
   }
   // One notification however many copies: it doesn't say what's inside.
-  if (notify) {
+  {
     batch.set(user.ref.collection("notifications").doc(giftNotificationId(giftIds[0])), {
       type: "gift_received",
       actorId: FOREST_SPIRIT_ID,

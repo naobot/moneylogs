@@ -79,12 +79,14 @@ describe("selectDigestItems", () => {
     expect(selectDigestItems(items, { emailPaused: true }, since)).toEqual([]);
   });
 
-  it("needs budget_category for per-category budget alerts", () => {
-    const alert = item({ type: "budget_exceeded", categoryName: "Food" });
-    expect(selectDigestItems([alert], {}, since)).toEqual([]);
-    expect(
-      selectDigestItems([alert], { notificationPrefs: { budget_category: true } }, since),
-    ).toHaveLength(1);
+  it("needs budget_category for per-category budget alerts, named or not", () => {
+    const optedIn = { notificationPrefs: { budget_category: true } };
+    for (const categoryName of ["Food", ""]) {
+      const alert = item({ type: "budget_exceeded", categoryId: "c1", categoryName });
+      expect(selectDigestItems([alert], {}, since)).toEqual([]);
+      expect(selectDigestItems([alert], optedIn, since)).toHaveLength(1);
+    }
+    expect(selectDigestItems([item({ type: "budget_exceeded" })], {}, since)).toHaveLength(1);
   });
 
   it("caps the digest", () => {

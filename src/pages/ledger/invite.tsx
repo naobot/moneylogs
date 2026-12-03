@@ -47,7 +47,6 @@ export const LedgerInvitePage = () => {
       track("join_log", { log_kind: "financial" });
       void writeSelfNotification({
         userDocId: user.id,
-        prefs: user.notificationPrefs,
         type: "log_joined",
         groupId: ledgerId,
         groupName: title,

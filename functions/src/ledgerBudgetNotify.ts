@@ -1,13 +1,12 @@
 import { DocumentReference, FieldValue, Firestore, DocumentData } from "firebase-admin/firestore";
 import { budgetAlerts, BudgetCategory, MonthlyTotals } from "./ledgerBudget";
-import { isNotificationEnabled } from "./notificationPrefs";
 
 // Firestore's gRPC code for a create() whose document already exists.
 const ALREADY_EXISTS = 6;
 
 /**
  * After a month is recomputed: send any budget alert that month hasn't sent yet to every
- * member who wants it. `budgetAlerts/{month}.sent` records what has gone out, so a
+ * member's inbox (sendPush and the digest apply their preferences). `budgetAlerts/{month}.sent` records what has gone out, so a
  * month that stays over budget costs one read per entry, not a read per member. Members
  * can't read or write it (no rule); deleteLog's recursive delete removes it.
  */
@@ -51,10 +50,7 @@ export const notifyLedgerBudgets = async ({
 
   for (const member of members) {
     if (!member.exists) continue;
-    const userData = member.data();
     for (const alert of fresh) {
-      if (!isNotificationEnabled(userData, alert.data.type)) continue;
-      if (alert.categoryScoped && !isNotificationEnabled(userData, "budget_category")) continue;
       try {
         await member.ref
           .collection("notifications")

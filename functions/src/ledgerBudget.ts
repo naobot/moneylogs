@@ -4,7 +4,8 @@
  * budgetSummary in src/utils/ledgerStats.ts, which this mirrors).
  *
  * Alerts fire for the month's total in each currency, and for each budgeted category.
- * Category alerts are opt-in per user (budget_category). Each has a fixed id per month,
+ * Every alert reaches the inbox; category alerts are pushed and emailed only for people
+ * who opt in (budget_category). Each has a fixed id per month,
  * so it goes out at most once:
  * - approaching: 80% of a budget spent;
  * - exceeded: over it (sent instead of "approaching" when one entry jumps past both);
@@ -179,7 +180,7 @@ export type BudgetAlertType = "budget_approaching" | "budget_exceeded" | "budget
 
 export type BudgetAlert = {
   id: string;
-  /** Per-category alerts also need the recipient's budget_category preference. */
+  /** Per-category alerts are pushed and emailed only with the recipient's budget_category on. */
   categoryScoped: boolean;
   data: {
     type: BudgetAlertType;

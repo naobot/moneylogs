@@ -8,19 +8,26 @@ import {
   NOTIFICATION_TYPES,
 } from "@/utils/notificationTypes";
 
-/** Where one kind of notification goes: the inbox and the daily email, the inbox only, or nowhere. */
-export type Channel = "email" | "inbox" | "off";
+/**
+ * Where one kind of notification goes besides the in-app inbox, which always gets it:
+ * push and the daily email, push only, or neither.
+ */
+export type Channel = "email" | "push" | "off";
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
-  email: "inbox + email",
-  inbox: "inbox only",
+  email: "push + email",
+  push: "push only",
   off: "off",
 };
 
 /** budget_category isn't a type of its own: it lets per-category budget alerts through. */
 export const BUDGET_CATEGORY_LABEL = "Per-category budget alerts";
 
-/** The drawer's sections, in reading order. Every pref key appears exactly once. */
+/**
+ * The drawer's sections, in reading order. Every pref key appears exactly once, except
+ * log_created and log_joined: the person caused those themselves, so they're never
+ * pushed or emailed and there's nothing to choose.
+ */
 export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
   title: string;
   keys: ReadonlyArray<NotificationPrefKey>;
@@ -28,7 +35,7 @@ export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
   { title: "posts", keys: ["comment", "reaction"] },
   {
     title: "logs",
-    keys: ["log_invite", "log_ending", "log_ended", "sublog_counted", "log_created", "log_joined"],
+    keys: ["log_invite", "log_ending", "log_ended", "sublog_counted"],
   },
   {
     title: "budgets",
@@ -56,7 +63,7 @@ const isType = (key: NotificationPrefKey): key is NotificationType => key !== "b
 
 /** The choices a row offers: email only for types that can be emailed. */
 export const channelsFor = (key: NotificationPrefKey): Channel[] =>
-  isType(key) && isEmailable(key) ? ["email", "inbox", "off"] : ["inbox", "off"];
+  isType(key) && isEmailable(key) ? ["email", "push", "off"] : ["push", "off"];
 
 export const settingLabel = (key: NotificationPrefKey): string =>
   isType(key) ? NOTIFICATION_TYPES[key].label : BUDGET_CATEGORY_LABEL;
@@ -67,8 +74,8 @@ export const channelOf = (
   key: NotificationPrefKey,
 ): Channel => {
   if (!isNotificationEnabled(user?.notificationPrefs, key)) return "off";
-  if (!isType(key) || !isEmailable(key)) return "inbox";
-  return (user?.emailPrefs?.[key] ?? EMAIL_PREF_DEFAULTS[key]) ? "email" : "inbox";
+  if (!isType(key) || !isEmailable(key)) return "push";
+  return (user?.emailPrefs?.[key] ?? EMAIL_PREF_DEFAULTS[key]) ? "email" : "push";
 };
 
 /**
@@ -90,10 +97,10 @@ export const emailedTypeCount = (user: EmailPrefsSource | undefined): number =>
     (type) => channelOf(user, type) === "email",
   ).length;
 
-/** One-line summary for the drawer, e.g. "daily email · 4 types". */
+/** One-line summary for the drawer, e.g. "daily email · 4 types", or "push only". */
 export const notificationsSummary = (user: EmailPrefsSource | undefined): string => {
   if (user?.emailPaused) return "email paused";
   const count = emailedTypeCount(user);
-  if (!count) return "inbox only";
+  if (!count) return "push only";
   return `daily email · ${count} ${count === 1 ? "type" : "types"}`;
 };

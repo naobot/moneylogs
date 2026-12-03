@@ -14,7 +14,6 @@ import {
   notificationRecipients,
   recipientReason,
 } from "./notifications";
-import { isNotificationEnabled } from "./notificationPrefs";
 import { awardMilestoneOnce } from "./awardMilestone";
 import { FIRST_COMMENT_ON_OTHERS, FIRST_SOCIAL_ENTRY, isCommentOnOthers } from "./milestones";
 import { reportError, withSentry, withSentryCall } from "./sentry";
@@ -166,9 +165,7 @@ export const updateCommentMetadata = onDocumentCreated(
       const recipientSnaps = await db.getAll(
         ...candidates.map((id) => db.collection("users").doc(id)),
       );
-      const recipients = recipientSnaps
-        .filter((snap) => isNotificationEnabled(snap.data(), "comment"))
-        .map((snap) => snap.id);
+      const recipients = recipientSnaps.filter((snap) => snap.exists).map((snap) => snap.id);
       if (!recipients.length) return;
 
       const notification = buildCommentNotification({

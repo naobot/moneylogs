@@ -2,7 +2,6 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { dayIn } from "./knickknacks";
-import { isNotificationEnabled } from "./notificationPrefs";
 import {
   dueDays,
   dueInstant,
@@ -183,7 +182,6 @@ export const logScheduledEntries = onSchedule(
             ...(days.length ? { lastLogged: days[days.length - 1] } : {}),
           });
 
-          if (!isNotificationEnabled(owner.data(), "scheduled_logged")) return [];
           const category = categories.find((c) => c.id === schedule.categoryId);
           const title = ledger.get("title");
           return fresh.map((day) => {

@@ -14,7 +14,7 @@
 import { engagementTitle } from "../engagement";
 import { dayIn } from "../knickknacks";
 import { wallClockToInstant } from "../logTimeline";
-import { isEmailEnabled, isNotificationEnabled } from "../notificationPrefs";
+import { isCategoryScoped, isEmailEnabled, isNotificationEnabled } from "../notificationPrefs";
 
 /** Digests go out at the first hourly run after this local hour. */
 export const DIGEST_HOUR = 19;
@@ -58,6 +58,7 @@ export type DigestNotification = {
   spent?: unknown;
   budget?: unknown;
   projected?: unknown;
+  categoryId?: unknown;
   categoryName?: unknown;
   /** achievement_earned: which one. */
   achievement?: unknown;
@@ -76,7 +77,7 @@ type PrefsSource = Parameters<typeof isEmailEnabled>[0];
 /**
  * What goes in this digest: unread notifications created after the last one, that the
  * user still wants emailed, oldest first. A per-category budget alert also needs
- * budget_category on, as in the inbox.
+ * budget_category on, as for push.
  */
 export const selectDigestItems = (
   items: ReadonlyArray<DigestNotification>,
@@ -86,12 +87,7 @@ export const selectDigestItems = (
   items
     .filter((n) => !n.read && n.createdAtMs > sinceMs)
     .filter((n) => isEmailEnabled(user, n.type))
-    .filter(
-      (n) =>
-        typeof n.categoryName !== "string" ||
-        !n.categoryName ||
-        isNotificationEnabled(user, "budget_category"),
-    )
+    .filter((n) => !isCategoryScoped(n) || isNotificationEnabled(user, "budget_category"))
     .sort((a, b) => a.createdAtMs - b.createdAtMs)
     .slice(0, DIGEST_MAX_ITEMS);
 

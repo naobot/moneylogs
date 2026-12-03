@@ -313,7 +313,7 @@ export const NOTIFICATION_PREF_DEFAULTS: Record<NotificationPrefKey, boolean> = 
   budget_category: false,
 };
 
-/** Whether `users.notificationPrefs` lets this kind of notification through. */
+/** Whether `users.notificationPrefs` lets this kind of notification out to push and email. */
 export const isNotificationEnabled = (
   prefs: NotificationPrefs | undefined,
   key: NotificationPrefKey,
@@ -335,8 +335,8 @@ export type EmailPrefsSource = {
 };
 
 /**
- * Whether this type goes into the user's email digest. Email is a delivery channel for
- * inbox items, so a type that's off in-app is never emailed.
+ * Whether this type goes into the user's email digest. A type switched off is neither
+ * pushed nor emailed.
  */
 export const isEmailEnabled = (user: EmailPrefsSource | undefined, type: NotificationType) =>
   !user?.emailPaused &&

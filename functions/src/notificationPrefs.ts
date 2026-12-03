@@ -1,9 +1,10 @@
 /**
  * Per-user notification switches, read from `users.notificationPrefs.{key}`. An unset
  * key falls back to its default here. Mirrors src/utils/notificationTypes.ts
- * (NOTIFICATION_PREF_DEFAULTS); a root test keeps the two in step. Every writer checks
- * this before writing, so a settings UI can switch types off without touching the
- * writers.
+ * (NOTIFICATION_PREF_DEFAULTS); a root test keeps the two in step.
+ *
+ * They choose what reaches the person outside the app: push (sendPush.ts) and the email
+ * digest. The in-app inbox always gets every notification, so writers don't check them.
  */
 
 export const NOTIFICATION_PREF_DEFAULTS = {
@@ -38,6 +39,33 @@ export const isNotificationEnabled = (
   const value =
     prefs && typeof prefs === "object" ? (prefs as Record<string, unknown>)[key] : undefined;
   return typeof value === "boolean" ? value : NOTIFICATION_PREF_DEFAULTS[key];
+};
+
+/**
+ * Whether a budget alert is about one category rather than the month's total. Those
+ * always carry the category's id; the name can be empty, so it isn't the signal.
+ */
+export const isCategoryScoped = (notification: { categoryId?: unknown }): boolean =>
+  typeof notification.categoryId === "string" && notification.categoryId !== "";
+
+/**
+ * Whether a stored inbox notification is pushed to the person's phones: its type is on,
+ * and a per-category budget alert also needs budget_category. Unknown types say no.
+ */
+export const isPushEnabled = (
+  userData: { notificationPrefs?: unknown } | undefined,
+  notification: { type?: unknown; categoryId?: unknown; [field: string]: unknown },
+): boolean => {
+  const type = notification.type;
+  if (
+    typeof type !== "string" ||
+    type === "budget_category" ||
+    !Object.prototype.hasOwnProperty.call(NOTIFICATION_PREF_DEFAULTS, type)
+  ) {
+    return false;
+  }
+  if (!isNotificationEnabled(userData, type as NotificationPrefKey)) return false;
+  return !isCategoryScoped(notification) || isNotificationEnabled(userData, "budget_category");
 };
 
 /**
@@ -76,7 +104,7 @@ export const isEmailPrefKey = (type: unknown): type is EmailPrefKey =>
 
 /**
  * Whether a notification of this type goes into the user's email digest. Unknown types,
- * paused email, never-emailed types and types switched off in-app all say no.
+ * paused email, never-emailed types and types switched off all say no.
  */
 export const isEmailEnabled = (
   userData:

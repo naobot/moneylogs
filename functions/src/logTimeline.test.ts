@@ -114,10 +114,4 @@ describe("timelineNotificationsFor", () => {
       timelineNotificationsFor(group, { timezone: "America/Vancouver" }, now)[0].data.type,
     ).toBe("log_ending");
   });
-
-  it("respects a member who switched the type off", () => {
-    const optedOut = { ...tokyo, notificationPrefs: { log_ending: false } };
-    expect(timelineNotificationsFor(group, optedOut, tokyoEnd - HOUR)).toEqual([]);
-    expect(timelineNotificationsFor(group, optedOut, tokyoEnd + HOUR)).toHaveLength(1);
-  });
 });

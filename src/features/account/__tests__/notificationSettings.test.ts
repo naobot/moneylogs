@@ -10,21 +10,25 @@ import {
 import { NOTIFICATION_PREF_DEFAULTS } from "@/utils/notificationTypes";
 
 describe("notification settings", () => {
-  it("lists every preference key exactly once", () => {
+  it("lists every preference key exactly once, leaving out the user's own actions", () => {
     const keys = NOTIFICATION_SETTING_GROUPS.flatMap((g) => g.keys);
     expect(new Set(keys).size).toBe(keys.length);
-    expect([...keys].sort()).toEqual(Object.keys(NOTIFICATION_PREF_DEFAULTS).sort());
+    const own = ["log_created", "log_joined"];
+    expect([...keys].sort()).toEqual(
+      Object.keys(NOTIFICATION_PREF_DEFAULTS)
+        .filter((key) => !own.includes(key))
+        .sort(),
+    );
   });
 
-  it("offers email only for types the user didn't cause", () => {
-    expect(channelsFor("comment")).toEqual(["email", "inbox", "off"]);
-    expect(channelsFor("log_created")).toEqual(["inbox", "off"]);
-    expect(channelsFor("budget_category")).toEqual(["inbox", "off"]);
+  it("offers email only for types that can be emailed", () => {
+    expect(channelsFor("comment")).toEqual(["email", "push", "off"]);
+    expect(channelsFor("budget_category")).toEqual(["push", "off"]);
   });
 
   it("reads each row from the prefs, falling back to defaults", () => {
     expect(channelOf(undefined, "log_ending")).toBe("email");
-    expect(channelOf(undefined, "comment")).toBe("inbox");
+    expect(channelOf(undefined, "comment")).toBe("push");
     expect(channelOf(undefined, "budget_category")).toBe("off");
     expect(channelOf({ emailPrefs: { comment: true } }, "comment")).toBe("email");
     expect(channelOf({ notificationPrefs: { log_ending: false } }, "log_ending")).toBe("off");
@@ -37,12 +41,14 @@ describe("notification settings", () => {
       "notificationPrefs.comment": true,
       "emailPrefs.comment": true,
     });
-    expect(channelPatch("log_ending", "inbox")).toEqual({
+    expect(channelPatch("log_ending", "push")).toEqual({
       "notificationPrefs.log_ending": true,
       "emailPrefs.log_ending": false,
     });
     expect(channelPatch("comment", "off")).toEqual({ "notificationPrefs.comment": false });
-    expect(channelPatch("log_joined", "inbox")).toEqual({ "notificationPrefs.log_joined": true });
+    expect(channelPatch("budget_category", "push")).toEqual({
+      "notificationPrefs.budget_category": true,
+    });
   });
 
   it("summarises the drawer", () => {
@@ -71,6 +77,6 @@ describe("notification settings", () => {
           sublog_counted: false,
         },
       }),
-    ).toBe("inbox only");
+    ).toBe("push only");
   });
 });

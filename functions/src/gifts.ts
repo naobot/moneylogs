@@ -3,7 +3,6 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { awardEngagementQuietly } from "./awardEngagement";
 import { pairId } from "./friendsPlan";
 import { giftBlock, giftNotificationId, parseGiftRequest } from "./giftsPlan";
-import { isNotificationEnabled } from "./notificationPrefs";
 import { withSentryCall } from "./sentry";
 import { requireConfirmedEmail } from "./confirmEmail";
 
@@ -62,16 +61,14 @@ export const giftKnickKnack = onCall(
       tx.delete(findRef);
       tx.update(me.ref, { knickKnacksKept: FieldValue.arrayUnion(find.get("item")) });
 
-      if (isNotificationEnabled(to.data(), "gift_received")) {
-        tx.set(toRef.collection("notifications").doc(giftNotificationId(giftRef.id)), {
-          type: "gift_received",
-          actorId: me.id,
-          actorName: (me.get("displayName") as string | undefined) ?? "someone",
-          findId: giftRef.id,
-          createdAt: FieldValue.serverTimestamp(),
-          readAt: null,
-        });
-      }
+      tx.set(toRef.collection("notifications").doc(giftNotificationId(giftRef.id)), {
+        type: "gift_received",
+        actorId: me.id,
+        actorName: (me.get("displayName") as string | undefined) ?? "someone",
+        findId: giftRef.id,
+        createdAt: FieldValue.serverTimestamp(),
+        readAt: null,
+      });
     });
 
     await awardEngagementQuietly({ db, userId: me.id, type: "first_gift" });

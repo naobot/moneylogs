@@ -22,10 +22,10 @@ import {
 import "./NotificationsSection.scss";
 
 /**
- * Where each kind of notification goes (2026-11 audit, S6): the inbox plus the daily email
- * digest, the inbox only, or nowhere, each an inline select at the end of its row; the
- * digest itself is a switch. Push (PushSection, native only) follows the inbox. Changes
- * save as they're made.
+ * What reaches the person outside the app (2026-11 audit, S6). The in-app inbox always
+ * gets every notification; each type's inline select chooses push plus the daily email
+ * digest, push only, or neither. The digest itself is a switch, and push needs turning on
+ * per phone (PushSection, native only). Changes save as they're made.
  */
 export const NotificationsSection = () => {
   const [firebaseUser] = useAuthState(auth);
@@ -58,16 +58,16 @@ export const NotificationsSection = () => {
             unverified
               ? "Verify your email address to receive the digest."
               : paused
-                ? "Email is paused. The inbox still gets everything switched on below."
-                : `At most one email a day, at 7pm your time, to ${email ?? "your email"}. It gathers the types set to "inbox + email" below.`
+                ? "Email is paused. Push notifications still follow your choices below."
+                : `At most one email a day, at 7pm your time, to ${email ?? "your email"}. It gathers the types set to "push + email" below.`
           }
         />
       </section>
 
       <p className="NotificationsSection__hint">
         {pushAvailable()
-          ? 'Choose what you hear about. "inbox" is the bell in the app; with push on, anything that reaches it pops up on this phone too.'
-          : 'Choose what you hear about. "inbox" is the bell in the app.'}
+          ? "Everything shows up under the bell in the app. Choose what also pops up on this phone as a push notification."
+          : "Everything shows up under the bell in the app. Choose what also reaches you as a push notification on your phone, in the moneylogs app."}
       </p>
 
       {NOTIFICATION_SETTING_GROUPS.map((group) => (
@@ -89,7 +89,7 @@ export const NotificationsSection = () => {
                   options={channelsFor(key).map((channel) => ({
                     value: channel,
                     label:
-                      key === "budget_category" && channel === "inbox"
+                      key === "budget_category" && channel === "push"
                         ? "on"
                         : CHANNEL_LABELS[channel],
                   }))}

@@ -203,7 +203,8 @@ export type NotificationOf<T extends NotificationType> = AppNotification extends
 
 /**
  * Keys in `users.notificationPrefs`: each type, plus budget_category, which governs the
- * per-category variants of the budget alerts.
+ * per-category variants of the budget alerts. They choose what's pushed to the person's
+ * phones (and, with emailPrefs, emailed); the in-app inbox always gets everything.
  */
 export type NotificationPrefKey = NotificationType | "budget_category";
 

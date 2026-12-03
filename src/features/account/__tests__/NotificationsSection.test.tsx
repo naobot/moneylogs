@@ -58,9 +58,12 @@ describe("NotificationsSection", () => {
   it("shows each type's channel, with defaults for unset prefs", () => {
     render();
     expect(select("log_ending").value).toBe("email");
-    expect(select("comment").value).toBe("inbox");
+    expect(select("comment").value).toBe("push");
+    expect(select("comment").textContent).toContain("push + email");
     expect(select("budget_category").value).toBe("off");
-    expect(select("log_created").querySelector('option[value="email"]')).toBeNull();
+    expect(select("budget_category").querySelector('option[value="email"]')).toBeNull();
+    // Starting or joining a log is never pushed or emailed: no row to set.
+    expect(select("log_created")).toBeNull();
     expect(container.textContent).toContain("me@example.com");
   });
 

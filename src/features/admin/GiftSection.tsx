@@ -39,7 +39,7 @@ export const GiftSection = ({ userDocId, inventory, onChanged }: GiftSectionProp
       const what = `${count} × ${KNICK_KNACKS[item].name}`;
       showToast(
         mode === "spirit"
-          ? `Sent ${what} from a forest spirit${data.notified ? "" : " (notifications off)"}`
+          ? `Sent ${what} from a forest spirit${data.notified ? "" : " (their gift push + email is off)"}`
           : `Granted ${what}`,
         "success",
       );
