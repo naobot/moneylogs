@@ -90,7 +90,9 @@ export const Privacy = () => (
     <h3>reports</h3>
     <p>
       If you report a post, comment or profile, the report keeps what you reported, why, and your
-      account id, so it can be reviewed. The person you reported isn't told who you are. See the{" "}
+      account id, so it can be reviewed. The person you reported isn't told who you are. If a post
+      or comment is removed after a report, a copy is kept for 30 days in case it was removed by
+      mistake, then deleted (sooner if its author deletes their account). See the{" "}
       <Link to="/terms">terms of use</Link>.
     </p>
 

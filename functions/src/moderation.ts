@@ -7,6 +7,7 @@ import { pairId } from "./friendsPlan";
 import { audit, requireAdmin } from "./admin";
 import { blocksRef } from "./blocks";
 import { deleteTreeRootLast } from "./deleteTree";
+import { keepRemovedCopy } from "./removedContent";
 import { APP_URL, RESEND_API_KEY, sendEmail } from "./email/resend";
 import { reportError, withSentryCall } from "./sentry";
 import {
@@ -28,10 +29,12 @@ import {
  *   read it (to hide that person's posts and comments); only these callables write it.
  * - reports/{id}: what was reported, for the /admin queue. Server-only.
  * - report_counts/{uid}: a per-day counter that caps reports per person. Server-only.
+ * - removed_content/{id}: a restorable copy of what a moderator deleted. Server-only.
  *
  * Blocking unfriends (the same transaction as removeFriend), and every way of reaching
- * someone (friend requests, invite links, log invites, joining their log) checks blocks
- * in both directions (blocks.ts). Gifts and pokes need an accepted friendship,
+ * someone (friend requests, invite links, log invites) checks blocks in both directions,
+ * and joining a log (social or financial) is refused when any member has blocked you
+ * (blocks.ts). Gifts and pokes need an accepted friendship,
  * so they stop on their own. Comment and reaction notifications skip anyone who blocked
  * the actor.
  */
@@ -237,7 +240,8 @@ export const adminReportsList = onCall(
 );
 
 /**
- * Close a report: dismiss it, or delete the reported post or comment. Profiles can't be
+ * Close a report: dismiss it, or delete the reported post or comment (keeping a copy for
+ * REMOVED_KEEP_DAYS that /admin can restore, removedContent.ts). Profiles can't be
  * deleted here; look the person up and use account deletion for that. Other open
  * reports on the same content close with it.
  */
@@ -253,12 +257,21 @@ export const adminResolveReport = onCall(
     const targetType = report.get("targetType") as ReportTarget;
     const targetPath = report.get("targetPath") as string;
 
+    let removedId: string | null = null;
     if (req.action === "delete_content") {
       if (targetType === "profile") {
         throw new HttpsError("failed-precondition", "Delete the account to remove a profile.");
       }
       const target = db.doc(targetPath);
       if ((await target.get()).exists) {
+        // A copy first, so a mistaken delete can be put back (removedContent.ts).
+        removedId = await keepRemovedCopy(db, target, {
+          targetType,
+          reportId: req.reportId,
+          authorUserDocId: (report.get("targetUserDocId") as string | undefined) ?? null,
+          logId: (report.get("logId") as string | undefined) ?? null,
+          adminUid,
+        });
         if (targetType === "post") {
           await deleteTreeRootLast(db, target);
         } else {
@@ -279,6 +292,7 @@ export const adminResolveReport = onCall(
           status,
           resolvedAt: FieldValue.serverTimestamp(),
           resolvedBy: adminUid,
+          ...(removedId ? { removedId } : {}),
         });
       }
     }
@@ -287,6 +301,7 @@ export const adminResolveReport = onCall(
       reportId: req.reportId,
       targetType,
       targetPath,
+      ...(removedId ? { removedId } : {}),
     });
     return { status, closed: same.docs.filter((d) => d.get("status") === "open").length };
   }),

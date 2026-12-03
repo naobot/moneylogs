@@ -263,6 +263,16 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
         bulk.delete(invite.ref).catch(failures.record(`delete invite ${invite.id}`));
       }
     }
+    // Moderation's restorable copies of their removed posts and comments (removedContent.ts).
+    for (const me of userDocIds) {
+      const copies = await db
+        .collection("removed_content")
+        .where("authorUserDocId", "==", me)
+        .get();
+      for (const copy of copies.docs) {
+        bulk.delete(copy.ref).catch(failures.record(`delete removed copy ${copy.id}`));
+      }
+    }
     await bulk.close();
   }
 

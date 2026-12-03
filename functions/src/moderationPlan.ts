@@ -114,3 +114,27 @@ export const parseResolveRequest = (
   if (action !== "dismiss" && action !== "delete_content") return null;
   return { reportId, action };
 };
+
+/**
+ * A moderation delete keeps a copy in removed_content for this long (a TTL policy on
+ * expireAt then deletes it), so a mistaken delete can be restored from /admin.
+ */
+export const REMOVED_KEEP_DAYS = 30;
+export const removedExpireAtMs = (nowMs: number): number =>
+  nowMs + REMOVED_KEEP_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * A removed_content copy holds every document of what was deleted in one doc, under
+ * Firestore's 1 MiB limit with room to spare. Measured roughly, as JSON.
+ */
+export const REMOVED_COPY_MAX_BYTES = 900_000;
+
+/** Paths in the order to write them back: parents before what's under them. */
+export const restoreOrder = <T extends { path: string }>(docs: readonly T[]): T[] =>
+  [...docs].sort((a, b) => a.path.split("/").length - b.path.split("/").length);
+
+/** `{ removedId }` for adminRestoreRemoved, or null if malformed. */
+export const parseRestoreRequest = (data: unknown): { removedId: string } | null => {
+  const removedId = (data as { removedId?: unknown } | null)?.removedId;
+  return typeof removedId === "string" && DOC_ID.test(removedId) ? { removedId } : null;
+};

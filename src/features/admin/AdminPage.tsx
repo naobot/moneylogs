@@ -14,6 +14,7 @@ import { LogsSection } from "./LogsSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
 import { CleanupSection } from "./CleanupSection";
 import { ReportsSection } from "./ReportsSection";
+import { RemovedSection } from "./RemovedSection";
 
 import "./AdminPage.scss";
 
@@ -28,6 +29,8 @@ export const AdminPage = () => {
   const isAdmin = useIsAdmin({ forceRefresh: true });
   const [query, setQuery] = useState("");
   const [user, setUser] = useState<AdminUser | null>(null);
+  // Bumped when the reports queue deletes something, so the removed list shows it.
+  const [removedKey, setRemovedKey] = useState(0);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const lookup = useMutation(async (q: string) => (await adminLookupUser({ query: q })).data);
 
@@ -154,7 +157,9 @@ export const AdminPage = () => {
         </>
       )}
 
-      <ReportsSection onLookUp={lookUpFromList} />
+      <ReportsSection onLookUp={lookUpFromList} onRemoved={() => setRemovedKey((k) => k + 1)} />
+
+      <RemovedSection refreshKey={removedKey} />
 
       <CleanupSection onLookUp={lookUpFromList} />
     </div>

@@ -1,0 +1,186 @@
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import {
+  DocumentReference,
+  FieldValue,
+  Firestore,
+  getFirestore,
+  Timestamp,
+} from "firebase-admin/firestore";
+import { audit, requireAdmin } from "./admin";
+import {
+  excerpt,
+  parseRestoreRequest,
+  REMOVED_COPY_MAX_BYTES,
+  removedExpireAtMs,
+  restoreOrder,
+  type ReportTarget,
+} from "./moderationPlan";
+import { withSentryCall } from "./sentry";
+
+/**
+ * removed_content/{id}: a copy of a post or comment deleted from the /admin reports queue,
+ * with everything under it, kept REMOVED_KEEP_DAYS so a mistaken delete can be restored.
+ * Server-only (no rule allows it). A TTL policy on expireAt (firestore.indexes.json)
+ * deletes it after that, and deleting the author's account deletes it at once.
+ * Images aren't copied: deleting a post leaves its files in Storage, so a restored post
+ * shows them again.
+ */
+
+const removed = (db: Firestore) => db.collection("removed_content");
+
+type CopiedDoc = { path: string; data: Record<string, unknown> };
+
+/** The document and every document under it. */
+const collectTree = async (ref: DocumentReference): Promise<CopiedDoc[]> => {
+  const snap = await ref.get();
+  const out: CopiedDoc[] = snap.exists ? [{ path: ref.path, data: snap.data()! }] : [];
+  for (const collection of await ref.listCollections()) {
+    for (const child of (await collection.get()).docs) out.push(...(await collectTree(child.ref)));
+  }
+  return out;
+};
+
+/**
+ * Copy what's about to be deleted into removed_content. Throws, before anything is
+ * deleted, when it's too big to keep in one document.
+ */
+export const keepRemovedCopy = async (
+  db: Firestore,
+  target: DocumentReference,
+  meta: {
+    targetType: ReportTarget;
+    reportId: string;
+    authorUserDocId: string | null;
+    logId: string | null;
+    adminUid: string;
+  },
+): Promise<string> => {
+  const docs = await collectTree(target);
+  if (JSON.stringify(docs).length > REMOVED_COPY_MAX_BYTES) {
+    throw new HttpsError(
+      "failed-precondition",
+      "Too big to keep a restorable copy, so nothing was deleted. Delete it from the console.",
+    );
+  }
+  const ref = await removed(db).add({
+    targetPath: target.path,
+    targetType: meta.targetType,
+    reportId: meta.reportId,
+    authorUserDocId: meta.authorUserDocId,
+    logId: meta.logId,
+    removedBy: meta.adminUid,
+    removedAt: FieldValue.serverTimestamp(),
+    expireAt: Timestamp.fromMillis(removedExpireAtMs(Date.now())),
+    docs,
+  });
+  return ref.id;
+};
+
+export type AdminRemoved = {
+  id: string;
+  targetType: ReportTarget;
+  targetPath: string;
+  logId: string | null;
+  authorName: string | null;
+  excerpt: string;
+  /** Comments and other documents under it, kept with it. */
+  under: number;
+  removedAt: string | null;
+  expireAt: string | null;
+};
+
+/** Removed posts and comments still restorable, newest first. */
+export const adminRemovedList = onCall(
+  withSentryCall("adminRemovedList", async (request) => {
+    requireAdmin(request);
+    const db = getFirestore();
+    const snap = await removed(db).orderBy("removedAt", "desc").limit(100).get();
+    const items = await Promise.all(
+      snap.docs.map(async (d): Promise<AdminRemoved> => {
+        const r = d.data();
+        const docs = (r.docs ?? []) as CopiedDoc[];
+        const author = r.authorUserDocId
+          ? await db
+              .collection("users")
+              .doc(r.authorUserDocId as string)
+              .get()
+          : null;
+        return {
+          id: d.id,
+          targetType: r.targetType,
+          targetPath: r.targetPath,
+          logId: r.logId ?? null,
+          authorName: (author?.get("displayName") as string | undefined) ?? null,
+          excerpt: excerpt(docs.find((x) => x.path === r.targetPath)?.data.content),
+          under: Math.max(0, docs.length - 1),
+          removedAt: r.removedAt?.toDate?.().toISOString() ?? null,
+          expireAt: r.expireAt?.toDate?.().toISOString() ?? null,
+        };
+      }),
+    );
+    return { removed: items };
+  }),
+);
+
+/**
+ * Put a removed post or comment back as it was, with everything under it, and reopen
+ * nothing: its reports are marked restored. A comment needs its post to still exist.
+ */
+export const adminRestoreRemoved = onCall(
+  withSentryCall("adminRestoreRemoved", async (request) => {
+    const adminUid = requireAdmin(request);
+    const req = parseRestoreRequest(request.data);
+    if (!req) throw new HttpsError("invalid-argument", "Expected { removedId }.");
+    const db = getFirestore();
+    const copyRef = removed(db).doc(req.removedId);
+    const copy = await copyRef.get();
+    if (!copy.exists) throw new HttpsError("not-found", "That copy has expired or was restored.");
+    const targetType = copy.get("targetType") as ReportTarget;
+    const targetPath = copy.get("targetPath") as string;
+    const target = db.doc(targetPath);
+
+    if ((await target.get()).exists) {
+      throw new HttpsError("failed-precondition", "It's already back.");
+    }
+    const parentPost = targetType === "comment" ? target.parent.parent! : null;
+    if (parentPost && !(await parentPost.get()).exists) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Its post is gone, so the comment can't go back.",
+      );
+    }
+    const docs = restoreOrder((copy.get("docs") ?? []) as CopiedDoc[]);
+    const logPath = (docs.find((d) => d.path === targetPath)?.data.group as DocumentReference)
+      ?.path;
+    if (targetType === "post" && logPath && !(await db.doc(logPath).get()).exists) {
+      throw new HttpsError("failed-precondition", "Its log is gone, so the post can't go back.");
+    }
+
+    // Parents first, each write awaited in order, so a post is back before its comments.
+    // restoredAt tells the onDocumentCreated triggers (index.ts) to leave them be: no
+    // fresh createdAt, no comment notifications sent again.
+    const restoredAt = FieldValue.serverTimestamp();
+    for (const d of docs) await db.doc(d.path).set({ ...d.data, restoredAt });
+    if (parentPost) await parentPost.update({ commentCount: FieldValue.increment(1) });
+    await copyRef.delete();
+
+    const reports = await db.collection("reports").where("targetPath", "==", targetPath).get();
+    const batch = db.batch();
+    for (const r of reports.docs) {
+      if (r.get("status") === "actioned") {
+        batch.update(r.ref, {
+          status: "restored",
+          restoredAt: FieldValue.serverTimestamp(),
+          restoredBy: adminUid,
+        });
+      }
+    }
+    await batch.commit();
+    await audit(db, adminUid, "report_restore", {
+      removedId: req.removedId,
+      targetType,
+      targetPath,
+    });
+    return { restored: docs.length };
+  }),
+);

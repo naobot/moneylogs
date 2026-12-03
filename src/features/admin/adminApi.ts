@@ -124,11 +124,41 @@ export const adminReportsList = httpsCallable<void, { reports: AdminReport[] }>(
   "adminReportsList",
 );
 
-/** Dismiss a report, or delete the post or comment it points at. Closes its duplicates too. */
+/**
+ * Dismiss a report, or delete the post or comment it points at (a copy is kept 30 days so
+ * it can be restored). Closes its duplicates too.
+ */
 export const adminResolveReport = httpsCallable<
   { reportId: string; action: "dismiss" | "delete_content" },
   { status: "dismissed" | "actioned"; closed: number }
 >(functions, "adminResolveReport");
+
+/** A deleted post or comment still restorable (functions/src/removedContent.ts). */
+export type AdminRemoved = {
+  id: string;
+  targetType: "post" | "comment";
+  targetPath: string;
+  logId: string | null;
+  authorName: string | null;
+  excerpt: string;
+  /** Comments and other documents under it, kept with it. */
+  under: number;
+  removedAt: string | null;
+  /** When the copy is deleted for good. */
+  expireAt: string | null;
+};
+
+/** Posts and comments deleted from the reports queue in the last 30 days, newest first. */
+export const adminRemovedList = httpsCallable<void, { removed: AdminRemoved[] }>(
+  functions,
+  "adminRemovedList",
+);
+
+/** Put a removed post or comment back as it was. */
+export const adminRestoreRemoved = httpsCallable<{ removedId: string }, { restored: number }>(
+  functions,
+  "adminRestoreRemoved",
+);
 
 /** The server's own message for an HttpsError, else a generic one. */
 export const adminErrorMessage = (err: unknown): string =>

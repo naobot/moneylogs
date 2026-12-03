@@ -6,8 +6,11 @@ import {
   parseBlockRequest,
   parseReportRequest,
   parseResolveRequest,
+  parseRestoreRequest,
+  removedExpireAtMs,
   reportEmail,
   reportTargetPath,
+  restoreOrder,
   withoutBlockers,
 } from "./moderationPlan";
 
@@ -106,5 +109,30 @@ describe("excerpt", () => {
     expect(excerpt("a\n\n  b")).toBe("a b");
     expect(excerpt("y".repeat(EXCERPT_MAX + 5))).toHaveLength(EXCERPT_MAX + 1);
     expect(excerpt(undefined)).toBe("");
+  });
+});
+
+describe("removed content copies", () => {
+  it("keeps a copy for 30 days", () => {
+    expect(removedExpireAtMs(0)).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+
+  it("restores parents before what's under them", () => {
+    const docs = [
+      { path: "log_posts/p/comments/c/reactions/r" },
+      { path: "log_posts/p" },
+      { path: "log_posts/p/comments/c" },
+    ];
+    expect(restoreOrder(docs).map((d) => d.path)).toEqual([
+      "log_posts/p",
+      "log_posts/p/comments/c",
+      "log_posts/p/comments/c/reactions/r",
+    ]);
+  });
+
+  it("parses a restore request", () => {
+    expect(parseRestoreRequest({ removedId: "abc" })).toEqual({ removedId: "abc" });
+    expect(parseRestoreRequest({ removedId: "a/b" })).toBeNull();
+    expect(parseRestoreRequest(null)).toBeNull();
   });
 });

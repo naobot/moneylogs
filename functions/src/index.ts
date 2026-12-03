@@ -52,6 +52,8 @@ export const updatePostMetadata = onDocumentCreated(
     const { postId } = event.params;
 
     if (!postData?.author || !postData?.group) return;
+    // Put back from the /admin reports queue (removedContent.ts): already stamped.
+    if (postData.restoredAt) return;
 
     const timestamp = FieldValue.serverTimestamp();
 
@@ -102,6 +104,8 @@ export const updateCommentMetadata = onDocumentCreated(
     const { postId, commentId } = event.params;
 
     if (!commentData?.authorId) return;
+    // Put back from the /admin reports queue (removedContent.ts): no new notifications.
+    if (commentData.restoredAt) return;
 
     const timestamp = FieldValue.serverTimestamp();
     const actorId: string = commentData.authorId.id;
@@ -615,6 +619,7 @@ export { getInviteCode, acceptInvite } from "./invites";
 export { inviteFriendsToLog } from "./logInvites";
 export { getLogInviteCode, previewLogInvite, joinLog } from "./logInviteLinks";
 export { joinLedger } from "./ledgerJoin";
+export { adminRemovedList, adminRestoreRemoved } from "./removedContent";
 export { giftKnickKnack } from "./gifts";
 export { awardSocialLogJoin } from "./awardSocialLogJoin";
 export { revokeLogImageLinks } from "./revokeLogImageLinks";

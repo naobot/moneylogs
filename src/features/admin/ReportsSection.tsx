@@ -31,7 +31,14 @@ const linkFor = (r: AdminReport): string | null =>
  * to MODERATION_EMAIL. Act within 24 hours (App Store guideline 1.2): dismiss it, delete
  * the post or comment, or look up the author to delete their account.
  */
-export const ReportsSection = ({ onLookUp }: { onLookUp: (uid: string) => void }) => {
+export const ReportsSection = ({
+  onLookUp,
+  onRemoved,
+}: {
+  onLookUp: (uid: string) => void;
+  /** Something was deleted: the removed list (RemovedSection) can show it. */
+  onRemoved?: () => void;
+}) => {
   const { showToast } = useToastContext();
   const [reports, setReports] = useState<AdminReport[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +76,9 @@ export const ReportsSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
   const resolve = async (r: AdminReport, action: "dismiss" | "delete_content") => {
     if (
       action === "delete_content" &&
-      !window.confirm(`Delete this ${r.targetType}${r.targetName ? ` by ${r.targetName}` : ""}?`)
+      !window.confirm(
+        `Delete this ${r.targetType}${r.targetName ? ` by ${r.targetName}` : ""}? A copy is kept for 30 days under "removed" in case you need to restore it.`,
+      )
     )
       return;
     setWorking(r.id);
@@ -77,6 +86,7 @@ export const ReportsSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
       const { data } = await adminResolveReport({ reportId: r.id, action });
       // Other reports on the same thing closed with it.
       setReports((current) => current?.filter((x) => x.targetPath !== r.targetPath) ?? current);
+      if (action === "delete_content") onRemoved?.();
       showToast(
         `${action === "dismiss" ? "Dismissed" : "Deleted"}${
           data.closed > 1 ? ` (${data.closed} reports closed)` : ""
