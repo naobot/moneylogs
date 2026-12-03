@@ -2,7 +2,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onObjectFinalized } from "firebase-functions/v2/storage";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
+import { getDownloadURL, getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/https";
 import sharp from "sharp";
 import {
@@ -237,9 +237,10 @@ export const processUploadedImage = onObjectFinalized(
       await outputFile.save(outputBuffer, {
         metadata: { contentType: "image/webp" },
       });
-      await outputFile.makePublic();
-
-      const downloadUrl = `https://storage.googleapis.com/${bucket}/${outputPath}`;
+      // A token URL, not a public object: anyone the post's log lets read it gets the
+      // URL, but the object itself stays private (log visibility). Images processed
+      // before this were made public and keep their storage.googleapis.com URLs.
+      const downloadUrl = await getDownloadURL(outputFile);
 
       const postRef = db.collection("log_posts").doc(postId);
       await postRef.update({

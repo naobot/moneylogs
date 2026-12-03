@@ -9,6 +9,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import { getUserDocRef, useMutation } from "./useFirebase";
+import type { LogVisibility } from "@/utils/logVisibility";
 
 type AddNewLogGroupArgs = {
   title: string;
@@ -143,6 +144,19 @@ export const useLogGroupQuery = () => {
     return true;
   };
 
+  // Who can see the log (utils/logVisibility): the creator only, in Manage, as the rules
+  // allow.
+  const updateLogGroupVisibilityFn = async ({
+    groupId,
+    visibility,
+  }: {
+    groupId: string;
+    visibility: LogVisibility;
+  }): Promise<boolean> => {
+    await updateDoc(doc(db, "log_groups", groupId), { visibility });
+    return true;
+  };
+
   const addNewLogGroupMutation = useMutation(addNewLogGroupFn);
   const joinGroupMutation = useMutation(joinGroupFn);
   const addGroupToMemberMutation = useMutation(addGroupToMemberFn);
@@ -152,6 +166,7 @@ export const useLogGroupQuery = () => {
     joinGroup: joinGroupMutation,
     addGroupToMember: addGroupToMemberMutation,
     updateLogGroupTitle: useMutation(updateLogGroupTitleFn),
+    updateLogGroupVisibility: useMutation(updateLogGroupVisibilityFn),
     addNewLogGroupFn,
     joinGroupFn,
     addGroupToMemberFn,

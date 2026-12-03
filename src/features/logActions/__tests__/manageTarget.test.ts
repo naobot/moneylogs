@@ -11,7 +11,13 @@ describe("manageTarget", () => {
       title: "Tokyo",
       kind: "social",
       creatorUid: "uid-1",
+      visibility: "link",
     });
+  });
+
+  it("carries a social log's visibility", () => {
+    const group = { id: "g1", title: "Tokyo", visibility: "members" } as unknown as Group;
+    expect(manageTargetForGroup(group).visibility).toBe("members");
   });
 
   it("leaves the creator unknown for older social groups", () => {

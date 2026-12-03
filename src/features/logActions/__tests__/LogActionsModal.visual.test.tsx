@@ -19,7 +19,10 @@ vi.mock("@/hooks/useLedgerQuery", () => ({
   useLedgerQuery: () => ({ updateLedgerTitle: { mutate: async () => true, isLoading: false } }),
 }));
 vi.mock("@/hooks/useLogGroupQuery", () => ({
-  useLogGroupQuery: () => ({ updateLogGroupTitle: { mutate: async () => true, isLoading: false } }),
+  useLogGroupQuery: () => ({
+    updateLogGroupTitle: { mutate: async () => true, isLoading: false },
+    updateLogGroupVisibility: { mutate: async () => true, isLoading: false },
+  }),
 }));
 
 import LogActionsModal from "../LogActionsModal";
@@ -62,5 +65,48 @@ describe("LogActionsModal (visual)", () => {
     expect(document.querySelector(".Modal__title")?.textContent).toBe("delete financial log");
     expect(document.querySelector(".LogActions__confirm .Field__box")).not.toBeNull();
     await v.snapshot("delete log wide");
+  });
+
+  // Who can see a social log: three radio rows for its creator, the chosen one inverted.
+  it("phone: a social log's creator choosing who can see it", async () => {
+    await page.viewport(390, 844);
+    v.render(
+      <LogActionsModal
+        isOpen
+        onClose={() => {}}
+        logId="g1"
+        logTitle="tokyo trip"
+        kind="social"
+        creatorUid="uid-1"
+        visibility="members"
+      />,
+    );
+    await v.settled();
+    const section = document.querySelector(".LogActions__visibility")!;
+    expect(section.querySelector("h4")?.textContent).toBe("who can see it");
+    const rows = section.querySelectorAll(".RadioRows__row");
+    expect(rows).toHaveLength(3);
+    expect(rows[2].classList.contains("RadioRows__row--chosen")).toBe(true);
+    await v.sizes("manage social log visibility");
+  });
+
+  it("phone: another member sees the setting, read-only", async () => {
+    await page.viewport(390, 844);
+    v.render(
+      <LogActionsModal
+        isOpen
+        onClose={() => {}}
+        logId="g1"
+        logTitle="tokyo trip"
+        kind="social"
+        creatorUid="uid-someone-else"
+        visibility="signed_in"
+      />,
+    );
+    await v.settled();
+    const section = document.querySelector(".LogActions__visibility")!;
+    expect(section.querySelector(".RadioRows")).toBeNull();
+    expect(section.textContent).toContain("Only the log's creator can change this.");
+    await v.snapshot("manage social log visibility member");
   });
 });

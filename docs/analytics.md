@@ -34,6 +34,7 @@ amounts or free text.
 | `archive_log`           | Archived / unarchived                                                | `log_kind`, `archived`                                                                                                                 |
 | `delete_log`            | Deleted                                                              | `log_kind`                                                                                                                             |
 | `rename_log`            | Renamed by its creator                                               | `log_kind`                                                                                                                             |
+| `change_log_visibility` | A social log's creator changed who can see it                        | `visibility` (`link`, `signed_in`, `members`)                                                                                          |
 | `invite_friends_to_log` | Invites sent from the invite modal                                   | `log_kind`, `invited_friends`                                                                                                          |
 | `add_post`              | New post in a social log                                             | `travelling`                                                                                                                           |
 | `pull_ledger_spending`  | Financial-log entries pulled into a post                             | `ledgers`, `entries` (counts)                                                                                                          |
@@ -85,7 +86,7 @@ In the Firebase console → Analytics (or analytics.google.com, property for mon
    scope **Event**, one for each param below (dimension name can match the param):
    `log_kind`, `tutorial`, `archived`, `travelling`, `has_comments`, `shared_log`,
    `has_note`, `source`, `drawer`, `signed_in`, `period`, `action`, `kind`, `from`,
-   `include_past`, `shared_parent`, `result`, `repeat`.
+   `include_past`, `shared_parent`, `result`, `repeat`, `visibility`.
    And as custom **metrics** (unit: standard): `invited_friends`, `created`.
    `method` and `content_type` are built in. Dimensions only apply to data from the
    time they're created, not before.

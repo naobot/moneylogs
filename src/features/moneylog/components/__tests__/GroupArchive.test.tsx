@@ -58,6 +58,7 @@ describe("GroupArchive", () => {
       title: "Tokyo",
       kind: "social",
       creatorUid: "uid-1",
+      visibility: "link",
     });
   });
 });

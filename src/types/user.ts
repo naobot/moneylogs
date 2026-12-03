@@ -49,6 +49,8 @@ export type Group = {
   members: Array<DocumentReference>;
   /** Auth uids of `members`, kept in step by syncLogMemberUids (rules and queries use it). */
   memberUids?: string[];
+  /** Who can see it, set by its creator (utils/logVisibility); none means "link". */
+  visibility?: "link" | "signed_in" | "members";
   start: Timestamp;
   end: Timestamp;
   startWallClock?: string; // "YYYY-MM-DDTHH:mm" — timezone-agnostic wall-clock time
