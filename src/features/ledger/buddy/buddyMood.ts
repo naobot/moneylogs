@@ -10,6 +10,7 @@ import {
 } from "@/utils/ledgerStats";
 import { BuddyMood, FACES, MOOD_SCALE, pick, ScaleMood } from "./faces";
 import { DaySpending, daySpending } from "./buddyCheckIn";
+import { BuddyLocal, Hemisphere, Season, seasonOf } from "./buddyLocal";
 
 /** The buddy sleeps from 23:00 until 07:00 in the viewer's own timezone. */
 export const BUDDY_SLEEP_FROM = 23;
@@ -38,6 +39,10 @@ export type DayFacts = {
   weekday: number;
   dayOfMonth: number;
   partOfDay: PartOfDay;
+  /** Where they live: only with a city saved and the setting on. */
+  season?: Season;
+  /** Weather and holidays there, once the lookup is in. */
+  local?: BuddyLocal;
 };
 
 /** What the speech bubble can talk about. */
@@ -144,6 +149,8 @@ export const buddyMood = ({
   today,
   localHour,
   confirmedNoSpend,
+  hemisphere,
+  local,
 }: {
   ledgerId: string;
   categories: ReadonlyArray<LedgerCategory>;
@@ -156,6 +163,10 @@ export const buddyMood = ({
   /** "YYYY-MM-DD" in the viewer's timezone. */
   today: string;
   localHour: number;
+  /** Of the person's city (users.placeCoords), for the season. */
+  hemisphere?: Hemisphere | null;
+  /** Weather and holidays in their city (useBuddyLocal). */
+  local?: BuddyLocal | null;
 }): BuddyState => {
   const month = today.slice(0, 7);
   const seed = daySeed(ledgerId, today);
@@ -206,6 +217,8 @@ export const buddyMood = ({
       weekday: dayjs(today).day(),
       dayOfMonth: Number(today.slice(8, 10)),
       partOfDay: partOfDay(localHour),
+      ...(hemisphere ? { season: seasonOf(Number(today.slice(5, 7)), hemisphere) } : {}),
+      ...(local ? { local } : {}),
     },
   };
 

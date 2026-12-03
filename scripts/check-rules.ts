@@ -1,7 +1,8 @@
 // scripts/check-rules.ts
 //
 // Checks the social-log Firestore rules (log_groups, log_posts, comments, processing),
-// plus ledger schedules, scheduled entries, budget snapshots and the `deleting` guards,
+// plus ledger schedules, scheduled entries, budget snapshots, the `deleting` guards and the
+// server-only buddy caches,
 // against the local emulator: each case is a write the app makes, which must be allowed,
 // or a forged one, which must be denied. Run it after changing firestore.rules:
 //
@@ -590,6 +591,16 @@ async function main() {
     setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-09"), snapshotData()),
   );
   await denied("an entry while the ledger is being deleted", () => addDoc(entries, entryData()));
+
+  // The buddy's weather and holiday caches are server-only (functions/src/buddyLocal.ts).
+  await denied("reading the weather cache", () => getDoc(doc(db, "weather_cache", "35.0_135.8")));
+  await denied("writing the weather cache", () =>
+    setDoc(doc(db, "weather_cache", "35.0_135.8"), { fetchedAt: 0, days: [] }),
+  );
+  await denied("reading the holiday cache", () => getDoc(doc(db, "holiday_cache", "JP_2026")));
+  await denied("writing the holiday cache", () =>
+    setDoc(doc(db, "holiday_cache", "JP_2026"), { fetchedAt: 0, holidays: [] }),
+  );
 
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");
   process.exit(failures ? 1 : 0);

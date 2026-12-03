@@ -25,7 +25,8 @@ export const Privacy = () => (
       </li>
       <li>
         <strong>Profile:</strong> the display name, location text, timezone and default currency you
-        choose.
+        choose. If you pick a city, its rough position (rounded to about 10 km) and country are kept
+        privately with your account for your budget buddy.
       </li>
       <li>
         <strong>What you log:</strong> posts, amounts, comments, reactions, photos you attach, and
@@ -62,6 +63,18 @@ export const Privacy = () => (
       Everything is stored with Google Firebase (Authentication, Firestore, Cloud Storage, Cloud
       Functions, Cloud Messaging). Errors are processed by Sentry. Neither may use it for anything
       else.
+    </p>
+    <p>
+      For the budget buddy's weather and holiday chat, moneylogs' server (never your device) asks{" "}
+      <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">
+        Open-Meteo
+      </a>{" "}
+      for the forecast at your city's rough position, and{" "}
+      <a href="https://date.nager.at" target="_blank" rel="noopener noreferrer">
+        Nager.Date
+      </a>{" "}
+      for your country's public holidays. Neither is sent anything about you or your account. You
+      can turn this off in <Link to="/me">your settings</Link> (Profile).
     </p>
 
     <h3>deleting it</h3>

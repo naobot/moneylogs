@@ -157,6 +157,73 @@ describe("lines about today", () => {
   });
 });
 
+describe("lines about where they live", () => {
+  const at = (d: Partial<DayFacts>): BuddyFacts => ({
+    ...bareFacts,
+    day: {
+      spending: "usual",
+      yesterday: "usual",
+      noSpend: false,
+      weekday: 2,
+      dayOfMonth: 12,
+      partOfDay: "afternoon",
+      ...d,
+    },
+  });
+  const said = (d: Partial<DayFacts>) => dayLines(at(d)).join(" | ");
+  const rain = { sky: "rain", temp: "cold", wet: true } as const;
+  const sun = { sky: "clear", temp: "mild", wet: false } as const;
+
+  it("talks about today's weather in the daytime, and tomorrow's in the evening", () => {
+    expect(said({ local: { weather: { today: rain, tomorrow: sun } } })).toMatch(/rain/);
+    expect(said({ local: { weather: { today: rain, tomorrow: sun } } })).not.toMatch(
+      /tomorrow looks sunny/,
+    );
+    const evening = said({
+      partOfDay: "evening",
+      local: { weather: { today: rain, tomorrow: sun } },
+    });
+    expect(evening).toMatch(/tomorrow looks sunny/);
+    expect(evening).not.toMatch(/rainy one today/);
+  });
+
+  it("names a holiday today or tomorrow", () => {
+    expect(said({ local: { holiday: { today: "Boxing Day" } } })).toMatch(/Boxing Day today/);
+    expect(said({ local: { holiday: { tomorrow: "Christmas Day" } } })).toMatch(
+      /Christmas Day tomorrow/,
+    );
+    expect(
+      said({ partOfDay: "morning", local: { holiday: { tomorrow: "Christmas Day" } } }),
+    ).not.toMatch(/Christmas Day/);
+  });
+
+  it("knows the season", () => {
+    expect(said({ season: "winter" })).toMatch(/winter/);
+    expect(said({ season: "summer" })).toMatch(/summer/);
+  });
+
+  it("says nothing about it without a city", () => {
+    expect(said({})).not.toMatch(/rain|sunny|winter|summer|holiday/);
+  });
+
+  it("never uses numbers, in every kind of weather", () => {
+    const skies = ["clear", "cloudy", "fog", "rain", "snow", "storm"] as const;
+    const temps = ["freezing", "cold", "mild", "warm", "hot"] as const;
+    for (const sky of skies) {
+      for (const temp of temps) {
+        for (const partOfDay of ["morning", "evening"] as const) {
+          const w = { sky, temp, wet: sky === "rain" };
+          for (const line of dayLines(
+            at({ partOfDay, local: { weather: { today: w, tomorrow: w } } }),
+          )) {
+            expect(line).not.toMatch(/\d|undefined|null/);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe("buddyCheckInComment", () => {
   it.each(["quiet", "light"] as const)("picks a %s line that holds for the day", (kind) => {
     const line = buddyCheckInComment(kind, { asleep: false, seed: 7 });
