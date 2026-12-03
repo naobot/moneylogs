@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/config/firebase-config";
 import { reportError } from "@/utils/reportError";
@@ -56,20 +56,60 @@ export const joinRefusal = (error: unknown): "full" | "ended" | "invalid" | null
 };
 
 /**
- * The log's shareable invite link, fetched when `enabled` (a member opening the invite
- * sheet or Manage). `reset` swaps in a new code and retires the old link.
+ * The current code per log, shared by every place that shows the link (the invite sheet
+ * stays mounted with the log while Manage opens over it), so a reset in one shows in
+ * all of them at once instead of leaving a retired link on screen.
+ */
+const sharedCodes = new Map<string, string>();
+const codeListeners = new Set<() => void>();
+
+export const setSharedLogInviteCode = (logId: string, code: string) => {
+  sharedCodes.set(logId, code);
+  codeListeners.forEach((listener) => listener());
+};
+
+export const sharedLogInviteCode = (logId: string): string | undefined => sharedCodes.get(logId);
+
+const subscribeToCodes = (listener: () => void) => {
+  codeListeners.add(listener);
+  return () => {
+    codeListeners.delete(listener);
+  };
+};
+
+/**
+ * The log's shareable invite link while `enabled` (a member has the invite sheet or
+ * Manage open). Each opening asks the server again and shows no link until it answers:
+ * the creator may have reset it since, here or on another device. `reset` swaps in a
+ * new code, which every open view picks up.
  */
 export const useLogInviteLink = (logId: string | undefined, enabled: boolean) => {
-  const [code, setCode] = useState<string | null>(null);
+  const code = useSyncExternalStore(subscribeToCodes, () =>
+    logId ? sharedCodes.get(logId) : undefined,
+  );
+  // Which opening has heard back from the server. Closing forgets it, so the next
+  // opening waits for a fresh answer rather than showing a link that may be retired.
+  const [opening, setOpening] = useState(0);
+  const [freshFor, setFreshFor] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (enabled !== wasEnabled) {
+    setWasEnabled(enabled);
+    if (enabled) {
+      setOpening((n) => n + 1);
+      setFailed(false);
+    }
+  }
 
   useEffect(() => {
-    if (!logId || !enabled || code) return;
+    if (!logId || !enabled) return;
     let cancelled = false;
     getLogInviteCode(logId)
       .then((next) => {
-        if (!cancelled) setCode(next);
+        if (cancelled) return;
+        setSharedLogInviteCode(logId, next);
+        setFreshFor(opening);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -79,13 +119,13 @@ export const useLogInviteLink = (logId: string | undefined, enabled: boolean) =>
     return () => {
       cancelled = true;
     };
-  }, [logId, enabled, code]);
+  }, [logId, enabled, opening]);
 
   const reset = useCallback(async () => {
     if (!logId) return false;
     setResetting(true);
     try {
-      setCode(await getLogInviteCode(logId, true));
+      setSharedLogInviteCode(logId, await getLogInviteCode(logId, true));
       track("reset_log_invite");
       return true;
     } catch (err) {
@@ -96,8 +136,9 @@ export const useLogInviteLink = (logId: string | undefined, enabled: boolean) =>
     }
   }, [logId]);
 
+  const shown = enabled && freshFor === opening && code && logId ? code : undefined;
   return {
-    url: code && logId ? shareUrl(logJoinPath(logId, code)) : undefined,
+    url: shown && logId ? shareUrl(logJoinPath(logId, shown)) : undefined,
     failed,
     resetting,
     reset,
