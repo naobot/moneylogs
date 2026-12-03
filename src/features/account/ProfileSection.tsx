@@ -92,16 +92,21 @@ export const ProfileSection = () => {
       setNewTimezone(user?.timezone);
     }
     setNewTimezonePlace(user?.timezonePlace);
+    // The form now shows the saved place, so an unsaved pick is gone too (or its
+    // coordinates would be saved with the restored city).
+    setPickedPlace(null);
     setNewBuddyLocal(user?.buddyLocal !== false);
     if (user?.defaultCurrency) {
       setNewDefaultCurrency(user.defaultCurrency);
     }
   }, [user]);
 
+  const pickedLabel = (place: Place) => (place.kind === "city" ? placeLabel(place) : undefined);
+
   const handlePickPlace = (place: Place) => {
     setPickedPlace(place);
     setNewTimezone(place.timezone);
-    setNewTimezonePlace(place.kind === "city" ? placeLabel(place) : undefined);
+    setNewTimezonePlace(pickedLabel(place));
     const next = nextDisplayLocation(newDisplayLocation, suggestedLocation, place);
     if (next !== newDisplayLocation) {
       setNewDisplayLocation(next);
@@ -120,7 +125,12 @@ export const ProfileSection = () => {
         timezone: newTimezone,
         timezonePlace: newTimezonePlace,
         defaultCurrency: newDefaultCurrency,
-        placeFields: pickedPlace ? await placeFieldsForSave(pickedPlace) : undefined,
+        // Only coordinates for the place being saved: a pick the form no longer shows
+        // leaves them alone.
+        placeFields:
+          pickedPlace && pickedLabel(pickedPlace) === newTimezonePlace
+            ? await placeFieldsForSave(pickedPlace)
+            : undefined,
         buddyLocal: newBuddyLocal,
       });
       setPickedPlace(null);

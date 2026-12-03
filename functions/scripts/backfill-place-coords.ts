@@ -182,14 +182,25 @@ const undo = async (path: string) => {
   );
 };
 
-/** Coordinates that no bundled place named timezonePlace sits at. */
+/**
+ * Coordinates that no bundled place named timezonePlace, in the saved timezone, sits at.
+ * The zone matters as it does in matchPlace: Portland, Oregon and Portland, Maine share a
+ * label, and a client that changes the city without updating the coordinates still
+ * updates the zone.
+ */
 const stale = (user: QueryDocumentSnapshot): boolean => {
   const place = user.get("timezonePlace");
   if (typeof place !== "string" || !place) return true;
   const saved = user.get("placeCoords");
+  const timezone = user.get("timezone");
   return !(byLabel.get(place) ?? []).some((row) => {
     const c = coordsOf(row);
-    return c && sameCoords(saved, c) && cities.rows[row][1] === user.get("placeCountry");
+    return (
+      c &&
+      sameCoords(saved, c) &&
+      cities.rows[row][1] === user.get("placeCountry") &&
+      cities.tz[cities.rows[row][3]] === timezone
+    );
   });
 };
 
