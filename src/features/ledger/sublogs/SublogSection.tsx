@@ -70,7 +70,7 @@ const UnlinkButton = ({
       setConfirming(false);
     } catch (err) {
       const { message, expected } = sublogErrorMessage(err);
-      if (!expected) reportError(err, { feature: "sublogs", action: "unlink" });
+      if (!expected) reportError(err, { feature: "sublogs", action: "unlink", toast: false });
       setError(message);
     } finally {
       setBusy(false);
@@ -217,7 +217,7 @@ const LinkForm = ({ ledger, ledgers }: { ledger: Ledger; ledgers: ReadonlyArray<
       showToast(`${lineName} now counts in ${parent.title}`, "success");
     } catch (err) {
       const { message, expected } = sublogErrorMessage(err);
-      if (!expected) reportError(err, { feature: "sublogs", action: "link" });
+      if (!expected) reportError(err, { feature: "sublogs", action: "link", toast: false });
       setError(message);
     } finally {
       setBusy(false);

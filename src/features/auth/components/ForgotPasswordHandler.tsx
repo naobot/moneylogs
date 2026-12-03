@@ -44,7 +44,7 @@ const ForgotPasswordHandler = ({ initialEmail = "", onBack }: ForgotPasswordHand
         setSentTo(address);
       } else {
         if (!isExpectedResetRequestError(code)) {
-          reportError(err, { feature: "account", action: "forgot_password" });
+          reportError(err, { feature: "account", action: "forgot_password", toast: false });
         }
         setError(getResetEmailErrorMessage(code));
       }

@@ -12,6 +12,7 @@ import { useAuthState } from "react-firebase-hooks/auth";
 import { auth } from "@/config/firebase-config";
 import Layout from "@/features/layout/Layout";
 import GlobalErrorHandler from "@/utils/errorHandler";
+import { registerErrorToast } from "@/utils/errorToast";
 import { useToastContext } from "@/hooks/useToastContext";
 import { useAppVersionRefresh } from "@/hooks/useAppVersionRefresh";
 import { PageViewTracker } from "@/hooks/usePageViewTracking";
@@ -107,6 +108,8 @@ const App = () => {
 
   useEffect(() => {
     GlobalErrorHandler.getInstance().initialize(showToast);
+    registerErrorToast(showToast);
+    return () => registerErrorToast(null);
   }, [showToast]);
 
   // The bridge still mounts, so the splash screen hides and the status bar matches.

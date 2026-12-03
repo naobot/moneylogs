@@ -46,7 +46,7 @@ export const GiftSection = ({ userDocId, inventory, onChanged }: GiftSectionProp
       onChanged();
     } catch (err) {
       if (!isExpectedAdminError(err)) {
-        reportError(err, { feature: "admin", action: "gift", tags: { mode } });
+        reportError(err, { feature: "admin", action: "gift", tags: { mode }, toast: false });
       }
       setError(adminErrorMessage(err));
     }

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react";
+import { toastCaughtError } from "@/utils/errorToast";
 
 /** Which part of the app a report comes from; becomes the `feature` tag in Sentry. */
 export type Feature =
@@ -35,6 +36,12 @@ type ReportContext = {
   action: string;
   /** "warning" for failures the user won't notice (e.g. a seen-flag that didn't save). */
   level?: "error" | "warning";
+  /**
+   * Show the generic "Something went wrong" toast. Defaults to on for "error" and off for
+   * "warning". A call site that shows its own error toast needn't turn it off: the
+   * generic one stands down when another error toast appears at the same time.
+   */
+  toast?: boolean;
   /** Searchable tags beyond feature/action, e.g. the wizard step. Keep values short. */
   tags?: Record<string, string>;
   /** Free-form context shown on the event. Never put personal data here. */
@@ -50,11 +57,12 @@ const errorCode = (error: unknown): string | undefined => {
 /**
  * Report an error the app caught and handled (so the global handlers never see it) to
  * Sentry, with the original stack and tags for where it happened. Also logs to the
- * console. Use it in catch blocks instead of a bare console.error.
+ * console, and tells the user with a toast (see `toast`). Use it in catch blocks instead
+ * of a bare console.error.
  */
 export const reportError = (
   error: unknown,
-  { feature, action, level = "error", tags, extra }: ReportContext,
+  { feature, action, level = "error", toast = level === "error", tags, extra }: ReportContext,
 ): void => {
   console.error(`[${feature}] ${action} failed:`, error);
   const code = errorCode(error);
@@ -69,6 +77,7 @@ export const reportError = (
     tags: { feature, action, ...(code ? { error_code: code } : {}), ...tags },
     extra: error instanceof Error ? extra : { ...extra, thrown: error },
   });
+  if (toast) toastCaughtError(error);
 };
 
 /**

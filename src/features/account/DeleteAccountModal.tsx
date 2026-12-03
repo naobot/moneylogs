@@ -60,7 +60,7 @@ export const DeleteAccountModal = ({ isOpen, onClose }: DeleteAccountModalProps)
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (!isExpectedAccountError(code)) {
-        reportError(err, { feature: "account", action: "delete_account" });
+        reportError(err, { feature: "account", action: "delete_account", toast: false });
       }
       setError(getDeleteAccountErrorMessage(code));
       setPending(false);

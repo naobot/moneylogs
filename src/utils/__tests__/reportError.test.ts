@@ -5,6 +5,8 @@ const { captureException, addBreadcrumb } = vi.hoisted(() => ({
   addBreadcrumb: vi.fn(),
 }));
 vi.mock("@sentry/react", () => ({ captureException, addBreadcrumb }));
+const { toastCaughtError } = vi.hoisted(() => ({ toastCaughtError: vi.fn() }));
+vi.mock("@/utils/errorToast", () => ({ toastCaughtError }));
 
 import { reportError, trackStep } from "@/utils/reportError";
 
@@ -51,6 +53,20 @@ describe("reportError", () => {
   it("still logs to the console", () => {
     reportError(new Error("x"), { feature: "create_log", action: "create_log" });
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it("tells the user about errors, not warnings, unless told otherwise", () => {
+    const err = new Error("x");
+    reportError(err, { feature: "log_post", action: "create_post" });
+    expect(toastCaughtError).toHaveBeenCalledWith(err);
+
+    toastCaughtError.mockClear();
+    reportError(err, { feature: "ledger_tour", action: "record_tour", level: "warning" });
+    reportError(err, { feature: "registration", action: "register", toast: false });
+    expect(toastCaughtError).not.toHaveBeenCalled();
+
+    reportError(err, { feature: "push", action: "turn_on", level: "warning", toast: true });
+    expect(toastCaughtError).toHaveBeenCalledWith(err);
   });
 });
 

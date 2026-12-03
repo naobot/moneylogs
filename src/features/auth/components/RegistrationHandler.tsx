@@ -73,7 +73,12 @@ const RegistrationHandler = ({ redirectTo }: { redirectTo?: string }) => {
       if (isExpectedRegistrationError(err.code)) {
         console.log(`${err.code}: ${err.message}`);
       } else {
-        reportError(error, { feature: "registration", action: "register", tags: { step } });
+        reportError(error, {
+          feature: "registration",
+          action: "register",
+          tags: { step },
+          toast: false,
+        });
       }
     }
   };

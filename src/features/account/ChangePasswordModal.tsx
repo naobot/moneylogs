@@ -104,7 +104,7 @@ export const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProp
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (!isExpectedAccountError(code)) {
-        reportError(err, { feature: "account", action: "change_password" });
+        reportError(err, { feature: "account", action: "change_password", toast: false });
       }
       setError(getPasswordChangeErrorMessage(code));
     } finally {

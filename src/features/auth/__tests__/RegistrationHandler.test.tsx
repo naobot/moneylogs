@@ -112,7 +112,7 @@ describe("RegistrationHandler", () => {
     });
     expect(mockReportError).toHaveBeenCalledWith(
       { code: "auth/network-request-failed" },
-      { feature: "registration", action: "register", tags: { step: "auth_account" } },
+      { feature: "registration", action: "register", tags: { step: "auth_account" }, toast: false },
     );
   });
 
@@ -126,7 +126,7 @@ describe("RegistrationHandler", () => {
     await fillAndSubmit();
     expect(mockReportError).toHaveBeenLastCalledWith(
       { code: "unavailable" },
-      { feature: "registration", action: "register", tags: { step: "user_doc" } },
+      { feature: "registration", action: "register", tags: { step: "user_doc" }, toast: false },
     );
 
     // The doc saved; a later step failing is a different problem.
@@ -137,7 +137,12 @@ describe("RegistrationHandler", () => {
     });
     expect(mockReportError).toHaveBeenLastCalledWith(
       { code: "auth/internal-error" },
-      { feature: "registration", action: "register", tags: { step: "after_user_doc" } },
+      {
+        feature: "registration",
+        action: "register",
+        tags: { step: "after_user_doc" },
+        toast: false,
+      },
     );
   });
 

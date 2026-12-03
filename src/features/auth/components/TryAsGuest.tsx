@@ -26,7 +26,7 @@ export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code !== "auth/operation-not-allowed" && code !== "auth/too-many-requests") {
-        reportError(err, { feature: "registration", action: "try_as_guest" });
+        reportError(err, { feature: "registration", action: "try_as_guest", toast: false });
       }
       setError(
         code === "auth/operation-not-allowed"
