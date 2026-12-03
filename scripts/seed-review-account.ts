@@ -195,6 +195,7 @@ async function seed() {
   const groupRef = await addDoc(collection(db, "log_groups"), {
     title: "Island weekend",
     members: [userRef],
+    memberUids: [uid],
     createdBy: uid,
     max_participants: 10,
     startWallClock,
