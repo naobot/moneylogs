@@ -1,5 +1,5 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineString } from "firebase-functions/params";
+import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { DocumentSnapshot, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { apply, callerUserDoc } from "./friends";
@@ -36,8 +36,12 @@ import {
  * the actor.
  */
 
-/** Where new reports are emailed; empty logs them instead (set it at deploy). */
-export const MODERATION_EMAIL = defineString("MODERATION_EMAIL", { default: "" });
+/**
+ * Where new reports are emailed. A secret, so the address stays out of the repo:
+ *   firebase functions:secrets:set MODERATION_EMAIL
+ * Under the emulator the email is only logged (as sendEmail does).
+ */
+export const MODERATION_EMAIL = defineSecret("MODERATION_EMAIL");
 
 /** Who wrote what a report points at (a user doc id), or null if it's gone. */
 const authorOf = (targetType: ReportTarget, snap: DocumentSnapshot): string | null => {
@@ -56,7 +60,7 @@ const dayKey = () => new Date().toISOString().slice(0, 10);
  * is never gated on a confirmed email.
  */
 export const reportContent = onCall(
-  { secrets: [RESEND_API_KEY] },
+  { secrets: [RESEND_API_KEY, MODERATION_EMAIL] },
   withSentryCall("reportContent", async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
@@ -111,7 +115,7 @@ export const reportContent = onCall(
 
     // The report is saved either way; a failed email only means checking /admin.
     try {
-      const to = MODERATION_EMAIL.value();
+      const to = process.env.FUNCTIONS_EMULATOR === "true" ? "" : MODERATION_EMAIL.value();
       const email = reportEmail(
         { id: reportRef.id, targetType: req.targetType, reason: req.reason },
         APP_URL.value(),
