@@ -1,4 +1,4 @@
-import { Firestore, getFirestore } from "firebase-admin/firestore";
+import { DocumentReference, Firestore, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { callerUserRef } from "./checkIn";
 import { dayIn } from "./knickknacks";
@@ -8,6 +8,8 @@ import {
   CachedHolidays,
   CachedWeather,
   cellKey,
+  claimHeld,
+  FETCH_CLAIM_MS,
   ForecastDay,
   Holiday,
   holidayYears,
@@ -33,6 +35,43 @@ const getJson = async (url: string): Promise<unknown> => {
 };
 
 /**
+ * Read a cache doc and, if it wants fetching, claim the fetch in the same transaction, so
+ * of several requests that find it stale at once only one goes out (the query budget).
+ */
+const readOrClaim = async <T extends { claimedAt?: number }>(
+  db: Firestore,
+  ref: DocumentReference,
+  shouldFetch: (cached: T | undefined, now: number) => boolean,
+  now: number,
+): Promise<{ cached: T | undefined; claimed: boolean }> =>
+  db.runTransaction(async (tx) => {
+    const cached = (await tx.get(ref)).data() as T | undefined;
+    if (!shouldFetch(cached, now)) return { cached, claimed: false };
+    tx.set(ref, { claimedAt: now }, { merge: true });
+    return { cached, claimed: true };
+  });
+
+const CLAIM_POLL_MS = 1000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Someone else holds the claim and nothing is on file yet (a cell's first request): wait
+ * for their answer rather than return empty, which the client would keep for hours.
+ */
+const awaitClaimed = async <T>(
+  ref: DocumentReference,
+  has: (cached: T | undefined) => boolean,
+): Promise<T | undefined> => {
+  let cached: T | undefined;
+  for (let waited = 0; waited < FETCH_CLAIM_MS; waited += CLAIM_POLL_MS) {
+    await sleep(CLAIM_POLL_MS);
+    cached = (await ref.get()).data() as T | undefined;
+    if (has(cached)) break;
+  }
+  return cached;
+};
+
+/**
  * The cell's forecast: from weather_cache/{cell} while fresh, else one Open-Meteo request
  * shared by everyone in that cell. A failed fetch serves what's on file (if anything) and
  * holds off retrying for a while.
@@ -43,8 +82,15 @@ const cachedWeather = async (
   now: number,
 ): Promise<ForecastDay[]> => {
   const ref = db.collection("weather_cache").doc(cellKey(coords));
-  const cached = (await ref.get()).data() as CachedWeather | undefined;
-  if (!shouldFetchWeather(cached, now)) return cached?.days ?? [];
+  const { cached, claimed } = await readOrClaim(db, ref, shouldFetchWeather, now);
+  if (!claimed) {
+    if (cached?.days?.length || !claimHeld(cached, now)) return cached?.days ?? [];
+    const settled = await awaitClaimed<CachedWeather>(
+      ref,
+      (c) => !!c?.days?.length || (c?.failedAt ?? 0) >= now - FETCH_CLAIM_MS,
+    );
+    return settled?.days ?? [];
+  }
   try {
     const days = parseOpenMeteo(await getJson(openMeteoUrl(coords)));
     if (!days.length) throw new Error("Open-Meteo answered without daily data");
@@ -65,8 +111,12 @@ const cachedHolidays = async (
   now: number,
 ): Promise<Holiday[]> => {
   const ref = db.collection("holiday_cache").doc(`${country}_${year}`);
-  const cached = (await ref.get()).data() as CachedHolidays | undefined;
-  if (!shouldFetchHolidays(cached, now)) return cached?.holidays ?? [];
+  const { cached, claimed } = await readOrClaim(db, ref, shouldFetchHolidays, now);
+  if (!claimed) {
+    if (cached?.fetchedAt !== undefined || !claimHeld(cached, now)) return cached?.holidays ?? [];
+    const settled = await awaitClaimed<CachedHolidays>(ref, (c) => c?.fetchedAt !== undefined);
+    return settled?.holidays ?? [];
+  }
   let holidays: Holiday[] = [];
   try {
     holidays = parseNager(await getJson(nagerUrl(country, year)));

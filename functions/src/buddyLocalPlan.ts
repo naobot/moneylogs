@@ -28,15 +28,27 @@ export type ForecastDay = {
   /** Highest chance of rain in the day, 0–100; null when not given. */
   rain: number | null;
 };
-export type CachedWeather = { fetchedAt: number; days: ForecastDay[]; failedAt?: number };
+export type CachedWeather = {
+  fetchedAt: number;
+  days: ForecastDay[];
+  failedAt?: number;
+  /** When a request took the job of fetching this cell (see FETCH_CLAIM_MS). */
+  claimedAt?: number;
+};
 
 export type Holiday = { date: string; name: string };
-export type CachedHolidays = { fetchedAt: number; holidays: Holiday[] };
+/** fetchedAt is missing while only a claim is on file (the first fetch is under way). */
+export type CachedHolidays = { fetchedAt?: number; holidays?: Holiday[]; claimedAt?: number };
 
 /** A forecast is refetched after this long, at most. */
 export const WEATHER_TTL_MS = 3 * 60 * 60 * 1000;
 /** After a failed weather fetch, wait this long before trying that cell again. */
 export const WEATHER_RETRY_MS = 30 * 60 * 1000;
+/**
+ * While a request is fetching a cell or country, others don't: they serve what's on file.
+ * Longer than the fetch timeout, so a claim left by a crashed request lapses soon after.
+ */
+export const FETCH_CLAIM_MS = 15 * 1000;
 /** A country with no holidays on file (unsupported, or the fetch failed) is retried daily. */
 export const HOLIDAY_RETRY_MS = 24 * 60 * 60 * 1000;
 
@@ -137,13 +149,21 @@ export const dayWeather = (day: ForecastDay): DayWeather => {
 export const weatherFresh = (cached: CachedWeather | undefined, now: number): boolean =>
   !!cached?.days?.length && now - cached.fetchedAt < WEATHER_TTL_MS;
 
-/** Whether to try fetching a cell now: stale, and not just failed. */
+/** Another request is fetching this right now. */
+export const claimHeld = (cached: { claimedAt?: number } | undefined, now: number): boolean =>
+  !!cached?.claimedAt && now - cached.claimedAt < FETCH_CLAIM_MS;
+
+/** Whether to try fetching a cell now: stale, not just failed, and nobody else fetching. */
 export const shouldFetchWeather = (cached: CachedWeather | undefined, now: number): boolean =>
-  !weatherFresh(cached, now) && !(cached?.failedAt && now - cached.failedAt < WEATHER_RETRY_MS);
+  !weatherFresh(cached, now) &&
+  !(cached?.failedAt && now - cached.failedAt < WEATHER_RETRY_MS) &&
+  !claimHeld(cached, now);
 
 /** A year's holidays on file are good for the year; an empty list is retried daily. */
 export const shouldFetchHolidays = (cached: CachedHolidays | undefined, now: number): boolean =>
-  !cached || (!cached.holidays?.length && now - cached.fetchedAt >= HOLIDAY_RETRY_MS);
+  (cached?.fetchedAt === undefined ||
+    (!cached.holidays?.length && now - cached.fetchedAt >= HOLIDAY_RETRY_MS)) &&
+  !claimHeld(cached, now);
 
 /** "YYYY-MM-DD" one day after `date`. */
 export const nextDay = (date: string): string => {

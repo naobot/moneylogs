@@ -10,6 +10,7 @@ import {
   parseNager,
   parseOpenMeteo,
   parseUserPlace,
+  FETCH_CLAIM_MS,
   shouldFetchHolidays,
   shouldFetchWeather,
   skyOf,
@@ -151,6 +152,23 @@ describe("caching", () => {
     expect(nextDay("2028-02-28")).toBe("2028-02-29");
     expect(holidayYears("2026-12-03")).toEqual([2026]);
     expect(holidayYears("2026-12-31")).toEqual([2026, 2027]);
+  });
+});
+
+describe("fetch claims", () => {
+  const days = [{ date: "2026-12-03", code: 0, tMax: 5, tMin: 0, rain: 0 }];
+  it("holds off a second fetch while another request is fetching", () => {
+    const stale = { fetchedAt: NOW - WEATHER_TTL_MS, days };
+    expect(shouldFetchWeather({ ...stale, claimedAt: NOW - 1000 }, NOW)).toBe(false);
+    expect(shouldFetchWeather({ ...stale, claimedAt: NOW - FETCH_CLAIM_MS }, NOW)).toBe(true);
+    expect(shouldFetchWeather({ claimedAt: NOW - 1000 } as never, NOW)).toBe(false);
+  });
+  it("treats a claim-only holiday doc as not fetched yet", () => {
+    expect(shouldFetchHolidays({ claimedAt: NOW - 1000 }, NOW)).toBe(false);
+    expect(shouldFetchHolidays({ claimedAt: NOW - FETCH_CLAIM_MS }, NOW)).toBe(true);
+    expect(shouldFetchHolidays({ fetchedAt: 0, holidays: [], claimedAt: NOW - 1000 }, NOW)).toBe(
+      false,
+    );
   });
 });
 
