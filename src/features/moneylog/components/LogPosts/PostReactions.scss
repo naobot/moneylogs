@@ -46,7 +46,9 @@
     line-height: 1;
   }
 
+  // Same size as the comment count beside it (.Post__comments).
   &__count {
+    font-size: var(--phone-small);
     font-variant-numeric: tabular-nums;
   }
 
