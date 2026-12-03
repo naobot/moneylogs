@@ -12,6 +12,7 @@ import { CurrentUserProvider } from "@/contexts/CurrentUserContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { TutorialProvider } from "@/contexts/TutorialContext";
 import { ConfirmEmailProvider } from "@/features/account/confirmEmail/ConfirmEmailProvider";
+import { BlocksProvider } from "@/features/moderation/BlocksContext";
 import { classifyErrorMessage } from "@/utils/errorNoise";
 
 // Message of the thrown error, wherever Sentry put it.
@@ -84,7 +85,9 @@ createRoot(document.getElementById("root")!).render(
       <ToastProvider>
         <ConfirmEmailProvider>
           <TutorialProvider>
-            <App />
+            <BlocksProvider>
+              <App />
+            </BlocksProvider>
           </TutorialProvider>
         </ConfirmEmailProvider>
       </ToastProvider>

@@ -1,0 +1,35 @@
+// Report, block and the hidden-by-block line (src/features/moderation). Tokens only.
+
+.ReportModal__body,
+.BlockModal__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    padding-left: 1.2em;
+  }
+
+  li + li {
+    margin-top: var(--space-2);
+  }
+}
+
+// A past-or-set-aside thing: a dotted frame, muted words, never faded with opacity.
+.HiddenByBlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--phone-small);
+  color: var(--ink-muted);
+  border: var(--border-hairline) dotted var(--ink);
+  border-radius: var(--radius-none);
+}

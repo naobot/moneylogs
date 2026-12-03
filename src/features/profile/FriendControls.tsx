@@ -9,6 +9,10 @@ import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
 import TitleBar from "@/components/TitleBar";
 import NudgeActions from "@/features/nudges/NudgeActions";
+import { useBlocks } from "@/features/moderation/useBlocks";
+import ReportModal from "@/features/moderation/ReportModal";
+import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
+import { useUnblock } from "@/features/moderation/useUnblock";
 
 import { useFriendAction } from "./useFriendAction";
 
@@ -101,15 +105,21 @@ export const FriendStatus = ({ userDocId }: { userDocId: string }) => {
 };
 
 /**
- * The title bar's ⋯ on a friend's profile, like a log's own actions: unfriend, which
- * confirms in a sheet, so it's never one stray tap away. Nothing unless you're friends.
+ * The title bar's ⋯ on someone else's profile, like a log's own actions: report the
+ * profile, block or unblock them, and unfriend a friend. Unfriending and blocking confirm
+ * in a sheet, so neither is one stray tap away.
  */
 export const FriendMenu = ({ userDocId, name }: FriendControlsProps) => {
   const { stateWith, isLoading } = useFriendships();
   const { run, pending } = useFriendAction();
+  const blocks = useBlocks();
+  const { unblock, pending: unblocking } = useUnblock();
   const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
+  const [moderating, setModerating] = useState<"report" | "block" | null>(null);
 
-  if (isLoading || stateWith(userDocId) !== "friends") return null;
+  if (isLoading || blocks.isLoading) return null;
+  const isFriend = stateWith(userDocId) === "friends";
+  const blocked = blocks.has(userDocId);
 
   return (
     <>
@@ -126,10 +136,33 @@ export const FriendMenu = ({ userDocId, name }: FriendControlsProps) => {
           />
         )}
       >
-        <MenuItem disabled={!!pending} onSelect={() => setConfirmingUnfriend(true)}>
-          unfriend
+        {isFriend && (
+          <MenuItem disabled={!!pending} onSelect={() => setConfirmingUnfriend(true)}>
+            unfriend
+          </MenuItem>
+        )}
+        <MenuItem icon="warning" onSelect={() => setModerating("report")}>
+          report profile
         </MenuItem>
+        {blocked ? (
+          <MenuItem busy={!!unblocking} onSelect={() => void unblock(userDocId, name)}>
+            unblock
+          </MenuItem>
+        ) : (
+          <MenuItem onSelect={() => setModerating("block")}>block</MenuItem>
+        )}
       </Menu>
+
+      {moderating === "report" && (
+        <ReportModal
+          target={{ targetType: "profile", targetId: userDocId }}
+          onClose={() => setModerating(null)}
+          onBlock={blocked ? undefined : () => setModerating("block")}
+        />
+      )}
+      {moderating === "block" && (
+        <BlockConfirmModal userDocId={userDocId} name={name} onClose={() => setModerating(null)} />
+      )}
 
       {confirmingUnfriend && (
         <Modal isOpen onClose={() => setConfirmingUnfriend(false)} disabled={!!pending}>

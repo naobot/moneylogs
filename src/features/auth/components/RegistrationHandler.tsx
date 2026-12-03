@@ -19,6 +19,7 @@ import {
 } from "@/features/auth/registrationErrors";
 import { reportError, trackStep } from "@/utils/reportError";
 import { placeholderDisplayName, welcomePath } from "@/features/auth/authRedirect";
+import TermsAgreement from "./TermsAgreement";
 import { track } from "@/utils/analytics";
 
 const RegistrationHandler = ({ redirectTo }: { redirectTo?: string }) => {
@@ -110,6 +111,7 @@ const RegistrationHandler = ({ redirectTo }: { redirectTo?: string }) => {
         variant="primary"
         className="AuthForm__submit"
       />
+      <TermsAgreement />
     </div>
   );
 };

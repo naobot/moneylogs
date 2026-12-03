@@ -17,6 +17,8 @@ import FriendControls, { FriendMenu, FriendStatus } from "@/features/profile/Fri
 import KnickKnackShelf from "@/features/profile/KnickKnackShelf";
 import ProfileFriends from "@/features/profile/ProfileFriends";
 import { sharedGroups } from "@/features/profile/sharedLogs";
+import { useBlocks } from "@/features/moderation/useBlocks";
+import { useUnblock } from "@/features/moderation/useUnblock";
 
 import { inZone } from "@/utils/timezone";
 import "@/features/profile/profile.scss";
@@ -28,17 +30,18 @@ export const UserProfilePage = () => {
   const { profile, isLoading } = useProfile(userDocId);
   const { allGroups, isLoading: groupsLoading } = useGetCurrentGroups();
   const friendships = useFriendships();
+  const blocks = useBlocks();
+  const { unblock, pending: unblocking } = useUnblock();
   const { formatTime } = useDateFormat();
   const now = useNow();
 
   const isMe = !!user?.id && user.id === userDocId;
-  // Friends get the title bar's ⋯ (unfriend). Decided here, not inside it: the bar draws
-  // its actions label whenever it has children, so no one else gets an empty one.
-  const isFriend =
-    !isMe &&
-    !friendships.isLoading &&
-    !!userDocId &&
-    friendships.stateWith(userDocId) === "friends";
+  // Anyone else's profile gets the title bar's ⋯ (report, block, and unfriend for a
+  // friend). Decided here, not inside it: the bar draws its actions label whenever it
+  // has children, so your own profile doesn't get an empty one.
+  const hasMenu = !isMe && !!user?.id && !friendships.isLoading && !blocks.isLoading;
+  // Someone you've blocked: just who they are, and the way back.
+  const blocked = !isMe && blocks.has(userDocId);
 
   // Wait for the viewer too: until then, isMe can't be told and your own profile would
   // show "Add friend".
@@ -73,7 +76,7 @@ export const UserProfilePage = () => {
         title={<span className="keep-case">{profile.displayName}</span>}
         titleText={profile.displayName}
       >
-        {isFriend && <FriendMenu userDocId={userDocId} name={profile.displayName} />}
+        {hasMenu && <FriendMenu userDocId={userDocId} name={profile.displayName} />}
       </TitleBar>
       <div className="ProfilePage__layout">
         {/* Who they are and the one control row for where you stand with them. Wide
@@ -100,7 +103,17 @@ export const UserProfilePage = () => {
               {!isMe && <FriendStatus userDocId={userDocId} />}
             </div>
           </header>
-          {isMe ? (
+          {blocked ? (
+            <div className="ProfilePage__blocked">
+              <p className="ProfilePage__muted">you've blocked them.</p>
+              <Button
+                text="unblock"
+                variant="secondary"
+                loading={unblocking === userDocId}
+                onClick={() => void unblock(userDocId, profile.displayName)}
+              />
+            </div>
+          ) : isMe ? (
             <Button
               to="/me#profile"
               text="edit profile"
@@ -113,38 +126,40 @@ export const UserProfilePage = () => {
           )}
         </div>
 
-        <div className="ProfilePage__main">
-          {!isMe && (
-            <section className="ProfilePage__section" aria-labelledby="profile-shared">
-              <SectionLabel id="profile-shared">logs together</SectionLabel>
-              {groupsLoading ? (
-                <p className="ProfilePage__muted">
-                  <LoadingDots />
-                </p>
-              ) : shared.length > 0 ? (
-                <ul className="ProfilePage__logs">
-                  {shared.map((g) => (
-                    <li key={g.id}>
-                      <Link to={`/g/${g.id}`} className="ProfilePage__log">
-                        <Icon type="social" size={16} />
-                        <span className="keep-case">{g.title}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="ProfilePage__muted">no shared logs yet.</p>
-              )}
+        {!blocked && (
+          <div className="ProfilePage__main">
+            {!isMe && (
+              <section className="ProfilePage__section" aria-labelledby="profile-shared">
+                <SectionLabel id="profile-shared">logs together</SectionLabel>
+                {groupsLoading ? (
+                  <p className="ProfilePage__muted">
+                    <LoadingDots />
+                  </p>
+                ) : shared.length > 0 ? (
+                  <ul className="ProfilePage__logs">
+                    {shared.map((g) => (
+                      <li key={g.id}>
+                        <Link to={`/g/${g.id}`} className="ProfilePage__log">
+                          <Icon type="social" size={16} />
+                          <span className="keep-case">{g.title}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="ProfilePage__muted">no shared logs yet.</p>
+                )}
+              </section>
+            )}
+
+            <section className="ProfilePage__section" aria-labelledby="profile-shelf">
+              <SectionLabel id="profile-shelf">knick-knack shelf</SectionLabel>
+              <KnickKnackShelf userDocId={userDocId} />
             </section>
-          )}
 
-          <section className="ProfilePage__section" aria-labelledby="profile-shelf">
-            <SectionLabel id="profile-shelf">knick-knack shelf</SectionLabel>
-            <KnickKnackShelf userDocId={userDocId} />
-          </section>
-
-          <ProfileFriends userDocId={userDocId} isMe={isMe} />
-        </div>
+            <ProfileFriends userDocId={userDocId} isMe={isMe} />
+          </div>
+        )}
       </div>
     </div>
   );

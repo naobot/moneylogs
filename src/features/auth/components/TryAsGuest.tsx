@@ -5,6 +5,7 @@ import AuthErrorMessage from "@/features/auth/components/AuthErrorMessage";
 import { useRegisterNewUser } from "@/hooks/useRegisterNewUser";
 import { reportError } from "@/utils/reportError";
 import { track } from "@/utils/analytics";
+import TermsAgreement from "./TermsAgreement";
 import { startGuest } from "../guest";
 
 /** Start as a guest, then the welcome wizard like any new account. */
@@ -47,6 +48,7 @@ export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
         onClick={() => void start()}
       />
       <AuthErrorMessage message={error} />
+      <TermsAgreement action="continuing" />
     </>
   );
 };

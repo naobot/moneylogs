@@ -132,15 +132,17 @@ export const Landing = ({ invite }: { invite?: InviteKind }) => {
   return (
     <div className={`Content__body Landing${invite ? " Landing--invited" : ""}`}>
       <header className="Landing__hero">
-        <h1>moneylogs</h1>
-        <p className="Landing__pitch">
-          A calm way to keep track of your spending. Log what you spent and why, in any currency,
-          and see where the month went.
-        </p>
-        <p className="Landing__pitch Landing__pitch--more">
-          Keep it to yourself, or let a few friends follow along — and when you travel together,
-          start a group log for the trip.
-        </p>
+        <div className="Landing__intro">
+          <h1>moneylogs</h1>
+          <p className="Landing__pitch">
+            A calm way to keep track of your spending. Log what you spent and why, in any currency,
+            and see where the month went.
+          </p>
+          <p className="Landing__pitch Landing__pitch--more">
+            Keep it to yourself, or let a few friends follow along — and when you travel together,
+            start a group log for the trip.
+          </p>
+        </div>
         <div className="Landing__actions">
           <Button to="/login" state={register} text="Create an account" className="Landing__main" />
           <div className="Landing__also">

@@ -5,6 +5,7 @@ import { reportError } from "@/utils/reportError";
 import { track } from "@/utils/analytics";
 import { isEmailUnconfirmedError } from "@/utils/confirmedEmail";
 import { useConfirmEmail } from "@/features/account/confirmEmail/confirmEmailContext";
+import { isUnavailableError } from "@/features/moderation/unavailable";
 
 /**
  * Run one friend callable at a time with a pending flag, and a toast if it fails. The
@@ -29,6 +30,8 @@ export const useFriendAction = () => {
       if (success) showToast(success, "success");
     } catch (err) {
       if (isEmailUnconfirmedError(err)) return showConfirmEmail();
+      // A block either way (functions/src/blocks.ts): expected, and deliberately vague.
+      if (isUnavailableError(err)) return showToast("Couldn't send that.");
       reportError(err, { feature: "friends", action: key });
       showToast("That didn't work. Please try again.");
     } finally {

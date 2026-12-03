@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vite-plus/test";
 
-vi.mock("@/config/firebase-config", () => ({ db: {} }));
+vi.mock("@/config/firebase-config", () => ({ db: {}, functions: {} }));
+vi.mock("firebase/functions", () => ({ httpsCallable: () => async () => ({ data: {} }) }));
 
 import { buildNewLedgerDoc } from "@/hooks/useLedgerQuery";
 import { DEFAULT_CATEGORIES } from "@/utils/ledger";

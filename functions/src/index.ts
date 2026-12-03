@@ -21,6 +21,8 @@ import { postAmounts } from "./postAmounts";
 import { postsForAnalytics, isValidTimeZone, isWellFormedPost } from "./analyticsPosts";
 import { absoluteEndMs } from "./logTimeline";
 import { canViewLogAs } from "./logVisibilityPlan";
+import { blockersAmong } from "./blocks";
+import { withoutBlockers } from "./moderationPlan";
 
 initializeApp();
 const db = getFirestore();
@@ -50,6 +52,8 @@ export const updatePostMetadata = onDocumentCreated(
     const { postId } = event.params;
 
     if (!postData?.author || !postData?.group) return;
+    // Put back from the /admin reports queue (removedContent.ts): already stamped.
+    if (postData.restoredAt) return;
 
     const timestamp = FieldValue.serverTimestamp();
 
@@ -100,6 +104,8 @@ export const updateCommentMetadata = onDocumentCreated(
     const { postId, commentId } = event.params;
 
     if (!commentData?.authorId) return;
+    // Put back from the /admin reports queue (removedContent.ts): no new notifications.
+    if (commentData.restoredAt) return;
 
     const timestamp = FieldValue.serverTimestamp();
     const actorId: string = commentData.authorId.id;
@@ -165,7 +171,13 @@ export const updateCommentMetadata = onDocumentCreated(
       const recipientSnaps = await db.getAll(
         ...candidates.map((id) => db.collection("users").doc(id)),
       );
-      const recipients = recipientSnaps.filter((snap) => snap.exists).map((snap) => snap.id);
+      const existing = recipientSnaps.filter((snap) => snap.exists).map((snap) => snap.id);
+      // Anyone who has blocked the commenter isn't told.
+      const recipients = withoutBlockers(
+        existing,
+        actorId,
+        await blockersAmong(db, actorId, existing),
+      );
       if (!recipients.length) return;
 
       const notification = buildCommentNotification({
@@ -595,10 +607,20 @@ export { mirrorProfile } from "./mirrorProfile";
 export { mirrorShelf } from "./mirrorShelf";
 export { mirrorFriendList } from "./mirrorFriendList";
 export { requestFriend, respondFriend, removeFriend } from "./friends";
+export {
+  reportContent,
+  blockUser,
+  unblockUser,
+  adminReportsList,
+  adminReportDetail,
+  adminResolveReport,
+} from "./moderation";
 export { friendsByActivity } from "./friendsByActivity";
 export { getInviteCode, acceptInvite } from "./invites";
 export { inviteFriendsToLog } from "./logInvites";
 export { getLogInviteCode, previewLogInvite, joinLog } from "./logInviteLinks";
+export { joinLedger } from "./ledgerJoin";
+export { adminRemovedList, adminRestoreRemoved } from "./removedContent";
 export { giftKnickKnack } from "./gifts";
 export { awardSocialLogJoin } from "./awardSocialLogJoin";
 export { revokeLogImageLinks } from "./revokeLogImageLinks";

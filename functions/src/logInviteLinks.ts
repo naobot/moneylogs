@@ -19,6 +19,7 @@ import {
 } from "./logInviteLinksPlan";
 import { absoluteEndMs } from "./logTimeline";
 import { rejectGuests } from "./confirmEmail";
+import { blockedByAMember } from "./blocks";
 import { withSentryCall } from "./sentry";
 
 /**
@@ -150,6 +151,12 @@ export const joinLog = onCall(
     return db.runTransaction(async (tx) => {
       const { log, facts } = await readJoinFacts(db, tx, logRef, me, req.code);
       const user = await tx.get(me.ref);
+      // Someone a member has blocked (its creator or anyone who joined) can't join, even
+      // with the link; it reads as a dead link. In the transaction, so a block made
+      // mid-join still counts.
+      if (await blockedByAMember(db, me.id, memberIdsOf(log.get("members")), tx)) {
+        throw new HttpsError("not-found", "This invite link doesn't work.");
+      }
       const state = joinState(facts);
       if (state === "invalid") throw new HttpsError("not-found", "This invite link doesn't work.");
       if (state === "ended") {

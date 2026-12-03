@@ -10,6 +10,7 @@ import {
   reactionNotificationId,
 } from "./notifications";
 import { reportError, withSentry } from "./sentry";
+import { blockersAmong } from "./blocks";
 
 /**
  * Fan out reaction notifications. Fires on every post update (comment counts, image
@@ -56,7 +57,10 @@ export const notifyOnReaction = onDocumentUpdated(
         emoji,
       });
       const id = reactionNotificationId(postId, userId, emoji);
-      for (const recipient of postAuthorRecipients(post, userId)) {
+      // An author who has blocked the reactor isn't told.
+      const authors = postAuthorRecipients(post, userId);
+      const blockers = await blockersAmong(db, userId, authors);
+      for (const recipient of authors.filter((r) => !blockers.has(r))) {
         writes.push((batch) =>
           batch.set(notificationsOf(recipient).doc(id), {
             ...data,

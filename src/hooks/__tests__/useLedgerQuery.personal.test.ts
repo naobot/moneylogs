@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 
-vi.mock("@/config/firebase-config", () => ({ db: {} }));
+vi.mock("@/config/firebase-config", () => ({ db: {}, functions: {} }));
+vi.mock("firebase/functions", () => ({ httpsCallable: () => async () => ({ data: {} }) }));
 
 const { mockUpdateDoc } = vi.hoisted(() => ({ mockUpdateDoc: vi.fn() }));
 

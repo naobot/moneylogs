@@ -1,15 +1,13 @@
 import {
   addDoc,
-  arrayUnion,
   collection,
   doc,
-  DocumentReference,
-  getDoc,
   runTransaction,
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
-import { db } from "@/config/firebase-config";
+import { httpsCallable } from "firebase/functions";
+import { db, functions } from "@/config/firebase-config";
 import { Currency } from "@/types/user";
 import { buildNewLedgerDoc, type CreateLedgerArgs, type LedgerMember } from "@/utils/ledgerDoc";
 import {
@@ -24,8 +22,12 @@ export { buildNewLedgerDoc, type LedgerMember };
 
 type JoinLedgerArgs = {
   ledgerId: string;
-  member: LedgerMember;
 };
+
+const joinLedgerCallable = httpsCallable<
+  { ledgerId: string },
+  { state: "joined" | "member"; title: string }
+>(functions, "joinLedger");
 
 // Create the user's solo "personal" ledger unless they've had one before (see
 // utils/personalLedger). Reads the user doc inside the transaction, so a stale cached
@@ -101,21 +103,12 @@ export const useLedgerQuery = () => {
     return res.id;
   };
 
-  // A non-member can't read the ledger (rules), so joining is a blind arrayUnion that the
-  // rules accept only if it adds exactly the caller and there's still room. Once in, the
-  // title is readable; it's returned for the "you joined" notification.
-  const joinLedgerFn = async ({ ledgerId, member }: JoinLedgerArgs): Promise<string> => {
-    const userDocRef: DocumentReference = doc(db, "users", member.userDocId);
-    await updateDoc(doc(db, "ledgers", ledgerId), {
-      members: arrayUnion(userDocRef),
-      memberUids: arrayUnion(member.uid),
-    });
-    try {
-      const snap = await getDoc(doc(db, "ledgers", ledgerId));
-      return (snap.data()?.title as string | undefined) ?? "";
-    } catch {
-      return "";
-    }
+  // Joining runs in the joinLedger function (functions/src/ledgerJoin.ts): it checks for
+  // room and turns away someone a member has blocked, which the rules can't. The title
+  // comes back for the "you joined" notification.
+  const joinLedgerFn = async ({ ledgerId }: JoinLedgerArgs): Promise<string> => {
+    const { data } = await joinLedgerCallable({ ledgerId });
+    return data.title;
   };
 
   const updateLedgerTitleFn = async ({

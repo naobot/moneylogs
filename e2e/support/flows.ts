@@ -30,12 +30,12 @@ export async function register(w: Walkthrough, email: string) {
 export async function signIn(w: Walkthrough, email: string, password = PASSWORD) {
   const { page } = w;
   if (!new URL(page.url()).pathname.startsWith("/login")) await page.goto("/login");
-  if (!(await button(page, "Login").isVisible())) {
+  if (!(await button(page, "Sign in").isVisible())) {
     await button(page, "I have an account").click();
   }
   await field(page, "Email").fill(email);
   await field(page, "Password").fill(password);
-  await button(page, "Login").click();
+  await button(page, "Sign in").click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 20_000 });
 }
 

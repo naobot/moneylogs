@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { EXTERNAL_LINKS } from "@/config/links";
+import BackLink from "@/components/BackLink";
 
 /**
  * Privacy policy, linked from /about, the footer and the app-store listings. Keep it in
@@ -7,9 +8,10 @@ import { EXTERNAL_LINKS } from "@/config/links";
  */
 export const Privacy = () => (
   <div className="AboutPage PrivacyPage">
+    <BackLink />
     <h2>privacy</h2>
     <p>
-      <small>Last updated November 14, 2026.</small>
+      <small>Last updated December 3, 2026.</small>
     </p>
 
     <p>
@@ -83,6 +85,15 @@ export const Privacy = () => (
       delete account). Logs only you belong to are deleted; in shared logs, your posts stay for the
       other members but are shown as from a deleted user. Error reports expire on Sentry's normal
       schedule.
+    </p>
+
+    <h3>reports</h3>
+    <p>
+      If you report a post, comment or profile, the report keeps what you reported, why, and your
+      account id, so it can be reviewed. The person you reported isn't told who you are. If a post
+      or comment is removed after a report, a copy is kept for 30 days in case it was removed by
+      mistake, then deleted (sooner if its author deletes their account). See the{" "}
+      <Link to="/terms">terms of use</Link>.
     </p>
 
     <h3>questions</h3>

@@ -22,6 +22,7 @@ import { awardMilestoneOnce } from "./awardMilestone";
 import { FIRST_FRIEND } from "./milestones";
 import { reportError, withSentryCall } from "./sentry";
 import { requireConfirmedEmail } from "./confirmEmail";
+import { assertNotBlocked } from "./blocks";
 
 /**
  * Friend requests. friendships/{pairId} is read-only to clients, so every change goes
@@ -111,7 +112,11 @@ const parties = async (
 };
 
 /** Apply a planned change inside the transaction, with its notifications. */
-const apply = (tx: Transaction, action: FriendAction, { db, me, other, pairRef }: Parties) => {
+export const apply = (
+  tx: Transaction,
+  action: FriendAction,
+  { db, me, other, pairRef }: Parties,
+) => {
   const meName = (me.get("displayName") as string | undefined) ?? "someone";
   // Whatever happens, a pending request between these two is no longer pending.
   const clearRequests = () => {
@@ -159,11 +164,15 @@ const run = async (
   uid: string | undefined,
   data: unknown,
   plan: (state: ReturnType<typeof friendState>, accept?: boolean) => FriendAction | "invalid",
+  { checkBlocks = false } = {},
 ) => {
   const p = await parties(uid, data);
   let accepted = false;
   const result = await p.db.runTransaction(async (tx) => {
     const pair = await tx.get(p.pairRef);
+    // Reaching out (asking, or accepting) is refused if either has blocked the other.
+    // Read in the transaction, so a block made meanwhile can't slip through.
+    if (checkBlocks) await assertNotBlocked(p.db, p.me.id, p.other.id, tx);
     const state = friendState(pair.exists ? pair.data() : undefined, p.me.id);
     const action = plan(state, p.accept);
     if (action === "invalid") {
@@ -203,17 +212,25 @@ const run = async (
 export const requestFriend = onCall(
   withSentryCall("requestFriend", async (request) => {
     await requireConfirmedEmail(request.auth);
-    return run(request.auth?.uid, request.data, (state) => planRequest(state));
+    return run(request.auth?.uid, request.data, (state) => planRequest(state), {
+      checkBlocks: true,
+    });
   }),
 );
 
 /** Accept or decline a request someone sent you. */
 export const respondFriend = onCall(
   withSentryCall("respondFriend", (request) =>
-    run(request.auth?.uid, request.data, (state, accept) => {
-      if (accept === undefined) throw new HttpsError("invalid-argument", "Expected { accept }.");
-      return planRespond(state, accept);
-    }),
+    run(
+      request.auth?.uid,
+      request.data,
+      (state, accept) => {
+        if (accept === undefined) throw new HttpsError("invalid-argument", "Expected { accept }.");
+        return planRespond(state, accept);
+      },
+      // Declining always works; accepting someone you've blocked doesn't.
+      { checkBlocks: (request.data as { accept?: unknown } | null)?.accept === true },
+    ),
   ),
 );
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import RegistrationHandler from "@/features/auth/components/RegistrationHandler";
@@ -90,7 +91,13 @@ describe("RegistrationHandler", () => {
       message: "EMAIL_EXISTS",
     });
 
-    act(() => root.render(<RegistrationHandler />));
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <RegistrationHandler />
+        </MemoryRouter>,
+      ),
+    );
     await fillAndSubmit();
 
     const alert = container.querySelector(".AuthError");
@@ -103,7 +110,13 @@ describe("RegistrationHandler", () => {
       .mockRejectedValueOnce({ code: "auth/email-already-in-use" })
       .mockRejectedValueOnce({ code: "auth/network-request-failed" });
 
-    act(() => root.render(<RegistrationHandler />));
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <RegistrationHandler />
+        </MemoryRouter>,
+      ),
+    );
     await fillAndSubmit();
     expect(mockReportError).not.toHaveBeenCalled();
 
@@ -122,7 +135,13 @@ describe("RegistrationHandler", () => {
       .mockResolvedValueOnce({ user: { uid: "uid-1" } });
     mockMutate.mockRejectedValueOnce({ code: "unavailable" });
 
-    act(() => root.render(<RegistrationHandler />));
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <RegistrationHandler />
+        </MemoryRouter>,
+      ),
+    );
     await fillAndSubmit();
     expect(mockReportError).toHaveBeenLastCalledWith(
       { code: "unavailable" },
@@ -149,7 +168,13 @@ describe("RegistrationHandler", () => {
   it("re-enables the register button after a failed attempt", async () => {
     mockCreateUser.mockRejectedValueOnce({ code: "auth/email-already-in-use" });
 
-    act(() => root.render(<RegistrationHandler />));
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <RegistrationHandler />
+        </MemoryRouter>,
+      ),
+    );
     await fillAndSubmit();
 
     expect(container.querySelector("button")!.disabled).toBe(false);
@@ -160,7 +185,13 @@ describe("RegistrationHandler", () => {
       .mockRejectedValueOnce({ code: "auth/email-already-in-use" })
       .mockRejectedValueOnce({ code: "auth/network-request-failed" });
 
-    act(() => root.render(<RegistrationHandler />));
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <RegistrationHandler />
+        </MemoryRouter>,
+      ),
+    );
     await fillAndSubmit();
     expect(container.querySelector(".AuthError")!.textContent).toContain("already exists");
 
@@ -173,7 +204,13 @@ describe("RegistrationHandler", () => {
   });
 
   it("only asks for email and password", () => {
-    act(() => root.render(<RegistrationHandler />));
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <RegistrationHandler />
+        </MemoryRouter>,
+      ),
+    );
     expect(container.querySelectorAll("input")).toHaveLength(2);
   });
 
@@ -197,7 +234,13 @@ describe("RegistrationHandler", () => {
     });
 
     try {
-      act(() => root.render(<RegistrationHandler redirectTo="/me" />));
+      act(() =>
+        root.render(
+          <MemoryRouter>
+            <RegistrationHandler redirectTo="/me" />
+          </MemoryRouter>,
+        ),
+      );
       await fillAndSubmit();
 
       expect(container.querySelector(".AuthError")).toBeNull();

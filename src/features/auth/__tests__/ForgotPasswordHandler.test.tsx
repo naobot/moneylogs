@@ -106,7 +106,7 @@ describe("ForgotPasswordHandler", () => {
     );
   });
 
-  it("goes back to login, and can send again after confirming", async () => {
+  it("goes back to sign in, and can send again after confirming", async () => {
     mockSendReset.mockResolvedValueOnce(undefined);
     act(() => root.render(<ForgotPasswordHandler initialEmail="a@b.co" onBack={onBack} />));
     await send();
@@ -114,7 +114,7 @@ describe("ForgotPasswordHandler", () => {
     act(() => buttonByText(container, "send again").click());
     expect(container.querySelector("input")!.value).toBe("a@b.co");
 
-    act(() => buttonByText(container, "back to login").click());
+    act(() => buttonByText(container, "back to sign in").click());
     expect(onBack).toHaveBeenCalled();
   });
 });
