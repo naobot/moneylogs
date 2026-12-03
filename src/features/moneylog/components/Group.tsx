@@ -45,6 +45,7 @@ import { shareUrl } from "@/utils/shareUrl";
 import { storage } from "@/platform";
 import InviteSheet from "@/features/invites/InviteSheet";
 import { parseReferenceArray } from "@/utils/helpers";
+import { logVisibility } from "@/utils/logVisibility";
 
 import "./Group.scss";
 import { COLUMNS_QUERY } from "@/utils/mediaQueries";
@@ -587,6 +588,7 @@ export const Group = ({
             logTitle={group.title}
             kind="social"
             creatorUid={creatorUid(group, "social")}
+            visibility={logVisibility(group)}
           />
         )}
         {groupId && showInviteModal && (

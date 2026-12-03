@@ -1,20 +1,33 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
+import { FirebaseError } from "firebase/app";
+import { useAuthState } from "react-firebase-hooks/auth";
 import { Group } from "@/types/user";
-import { db } from "@/config/firebase-config";
+import { auth, db } from "@/config/firebase-config";
+
+/** The rules turned the reader away (the log's visibility), as opposed to no such log. */
+export const isPermissionDenied = (err: unknown): boolean =>
+  err instanceof FirebaseError && err.code === "permission-denied";
 
 export const useGetGroup = (groupId?: string) => {
+  // Who can read a log depends on who's asking (log_groups.visibility), so wait for
+  // sign-in to settle and listen again as someone else when it changes.
+  const [authUser, authLoading] = useAuthState(auth);
+  const uid = authUser?.uid ?? null;
+
   const [state, setState] = useState({
     group: undefined as Group | undefined,
     // Loading from the first render, so "not loaded" never reads as "no such log".
     isLoading: !!groupId,
     isSuccess: false,
     isError: false,
+    /** The log exists but this reader may not see it (see utils/logVisibility). */
+    isDenied: false,
     error: undefined as unknown,
   });
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || authLoading) return;
 
     setState((prev) => ({ ...prev, isLoading: true }));
 
@@ -30,6 +43,7 @@ export const useGetGroup = (groupId?: string) => {
             isLoading: false,
             isSuccess: true,
             isError: false,
+            isDenied: false,
             error: undefined,
           });
         } else {
@@ -38,6 +52,7 @@ export const useGetGroup = (groupId?: string) => {
             isLoading: false,
             isSuccess: false,
             isError: true,
+            isDenied: false,
             error: new Error("Group does not exist"),
           });
         }
@@ -48,6 +63,7 @@ export const useGetGroup = (groupId?: string) => {
           isLoading: false,
           isSuccess: false,
           isError: true,
+          isDenied: isPermissionDenied(err),
           error: err,
         });
       },
@@ -57,7 +73,7 @@ export const useGetGroup = (groupId?: string) => {
       console.log("🔌 cleaning up log_groups real-time listener");
       unsubscribe();
     };
-  }, [groupId]);
+  }, [groupId, authLoading, uid]);
 
   return {
     // Retained for API compatibility; the live listener keeps data current, so a

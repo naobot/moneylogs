@@ -53,6 +53,11 @@
   &__confirm {
     width: 100%;
   }
+
+  // Who can see it: radio rows across the sheet, each answer with its sentence.
+  &__visibilityRows {
+    align-self: stretch;
+  }
 }
 
 .ArchivedLogs {

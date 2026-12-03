@@ -34,6 +34,8 @@ export type AnalyticsEvents = {
   archive_log: { log_kind: LogKindParam; archived: boolean };
   delete_log: { log_kind: LogKindParam };
   rename_log: { log_kind: LogKindParam };
+  /** A social log's creator changed who can see it (utils/logVisibility). */
+  change_log_visibility: { visibility: "link" | "signed_in" | "members" };
   invite_friends_to_log: { log_kind: LogKindParam; invited_friends: number };
 
   // Social logs

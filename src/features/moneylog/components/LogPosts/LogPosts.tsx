@@ -34,6 +34,7 @@ import { scrollPostToTop } from "./scrollPostToTop";
 import { postAmounts } from "@/utils/postAmounts";
 import { formatTotals } from "@/utils/ledgerEntries";
 import { pulledIdsIn } from "@/utils/pullLines";
+import StorageImage from "@/components/StorageImage";
 
 type LogPostsProps = {
   user: UserData;
@@ -304,7 +305,7 @@ const LogPostItemComponent = ({
           {!post.imagesProcessing && post.images && post.images.length > 0 && (
             <div className="LogPost__images">
               {post.images.map((url) => (
-                <img
+                <StorageImage
                   key={url}
                   src={url}
                   alt=""

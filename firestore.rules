@@ -21,8 +21,12 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------------
-    // Social mode (log_groups, log_posts). Everything is publicly readable, since
-    // spectators view /g/:groupId signed out. Writes follow src/hooks/useLogGroupQuery.ts
+    // Social mode (log_groups, log_posts). Who can read a log, its posts, comments and
+    // analytics progress is the log's `visibility` (src/utils/logVisibility.ts): anyone
+    // with the link (the default, and every log from before it existed: spectators view
+    // /g/:groupId signed out), people with an account, or members only. Members are found
+    // by `memberUids`, the server-kept uid copy of `members` (syncLogMemberUids).
+    // Writes follow src/hooks/useLogGroupQuery.ts
     // and useLogPostQuery.ts. Members and authors are users/ doc *references*, so each
     // check proves the caller owns the reference they act through. Server fields
     // (analytics, images, createdAt on posts, latestCommentAt) are Admin SDK only.
@@ -42,6 +46,18 @@ service cloud.firestore {
     function groupMembers(groupRef) {
       return get(groupRef).data.members;
     }
+    // `log` is a log_groups document's *stored* data (a get, or get() of it). Never use
+    // this for a log_groups query: there, any field the query doesn't constrain reads as
+    // missing, and a missing visibility means "link", so every query would pass.
+    function canViewLog(log) {
+      let visibility = log.get('visibility', 'link');
+      return visibility == 'link'
+        || (visibility == 'signed_in' && hasAccount())
+        || (request.auth != null && request.auth.uid in log.get('memberUids', []));
+    }
+    function canViewLogAt(groupRef) {
+      return canViewLog(get(groupRef).data);
+    }
     // Entries can be added, or their amounts and dates changed, until the log has closed
     // in every timezone and its summary is saved (processGroupAnalytics). A wall-clock
     // log closes at its wall-clock end in UTC-12, at most 26h after the stored `end` (the
@@ -58,7 +74,10 @@ service cloud.firestore {
     }
 
     match /log_groups/{groupId} {
-      allow read: if true;
+      // A missing log reads as missing (not refused), so its page can say "not found".
+      allow get: if resource == null || canViewLog(resource.data);
+      // Queries only for your own logs, filtered on memberUids (useGetCurrentGroups).
+      allow list: if request.auth != null && request.auth.uid in resource.data.memberUids;
 
       // A new log has its creator as the only member (addNewLogGroupFn).
       allow create: if request.auth != null
@@ -80,18 +99,23 @@ service cloud.firestore {
         // memberUids mirrors members (syncLogMemberUids); old app builds leave it out.
         && request.resource.data.get('memberUids', [request.auth.uid]) == [request.auth.uid];
 
-      // Rename: the creator only (LogTitleSection). Logs from before `createdBy` was
-      // stamped can't be renamed until it's backfilled (src/utils/logOwnership.ts).
+      // Rename, and who can see it: the creator only (LogTitleSection,
+      // LogVisibilitySection). Logs from before `createdBy` was stamped can't be changed
+      // until it's backfilled (src/utils/logOwnership.ts).
       allow update: if request.auth != null
         && resource.data.get('createdBy', null) == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'visibility'])
         && request.resource.data.title is string
-        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100;
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.get('visibility', 'link') in ['link', 'signed_in', 'members'];
 
       // Join through the invite page (joinGroupFn): prepend yourself, keep everyone
       // else, and only while there's room. Not as a guest: joining someone else's log
       // needs a saved account (guests may still spectate, and post in their own logs).
       allow update: if hasAccount()
+        // Not into a members-only log: knowing its id mustn't be a way in. (The invite
+        // link, which replaces this rule with server-side joins, is how people join one.)
+        && resource.data.get('visibility', 'link') != 'members'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
         // The uid copy may gain only the joiner (old app builds leave it alone and
         // syncLogMemberUids catches up).
@@ -108,7 +132,9 @@ service cloud.firestore {
     }
 
     match /log_posts/{postId} {
-      allow read: if true;
+      // As the log allows. Every query for posts filters on `group`, which lets the rules
+      // read that log (useGetLogPosts, useLogActivity, useMyEntriesOnDay).
+      allow read: if canViewLogAt(resource.data.group);
 
       // A member posts as themselves into one of their logs (addNewLogPostFn).
       allow create: if request.auth != null
@@ -207,7 +233,7 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow read: if true;
+        allow read: if canViewLogAt(get(/databases/$(database)/documents/log_posts/$(postId)).data.group);
 
         // A member comments as themselves (addCommentFn), in the same batch as the post's
         // count going up by one.
@@ -395,9 +421,9 @@ service cloud.firestore {
         && request.resource.data.seenAt is timestamp;
     }
     // Analytics progress for a social log (processGroupAnalytics writes it; LogsSummary
-    // listens). Public like the log itself; only the server writes.
+    // listens). Readable as the log is; only the server writes.
     match /processing/{groupId} {
-      allow read: if true;
+      allow read: if canViewLogAt(/databases/$(database)/documents/log_groups/$(groupId));
       allow write: if false;
     }
     // App-wide settings: config/app holds the minimum supported native version and the

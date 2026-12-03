@@ -17,6 +17,8 @@ import Button from "@/components/Button";
 import Field from "@/components/Field";
 
 import LogTitleSection from "./LogTitleSection";
+import LogVisibilitySection from "./LogVisibilitySection";
+import type { LogVisibility } from "@/utils/logVisibility";
 
 import "./LogActions.scss";
 import { reportError } from "@/utils/reportError";
@@ -39,6 +41,8 @@ type LogActionsModalProps = {
   onDeleted?: () => void;
   /** Log-specific settings, shown between Archive and Delete (e.g. a ledger's currency). */
   settings?: ReactNode;
+  /** A social log's "who can see it" (utils/logVisibility); shown when given. */
+  visibility?: LogVisibility;
 };
 
 const deleteLogCallable = httpsCallable<{ kind: LogKind; id: string }, { deleted: boolean }>(
@@ -73,6 +77,7 @@ export const LogActionsModal = ({
   creatorUid,
   onDeleted,
   settings,
+  visibility,
 }: LogActionsModalProps) => {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
@@ -228,6 +233,9 @@ export const LogActionsModal = ({
       />
       <Modal.Body>
         {isCreator && <LogTitleSection logId={logId} logTitle={logTitle} kind={kind} />}
+        {kind === "social" && visibility && (
+          <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
+        )}
 
         <section className="LogActions__section">
           <h4>{archived ? "archived" : "archive"}</h4>

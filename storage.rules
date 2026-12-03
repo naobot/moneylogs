@@ -1,25 +1,47 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Who may read a social log's images: the same as who may read the log itself
+    // (canViewLog in firestore.rules; src/utils/logVisibility.ts). Missing visibility
+    // means "link", as every log was before the setting. A log that doesn't exist (or
+    // is gone) reads as nobody's. Download URLs carry their own token and work without
+    // these rules: they're handed out only inside posts, which firestore.rules guard.
+    // These rules stop anyone fetching (or minting a URL for) a path they've guessed.
+    function logOf(groupId) {
+      return firestore.get(/databases/(default)/documents/log_groups/$(groupId)).data;
+    }
+    function hasAccount() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function canViewLog(groupId) {
+      let log = logOf(groupId);
+      let visibility = log.get('visibility', 'link');
+      return visibility == 'link'
+        || (visibility == 'signed_in' && hasAccount())
+        || (request.auth != null && request.auth.uid in log.get('memberUids', []));
+    }
+
     // Inline images uploaded directly from the editor (embedded as markdown URLs)
     match /inline/{groupId}/{filename} {
-      allow read: if true;
+      allow read: if canViewLog(groupId);
       allow write: if request.auth != null
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
 
-    // Raw uploads destined for Cloud Function optimization
+    // Raw uploads destined for Cloud Function optimization (deleted once processed)
     match /uploads/{groupId}/{postId}/{filename} {
-      allow read: if request.auth != null;
+      allow read: if request.auth != null && canViewLog(groupId);
       allow write: if request.auth != null
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
 
-    // Cloud Function output: publicly readable, written by backend only
+    // Cloud Function output, written by the backend only. Images processed before log
+    // visibility were made public objects (GCS ACL), which these rules can't reach.
     match /images/{groupId}/{postId}/{filename} {
-      allow read: if true;
+      allow read: if canViewLog(groupId);
       allow write: if false;
     }
   }
