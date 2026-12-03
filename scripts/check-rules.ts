@@ -96,14 +96,18 @@ const logData = (creator: User, overrides: Record<string, unknown> = {}) => ({
   createdAt: serverTimestamp(),
   createdBy: creator.uid,
   members: [creator.ref],
+  memberUids: [creator.uid],
   ...overrides,
 });
 
 /** Join the way the invite page does (joinGroupFn): prepend yourself. */
-const join = (logRef: ReturnType<typeof doc>, user: User) =>
+const join = (logRef: ReturnType<typeof doc>, user: User, uid = user.uid) =>
   runTransaction(db, async (tx) => {
     const snap = await tx.get(logRef);
-    tx.update(logRef, { members: [user.ref, ...snap.data()!.members] });
+    tx.update(logRef, {
+      members: [user.ref, ...snap.data()!.members],
+      memberUids: [uid, ...(snap.data()!.memberUids ?? [])],
+    });
   });
 
 async function main() {
@@ -131,6 +135,13 @@ async function main() {
   await denied("a new log created by someone else", () =>
     addDoc(collection(db, "log_groups"), logData(alice, { createdBy: bob.uid })),
   );
+  await allowed("a new log without memberUids (old app builds)", () => {
+    const { memberUids: _, ...old } = logData(alice);
+    return addDoc(collection(db, "log_groups"), old);
+  });
+  await denied("a new log with someone else's uid in memberUids", () =>
+    addDoc(collection(db, "log_groups"), logData(alice, { memberUids: [alice.uid, bob.uid] })),
+  );
   await denied("a new log with server fields (analytics)", () =>
     addDoc(collection(db, "log_groups"), logData(alice, { analytics: {} })),
   );
@@ -139,6 +150,7 @@ async function main() {
 
   await signInAs(bob);
   await denied("a non-creator renaming", () => updateDoc(logRef, { title: "pwned" }));
+  await denied("joining with someone else's uid in memberUids", () => join(logRef, bob, carol.uid));
   await allowed("joining through the invite page", () => join(logRef, bob));
 
   // A guest (anonymous sign-in, src/features/auth/guest.ts) with their own user doc.

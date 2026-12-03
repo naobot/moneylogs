@@ -1,4 +1,4 @@
-import { collection, where, query, doc, getDocs, limit } from "firebase/firestore";
+import { collection, where, query, getDocs, limit } from "firebase/firestore";
 import { Group } from "@/types/user";
 import { absoluteStart, absoluteEnd } from "@/utils/groupBoundaries";
 import { useFirebaseCollection } from "./useFirebase";
@@ -105,11 +105,10 @@ const fetchUserDocIdFromFirestore = async (
   }
 };
 
-const buildGroupsQuery = (userDocId: string) =>
-  query(
-    collection(db, "log_groups"),
-    where("members", "array-contains", doc(db, "users", userDocId)),
-  );
+// By the auth-uid copy of members (functions/src/logMemberUidsPlan.ts): the rules can
+// prove this query only reads logs the caller is a member of.
+const buildGroupsQuery = (uid: string) =>
+  query(collection(db, "log_groups"), where("memberUids", "array-contains", uid));
 
 export const useGetCurrentGroups = (): GroupsResponse => {
   const [userDocId, setUserDocId] = useState<string | null>(null);
@@ -132,9 +131,9 @@ export const useGetCurrentGroups = (): GroupsResponse => {
 
   const { data, isLoading, isSuccess, isError, error } = useFirebaseCollection<Group>({
     queryBuilder: () => {
-      if (!userDocId) return null;
+      if (!userDocId || !currentUserId) return null;
       console.log("⬇️ executing read on log_groups collection");
-      return buildGroupsQuery(userDocId);
+      return buildGroupsQuery(currentUserId);
     },
     dataTransformer: (docs) => {
       const groups = docs.map((doc) => ({
@@ -149,8 +148,8 @@ export const useGetCurrentGroups = (): GroupsResponse => {
 
       return groups;
     },
-    dependencies: [userDocId],
-    enabled: !!userDocId,
+    dependencies: [userDocId, currentUserId],
+    enabled: !!userDocId && !!currentUserId,
   });
 
   // Combine loading states and errors

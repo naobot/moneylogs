@@ -52,6 +52,9 @@ export const useLogGroupQuery = () => {
       createdAt: serverTimestamp(),
       createdBy: currentUserId, // auth uid; only the creator can delete the group
       members: [userDocRef],
+      // Auth-uid copy of members, for rules and the dashboard's query. syncLogMemberUids
+      // keeps it in step too; writing it here means the new log lists straight away.
+      memberUids: [currentUserId],
     });
 
     if (!res?.id) {
@@ -112,7 +115,11 @@ export const useLogGroupQuery = () => {
         if (existingMembers.length >= (groupDoc.data().max_participants ?? 0)) {
           throw new Error("This log is full.");
         }
-        transaction.update(groupDocRef, { members: [userDocRef, ...existingMembers] });
+        const existingUids: string[] = groupDoc.data().memberUids || [];
+        transaction.update(groupDocRef, {
+          members: [userDocRef, ...existingMembers],
+          memberUids: [currentUserId, ...existingUids.filter((uid) => uid !== currentUserId)],
+        });
       }
 
       const existingGroups: string[] = userDoc.data().groups || [];

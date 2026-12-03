@@ -64,7 +64,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(
              ['title', 'max_participants', 'startWallClock', 'endWallClock', 'start', 'end',
-              'createdAt', 'createdBy', 'members'])
+              'createdAt', 'createdBy', 'members', 'memberUids'])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
         && request.resource.data.max_participants is int
@@ -76,7 +76,9 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.members is list
         && request.resource.data.members.size() == 1
-        && ownsUserRef(request.resource.data.members[0]);
+        && ownsUserRef(request.resource.data.members[0])
+        // memberUids mirrors members (syncLogMemberUids); old app builds leave it out.
+        && request.resource.data.get('memberUids', [request.auth.uid]) == [request.auth.uid];
 
       // Rename: the creator only (LogTitleSection). Logs from before `createdBy` was
       // stamped can't be renamed until it's backfilled (src/utils/logOwnership.ts).
@@ -90,7 +92,11 @@ service cloud.firestore {
       // else, and only while there's room. Not as a guest: joining someone else's log
       // needs a saved account (guests may still spectate, and post in their own logs).
       allow update: if hasAccount()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+        // The uid copy may gain only the joiner (old app builds leave it alone and
+        // syncLogMemberUids catches up).
+        && request.resource.data.get('memberUids', []).hasAll(resource.data.get('memberUids', []))
+        && request.resource.data.get('memberUids', []).removeAll(resource.data.get('memberUids', [])).hasOnly([request.auth.uid])
         && request.resource.data.members.size() == resource.data.members.size() + 1
         && request.resource.data.members.size() <= resource.data.get('max_participants', 0)
         && request.resource.data.members.hasAll(resource.data.members)

@@ -47,6 +47,8 @@ export type Group = {
   title: string;
   max_participants: number;
   members: Array<DocumentReference>;
+  /** Auth uids of `members`, kept in step by syncLogMemberUids (rules and queries use it). */
+  memberUids?: string[];
   start: Timestamp;
   end: Timestamp;
   startWallClock?: string; // "YYYY-MM-DDTHH:mm" — timezone-agnostic wall-clock time
