@@ -11,6 +11,7 @@ import { db } from "@/config/firebase-config";
 import { useMutation } from "./useFirebase";
 import type { Currency } from "@/types/user";
 import type { NotificationPrefKey, NotificationType } from "@/types/notification";
+import { placeFieldsPatch, PlaceCoords, PlaceFields } from "@/utils/placeCoords";
 
 type UpdateViewTrackingArgs = {
   userId: string;
@@ -25,6 +26,10 @@ type UpdateUserProfileArgs = {
   timezone: string;
   timezonePlace?: string;
   defaultCurrency?: Currency;
+  /** Set when a place was picked: its fields, or null for a bare zone. Absent: untouched. */
+  placeFields?: PlaceFields | null;
+  /** The buddy's weather, holiday and season lines (absent on the doc = on). */
+  buddyLocal?: boolean;
 };
 
 /** Top-level user-doc fields that onboarding, prompts and tours write piecemeal. */
@@ -33,6 +38,9 @@ export type UserFieldsPatch = UpdateData<{
   displayLocation: string;
   timezone: string;
   timezonePlace: string | FieldValue;
+  placeCoords: PlaceCoords | FieldValue;
+  placeCountry: string | FieldValue;
+  placeKey: string | FieldValue;
   defaultCurrency: Currency;
   onboardingPending: boolean | FieldValue;
   avatar: string[] | null;
@@ -40,6 +48,7 @@ export type UserFieldsPatch = UpdateData<{
   "tutorials.sublogIntro": FieldValue;
   emailPaused: boolean;
   checkInReminder: boolean;
+  buddyLocal: boolean;
   showFriends: boolean;
   hideFromFriendLists: boolean;
 }> &
@@ -90,6 +99,8 @@ export const useUserQuery = () => {
     timezone,
     timezonePlace,
     defaultCurrency,
+    placeFields,
+    buddyLocal,
   }: UpdateUserProfileArgs): Promise<void> => {
     console.log("✍️ executing write on users collection");
 
@@ -99,7 +110,9 @@ export const useUserQuery = () => {
       timezone,
       // A bare zone has no place; clear any city left from before.
       timezonePlace: timezonePlace || deleteField(),
+      ...placeFieldsPatch(timezonePlace, placeFields),
       ...(defaultCurrency ? { defaultCurrency } : {}),
+      ...(buddyLocal === undefined ? {} : { buddyLocal }),
     });
   };
 

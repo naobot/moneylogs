@@ -12,6 +12,10 @@
 //   { v: 1, tz: string[], regions: string[], countries: { [code]: name },
 //     rows: [name, countryCode, regionIndex (-1 when unknown), tzIndex][] }
 // No ASCII-name column: the app folds accents itself (see normalise in citySearch.ts).
+//
+// Also writes src/data/city-coords.json: [lat×10, lon×10] integers, parallel to `rows`
+// (row i in one is row i in the other). Rounded to 0.1° (~10 km) on purpose: enough for a
+// city's weather, no finer. Loaded only when someone saves a city (placeCoords.ts).
 // Rows are sorted by population, largest first, and search breaks ties by row order, so
 // the population itself isn't shipped.
 
@@ -81,14 +85,17 @@ for (const cols of lines(citiesPath)) {
     region ? indexOf(regions, regionIndex, region) : -1,
     indexOf(tz, tzIndex, zone),
     population,
+    [Math.round(Number(cols[4]) * 10), Math.round(Number(cols[5]) * 10)],
   ]);
 }
 
 rows.sort((a, b) => b[4] - a[4]);
+const coords = rows.map((row) => row.pop());
 for (const row of rows) row.pop();
 
 const out = new URL("../src/data/cities.json", import.meta.url);
 writeFileSync(out, JSON.stringify({ v: 1, tz, regions, countries, rows }));
+writeFileSync(new URL("../src/data/city-coords.json", import.meta.url), JSON.stringify(coords));
 console.log(
   `Wrote ${rows.length} places in ${tz.length} zones (${skipped} skipped) to ${out.pathname}`,
 );

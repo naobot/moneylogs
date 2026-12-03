@@ -66,6 +66,25 @@ export const About = () => {
           </a>
           .
         </p>
+        <p>
+          The budget buddy's weather comes from{" "}
+          <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer">
+            Open-Meteo
+          </a>{" "}
+          (
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            CC BY 4.0
+          </a>
+          ), and its public holidays from{" "}
+          <a href="https://date.nager.at" target="_blank" rel="noopener noreferrer">
+            Nager.Date
+          </a>
+          .
+        </p>
       </div>
     </div>
   );

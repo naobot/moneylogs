@@ -6,6 +6,8 @@ import { useNow } from "@/hooks/useNow";
 import { Ledger } from "@/types/ledger";
 import { shiftMonth, todayInTz } from "@/utils/ledger";
 import { buddyMood } from "./buddyMood";
+import { useBuddyLocal } from "./useBuddyLocal";
+import { boundPlace } from "@/utils/placeCoords";
 
 const localHourIn = (now: dayjs.Dayjs, timezone?: string | null): number => {
   try {
@@ -41,6 +43,12 @@ export const useBuddyMood = (ledger: Pick<Ledger, "id" | "categories" | "monthly
   // unconfirmed.
   const isSuccess = monthsLoaded && noSpend.isSuccess;
 
+  // Where they live: the season from their city, the weather and holidays from the server.
+  // Neither holds the buddy up.
+  const coords = user?.buddyLocal !== false ? boundPlace(user)?.coords : undefined;
+  const hemisphere = coords ? (coords.lat < 0 ? "south" : "north") : null;
+  const local = useBuddyLocal(today, now.valueOf());
+
   // Cheap enough to work out on every render: two month docs and a few categories.
   const state = buddyMood({
     ledgerId: ledger.id,
@@ -51,6 +59,8 @@ export const useBuddyMood = (ledger: Pick<Ledger, "id" | "categories" | "monthly
     today,
     localHour,
     confirmedNoSpend: noSpend.days,
+    hemisphere,
+    local,
   });
 
   return { state, today, month, previousMonth, localHour, byMonth, noSpend, isSuccess };

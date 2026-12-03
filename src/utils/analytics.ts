@@ -64,6 +64,8 @@ export type AnalyticsEvents = {
   /** Fixed costs (rent, bills) put back into, or left out of, the stats graphs. */
   stats_fixed: { shown: boolean };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
+  /** The buddy's weather, holiday and season lines turned on or off in /me. */
+  buddy_local: { on: boolean };
   /** The categories window opened: from the header's pencil, the entry form's picker or stats. */
   categories_opened: { from: CategoriesOpenedFrom };
   /** A log made a sublog of another: from the create wizard or its log actions. */

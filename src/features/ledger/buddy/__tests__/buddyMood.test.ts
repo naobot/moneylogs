@@ -307,6 +307,14 @@ describe("day facts", () => {
     expect(moodAt(0, budgeted, { current }).facts.day?.spending).toBe("usual");
   });
 
+  it("adds the season and local news only when given a place", () => {
+    expect(moodAt(300).facts.day?.season).toBeUndefined();
+    expect(moodAt(300, budgeted, { hemisphere: "north" }).facts.day?.season).toBe("autumn");
+    expect(moodAt(300, budgeted, { hemisphere: "south" }).facts.day?.season).toBe("spring");
+    const local = { holiday: { today: "Remembrance Day" } };
+    expect(moodAt(300, budgeted, { local }).facts.day?.local).toEqual(local);
+  });
+
   it("splits the day into morning, afternoon and evening", () => {
     expect([4, 5, 11, 12, 16, 17, 23].map(partOfDay)).toEqual([
       "evening",

@@ -46,6 +46,14 @@ export type UserData = {
   timezone?: string;
   /** The place picked for the timezone ("Kyoto, Japan"). Private: not mirrored to profiles. */
   timezonePlace?: string;
+  /** The picked city's position, rounded to 0.1°, for the buddy's weather. Private. */
+  placeCoords?: { lat: number; lon: number };
+  /** The picked city's ISO country code, for the buddy's holidays. Private. */
+  placeCountry?: string;
+  /** "label|timezone" the coordinates were saved for (placeKeyOf); unused once it differs. */
+  placeKey?: string;
+  /** The buddy talks about weather and holidays where they live (absent = on). */
+  buddyLocal?: boolean;
   pinnedPosts?: {
     [logGroupId: string]: {
       [pinnedPost: string]: string;

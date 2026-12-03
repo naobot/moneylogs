@@ -589,6 +589,7 @@ export {
 export { listCleanupCandidates } from "./accountCleanup";
 export { rollQuietDay } from "./rollQuietDay";
 export { checkInLedger, dailyCheckIn } from "./checkIn";
+export { buddyLocalDay } from "./buddyLocal";
 export { awardEarlyTesters } from "./awardEarlyTesters";
 export { confirmNoSpendDay, confirmPastNoSpendDay } from "./noSpend";
 export { notifyOnReaction } from "./notifyOnReaction";

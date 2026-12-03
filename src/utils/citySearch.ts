@@ -21,6 +21,10 @@ export type Place = {
   name: string;
   region?: string;
   country?: string;
+  /** ISO 3166 code ("JP"), cities only. */
+  countryCode?: string;
+  /** The city's index in CityData.rows, which city-coords.json lines up with. */
+  row?: number;
   timezone: string;
 };
 
@@ -72,13 +76,21 @@ export const buildPlaceIndex = (data: CityData, zones: string[] = listZones()): 
   const places: Place[] = [];
   const keys: string[] = [];
   const qualifiers: string[] = [];
-  for (const [name, countryCode, regionIdx, tzIdx] of data.rows) {
+  data.rows.forEach(([name, countryCode, regionIdx, tzIdx], row) => {
     const region = regionIdx >= 0 ? data.regions[regionIdx] : undefined;
     const country = data.countries[countryCode] ?? countryCode;
-    places.push({ kind: "city", name, region, country, timezone: data.tz[tzIdx] });
+    places.push({
+      kind: "city",
+      name,
+      region,
+      country,
+      countryCode,
+      row,
+      timezone: data.tz[tzIdx],
+    });
     keys.push(normalise(name));
     qualifiers.push(normalise(`${region ?? ""} ${country} ${countryCode}`));
-  }
+  });
   return {
     places,
     keys,
