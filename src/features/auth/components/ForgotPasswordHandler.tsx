@@ -101,7 +101,7 @@ const ForgotPasswordHandler = ({ initialEmail = "", onBack }: ForgotPasswordHand
         className="AuthForm__submit"
       />
       <TextButton onClick={onBack} className="AuthForm__aside">
-        back to login
+        back to sign in
       </TextButton>
     </form>
   );
