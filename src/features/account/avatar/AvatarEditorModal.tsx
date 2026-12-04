@@ -12,7 +12,7 @@ import { reportError } from "@/utils/reportError";
 import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
-import RowButton from "@/components/RowButton";
+import Switch from "@/components/Switch";
 
 import { Cell, Cells, cellFromPoint, paintLine } from "./avatarGrid";
 import { PRESET_AVATARS } from "./presets";
@@ -147,18 +147,14 @@ export const AvatarEditorModal = ({ isOpen, onClose }: AvatarEditorModalProps) =
     >
       <Modal.Header title="Draw your avatar" />
       <Modal.Body className="AvatarEditor__body">
-        <div className="AvatarEditor__tools" role="group" aria-label="Drawing tool">
-          {(["pen", "eraser"] as const).map((t) => (
-            <RowButton
-              key={t}
-              aria-pressed={tool === t}
-              className={cx("AvatarEditor__tool", { "AvatarEditor__tool--active": tool === t })}
-              onClick={() => setTool(t)}
-            >
-              {t}
-            </RowButton>
-          ))}
-        </div>
+        <Switch
+          className="AvatarEditor__tool"
+          label="drawing tool"
+          states={{ off: "pen", on: "eraser" }}
+          checked={tool === "eraser"}
+          onChange={(on) => setTool(on ? "eraser" : "pen")}
+          disabled={pending}
+        />
 
         <div className="AvatarEditor__presets">
           <span className="AvatarEditor__hint">start from a premade one, or draw your own</span>

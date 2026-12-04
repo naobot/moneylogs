@@ -8,17 +8,9 @@
     gap: var(--space-4);
   }
 
-  &__tools {
-    display: flex;
-    gap: var(--space-2);
-    align-self: stretch;
-    justify-content: center;
-  }
-
-  // The selected tool is shown by inversion, like any other "on" state.
-  &__tool--active {
-    background: var(--inverse-surface);
-    color: var(--inverse-ink);
+  // Pen | eraser: a worded Switch, centred above the canvas.
+  &__tool {
+    align-self: center;
   }
 
   // Dashed frame: an editable surface.
