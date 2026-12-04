@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getCountFromServer, query, Timestamp, where } from "firebase/firestore";
 
 import { db } from "@/config/firebase-config";
@@ -27,10 +27,15 @@ const countQueryFor = (target: ActivityTarget, me: { docId: string; uid: string 
   );
 };
 
+/** Coming back to the app or tab sooner than this after the last count doesn't recount. */
+export const ACTIVITY_RECOUNT_MIN_GAP_MS = 60 * 1000;
+
 /**
  * How much other people have added to each of the user's current logs since they last
- * opened it. One aggregation query per log (about one read each), fetched once per
- * mount: Home is re-mounted on every return, which is when the numbers can change.
+ * opened it. One aggregation query per log (about one read each), fetched on mount (Home
+ * is re-mounted on every return from a log) and again when the app or tab comes back
+ * into view: the phone app resumes on Home without remounting, and a browser tab can sit
+ * on it, so counting only on mount missed posts made meanwhile.
  *
  * Failures (missing index on a preview channel, offline, a just-deleted ledger) drop that
  * log from the result instead of failing the page.
@@ -52,10 +57,24 @@ export const useLogActivity = ({
   const key = targets.map((t) => `${t.kind}:${t.id}:${t.sinceMs}`).join("|");
 
   const [state, setState] = useState<{ key: string; activity: LogActivity } | null>(null);
+  // Bumped to recount the same logs (see the visibility listener below).
+  const [recount, setRecount] = useState(0);
+  const lastCountAt = useRef(0);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastCountAt.current < ACTIVITY_RECOUNT_MIN_GAP_MS) return;
+      setRecount((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
 
   useEffect(() => {
     if (!docId || !uid || !key) return;
     let cancelled = false;
+    lastCountAt.current = Date.now();
     const me = { docId, uid };
     const pending = key.split("|").map((part) => {
       const [kind, id, sinceMs] = part.split(":");
@@ -90,7 +109,7 @@ export const useLogActivity = ({
     return () => {
       cancelled = true;
     };
-  }, [key, docId, uid]);
+  }, [key, docId, uid, recount]);
 
   if (!key) return { activity: {}, isLoading: false };
   return {
