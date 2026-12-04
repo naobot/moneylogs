@@ -1,0 +1,31 @@
+@use "@/states" as *;
+
+// The note autocomplete's list is the design system's Select list (SelectList, in
+// SelectButton.scss): frame, surface, option height, dividers, the ringed active row and
+// hover all come from there. Only what a past note adds lives here: its category, muted
+// at the right.
+.NoteInput__option {
+  justify-content: space-between;
+  gap: var(--gap-between);
+
+  // Inverted on press, and on hover with a mouse (SelectList): the category goes with it.
+  @include hover("&:active") {
+    .NoteInput__category {
+      color: inherit;
+    }
+  }
+}
+
+.NoteInput__note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.NoteInput__category {
+  flex-shrink: 0;
+  font-size: var(--phone-caption);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}

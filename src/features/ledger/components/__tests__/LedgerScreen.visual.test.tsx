@@ -46,6 +46,8 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
   }),
 }));
 // The coffee fund sublog's November, rolled up into household.
+// No past notes: the add form's note is the plain field it looks like at rest.
+vi.mock("@/hooks/useNoteSuggestions", () => ({ useNoteSuggestions: () => ({}) }));
 vi.mock("@/hooks/useLedgerRollups", () => ({
   useLedgerRollups: ({ ledger, month }: { ledger: { id: string }; month: string }) => ({
     rollups:

@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import cx from "classnames";
 
 import { Currency } from "@/types/user";
-import { LedgerCategory, LedgerEntryInput } from "@/types/ledger";
+import { LedgerCategory, LedgerEntryInput, NoteSuggestion } from "@/types/ledger";
 import type { EntryFormValues } from "@/utils/ledgerEntries";
 import {
   entryCategories,
@@ -22,6 +22,7 @@ import Field from "@/components/Field";
 import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import Switch from "@/components/Switch";
+import NoteInput from "./NoteInput";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
@@ -39,6 +40,10 @@ type EntryFormProps = {
   onCancel?: () => void;
   /** Adds "edit categories…" to the category picker, which calls this instead of picking. */
   onEditCategories?: () => void;
+  /** Your past notes in this log, offered under the note as you type (add mode only). */
+  noteSuggestions?: Readonly<Record<string, NoteSuggestion>>;
+  /** A past note was picked from that list. */
+  onNoteSuggestionUsed?: () => void;
 };
 
 /** The picker's "edit categories…" option: never a category id. */
@@ -104,6 +109,8 @@ const EntryFormFields = ({
   onSubmit,
   onCancel,
   onEditCategories,
+  noteSuggestions,
+  onNoteSuggestionUsed,
   onFold,
   focusAmount,
 }: EntryFormProps & {
@@ -174,6 +181,9 @@ const EntryFormFields = ({
   // Money in can be income, or a refund against one of the categories.
   const credit = values.kind === "credit";
   const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
+  const notePlaceholder = credit
+    ? "Example: pay, refund, cashback"
+    : "Example: coffee, new shoes, etc.";
   // Editing an entry in an archived category keeps it selectable for that entry.
   if (values.categoryId && !options.some((c) => c.id === values.categoryId)) {
     options.push(resolveCategory(values.categoryId, categories));
@@ -190,6 +200,18 @@ const EntryFormFields = ({
         ]
       : []),
   ];
+
+  // A past note brings the category it was last logged under, if that's still one to pick;
+  // the amount is always yours to type.
+  const pickNote = (s: NoteSuggestion) => {
+    const stillPickable =
+      s.categoryId === INCOME_CATEGORY
+        ? credit
+        : entryCategories(categories).some((c) => c.id === s.categoryId);
+    set(stillPickable ? { note: s.note, categoryId: s.categoryId } : { note: s.note });
+    onNoteSuggestionUsed?.();
+    if (!amountTouched) amountInput()?.focus();
+  };
 
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -281,15 +303,27 @@ const EntryFormFields = ({
         </div>
         <div className="EntryForm__cell EntryForm__cell--note">
           {tip("note")}
-          <Field
-            label="note"
-            maxLength={MAX_NOTE_LENGTH}
-            placeholder={
-              credit ? "Example: pay, refund, cashback" : "Example: coffee, new shoes, etc."
-            }
-            value={values.note}
-            onChange={(e) => set({ note: e.target.value })}
-          />
+          {mode === "add" && noteSuggestions ? (
+            <NoteInput
+              label="note"
+              maxLength={MAX_NOTE_LENGTH}
+              placeholder={notePlaceholder}
+              value={values.note}
+              onChange={(note) => set({ note })}
+              onPick={pickNote}
+              suggestions={noteSuggestions}
+              credit={credit}
+              categories={categories}
+            />
+          ) : (
+            <Field
+              label="note"
+              maxLength={MAX_NOTE_LENGTH}
+              placeholder={notePlaceholder}
+              value={values.note}
+              onChange={(e) => set({ note: e.target.value })}
+            />
+          )}
         </div>
         <div className="EntryForm__actions">
           {/* Money in is the exception: a small spent | received switch beside the

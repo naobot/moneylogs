@@ -62,8 +62,9 @@ const FOLDS: Record<string, string> = {
 
 /**
  * The key a note is stored and matched under: lowercase, no accents or apostrophes, runs of
- * separators as one space. A copy of normalise() in src/utils/citySearch.ts, which the
- * client matches with (noteSuggestionsPlan.test.ts checks they agree).
+ * separators as one space. A copy of normaliseText() in src/utils/normaliseText.ts, which
+ * the client matches with (noteSuggestionsPlan.test.ts checks they agree). The client
+ * matches each note's own text, so a drift here would only split or merge counts.
  */
 export const noteKey = (s: string): string =>
   s
