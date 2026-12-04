@@ -51,6 +51,8 @@ export type AnalyticsEvents = {
   // Financial logs (ledgers)
   /** kind: spending, or money in as a refund against a category or as income. */
   add_entry: { shared_log: boolean; has_note: boolean; kind: "spend" | "refund" | "income" };
+  /** Searched a financial log (once a visit to its search view). */
+  log_search: { shared_log: boolean };
   /** A past note picked from the entry form's note autocomplete. */
   note_suggestion_used: { shared_log: boolean };
   import_entries: { source: string; created: number };
@@ -196,6 +198,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/g/:groupId/join/:code", title: "social log invite link" },
   { pattern: "/g/:groupId", title: "social log" },
   { pattern: "/l/:ledgerId/stats", title: "financial log stats" },
+  { pattern: "/l/:ledgerId/search", title: "financial log search" },
   { pattern: "/l/:ledgerId/invite", title: "financial log invite" },
   { pattern: "/l/:ledgerId", title: "financial log" },
 ];

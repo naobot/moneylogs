@@ -1,5 +1,12 @@
 import dayjs from "@/utils/configuredDayjs";
-import { formatMonth, isValidMonthKey, LedgerView, monthKeyOf, shiftMonth } from "@/utils/ledger";
+import {
+  formatMonth,
+  isValidMonthKey,
+  ledgerViewBase,
+  LedgerView,
+  monthKeyOf,
+  shiftMonth,
+} from "@/utils/ledger";
 import { formatShortDate } from "@/utils/dateFormat";
 
 /**
@@ -115,7 +122,8 @@ export const monthWithin = (period: Period, currentMonth: string): string => {
 
 /**
  * The period a page's search params ask for. ?week=, ?quarter= and ?year= are honoured on the
- * stats view only; the entries view always shows a month.
+ * stats view only; the entries view always shows a month (and so does search, which keeps
+ * one only for the views it links back to).
  */
 export const parsePeriod = (
   params: URLSearchParams,
@@ -129,7 +137,7 @@ export const parsePeriod = (
     { kind: "month", key: params.get("month") ?? "" },
   ];
   const period = asked.find(isValidPeriod) ?? { kind: "month", key: currentMonth };
-  if (view === "entries" && period.kind !== "month") {
+  if (view !== "stats" && period.kind !== "month") {
     return { kind: "month", key: monthWithin(period, currentMonth) };
   }
   return period;
@@ -139,14 +147,18 @@ export const parsePeriod = (
 export const periodSearchParams = (period: Period, currentMonth: string): Record<string, string> =>
   period.kind === "month" && period.key === currentMonth ? {} : { [period.kind]: period.key };
 
-/** Path for a ledger view at a period (entries views fall back to a month within it). */
+/**
+ * Path for a ledger view at a period (entries views fall back to a month within it). Search
+ * covers every month, so its path has no period.
+ */
 export const ledgerPeriodPath = (
   ledgerId: string,
   view: LedgerView,
   period: Period,
   currentMonth: string,
 ): string => {
-  const base = view === "stats" ? `/l/${ledgerId}/stats` : `/l/${ledgerId}`;
+  const base = ledgerViewBase(ledgerId, view);
+  if (view === "search") return base;
   const shown: Period =
     view === "entries" && period.kind !== "month"
       ? { kind: "month", key: monthWithin(period, currentMonth) }

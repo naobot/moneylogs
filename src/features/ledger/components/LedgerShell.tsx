@@ -321,7 +321,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               <Segmented
                 weight="sub"
                 aria-label="Period"
-                value={activePeriod}
+                value={activePeriod ?? period.kind}
                 options={periods.map((p) => ({ id: p.id, label: p.label, to: p.to }))}
                 onChange={(kind) => track("stats_period", { period: kind })}
               />

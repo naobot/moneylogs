@@ -137,15 +137,22 @@ export const sortLedgersNewestFirst = <T extends Pick<Ledger, "createdAt">>(
   return [...ledgers].sort((a, b) => millis(b) - millis(a));
 };
 
-export type LedgerView = "entries" | "stats";
+export type LedgerView = "entries" | "stats" | "search";
 
-/** Path for a ledger view, carrying the month (omitted when it's the current one). */
+/** A ledger view's path, without its search params. */
+export const ledgerViewBase = (ledgerId: string, view: LedgerView): string =>
+  view === "entries" ? `/l/${ledgerId}` : `/l/${ledgerId}/${view}`;
+
+/**
+ * Path for a ledger view, carrying the month (omitted when it's the current one). Search
+ * covers every month, so it never carries one.
+ */
 export const ledgerViewPath = (
   ledgerId: string,
   view: LedgerView,
   month: string,
   currentMonth: string,
 ): string => {
-  const base = view === "stats" ? `/l/${ledgerId}/stats` : `/l/${ledgerId}`;
-  return month === currentMonth ? base : `${base}?month=${month}`;
+  const base = ledgerViewBase(ledgerId, view);
+  return month === currentMonth || view === "search" ? base : `${base}?month=${month}`;
 };

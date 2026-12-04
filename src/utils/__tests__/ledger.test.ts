@@ -172,4 +172,8 @@ describe("ledgerViewPath", () => {
     expect(ledgerViewPath("abc", "entries", "2026-09", "2026-11")).toBe("/l/abc?month=2026-09");
     expect(ledgerViewPath("abc", "entries", "2026-11", "2026-11")).toBe("/l/abc");
   });
+
+  it("links search without a month: it covers them all", () => {
+    expect(ledgerViewPath("abc", "search", "2026-09", "2026-11")).toBe("/l/abc/search");
+  });
 });

@@ -22,6 +22,15 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - Entry form (PR #336 review): folds into the "[+] add entry" bar at every width, like the social log's "new post". Opened: the date as text (a tap opens the OS calendar, no label) with [-] across, category | amount, the note on its own row, then add (full width with its label centred on phones). Editing an entry on a wide screen keeps one row.
 - Sublogs: nav chip `↳ coffee fund`; the sublog line in the parent is framed with the nested-frame mark; inside a sublog the crumb "counts as coffee fund in household ›" is a fixed footer.
 
+## Search (2026-12, after the audit)
+
+- A third view beside entries | stats (`/l/:ledgerId/search?q=`): the phone toggle reads entries | stats | search; on wide screens it's the sidebar's third view, with no period picked (search covers every month).
+- On top, the listbox's `>` search line as a container (2px frame on sheet, 44px). It's focused on arrival when empty. The query follows typing after a short pause and lives in the URL.
+- Under it, a caption line: the number of matches, and what they spent (refunds off, income left out) at the right.
+- Matches are grouped by month under an 18px bold month name with its year, and each month's days look as they do on the entries view (rows edit and delete in place). At most 200 are drawn, then "show more".
+- A word matches the note, the category's name, who logged it, the currency, "received" for money in, or the amount. Every word has to match.
+- The add form's note offers your past notes in this log as you type (the post editor's floating list, with the category it was last logged under). Picking one sets the note and that category, never the amount.
+
 ## Canvas notes
 
 What changed
