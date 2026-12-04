@@ -220,6 +220,110 @@ describe("EntryForm", () => {
     expect(onEditCategories).toHaveBeenCalledTimes(1);
     expect(select.value).toBe("transport");
   });
+
+  describe("note suggestions", () => {
+    const SUGGESTIONS = {
+      coffee: { note: "Coffee", categoryId: "transport", count: 3, lastDate: "2026-11-01" },
+      "cola refund": {
+        note: "Cola refund",
+        categoryId: "food",
+        kind: "credit" as const,
+        count: 1,
+        lastDate: "2026-11-01",
+      },
+      cocoa: { note: "Cocoa", categoryId: "old", count: 1, lastDate: "2026-11-01" },
+    };
+
+    const note = () => field("Note") as HTMLInputElement;
+    const typeNote = (value: string) => {
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
+      act(() => {
+        descriptor.set?.call(note(), value);
+        note().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const shown = () =>
+      Array.from(container.querySelectorAll(".NoteInput__note")).map((o) => o.textContent);
+    const key = (k: string) =>
+      act(() => {
+        note().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+      });
+
+    it("lists past notes as you type, with their category", () => {
+      render({ noteSuggestions: SUGGESTIONS });
+      expect(shown()).toEqual([]);
+      typeNote("co");
+      expect(shown()).toEqual(["Coffee", "Cocoa"]);
+      expect(container.querySelector(".NoteInput__category")?.textContent).toBe("Transport");
+    });
+
+    it("picking a note sets it and its category, but not the amount", () => {
+      const onUsed = vi.fn();
+      render({ noteSuggestions: SUGGESTIONS, onNoteSuggestionUsed: onUsed });
+      typeNote("cof");
+      const option = container.querySelector(".NoteInput__option")!;
+      act(() => {
+        option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      });
+      expect(note().value).toBe("Coffee");
+      expect(field("Category").value).toBe("transport");
+      expect(field("Amount").value).toBe("");
+      expect(shown()).toEqual([]);
+      expect(onUsed).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the category when the note's is archived", () => {
+      render({ noteSuggestions: SUGGESTIONS });
+      typeNote("coc");
+      key("ArrowDown");
+      key("Enter");
+      expect(note().value).toBe("Cocoa");
+      expect(field("Category").value).toBe("food");
+    });
+
+    it("Enter adds the entry as typed until a row is highlighted", async () => {
+      const onSubmit = render({ noteSuggestions: SUGGESTIONS });
+      setValue(field("Amount"), "5");
+      typeNote("co");
+      await act(async () => {
+        note().form!.requestSubmit();
+      });
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ note: "co" }));
+    });
+
+    it("Escape closes the list and keeps the text", () => {
+      render({ noteSuggestions: SUGGESTIONS });
+      typeNote("co");
+      key("Escape");
+      expect(shown()).toEqual([]);
+      expect(note().value).toBe("co");
+    });
+
+    it("offers money-in notes only for money in", () => {
+      render({ noteSuggestions: SUGGESTIONS });
+      typeNote("col");
+      expect(shown()).toEqual([]);
+      act(() => moneyIn().click());
+      typeNote("cola");
+      expect(shown()).toEqual(["Cola refund"]);
+    });
+
+    it("leaves the edit form's note a plain field", () => {
+      act(() =>
+        root.render(
+          <EntryForm
+            mode="edit"
+            categories={CATEGORIES}
+            initial={INITIAL}
+            isSaving={false}
+            onSubmit={async () => {}}
+            noteSuggestions={SUGGESTIONS}
+          />,
+        ),
+      );
+      expect(note().getAttribute("role")).toBeNull();
+    });
+  });
 });
 
 describe("EntryForm close button", () => {

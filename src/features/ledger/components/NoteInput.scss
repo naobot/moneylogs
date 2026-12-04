@@ -1,0 +1,60 @@
+// The entry form's note with your past notes under it: the list floats under the box on
+// the floating layer, as the post editor's place picker does (PlacePicker--compact);
+// 44px options, the active one inverted.
+.NoteInput__box {
+  position: relative;
+}
+
+.NoteInput__list {
+  position: absolute;
+  top: calc(100% + var(--gap-inside));
+  left: 0;
+  right: 0;
+  z-index: var(--z-overlay);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: calc(var(--tap-target) * 5);
+  overflow-y: auto;
+  background: var(--sheet);
+  border: var(--border-hairline) solid var(--ink);
+  box-shadow: var(--shadow-float);
+}
+
+.NoteInput__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-between);
+  min-height: var(--tap-target);
+  box-sizing: border-box;
+  padding: var(--gap-inside) 12px;
+  cursor: pointer;
+
+  & + & {
+    border-top: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  &--active {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+
+    .NoteInput__category {
+      color: var(--inverse-ink);
+    }
+  }
+}
+
+.NoteInput__note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.NoteInput__category {
+  flex-shrink: 0;
+  font-size: var(--phone-caption);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
