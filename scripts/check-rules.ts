@@ -607,6 +607,21 @@ async function main() {
   await denied("rewriting a kept month", () =>
     setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-10"), snapshotData()),
   );
+  console.log("\nledger note suggestions");
+  // What updateNoteSuggestions writes (Admin SDK).
+  for (const member of [alice, bob]) {
+    await ownerWrite(`ledgers/${ledgerRef.id}/noteSuggestions/${member.uid}`, { notes: {} });
+  }
+  await allowed("a member reading their own note suggestions", () =>
+    getDoc(doc(db, "ledgers", ledgerRef.id, "noteSuggestions", alice.uid)),
+  );
+  await denied("a member reading another member's note suggestions", () =>
+    getDoc(doc(db, "ledgers", ledgerRef.id, "noteSuggestions", bob.uid)),
+  );
+  await denied("a member writing their own note suggestions", () =>
+    setDoc(doc(db, "ledgers", ledgerRef.id, "noteSuggestions", alice.uid), { notes: {} }),
+  );
+
   // What purgeLog sets (Admin SDK) before removing the ledger.
   await ownerWrite(`ledgers/${ledgerRef.id}`, { deleting: true }, { merge: true });
   await denied("a snapshot while the ledger is being deleted", () =>

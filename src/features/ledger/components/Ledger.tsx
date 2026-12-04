@@ -14,6 +14,7 @@ import {
 } from "@/utils/ledger";
 import { defaultEntryDate } from "@/utils/ledgerEntries";
 import EntryForm from "./EntryForm";
+import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
 import LedgerSummary from "./LedgerSummary";
@@ -56,6 +57,7 @@ const LedgerEntries = ({
   const isError = entriesQuery.isError || rollupsQuery.isError;
   const { addEntry, editEntry, deleteEntry } = useLedgerEntryQuery();
   const tour = useLedgerTour();
+  const noteSuggestions = useNoteSuggestions(ledger.id, user?.userId);
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
   const categories = ledger.categories ?? [];
@@ -135,6 +137,8 @@ const LedgerEntries = ({
         }}
         onSubmit={handleAdd}
         onEditCategories={openCategories}
+        noteSuggestions={noteSuggestions}
+        onNoteSuggestionUsed={() => track("note_suggestion_used", { shared_log: isShared })}
       />
 
       {openableSublogs.length > 0 && (

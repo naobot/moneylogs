@@ -635,6 +635,14 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Each member's past notes for the note autocomplete (noteSuggestionsPlan.ts): their
+      // own only, since notes in a shared log are written for the log, not as a profile of
+      // the writer. Written only by Cloud Functions (noteSuggestions.ts).
+      match /noteSuggestions/{uid} {
+        allow read: if request.auth.uid == uid && isLedgerMember(ledgerId);
+        allow write: if false;
+      }
+
       // A sublog's month as it counts in this (parent) ledger: entries by people in both
       // logs, under the linked category. Written only by Cloud Functions (sublogs.ts).
       // Keyed by an opaque link id, never the sublog's ledger id.

@@ -3,6 +3,7 @@
  * scripts/build-cities.mjs) so people can find their city and get its IANA timezone.
  * Pure functions: PlacePicker does the lazy loading.
  */
+import { normaliseText } from "@/utils/normaliseText";
 
 /** Raw shape of src/data/cities.json. Rows are sorted by population, largest first. */
 export type CityData = {
@@ -37,32 +38,8 @@ export type PlaceIndex = {
   zones: { zone: string; key: string }[];
 };
 
-// Letters that NFD doesn't decompose into a base letter + accent.
-const FOLDS: Record<string, string> = {
-  ß: "ss",
-  æ: "ae",
-  œ: "oe",
-  ø: "o",
-  ł: "l",
-  đ: "d",
-  ð: "d",
-  þ: "th",
-  ı: "i",
-};
-
-/**
- * Lowercase, strip accents and apostrophes, and turn separators into single spaces, so
- * "zurich" finds "Zürich", "xian" finds "Xi’an" and "new-york" finds "New York".
- */
-export const normalise = (s: string): string =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[ßæœøłđðþı]/g, (c) => FOLDS[c] ?? c)
-    .replace(/['’‘`]/g, "")
-    .replace(/[\s\-_/.]+/g, " ")
-    .trim();
+/** Place names are matched as all typed searches are (normaliseText). */
+export const normalise = normaliseText;
 
 /** IANA zones this browser knows, plus UTC (which supportedValuesOf leaves out). */
 const listZones = (): string[] => {

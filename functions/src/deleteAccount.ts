@@ -211,6 +211,11 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
           memberUids: freshPlan.memberUids,
           ...(freshPlan.createdBy ? { createdBy: freshPlan.createdBy } : {}),
         });
+        // Their past notes for the autocomplete, in the same transaction as leaving: the
+        // updateNoteSuggestions trigger reads the ledger in its own transaction, so it
+        // either writes before this (and the doc goes here) or sees they've left (and
+        // writes nothing). Deleting earlier would let a late trigger put the doc back.
+        tx.delete(ledger.ref.collection("noteSuggestions").doc(uid));
       });
       stats.left++;
     }
