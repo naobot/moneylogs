@@ -25,6 +25,7 @@ const { reportError, trackStep } = vi.hoisted(() => ({
 }));
 vi.mock("@/utils/reportError", () => ({ reportError, trackStep }));
 
+import { choose } from "@/test/select";
 import ImportModal from "../ImportModal";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -90,21 +91,18 @@ describe("ImportModal", () => {
 
     expect(document.body.textContent).toContain("3 spending rows from MoneyForward ME");
     expect(document.body.textContent).toContain("left out: 1 transfers");
-    const food = document.querySelector<HTMLSelectElement>(
-      'select[aria-label="Ledger category for 食費"]',
+    const food = document.querySelector<HTMLButtonElement>(
+      '[aria-label="Ledger category for 食費"]',
     )!;
-    const hobby = document.querySelector<HTMLSelectElement>(
-      'select[aria-label="Ledger category for 趣味・娯楽"]',
+    const hobby = document.querySelector<HTMLButtonElement>(
+      '[aria-label="Ledger category for 趣味・娯楽"]',
     )!;
     expect(food.value).toBe("food");
     expect(hobby.value).toBe("");
     expect(document.body.textContent).toContain("1 row in skipped categories");
     expect(importButton().textContent).toBe("import 2 entries");
 
-    act(() => {
-      hobby.value = "fun";
-      hobby.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(hobby, "fun");
     expect(importButton().textContent).toBe("import 3 entries");
   });
 
@@ -142,11 +140,7 @@ describe("ImportModal", () => {
         'A,,01/02/2024,Cafe,Fun,,,,"$4.00",,',
       ].join("\n"),
     );
-    const order = document.querySelector<HTMLSelectElement>(".ImportModal__question select")!;
-    act(() => {
-      order.value = "DMY";
-      order.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(document.querySelector<HTMLElement>(".ImportModal__question [role=combobox]")!, "DMY");
     expect(document.body.textContent).toContain("1 spending row from YNAB");
     expect(document.querySelector("#import-currency")).not.toBeNull();
   });

@@ -1,118 +1,66 @@
 import cx from "classnames";
-import { ReactNode, SelectHTMLAttributes } from "react";
+import { ReactNode, useState } from "react";
 import { FieldFrame } from "./Field";
+import SelectButton, { SelectButtonProps, SelectOption } from "./SelectButton";
 
-export type SelectOption = { value: string; label: string; disabled?: boolean };
+export type { SelectOption };
 
-type SelectProps = Omit<
-  SelectHTMLAttributes<HTMLSelectElement>,
-  "className" | "value" | "onChange"
-> & {
+type SelectProps = Omit<SelectButtonProps, "anchor" | "after" | "id"> & {
   label: ReactNode;
-  value: string;
-  onChange: (value: string) => void;
-  options: ReadonlyArray<SelectOption>;
   /** Shown, muted, while nothing is chosen ("pick a category…"). */
   placeholder?: string;
   hint?: ReactNode;
   error?: ReactNode;
-  className?: string;
+  /** The control's id, when something outside finds it by one; generated otherwise. */
+  id?: string;
 };
 
 /**
- * A boxed select (2026-11 audit): a real <select> with appearance: none in a 44px solid
- * frame (solid: you choose, not type) with a 40px ▾ cell. Phones keep their own picker;
- * only the closed control is drawn. While it's focused or open the frame goes 2px and
- * the cell inverts (▴).
+ * A boxed select (2026-11 audit, drawn list 2026-12): a 44px solid frame (solid: you
+ * choose, not type) with a 40px ▾ cell. It opens the app's own list under the frame,
+ * on phones too. While it's focused or open the frame goes 2px and the cell inverts (▴).
  */
-const Select = ({
-  label,
-  value,
-  onChange,
-  options,
-  placeholder,
-  hint,
-  error,
-  disabled,
-  className,
-  id,
-  ...select
-}: SelectProps) => (
-  <FieldFrame
-    label={label}
-    hint={hint}
-    error={error}
-    disabled={disabled}
-    className={className}
-    id={id}
-  >
-    {({ inputId, describedBy }) => (
-      <span
-        className={cx("Field__box", "Field__box--chosen", "Select", { "Select--empty": !value })}
-      >
-        <select
-          id={inputId}
-          className="Field__input Select__native"
-          value={value}
-          disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          onChange={(e) => onChange(e.target.value)}
-          {...select}
-        >
-          {placeholder !== undefined && (
-            <option value="" disabled>
-              {placeholder}
-            </option>
-          )}
-          {options.map((o) => (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <span className="Select__cell" aria-hidden="true" />
-      </span>
-    )}
-  </FieldFrame>
-);
+const Select = ({ label, hint, error, disabled, className, id, ...select }: SelectProps) => {
+  const [box, setBox] = useState<HTMLSpanElement | null>(null);
+  return (
+    <FieldFrame
+      label={label}
+      hint={hint}
+      error={error}
+      disabled={disabled}
+      className={className}
+      id={id}
+    >
+      {({ inputId, describedBy }) => (
+        <span ref={setBox} className={cx("Field__box", "Field__box--chosen", "Select")}>
+          <SelectButton
+            id={inputId}
+            className="Field__input Select__button"
+            anchor={box}
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+            after={<span className="Select__cell" aria-hidden="true" />}
+            {...select}
+          />
+        </span>
+      )}
+    </FieldFrame>
+  );
+};
 
-type InlineSelectProps = Omit<
-  SelectHTMLAttributes<HTMLSelectElement>,
-  "className" | "value" | "onChange"
-> & {
-  value: string;
-  onChange: (value: string) => void;
-  options: ReadonlyArray<SelectOption>;
+type InlineSelectProps = Omit<SelectButtonProps, "anchor" | "after" | "placeholder"> & {
   /** There's no visible label inline, so the select needs a name. */
   "aria-label": string;
-  className?: string;
 };
 
 /**
  * An inline select for headers and rows (`JPY ▾`, `inbox only ▾`): bold text on a 1px
- * solid underline, in a 44px hit area.
+ * solid underline, in a 44px hit area. It opens the same drawn list as Select.
  */
-export const InlineSelect = ({
-  value,
-  onChange,
-  options,
-  className,
-  ...select
-}: InlineSelectProps) => (
+export const InlineSelect = ({ className, ...select }: InlineSelectProps) => (
   <span className={cx("InlineSelect", className)}>
-    <select
-      className="InlineSelect__native"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      {...select}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+    <SelectButton className="InlineSelect__button" {...select} />
   </span>
 );
 

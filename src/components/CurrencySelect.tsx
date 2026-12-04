@@ -17,7 +17,7 @@ type CurrencySelectProps = {
 
 /**
  * A currency picker over the shared CURRENCIES list: the boxed Select (2026-11 audit),
- * label above, a 44px solid frame with the ▾ cell, the phone's own picker when open.
+ * label above, a 44px solid frame with the ▾ cell, the app's own list when open.
  */
 export const CurrencySelect = ({
   id,

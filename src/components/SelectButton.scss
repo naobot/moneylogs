@@ -1,0 +1,96 @@
+@use "/src/constants.scss";
+@use "@/states" as *;
+
+// The button under every select (2026-12): no chrome of its own (it undoes index.css's
+// button padding and frame); Select, InlineSelect and Amount draw the closed control
+// around it, with `.SelectButton.X__button` rules so they win whatever order the
+// stylesheets load in.
+.SelectButton {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.SelectButton {
+  &__value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &--empty &__value {
+    color: var(--ink-muted);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+// The open list (design-system Select → listbox): the floating layer, like a Menu. Paper
+// in a 2px frame on shadow-float; 44px options on phones (38px wide) split by faint
+// dashes; the chosen one inverted. It scrolls inside the room on its side.
+.Popover.SelectList {
+  max-height: var(--popover-room, none);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: var(--border-rule) solid var(--ink);
+  box-shadow: var(--shadow-float);
+
+  > [role="listbox"] {
+    display: flex;
+    flex-direction: column;
+    max-width: min(420px, calc(100vw - 16px));
+  }
+}
+
+.SelectList__option {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0 12px;
+  font-size: var(--phone-body);
+  color: var(--ink);
+  border-top: var(--border-hairline) dashed var(--ink-faint);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  // Wide: a mouse doesn't need 44px. UI size L keeps its larger minimum.
+  @media (min-width: constants.$breakpoint-sm + 1) {
+    min-height: max(38px, var(--tap-min));
+  }
+
+  // Where the arrow keys (or the pointer) are: ringed, so it never reads as chosen.
+  &--active {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: calc(-1 * var(--border-rule) - 2px);
+  }
+
+  // The chosen one: inverted (state, not structure).
+  &[aria-selected="true"] {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  // A box you can press: it inverts while pressed on touch, on hover with a mouse.
+  @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &[aria-disabled] {
+    color: var(--ink-muted);
+    cursor: default;
+  }
+}

@@ -7,6 +7,7 @@ import EntryForm, {
 } from "@/features/ledger/components/EntryForm";
 import { LedgerCategory } from "@/types/ledger";
 import { INCOME_CATEGORY } from "@/utils/ledger";
+import { choose, optionsOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,22 +67,20 @@ describe("EntryForm", () => {
     const named =
       container.querySelector(`[aria-label="${label}"]`) ??
       container.querySelector(`[aria-label="${label.toLowerCase()}"]`);
-    if (named) return named as HTMLInputElement | HTMLSelectElement;
+    if (named) return named as HTMLInputElement | HTMLButtonElement;
     const l = Array.from(container.querySelectorAll("label")).find(
       (el) => el.textContent === label.toLowerCase(),
     );
-    return document.getElementById(l!.htmlFor) as HTMLInputElement | HTMLSelectElement;
+    return document.getElementById(l!.htmlFor) as HTMLInputElement | HTMLButtonElement;
   };
 
-  const setValue = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
-    const proto =
-      el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    const descriptor = Object.getOwnPropertyDescriptor(proto, "value")!;
+  const setValue = (el: HTMLInputElement | HTMLButtonElement, value: string) => {
+    // A select is a drawn list: open it and press the option.
+    if (el.getAttribute("role") === "combobox") return choose(el, value);
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
     act(() => {
       descriptor.set?.call(el, value);
-      el.dispatchEvent(
-        new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
-      );
+      el.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
 
@@ -106,9 +105,7 @@ describe("EntryForm", () => {
 
   it("only offers active categories when adding", () => {
     render();
-    const options = Array.from((field("Category") as HTMLSelectElement).options).map(
-      (o) => o.value,
-    );
+    const options = optionsOf(field("Category")).map((o) => o.value);
     expect(options).toEqual(["food", "transport"]);
   });
 
@@ -136,8 +133,7 @@ describe("EntryForm", () => {
 
   it("offers income only for money in, and logs a refund against a category", async () => {
     const onSubmit = render();
-    const values = () =>
-      Array.from((field("Category") as HTMLSelectElement).options).map((o) => o.value);
+    const values = () => optionsOf(field("Category")).map((o) => o.value);
     expect(values()).not.toContain(INCOME_CATEGORY);
 
     act(() => moneyIn().click());
@@ -195,23 +191,19 @@ describe("EntryForm", () => {
   it("follows a change to the log's default currency while adding", () => {
     render();
     render({ initial: { ...INITIAL, currency: "USD" } });
-    const currency = Array.from(container.querySelectorAll("select")).find((s) =>
-      Array.from(s.options).some((o) => o.value === "USD"),
-    )!;
-    expect(currency.value).toBe("USD");
+    expect(field("Currency").value).toBe("USD");
   });
 
   it("keeps an entry's archived category selectable when editing it", () => {
     render({ mode: "edit", initial: { ...INITIAL, amount: "5", categoryId: "old" } });
-    const select = field("Category") as HTMLSelectElement;
+    const select = field("Category");
     expect(select.value).toBe("old");
-    expect(Array.from(select.options).map((o) => o.textContent)).toContain("Old stuff (archived)");
+    expect(optionsOf(select).map((o) => o.label)).toContain("Old stuff (archived)");
   });
 
   it("offers edit categories… only when given a handler", () => {
     render();
-    const texts = () =>
-      Array.from((field("Category") as HTMLSelectElement).options).map((o) => o.textContent);
+    const texts = () => optionsOf(field("Category")).map((o) => o.label);
     expect(texts()).not.toContain("edit categories…");
 
     const onEditCategories = vi.fn();
@@ -222,7 +214,7 @@ describe("EntryForm", () => {
   it("opens the categories window from the picker and keeps the chosen category", () => {
     const onEditCategories = vi.fn();
     render({ onEditCategories });
-    const select = field("Category") as HTMLSelectElement;
+    const select = field("Category");
     setValue(select, "transport");
     setValue(select, EDIT_CATEGORIES);
     expect(onEditCategories).toHaveBeenCalledTimes(1);

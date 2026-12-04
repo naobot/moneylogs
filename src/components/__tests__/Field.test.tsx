@@ -6,6 +6,7 @@ import Field from "@/components/Field";
 import TextArea from "@/components/TextArea";
 import Select, { InlineSelect } from "@/components/Select";
 import Amount from "@/components/Amount";
+import { choose, listOf, optionsOf, valueOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -114,16 +115,118 @@ describe("Select", () => {
     { value: "dining", label: "dining out" },
   ];
 
-  it("is a real select named by its label, reporting the chosen value", () => {
+  const key = (el: HTMLElement, k: string, init: KeyboardEventInit = {}) =>
+    act(() => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...init }));
+    });
+  const activeOption = (select: HTMLElement) =>
+    document.getElementById(select.getAttribute("aria-activedescendant") ?? "");
+
+  it("is a combobox named by its label, reporting the chosen value", () => {
     const onChange = vi.fn();
     render(<Select label="category" value="groceries" onChange={onChange} options={OPTIONS} />);
-    const select = getByRole(container, "combobox", { name: "category" }) as HTMLSelectElement;
-    expect(select.value).toBe("groceries");
-    act(() => {
-      select.value = "dining";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const select = getByRole(container, "combobox", { name: "category" });
+    expect(valueOf(select)).toBe("groceries");
+    expect(select).toHaveTextContent("groceries");
+    choose(select, "dining");
     expect(onChange).toHaveBeenCalledWith("dining");
+    expect(listOf(select)).toBeNull();
+  });
+
+  it("opens its own list, the chosen option selected, and closes on a second press", () => {
+    render(<Select label="category" value="dining" onChange={() => {}} options={OPTIONS} />);
+    const select = getByRole(container, "combobox", { name: "category" });
+    expect(select).toHaveAttribute("aria-expanded", "false");
+    act(() => select.click());
+    expect(select).toHaveAttribute("aria-expanded", "true");
+    const list = listOf(select)!;
+    expect(list).toHaveAttribute("role", "listbox");
+    const options = Array.from(list.querySelectorAll("[role=option]"));
+    expect(options.map((o) => o.textContent)).toEqual(["groceries", "dining out"]);
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    expect(activeOption(select)).toBe(options[1]);
+    act(() => select.click());
+    expect(listOf(select)).toBeNull();
+  });
+
+  it("moves with the arrow keys, skipping disabled options, and picks with Enter", () => {
+    const onChange = vi.fn();
+    render(
+      <Select
+        label="category"
+        value="a"
+        onChange={onChange}
+        options={[
+          { value: "a", label: "a" },
+          { value: "b", label: "b", disabled: true },
+          { value: "c", label: "c" },
+        ]}
+      />,
+    );
+    const select = getByRole(container, "combobox", { name: "category" });
+    key(select, "ArrowDown");
+    expect(listOf(select)).not.toBeNull();
+    expect(activeOption(select)).toHaveTextContent("a");
+    key(select, "ArrowDown");
+    expect(activeOption(select)).toHaveTextContent("c");
+    key(select, "ArrowDown");
+    expect(activeOption(select)).toHaveTextContent("c");
+    key(select, "Enter");
+    expect(onChange).toHaveBeenCalledWith("c");
+    expect(listOf(select)).toBeNull();
+  });
+
+  it("ignores a press on a disabled option", () => {
+    const onChange = vi.fn();
+    render(
+      <Select
+        label="category"
+        value="a"
+        onChange={onChange}
+        options={[
+          { value: "a", label: "a" },
+          { value: "b", label: "b", disabled: true },
+        ]}
+      />,
+    );
+    const select = getByRole(container, "combobox", { name: "category" });
+    act(() => select.click());
+    const b = listOf(select)!.querySelector<HTMLElement>("[data-value=b]")!;
+    expect(b).toHaveAttribute("aria-disabled", "true");
+    act(() => b.click());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(listOf(select)).not.toBeNull();
+  });
+
+  it("closes on Escape without letting it reach a sheet behind", () => {
+    const onDocumentKey = vi.fn();
+    document.addEventListener("keydown", onDocumentKey);
+    render(<Select label="category" value="dining" onChange={() => {}} options={OPTIONS} />);
+    const select = getByRole(container, "combobox", { name: "category" });
+    act(() => select.click());
+    key(select, "Escape");
+    document.removeEventListener("keydown", onDocumentKey);
+    expect(listOf(select)).toBeNull();
+    expect(onDocumentKey).not.toHaveBeenCalled();
+  });
+
+  it("picks by typing while closed, as a native select does", () => {
+    const onChange = vi.fn();
+    render(<Select label="category" value="groceries" onChange={onChange} options={OPTIONS} />);
+    const select = getByRole(container, "combobox", { name: "category" });
+    key(select, "d");
+    expect(onChange).toHaveBeenCalledWith("dining");
+    expect(listOf(select)).toBeNull();
+  });
+
+  it("doesn't open while disabled", () => {
+    render(
+      <Select label="category" value="dining" onChange={() => {}} options={OPTIONS} disabled />,
+    );
+    const select = getByRole(container, "combobox", { name: "category" });
+    act(() => select.click());
+    key(select, "ArrowDown");
+    expect(listOf(select)).toBeNull();
   });
 
   it("shows its prompt, muted, until something is chosen", () => {
@@ -136,9 +239,10 @@ describe("Select", () => {
         placeholder="pick a category…"
       />,
     );
-    const select = getByRole(container, "combobox", { name: "category" }) as HTMLSelectElement;
-    expect(select.selectedOptions[0]).toHaveTextContent("pick a category…");
-    expect(container.querySelector(".Select")).toHaveClass("Select--empty");
+    const select = getByRole(container, "combobox", { name: "category" });
+    expect(select).toHaveTextContent("pick a category…");
+    expect(select).toHaveClass("SelectButton--empty");
+    expect(optionsOf(select).map((o) => o.value)).toEqual(["groceries", "dining"]);
   });
 
   it("names an inline select by its aria-label", () => {
@@ -160,7 +264,7 @@ describe("Amount", () => {
     const input = getByRole(container, "textbox", { name: "amount" });
     expect(input).toHaveAttribute("inputmode", "decimal");
     expect(container.querySelector(".Amount__currency")).toHaveTextContent("JPY");
-    expect(container.querySelector("select")).toBeNull();
+    expect(container.querySelector("[role=combobox]")).toBeNull();
   });
 
   it("lets the currency be picked when it can change", () => {
@@ -174,11 +278,29 @@ describe("Amount", () => {
         onCurrencyChange={onCurrency}
       />,
     );
-    const select = getByRole(container, "combobox", { name: "Currency" }) as HTMLSelectElement;
-    act(() => {
-      select.value = "CAD";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const select = getByRole(container, "combobox", { name: "Currency" });
+    expect(valueOf(select)).toBe("JPY");
+    choose(select, "CAD");
     expect(onCurrency).toHaveBeenCalledWith("CAD");
+  });
+  it("closes its currency list when the number is tapped", () => {
+    render(
+      <Amount
+        label="amount"
+        value=""
+        onChange={() => {}}
+        currency="JPY"
+        onCurrencyChange={() => {}}
+      />,
+    );
+    const select = getByRole(container, "combobox", { name: "Currency" });
+    act(() => select.click());
+    expect(listOf(select)).not.toBeNull();
+    const input = getByRole(container, "textbox", { name: "amount" });
+    act(() => {
+      input.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      input.focus();
+    });
+    expect(listOf(select)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 
 import RowButton from "@/components/RowButton";
+import { InlineSelect } from "@/components/Select";
 import { useCurrentUser } from "@/contexts";
 import { useLedgerScheduleQuery } from "@/hooks/useLedgerScheduleQuery";
 import { profileName, useProfiles } from "@/hooks/useProfiles";
@@ -29,6 +30,13 @@ import {
   withDay,
   withMonth,
 } from "@/utils/schedules";
+
+const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c, label: c }));
+const REPEAT_OPTIONS = [
+  { value: "month", label: "monthly" },
+  { value: "year", label: "yearly" },
+];
+const MONTH_OPTIONS = MONTH_NAMES.map((m, i) => ({ value: String(i + 1), label: m }));
 
 export const SCHEDULE_HELP =
   "Scheduled payments are logged for you on the day, around 8am your time, and you'll get a notification so you can fix the amount if it changed. A day past a month's end falls on its last day.";
@@ -299,63 +307,42 @@ const ScheduleForm = ({ categoryId, initial, onSubmit, onCommit, onDone }: Sched
             onChange={(e) => set({ ...values, amount: e.target.value })}
             onBlur={commit}
           />
-          <select
+          <InlineSelect
             aria-label="Payment currency"
             value={values.currency}
-            onChange={(e) => set({ ...values, currency: e.target.value as Currency }, true)}
-          >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            onChange={(c) => set({ ...values, currency: c as Currency }, true)}
+            options={CURRENCY_OPTIONS}
+          />
         </span>
       </span>
       <span className="ScheduledPayments__row">
-        <select
+        <InlineSelect
           aria-label="Repeats"
           value={repeat.every}
-          onChange={(e) =>
-            set(
-              { ...values, repeat: switchRepeat(repeat, e.target.value as "month" | "year") },
-              true,
-            )
+          onChange={(every) =>
+            set({ ...values, repeat: switchRepeat(repeat, every as "month" | "year") }, true)
           }
-        >
-          <option value="month">monthly</option>
-          <option value="year">yearly</option>
-        </select>
+          options={REPEAT_OPTIONS}
+        />
         <span className="ScheduledPayments__on">
           on
           {repeat.every === "year" && (
-            <select
+            <InlineSelect
               aria-label="Month"
-              value={repeat.month}
-              onChange={(e) =>
-                set({ ...values, repeat: withMonth(repeat, Number(e.target.value)) }, true)
-              }
-            >
-              {MONTH_NAMES.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              value={String(repeat.month)}
+              onChange={(m) => set({ ...values, repeat: withMonth(repeat, Number(m)) }, true)}
+              options={MONTH_OPTIONS}
+            />
           )}
-          <select
+          <InlineSelect
             aria-label="Day"
-            value={repeat.day}
-            onChange={(e) =>
-              set({ ...values, repeat: withDay(repeat, Number(e.target.value)) }, true)
-            }
-          >
-            {dayChoices(repeat).map((d) => (
-              <option key={d} value={d}>
-                {repeat.every === "month" ? ordinal(d) : d}
-              </option>
-            ))}
-          </select>
+            value={String(repeat.day)}
+            onChange={(d) => set({ ...values, repeat: withDay(repeat, Number(d)) }, true)}
+            options={dayChoices(repeat).map((d) => ({
+              value: String(d),
+              label: repeat.every === "month" ? ordinal(d) : String(d),
+            }))}
+          />
         </span>
         <span className="ScheduledPayments__actions">
           {isNew ? (

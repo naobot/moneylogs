@@ -6,6 +6,7 @@ import { ToastProvider } from "@/contexts/ToastContext";
 import { LedgerCategory } from "@/types/ledger";
 import { CategoryOp } from "@/utils/ledgerCategories";
 import { TotalOp } from "@/utils/monthlyBudget";
+import { choose, optionsOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -328,13 +329,10 @@ describe("CategoryManager", () => {
     // Tucked away until asked for.
     expect(byLabel("Budget currency for Food")).toBeNull();
     act(() => button("[+ mixed currency budget]").click());
-    const picker = byLabel("Budget currency for Food") as unknown as HTMLSelectElement;
+    const picker = byLabel("Budget currency for Food") as unknown as HTMLButtonElement;
     // JPY already has a budget, so it isn't offered again.
-    expect(Array.from(picker.options).map((o) => o.value)).not.toContain("JPY");
-    act(() => {
-      picker.value = "CAD";
-      picker.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    expect(optionsOf(picker).map((o) => o.value)).not.toContain("JPY");
+    choose(picker, "CAD");
     const field = byLabel("Monthly budget for Food in another currency") as HTMLInputElement;
     act(() => field.focus());
     type(field, "200");
@@ -348,11 +346,8 @@ describe("CategoryManager", () => {
   it("on Done, reopens a category on the hidden other-currency budget it can't save", async () => {
     open("Food");
     act(() => button("[+ mixed currency budget]").click());
-    const picker = byLabel("Budget currency for Food") as unknown as HTMLSelectElement;
-    act(() => {
-      picker.value = "CAD";
-      picker.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const picker = byLabel("Budget currency for Food") as unknown as HTMLButtonElement;
+    choose(picker, "CAD");
     type(byLabel("Monthly budget for Food in another currency") as HTMLInputElement, "0");
     back(); // the detail remounts later with its drawer state gone
     act(() => button("Done").click());
@@ -360,7 +355,7 @@ describe("CategoryManager", () => {
     expect(onClose).not.toHaveBeenCalled();
     const field = byLabel("Monthly budget for Food in another currency") as HTMLInputElement;
     expect(field.value).toBe("0");
-    expect((byLabel("Budget currency for Food") as unknown as HTMLSelectElement).value).toBe("CAD");
+    expect((byLabel("Budget currency for Food") as unknown as HTMLButtonElement).value).toBe("CAD");
     expect(document.activeElement).toBe(field);
   });
 
@@ -606,13 +601,10 @@ describe("CategoryManager as the budget editor", () => {
 
   it("sets a first total in another currency from its picker", async () => {
     render({ onSave });
-    const picker = document.querySelector<HTMLSelectElement>(
+    const picker = document.querySelector<HTMLButtonElement>(
       '[aria-label="monthly total currency"]',
     )!;
-    act(() => {
-      picker.value = "CAD";
-      picker.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(picker, "CAD");
     type(totalField("CAD"), "3000");
     leave(totalField("CAD"));
     await settle();
@@ -622,7 +614,7 @@ describe("CategoryManager as the budget editor", () => {
   it("doesn't save a typed total in the old currency while switching to another", async () => {
     render({ onSave });
     const picker = () =>
-      document.querySelector<HTMLSelectElement>('[aria-label="monthly total currency"]')!;
+      document.querySelector<HTMLButtonElement>('[aria-label="monthly total currency"]')!;
     type(totalField(), "3000");
     // Keyboard: tab from the amount to its picker.
     act(() => {
@@ -637,10 +629,7 @@ describe("CategoryManager as the budget editor", () => {
     leave(totalField());
     await settle();
     expect(onSave).not.toHaveBeenCalled();
-    act(() => {
-      picker().value = "CAD";
-      picker().dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(picker(), "CAD");
     expect(totalField("CAD").value).toBe("3000");
     leave(picker());
     await settle();
@@ -694,13 +683,10 @@ describe("CategoryManager as the budget editor", () => {
         /another currency/.test(b.textContent ?? ""),
       )!;
     act(() => toggle().click());
-    const picker = document.querySelector<HTMLSelectElement>(
+    const picker = document.querySelector<HTMLButtonElement>(
       '[aria-label="monthly total currency"]',
     )!;
-    act(() => {
-      picker.value = "CAD";
-      picker.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(picker, "CAD");
     type(totalField("CAD"), "0");
     // Text typed for a new currency keeps its field shown; Done goes to it.
     act(() =>

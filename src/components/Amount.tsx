@@ -1,7 +1,8 @@
-import { InputHTMLAttributes, ReactNode } from "react";
+import { InputHTMLAttributes, ReactNode, useState } from "react";
 import { Currency } from "@/types/user";
 import { CURRENCIES } from "@/utils/currency";
 import { FieldFrame } from "./Field";
+import SelectButton from "./SelectButton";
 
 type AmountProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -36,45 +37,44 @@ const Amount = ({
   disabled,
   className,
   ...input
-}: AmountProps) => (
-  <FieldFrame label={label} hint={hint} error={error} disabled={disabled} className={className}>
-    {({ inputId, describedBy }) => (
-      <span className="Field__box Amount">
-        {onCurrencyChange ? (
-          <span className="Amount__currency Amount__currency--pick">
-            <select
-              className="Amount__currencySelect"
-              aria-label="Currency"
-              value={currency}
-              disabled={disabled}
-              onChange={(e) => onCurrencyChange(e.target.value as Currency)}
-            >
-              {currencies.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </span>
-        ) : (
-          <span className="Amount__currency">{currency}</span>
-        )}
-        <input
-          id={inputId}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          className="Field__input Amount__input"
-          value={value}
-          disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          onChange={(e) => onChange(e.target.value)}
-          {...input}
-        />
-      </span>
-    )}
-  </FieldFrame>
-);
+}: AmountProps) => {
+  const [box, setBox] = useState<HTMLSpanElement | null>(null);
+  return (
+    <FieldFrame label={label} hint={hint} error={error} disabled={disabled} className={className}>
+      {({ inputId, describedBy }) => (
+        <span ref={setBox} className="Field__box Amount">
+          {onCurrencyChange ? (
+            <span className="Amount__currency Amount__currency--pick">
+              <SelectButton
+                className="Amount__currencyButton"
+                aria-label="Currency"
+                anchor={box}
+                value={currency}
+                disabled={disabled}
+                onChange={(c) => onCurrencyChange(c as Currency)}
+                options={currencies.map((c) => ({ value: c, label: c }))}
+              />
+            </span>
+          ) : (
+            <span className="Amount__currency">{currency}</span>
+          )}
+          <input
+            id={inputId}
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            className="Field__input Amount__input"
+            value={value}
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+            onChange={(e) => onChange(e.target.value)}
+            {...input}
+          />
+        </span>
+      )}
+    </FieldFrame>
+  );
+};
 
 export default Amount;

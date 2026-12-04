@@ -187,19 +187,11 @@
       flex: 0 0 6.5em;
     }
 
-    select,
+    .InlineSelect,
     input {
       flex: 1;
       min-width: 0;
       font: inherit;
-    }
-
-    select {
-      color: var(--ink);
-      background: var(--sheet);
-      border: var(--border-hairline) solid var(--ink);
-      border-radius: var(--radius-none);
-      padding: ui(0.15em) ui(0.3em);
     }
   }
 

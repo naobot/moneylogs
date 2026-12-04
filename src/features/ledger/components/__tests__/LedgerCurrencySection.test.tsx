@@ -19,6 +19,7 @@ vi.mock("@/hooks/useLedgerQuery", () => ({
 vi.mock("@/utils/reportError", () => ({ reportError }));
 
 import LedgerCurrencySection from "@/features/ledger/components/LedgerCurrencySection";
+import { choose } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,16 +49,13 @@ describe("LedgerCurrencySection", () => {
     );
 
   const pick = async (value: string) => {
-    const select = container.querySelector("select")!;
-    await act(async () => {
-      select.value = value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(container.querySelector<HTMLElement>("[role=combobox]")!, value);
+    await act(async () => {});
   };
 
   it("shows the log's current currency", () => {
     render();
-    expect(container.querySelector("select")!.value).toBe("JPY");
+    expect(container.querySelector<HTMLButtonElement>("[role=combobox]")!.value).toBe("JPY");
     expect(container.textContent).toContain("for everyone in this log");
   });
 
@@ -82,7 +80,7 @@ describe("LedgerCurrencySection", () => {
 
   it("points the personal log to /me instead of offering a picker", () => {
     render("personal-uid-1");
-    expect(container.querySelector("select")).toBeNull();
+    expect(container.querySelector<HTMLButtonElement>("[role=combobox]")).toBeNull();
     expect(container.querySelector("a")!.getAttribute("href")).toBe("/me#profile");
   });
 });

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import Button from "@/components/Button";
 import RowButton from "@/components/RowButton";
+import { InlineSelect } from "@/components/Select";
 import { useCurrentUser } from "@/contexts";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import { useToastContext } from "@/hooks/useToastContext";
@@ -243,20 +244,19 @@ const LinkForm = ({ ledger, ledgers }: { ledger: Ledger; ledgers: ReadonlyArray<
       </p>
       <div className="SublogSection__field">
         <label htmlFor={parentFieldId}>part of</label>
-        <select
+        <InlineSelect
           id={parentFieldId}
           className="keep-case"
+          aria-label="part of"
           value={chosenId}
           disabled={busy}
-          onChange={(e) => setParentId(e.target.value)}
-        >
-          {choices.map(({ ledger: l, disabledReason }) => (
-            <option key={l.id} value={l.id} disabled={!!disabledReason}>
-              {l.title}
-              {disabledReason ? ` (${disabledReason})` : ""}
-            </option>
-          ))}
-        </select>
+          onChange={setParentId}
+          options={choices.map(({ ledger: l, disabledReason }) => ({
+            value: l.id,
+            label: disabledReason ? `${l.title} (${disabledReason})` : l.title,
+            disabled: !!disabledReason,
+          }))}
+        />
       </div>
       <div className="SublogSection__field">
         <label htmlFor={nameFieldId}>counts as</label>

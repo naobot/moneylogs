@@ -180,7 +180,9 @@ describe("knick-knack sheets (visual)", () => {
     await v.viewport(PHONE);
     v.render(<GiftModal item="acorn" toUserDocId="mika" onClose={noop} />);
     await v.settled();
-    expect(document.querySelector<HTMLSelectElement>(".GiftModal select")!.value).toBe("mika");
+    expect(document.querySelector<HTMLButtonElement>(".GiftModal [role=combobox]")!.value).toBe(
+      "mika",
+    );
     expect(document.querySelector(".GiftModal__note")!.textContent).toBe("you'll keep 2.");
     await v.sizes("gift sheet");
   });
