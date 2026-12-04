@@ -166,4 +166,6 @@ export type NoteSuggestion = {
   count: number;
   /** YYYY-MM-DD of its latest use. */
   lastDate: string;
+  /** Its spellings as written, which the server finds its entries by (unused here). */
+  variants?: string[];
 };
