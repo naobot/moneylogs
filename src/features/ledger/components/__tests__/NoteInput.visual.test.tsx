@@ -151,4 +151,95 @@ describe("note autocomplete (visual)", () => {
     // A snapshot, not sizes(): sizes() shoots at a full phone height, where nothing scrolls.
     await v.snapshot("note autocomplete · scrolled to the last row");
   });
+
+  // Devin review on #373: when the arrow keys scroll the list, a row slides under a mouse
+  // resting on it. That isn't the pointer moving, so the arrowed-to row stays ringed, and
+  // Enter takes it.
+  it("a still mouse doesn't take over the row you arrowed to", async () => {
+    await v.viewport({ width: PHONE.width, height: 420 });
+    const many = Object.fromEntries(
+      ["Cafe", "Cake", "Candles", "Canal boat", "Candy", "Cat food"].map((note, i) => [
+        note.toLowerCase(),
+        { note, categoryId: "food", count: 10 - i, lastDate: "2026-12-01" },
+      ]),
+    );
+    v.render(
+      <div style={{ minHeight: 400 }}>
+        <EntryForm
+          mode="add"
+          categories={CATEGORIES}
+          initial={{
+            kind: "spend",
+            amount: "",
+            currency: "CAD",
+            categoryId: "food",
+            date: "2026-12-04",
+            note: "",
+          }}
+          isSaving={false}
+          onSubmit={async () => {}}
+          noteSuggestions={many}
+        />
+      </div>,
+    );
+    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+    if (bar) act(() => bar.click());
+    const note = v.container.querySelector<HTMLInputElement>(".NoteInput input")!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      note.focus();
+      setValue.call(note, "ca");
+      note.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await v.settled();
+    const options = Array.from(document.querySelectorAll<HTMLElement>(".NoteInput__option"));
+    const key = (k: string) =>
+      act(() => {
+        note.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+      });
+    const pointer = (type: string, x: number, y: number) => {
+      const target = document.elementFromPoint(x, y)!;
+      act(() => {
+        target.dispatchEvent(
+          new PointerEvent(type, { clientX: x, clientY: y, bubbles: type !== "pointerenter" }),
+        );
+      });
+    };
+
+    // What a browser sends as the pointer crosses into a row.
+    const arrive = (x: number, y: number) => {
+      pointer("pointerover", x, y);
+      pointer("pointerenter", x, y);
+      pointer("pointermove", x, y);
+    };
+
+    // The mouse moves onto the first row and rests there: hover rings it.
+    const r = options[0].getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    arrive(x, y);
+    expect(options[0].classList).toContain("SelectList__option--active");
+
+    // Up twice: past "just what's typed" to the last row, which scrolls the list.
+    key("ArrowUp");
+    key("ArrowUp");
+    await v.settled();
+    expect(options[5].classList).toContain("SelectList__option--active");
+    // Another row now sits under the still mouse; the browser says it was entered, and
+    // may report a move at the same spot.
+    const under = document.elementFromPoint(x, y)!.closest(".NoteInput__option");
+    expect(under).not.toBe(options[5]);
+    arrive(x, y);
+    expect(options[5].classList).toContain("SelectList__option--active");
+
+    // Moving the mouse does take it over.
+    arrive(x, y + 2);
+    expect(under?.classList).toContain("SelectList__option--active");
+
+    key("ArrowDown");
+    key("ArrowUp");
+    key("Enter");
+    await v.settled();
+    expect(note.value).toBe(under?.querySelector(".NoteInput__note")?.textContent);
+  });
 });

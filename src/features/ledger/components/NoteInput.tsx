@@ -1,5 +1,5 @@
 import cx from "classnames";
-import { KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
+import { KeyboardEvent, PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { FieldFrame } from "@/components/Field";
 import Popover from "@/components/Popover";
@@ -49,6 +49,11 @@ export const NoteInput = ({
   const [box, setBox] = useState<HTMLSpanElement | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  // Set by the arrow keys: only a row reached by keyboard is scrolled into view.
+  const arrowed = useRef(false);
+  // Where the pointer last was over the list, to tell a real move from a row sliding
+  // under a still mouse as the list scrolls.
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
 
   const matches = useMemo(
     () => (open ? matchNotes(suggestions, value, credit) : []),
@@ -57,15 +62,30 @@ export const NoteInput = ({
   const showList = matches.length > 0;
 
   // Keep the row you've arrowed to in view when the list scrolls (as SelectButton does):
-  // focus stays in the field, so the browser won't scroll to it by itself.
+  // focus stays in the field, so the browser won't scroll to it by itself. A row the
+  // pointer is on is already in view, so hovering never scrolls.
   useEffect(() => {
+    if (!arrowed.current) return;
+    arrowed.current = false;
     if (!showList || active < 0) return;
     document.getElementById(`${id}-opt-${active}`)?.scrollIntoView?.({ block: "nearest" });
   }, [showList, active, id]);
 
+  // Hover rings a row only when the pointer itself moves (Devin review on #373): when the
+  // arrow keys scroll the list, rows slide under a still mouse, and the browser reports
+  // them as entered (sometimes as moved, at the same spot). Taking those would swap the
+  // row you arrowed to for whichever one is under the mouse, and Enter would pick it.
+  const onPointerMove = (i: number) => (e: PointerEvent) => {
+    const last = pointerAt.current;
+    pointerAt.current = { x: e.clientX, y: e.clientY };
+    if (last && last.x === e.clientX && last.y === e.clientY) return;
+    setActive(i);
+  };
+
   const close = () => {
     setOpen(false);
     setActive(-1);
+    pointerAt.current = null;
   };
 
   const pick = (s: NoteSuggestion) => {
@@ -80,6 +100,7 @@ export const NoteInput = ({
       const step = e.key === "ArrowDown" ? 1 : -1;
       // -1 (nothing ringed) is part of the cycle: back to just what's typed.
       const n = matches.length + 1;
+      arrowed.current = true;
       setActive((i) => ((i + 1 + step + n) % n) - 1);
     } else if ((e.key === "Enter" || e.key === "Tab") && matches[active]) {
       e.preventDefault();
@@ -146,7 +167,7 @@ export const NoteInput = ({
                   className={cx("SelectList__option", "NoteInput__option", {
                     "SelectList__option--active": i === active,
                   })}
-                  onPointerEnter={() => setActive(i)}
+                  onPointerMove={onPointerMove(i)}
                   onClick={() => pick(s)}
                 >
                   <span className="NoteInput__note keep-case">{s.note}</span>
