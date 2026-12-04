@@ -1,5 +1,15 @@
-import { describe, it, expect } from "vite-plus/test";
+import { describe, it, expect, vi } from "vite-plus/test";
 import { act } from "react";
+
+// EntryForm's imports reach the Firebase config, which starts Auth on import: CI has no
+// .env (no API key), so it's mocked here as in the other ledger scenes.
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
 import EntryForm from "@/features/ledger/components/EntryForm";
 import { LedgerCategory } from "@/types/ledger";
 import { useVisualHarness } from "@/test/visual";
