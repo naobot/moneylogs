@@ -7,7 +7,7 @@ import {
   noteKey,
   NoteSuggestions,
 } from "./noteSuggestionsPlan";
-import { normalise } from "../../src/utils/citySearch";
+import { normaliseText } from "../../src/utils/normaliseText";
 
 const entry = (over: Record<string, unknown> = {}) => ({
   note: "Coffee",
@@ -18,9 +18,9 @@ const entry = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("noteKey", () => {
-  it("matches the client's normalise", () => {
+  it("matches the client's normaliseText", () => {
     for (const s of ["Café  Latte", "Xi’an-noodles", "Straße", "  BÆR. ", "foo_bar/baz"]) {
-      expect(noteKey(s)).toBe(normalise(s));
+      expect(noteKey(s)).toBe(normaliseText(s));
     }
   });
 });

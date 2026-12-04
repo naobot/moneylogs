@@ -51,6 +51,8 @@ export type AnalyticsEvents = {
   // Financial logs (ledgers)
   /** kind: spending, or money in as a refund against a category or as income. */
   add_entry: { shared_log: boolean; has_note: boolean; kind: "spend" | "refund" | "income" };
+  /** A past note picked from the entry form's note autocomplete. */
+  note_suggestion_used: { shared_log: boolean };
   import_entries: { source: string; created: number };
   /** past_day: confirmed for an earlier day of the month, not today. */
   no_spend_day: { past_day: boolean };

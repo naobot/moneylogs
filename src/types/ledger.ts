@@ -151,3 +151,19 @@ export type LedgerEntryInput = {
   date: string;
   note?: string;
 };
+
+/**
+ * One of your past notes in a log, for the note autocomplete. Kept per member at
+ * ledgers/{id}/noteSuggestions/{uid} by the updateNoteSuggestions function
+ * (functions/src/noteSuggestionsPlan.ts), keyed by the note's normalised form.
+ */
+export type NoteSuggestion = {
+  note: string;
+  /** The category it was last logged under. */
+  categoryId: string;
+  /** Set when its last use was money in. */
+  kind?: "credit";
+  count: number;
+  /** YYYY-MM-DD of its latest use. */
+  lastDate: string;
+};
