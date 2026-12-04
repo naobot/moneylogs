@@ -197,6 +197,10 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
       for (const schedule of schedules.docs) {
         bulk.delete(schedule.ref).catch(failures.record(`delete schedule ${schedule.id}`));
       }
+      // Their past notes for the autocomplete (noteSuggestions.ts).
+      bulk
+        .delete(ledger.ref.collection("noteSuggestions").doc(uid))
+        .catch(failures.record(`delete note suggestions in ${ledger.id}`));
       await bulk.close();
       if (failures.count) break;
 

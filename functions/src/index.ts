@@ -578,6 +578,7 @@ async function backfillPostMetadata(logPosts: RawLogPost[]) {
   return backfilledPosts;
 }
 export { recomputeLedgerMonth } from "./ledger";
+export { updateNoteSuggestions } from "./noteSuggestions";
 export { checkLedgerImport, importLedgerEntries } from "./ledgerImport";
 export {
   linkSublog,
