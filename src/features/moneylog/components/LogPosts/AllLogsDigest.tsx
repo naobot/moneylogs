@@ -5,7 +5,7 @@ import { useCurrentUser } from "@/contexts";
 import { LogPost } from "@/types/user";
 
 import { track } from "@/utils/analytics";
-import { useUserQuery } from "@/hooks/useUserQuery";
+import { useMarkCommentsViewed } from "@/hooks/useMarkCommentsViewed";
 import { useGetComments } from "@/hooks/useGetLogPostComments";
 import LogPostEditor from "./LogPostEditor";
 import { postAmounts } from "@/utils/postAmounts";
@@ -20,7 +20,6 @@ import dayjs from "@/utils/configuredDayjs";
 import { inZone } from "@/utils/timezone";
 import { FullUserData } from "@/hooks/useGetGroupUsers";
 import { UserData } from "@/hooks/useGetUserInfo";
-import { commentsAreUnseen } from "@/utils/unread";
 import { formatDate } from "@/utils/dateFormat";
 
 const AllLogsDigest = ({
@@ -51,7 +50,6 @@ const AllLogsDigest = ({
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
 }) => {
-  const { markCommentsAsViewedFn } = useUserQuery();
   const { user: loggedInUser } = useCurrentUser();
   // Financial-log entries already pulled into your own posts here, marked in the picker.
   const alreadyPulled = useMemo(
@@ -184,22 +182,12 @@ const AllLogsDigest = ({
     }
   }, [selectedPost]);
 
-  useEffect(() => {
-    if (
-      loggedInUser &&
-      !isSpectator &&
-      selectedPost?.commentCount &&
-      selectedPost.commentCount > 0
-    ) {
-      // Only write when there are actually new comments to mark as read.
-      if (commentsAreUnseen(selectedPost, loggedInUser.commentSubscriptions)) {
-        markCommentsAsViewedFn({
-          userId: loggedInUser.id,
-          logPostId: selectedPost.id,
-        });
-      }
-    }
-  }, [selectedPost?.id, loggedInUser?.userId]);
+  // The live copy, so a comment landing while the pane is open is marked too.
+  const liveSelectedPost = useMemo(
+    () => (selectedPost ? (logs.find((p) => p.id === selectedPost.id) ?? selectedPost) : null),
+    [selectedPost, logs],
+  );
+  useMarkCommentsViewed(liveSelectedPost, isSpectator);
 
   const dayTotal = useMemo(() => {
     const total: Record<string, number> = {};

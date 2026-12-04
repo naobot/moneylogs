@@ -11,10 +11,11 @@ import { useCurrentUser } from "@/contexts";
 import { useExternalLinkHandler } from "@/hooks/useExternalLinkHandler";
 import { useLogPostQuery } from "@/hooks/useLogPostQuery";
 import { useUserQuery } from "@/hooks/useUserQuery";
+import { useMarkCommentsViewed } from "@/hooks/useMarkCommentsViewed";
 import { UserData } from "@/hooks/useGetUserInfo";
 import { track } from "@/utils/analytics";
 import { useGetComments } from "@/hooks/useGetLogPostComments";
-import { commentsAreUnseen, postHasUnreadComments } from "@/utils/unread";
+import { postHasUnreadComments } from "@/utils/unread";
 
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
@@ -483,7 +484,6 @@ const LogPosts = memo(
     onLoadMore,
     postFocus,
   }: LogPostsProps) => {
-    const { markCommentsAsViewedFn } = useUserQuery();
     const { user: loggedInUser } = useCurrentUser();
     const { prefs, formatDate } = useDateFormat();
 
@@ -669,25 +669,12 @@ const LogPosts = memo(
       return () => clearTimeout(timer);
     }, [focusedPostId]);
 
-    useEffect(() => {
-      // Not gated on isReadOnly: opening a post on a completed group must still be
-      // able to clear a stuck comment notification. The commentsAreUnseen guard makes
-      // this a one-time write (and reads nothing beyond already-loaded post data).
-      if (
-        !isSpectator &&
-        loggedInUser &&
-        selectedPost?.commentCount &&
-        selectedPost.commentCount > 0
-      ) {
-        // Only write when there are actually new comments to mark as read.
-        if (commentsAreUnseen(selectedPost, loggedInUser.commentSubscriptions)) {
-          markCommentsAsViewedFn({
-            userId: loggedInUser.id,
-            logPostId: selectedPost.id,
-          });
-        }
-      }
-    }, [selectedPost?.id, loggedInUser?.userId]);
+    // The live copy, so a comment landing while the pane is open is marked too.
+    const liveSelectedPost = useMemo(
+      () => (selectedPost ? (logs.find((p) => p.id === selectedPost.id) ?? selectedPost) : null),
+      [selectedPost, logs],
+    );
+    useMarkCommentsViewed(liveSelectedPost, isSpectator);
 
     const renderPost = (post: LogPost) => {
       if (currentlyEditingPostId === post.id) {
