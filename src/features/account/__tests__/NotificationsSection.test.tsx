@@ -22,6 +22,7 @@ vi.mock("@/utils/reportError", () => ({ reportError: vi.fn() }));
 vi.mock("@/features/push/devicePush", () => ({ pushAvailable: () => false }));
 
 import { NotificationsSection } from "../NotificationsSection";
+import { choose, optionsOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,16 +31,11 @@ describe("NotificationsSection", () => {
   let root: Root;
 
   const render = () => act(() => root.render(<NotificationsSection />));
-  const select = (key: string) => container.querySelector<HTMLSelectElement>(`#notif-pref-${key}`)!;
-  const change = (el: HTMLSelectElement | HTMLInputElement, value?: string) =>
-    act(() => {
-      if (el instanceof HTMLSelectElement) {
-        el.value = value!;
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      } else {
-        el.click();
-      }
-    });
+  const select = (key: string) => container.querySelector<HTMLButtonElement>(`#notif-pref-${key}`)!;
+  const change = (el: HTMLButtonElement | HTMLInputElement, value?: string) => {
+    if (el.getAttribute("role") === "combobox") choose(el, value!);
+    else act(() => el.click());
+  };
 
   beforeEach(() => {
     state.user = { id: "doc1", userId: "a1" };
@@ -59,9 +55,9 @@ describe("NotificationsSection", () => {
     render();
     expect(select("log_ending").value).toBe("email");
     expect(select("comment").value).toBe("push");
-    expect(select("comment").textContent).toContain("push + email");
+    expect(optionsOf(select("comment")).map((o) => o.label)).toContain("push + email");
     expect(select("budget_category").value).toBe("off");
-    expect(select("budget_category").querySelector('option[value="email"]')).toBeNull();
+    expect(optionsOf(select("budget_category")).map((o) => o.value)).not.toContain("email");
     // Starting or joining a log is never pushed or emailed: no row to set.
     expect(select("log_created")).toBeNull();
     expect(container.textContent).toContain("me@example.com");

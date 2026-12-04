@@ -152,6 +152,7 @@ import { LedgerStatsView } from "../LedgerStatsView";
 import { PHONE, useVisualHarness } from "@/test/visual";
 // The charts' styles load with the app (the social summary's stylesheet), not with them.
 import "@/features/moneylog/components/LogsSummary/styles.scss";
+import { optionsOf } from "@/test/select";
 
 const MEDIUM = { width: 1024, height: 900 };
 const WIDE = { width: 1440, height: 900 };
@@ -686,7 +687,7 @@ describe("financial log screen (visual)", () => {
     expect(Math.abs(toggle.top - add.top)).toBeLessThan(12);
     click(form.querySelector('.EntryForm__credit [role="switch"]'));
     await v.settled();
-    expect(form.querySelector("select option")!.textContent).toBe("Income");
+    expect(optionsOf(form.querySelector<HTMLElement>("[role=combobox]")!)[0].label).toBe("Income");
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · money in");
   });

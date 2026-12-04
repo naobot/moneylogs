@@ -55,6 +55,7 @@ vi.mock("@/data/city-coords.json", () => ({
 }));
 
 import { WelcomeWizard } from "@/features/onboarding/WelcomeWizard";
+import { choose } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -115,12 +116,7 @@ describe("WelcomeWizard", () => {
     });
   };
   const chooseCurrency = (value: string) => {
-    const select = container.querySelector<HTMLSelectElement>("#welcome-default-currency")!;
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!;
-    act(() => {
-      descriptor.set?.call(select, value);
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    choose(container.querySelector<HTMLElement>("#welcome-default-currency")!, value);
   };
 
   it("asks one thing per step, saving each, then lands on the personal log", async () => {

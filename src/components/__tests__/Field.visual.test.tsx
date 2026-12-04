@@ -4,7 +4,7 @@ import Field from "@/components/Field";
 import TextArea from "@/components/TextArea";
 import Select, { InlineSelect } from "@/components/Select";
 import Amount from "@/components/Amount";
-import { useVisualHarness } from "@/test/visual";
+import { PHONE, useVisualHarness } from "@/test/visual";
 
 const noop = () => {};
 const CATEGORIES = [
@@ -100,6 +100,45 @@ describe("Field, TextArea, Select, Amount (visual)", () => {
       .parentElement!.querySelector(".Select__cell")!;
     expect(getComputedStyle(cell, "::before").content).toBe('"▴"');
     await v.snapshot("inputs · select focused");
+  });
+
+  it("opens its own list under the box, the chosen option inverted", async () => {
+    const options = [
+      ...CATEGORIES,
+      { value: "transport", label: "transport" },
+      { value: "home", label: "home", disabled: true },
+      { value: "edit", label: "edit categories…" },
+    ];
+    v.render(
+      <div style={{ minHeight: 420 }}>
+        <Select label="category" value="dining" onChange={noop} options={options} />
+      </div>,
+    );
+    const button = v.container.querySelector<HTMLButtonElement>("[role=combobox]")!;
+    // The frame is drawn by the box, not by index.css's button padding and border.
+    expect(getComputedStyle(button).paddingRight).toBe("0px");
+    expect(getComputedStyle(button).borderRightWidth).toBe("0px");
+    act(() => button.click());
+    await v.settled();
+    const list = document.getElementById(button.getAttribute("aria-controls")!)!;
+    const box = button.closest(".Field__box")!.getBoundingClientRect();
+    const panel = list.parentElement!.getBoundingClientRect();
+    // Under the frame, at least as wide as it.
+    expect(panel.top).toBeGreaterThanOrEqual(box.bottom);
+    expect(panel.left).toBeCloseTo(box.left, 0);
+    expect(panel.width).toBeCloseTo(box.width, 0);
+    const chosen = list.querySelector('[aria-selected="true"]')!;
+    expect(getComputedStyle(chosen).backgroundColor).not.toBe(
+      getComputedStyle(list.parentElement!).backgroundColor,
+    );
+    await v.sizes("inputs · select open");
+    // On a phone too: the same width, not slid sideways.
+    await v.viewport(PHONE);
+    await v.settled();
+    const phoneBox = button.closest(".Field__box")!.getBoundingClientRect();
+    const phonePanel = list.parentElement!.getBoundingClientRect();
+    expect(phonePanel.left).toBeCloseTo(phoneBox.left, 0);
+    expect(phonePanel.width).toBeCloseTo(phoneBox.width, 0);
   });
 
   it("grows a text area from 3 to 8 lines, then scrolls", async () => {

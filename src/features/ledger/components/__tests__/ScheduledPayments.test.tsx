@@ -31,6 +31,7 @@ vi.mock("@/hooks/useProfiles", () => ({
 vi.mock("@/utils/reportError", () => ({ reportError }));
 
 import ScheduledPayments from "@/features/ledger/components/ScheduledPayments";
+import { choose } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -81,13 +82,9 @@ describe("ScheduledPayments", () => {
     container.querySelector(`[aria-label="${label}"]`) as T;
   const button = (text: string) =>
     Array.from(container.querySelectorAll("button")).find((b) => b.textContent === text)!;
-  const type = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
-    const proto =
-      el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
-    el.dispatchEvent(
-      new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
-    );
+  const type = (el: HTMLInputElement, value: string) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
   };
 
   it("shows each payment with when it repeats and its next day", () => {
@@ -101,7 +98,7 @@ describe("ScheduledPayments", () => {
     act(() => button("[+ scheduled payment]").click());
     act(() => type(byLabel<HTMLInputElement>("Payment name"), "phone"));
     act(() => type(byLabel<HTMLInputElement>("Payment amount"), "45.50"));
-    act(() => type(byLabel<HTMLSelectElement>("Day"), "15"));
+    choose(byLabel("Day"), "15");
     await act(async () => button("add").click());
     expect(addMutate).toHaveBeenCalledWith({
       ledgerId: "l1",
@@ -130,7 +127,7 @@ describe("ScheduledPayments", () => {
     render([]);
     act(() => button("[+ scheduled payment]").click());
     expect(byLabel("Month")).toBeNull();
-    act(() => type(byLabel<HTMLSelectElement>("Repeats"), "year"));
+    choose(byLabel("Repeats"), "year");
     expect(byLabel("Month")).toBeTruthy();
   });
 
