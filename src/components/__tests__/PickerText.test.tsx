@@ -55,6 +55,22 @@ describe("PickerText", () => {
     expect(showPicker).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves a tap to the phone, which opens its own picker (no second one)", () => {
+    const showPicker = vi.fn();
+    native().showPicker = showPicker;
+    const press = (pointerType: string) =>
+      act(() => {
+        const down = new MouseEvent("pointerdown", { bubbles: true });
+        Object.defineProperty(down, "pointerType", { value: pointerType });
+        native().dispatchEvent(down);
+        native().click();
+      });
+    press("touch");
+    expect(showPicker).not.toHaveBeenCalled();
+    press("mouse");
+    expect(showPicker).toHaveBeenCalledTimes(1);
+  });
+
   it("still works where showPicker is missing (iOS 15) or refuses", () => {
     // iOS 15: no showPicker at all; tapping the input opens the wheel by itself.
     Object.defineProperty(native(), "showPicker", { value: undefined, configurable: true });
