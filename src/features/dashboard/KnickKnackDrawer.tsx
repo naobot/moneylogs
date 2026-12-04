@@ -46,9 +46,8 @@ export const KNICK_KNACK_HELP =
  * behind fresh alerts (FreshNotice) with a bouncing "!"; clicking one opens the reveal,
  * which is what completes the event. Each kept knick-knack opens a closer look (its
  * rarity and the buddy's line); with a friend to give to, that's also where gifting one
- * copy starts (except milestone ones). `?giftTo=<userDocId>` (from a friend's profile)
- * is giving mode: a black banner says who it's for, the alerts step aside, and picking
- * something goes straight to giving it.
+ * copy starts (except milestone ones). Giving from a friend's profile happens there, in
+ * the gift sheet's own picker (GiftModal), not here.
  *
  * Gifts are easy to miss down here (the drawer is last on phones), so while one is still
  * wrapped, each visit opens "a gift is waiting" (GiftTeaser) as well.
@@ -105,13 +104,6 @@ export const KnickKnackDrawer = () => {
   // Every copy came with an achievement: it can't be given, and the closer look says why.
   const stays = (item: KnickKnackId) =>
     data.filter((f) => f.item === item && f.seenAt).every((f) => f.source === "milestone");
-  const giftTo = searchParams.get("giftTo");
-  const givingTo = giftTo && friends.includes(giftTo) ? giftTo : null;
-  const givingToProfiles = useProfiles(givingTo ? [givingTo] : []);
-  const givingToName =
-    givingToProfiles.profiles.get(givingTo ?? "")?.displayName ??
-    (givingToProfiles.isLoading ? "…" : "your friend");
-  const stopGivingTo = () => navigate({ search: "", hash: "#knickknacks" }, { replace: true });
 
   // Phones can fold the drawer behind [+] (open until folded, remembered on this
   // device); wider screens always has it open.
@@ -119,8 +111,7 @@ export const KnickKnackDrawer = () => {
   const [unfolded, toggleFold] = useDisclosure("home-knickknack-drawer", true);
   const linked = hash === "#knickknacks";
 
-  // Gift notifications (and giving from a friend's profile) link to #knickknacks: the
-  // drawer opens there and comes into view.
+  // Gift notifications link to #knickknacks: the drawer opens there and comes into view.
   useEffect(() => {
     if (!linked) return;
     if (!wide && !unfolded) toggleFold();
@@ -134,7 +125,7 @@ export const KnickKnackDrawer = () => {
   // bundle shares one notification). If it's already open, the drawer is enough.
   const unwrap = searchParams.get("unwrap");
   useEffect(() => {
-    if (!unwrap || isLoading || givingTo) return;
+    if (!unwrap || isLoading) return;
     const linkedGift = gifts.find((g) => g.id === unwrap);
     if (linkedGift && !reveal) {
       setReveal({ queue: [linkedGift, ...gifts.filter((g) => g !== linkedGift)], at: 0 });
@@ -146,15 +137,13 @@ export const KnickKnackDrawer = () => {
 
   // Decided once per visit, once there's a wrapped gift and its givers' names are in (a
   // gift that arrives while you're here counts too). It holds back for a gift link (that
-  // opens the reveal itself), giving mode, and any window already open (the currency
-  // prompt, the sublog slides): the drawer's alert is still there. Giving mode goes by the
-  // ?giftTo= link itself, not `givingTo`: that waits for the friends list, and deciding
-  // before it arrives would open the pop-up over the giving banner.
+  // opens the reveal itself) and any window already open (the currency prompt, the sublog
+  // slides): the drawer's alert is still there.
   const giftsReady = !isLoading && !givers.isLoading && gifts.length > 0;
   useEffect(() => {
     if (teaser !== undefined || !giftsReady) return;
-    setTeaser(!unwrap && !giftTo && !reveal && !anyModalOpen());
-  }, [teaser, giftsReady, unwrap, giftTo, reveal]);
+    setTeaser(!unwrap && !reveal && !anyModalOpen());
+  }, [teaser, giftsReady, unwrap, reveal]);
   // Opening anything from the drawer's alerts answers it too.
   useEffect(() => {
     if (reveal && teaser) setTeaser(false);
@@ -170,8 +159,8 @@ export const KnickKnackDrawer = () => {
     setCollectionOpen(true);
     track("open_knickknack_collection");
   };
-  // Top right of the header. Giving mode has its own banner to answer, so it steps aside.
-  const seeAll = !givingTo && !isLoading && (
+  // Top right of the header.
+  const seeAll = !isLoading && (
     <SectionLabel.Action
       withIcon
       onClick={openCollection}
@@ -223,23 +212,16 @@ export const KnickKnackDrawer = () => {
     <div className="KnickKnackDrawer__box">
       {kept.length > 0 ? (
         <ul className="KnickKnackDrawer__items">
-          {kept.map(({ item, count }) => {
-            const canGive = giftable.has(item);
-            return (
-              <li key={item}>
-                <KnickKnackTile
-                  item={item}
-                  count={count}
-                  className="KnickKnackDrawer__item"
-                  // Giving to someone: what can't be given stays put, and says why; the
-                  // rest goes straight to giving it.
-                  state={givingTo && !canGive ? "disabled" : undefined}
-                  reason="Knick-knacks that come with an achievement stay with whoever earned them."
-                  onClick={() => (givingTo ? setGiving(item) : setViewing({ item, count }))}
-                />
-              </li>
-            );
-          })}
+          {kept.map(({ item, count }) => (
+            <li key={item}>
+              <KnickKnackTile
+                item={item}
+                count={count}
+                className="KnickKnackDrawer__item"
+                onClick={() => setViewing({ item, count })}
+              />
+            </li>
+          ))}
         </ul>
       ) : (
         !isLoading &&
@@ -249,7 +231,7 @@ export const KnickKnackDrawer = () => {
           </p>
         )
       )}
-      {kept.length > 0 && !givingTo && (
+      {kept.length > 0 && (
         <p className="KnickKnackDrawer__hint">
           {giftable.size > 0
             ? "tap a knick-knack to look closer, or to give one to a friend"
@@ -276,26 +258,8 @@ export const KnickKnackDrawer = () => {
           knick-knack drawer
         </h2>
       )}
-      {givingTo && (
-        <div className="KnickKnackDrawer__givingTo" role="status">
-          <Icon type="gift" size={16} />
-          <span className="KnickKnackDrawer__givingTo__text keep-case">
-            {giftable.size
-              ? `pick something to give to ${givingToName}`
-              : `you don't have anything to give ${givingToName} yet`}
-          </span>
-          <button
-            type="button"
-            className="KnickKnackDrawer__givingTo__cancel"
-            onClick={stopGivingTo}
-          >
-            cancel
-          </button>
-        </div>
-      )}
       {/* Fresh news stays out of the fold: it's what's waiting for you. */}
-      {/* While giving, they wait: the banner is the one thing to answer. */}
-      {!givingTo && (waiting.length > 0 || gifts.length > 0) && (
+      {(waiting.length > 0 || gifts.length > 0) && (
         <div className="KnickKnackDrawer__alerts">
           {waiting.length > 0 && (
             <FreshNotice
@@ -360,14 +324,7 @@ export const KnickKnackDrawer = () => {
           onClose={() => setViewing(null)}
         />
       )}
-      {giving && (
-        <GiftModal
-          item={giving}
-          toUserDocId={givingTo ?? undefined}
-          onClose={() => setGiving(null)}
-          onGiven={givingTo ? stopGivingTo : undefined}
-        />
-      )}
+      {giving && <GiftModal item={giving} onClose={() => setGiving(null)} />}
       {teaser && gifts.length > 0 && !reveal && (
         <GiftTeaser
           givers={teaserGivers}

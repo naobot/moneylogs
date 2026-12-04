@@ -13,6 +13,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 
 - The friend profile on this row follows S13's layout (send a gift main; poke · cheer pair; unfriend in the title bar's ⋯).
 - A gift still wrapped on someone's shelf is dotted at full strength (no fading). Achievement items in giving mode are disabled (`opacity-disabled`, dotted, tooltip).
+- Dec 2026: "send a gift" on a profile opens the gift sheet right there, on a picker of your things (achievement items disabled as above); picking one moves to the confirm with ‹ back. The drawer's `?giftTo=` giving mode and its black banner are gone.
 
 ## Canvas notes
 

@@ -82,7 +82,8 @@ export type AnalyticsEvents = {
   update_profile: Record<string, never>;
   send_friend_request: Record<string, never>;
   accept_friend: Record<string, never>;
-  gift_knickknack: Record<string, never>;
+  /** Where the gift was given from: the dashboard drawer, or the modal on a friend's profile. */
+  gift_knickknack: { from: "drawer" | "profile" };
   /** The "a gift is waiting" pop-up on the dashboard answered: unwrapped, or closed (×). */
   gift_popup: { action: "unwrap" | "close" };
   /** The whole knick-knack collection (found, had once, still out there) opened from the drawer. */

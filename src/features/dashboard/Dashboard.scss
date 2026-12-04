@@ -719,46 +719,6 @@
     gap: var(--gap-between);
   }
 
-  // Giving mode is a state, so its banner is the black one.
-  &__givingTo {
-    display: flex;
-    align-items: center;
-    padding-left: 12px;
-    background: var(--inverse-surface);
-    color: var(--inverse-ink);
-    font-size: var(--phone-small);
-
-    .Icon img {
-      filter: var(--icon-filter-inverse);
-    }
-
-    &__text {
-      flex-grow: 1;
-      min-width: 0;
-      padding-left: 8px;
-    }
-
-    &__cancel {
-      flex-shrink: 0;
-      min-height: var(--tap-target);
-      padding: 0 12px;
-      font: inherit;
-      font-size: var(--phone-caption);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--inverse-ink);
-      background: none;
-      border: 0;
-      border-radius: var(--radius-none);
-      cursor: pointer;
-
-      &:focus-visible {
-        outline: var(--border-rule) solid var(--inverse-ink);
-        outline-offset: -4px;
-      }
-    }
-  }
-
   &__hint {
     margin: 0;
     font-size: var(--phone-caption);

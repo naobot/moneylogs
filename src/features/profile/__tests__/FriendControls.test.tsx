@@ -21,6 +21,14 @@ vi.mock("@/features/account/confirmEmail/confirmEmailContext", () => ({
   }),
 }));
 
+vi.mock("@/features/gifts/GiftModal", () => ({
+  default: ({ item, toUserDocId }: { item?: string; toUserDocId?: string }) => (
+    <div className="mock-gift-modal">
+      give {item ?? "a pick"} to {toUserDocId}
+    </div>
+  ),
+}));
+
 import { FriendControls, FriendMenu, FriendStatus } from "../FriendControls";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -58,15 +66,19 @@ describe("FriendControls (friends)", () => {
       (el as HTMLElement).click();
     });
 
-  it("keeps unfriend out of sight and links the gift button to the gift picker", () => {
+  it("keeps unfriend out of sight and opens the gift picker right here", () => {
     expect(buttons("unfriend")).toHaveLength(0);
     // Where you stand is plain text, not a control.
     const status = container.querySelector(".FriendStatus")!;
     expect(status.tagName).toBe("SPAN");
     expect(status.textContent).toBe("✓ friends");
-    const gift = container.querySelector(".FriendControls a.Button");
-    expect(gift?.getAttribute("href")).toBe("/dashboard?giftTo=mina#knickknacks");
-    expect(gift?.querySelector(".Icon")).not.toBeNull();
+    // No trip to the dashboard's drawer: the gift sheet opens on the profile, for them.
+    const gift = buttons("Send a gift")[0];
+    expect(gift.tagName).toBe("BUTTON");
+    expect(gift.querySelector(".Icon")).not.toBeNull();
+    expect(container.querySelector(".mock-gift-modal")).toBeNull();
+    click(gift);
+    expect(container.querySelector(".mock-gift-modal")!.textContent).toBe("give a pick to mina");
   });
 
   it("unfriends only after the title bar's ⋯ and the confirm sheet", async () => {

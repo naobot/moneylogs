@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 
-// S12: the drawer (luck, the ? opened, alerts), giving mode, and a profile's shelf.
+// S12: the drawer (luck, the ? opened, alerts) and a profile's shelf.
 vi.mock("@/config/firebase-config", () => ({
   auth: { currentUser: null },
   db: {},
@@ -112,17 +112,6 @@ describe("knick-knack drawer + shelf (visual)", () => {
     expect(v.container.querySelectorAll(".KnickKnackDrawer__alert")).toHaveLength(2);
     expect(v.container.querySelector(".KnickKnackDrawer__help")).not.toBeNull();
     await v.sizes("knick-knack drawer");
-  });
-
-  it("phone: giving mode, the black banner and achievements put away", async () => {
-    await v.viewport(PHONE);
-    v.render(drawer("/?giftTo=mika#knickknacks"));
-    await v.settled();
-    expect(v.container.querySelectorAll(".KnickKnackDrawer__alert")).toHaveLength(0);
-    expect(
-      v.container.querySelector('.KnickKnack--disabled svg[aria-label="copper coin"]'),
-    ).not.toBeNull();
-    await v.sizes("knick-knack drawer giving");
   });
 
   it("wide: how many and see all on the label, the hint and luck under the things", async () => {
