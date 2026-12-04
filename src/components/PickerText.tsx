@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import cx from "classnames";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
@@ -35,6 +36,8 @@ const PickerText = ({
     : type === "date"
       ? formatDate(moment, { year: false })
       : formatTime(moment);
+  // The pointer behind the next click: click events don't say so in every browser.
+  const lastPointer = useRef<string | null>(null);
   const step = (by: number) => onChange(moment.add(by, "day").format("YYYY-MM-DD"));
 
   return (
@@ -65,9 +68,17 @@ const PickerText = ({
             step(e.key === "ArrowUp" ? 1 : -1);
           }
         }}
+        onPointerDown={(e) => {
+          lastPointer.current = e.pointerType;
+        }}
         // Desktop browsers open the picker only from their own icon, which is hidden here:
-        // open it from anywhere on the text.
+        // open it from anywhere on the text. Not after a touch: a phone has already opened
+        // its picker for the tap, and showPicker would open it a second time once the
+        // first closes.
         onClick={(e) => {
+          const pointer = lastPointer.current;
+          lastPointer.current = null;
+          if (pointer === "touch" || pointer === "pen") return;
           try {
             e.currentTarget.showPicker?.();
           } catch {
