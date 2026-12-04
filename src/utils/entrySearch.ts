@@ -1,5 +1,5 @@
 import type { LedgerCategory, LedgerEntry } from "@/types/ledger";
-import { normalise } from "@/utils/citySearch";
+import { normaliseText as normalise } from "@/utils/normaliseText";
 import { resolveCategory } from "@/utils/ledger";
 import { sortEntries } from "@/utils/ledgerEntries";
 
