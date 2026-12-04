@@ -22,7 +22,7 @@ type ActiveLogProps = {
   isReadOnly: boolean;
   isPostingClosed?: boolean;
   isSpectator?: boolean;
-  // Lazy-loading of older posts, only relevant to the scroll-through single-member view.
+  // Lazy-loading of older posts: on scroll in a member's log, on stepping back in the digest.
   hasMorePosts?: boolean;
   isLoadingMorePosts?: boolean;
   onLoadMorePosts?: () => void;
@@ -81,6 +81,9 @@ export const ActiveLog = ({
           isReadOnly={isReadOnly}
           isPostingClosed={isPostingClosed}
           isSpectator={isSpectator}
+          hasMore={hasMorePosts}
+          isLoadingMore={isLoadingMorePosts}
+          onLoadMore={onLoadMorePosts}
         />
       )}
     </>
