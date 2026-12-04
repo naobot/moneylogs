@@ -158,6 +158,13 @@ export const applyEntryChange = (
   return capSuggestions(next);
 };
 
+/**
+ * Whether `uid` may have a suggestions doc in a log: only while they're a member. Someone
+ * who has left (an account deletion) gets none, even from a trigger that runs late.
+ */
+export const keepsSuggestions = (ledger: { memberUids?: unknown } | undefined, uid: string) =>
+  Array.isArray(ledger?.memberUids) && ledger.memberUids.includes(uid);
+
 /** Every author's suggestions for one log, from all its entries (the backfill). */
 export const buildSuggestions = (
   entries: ReadonlyArray<SuggestibleEntry>,

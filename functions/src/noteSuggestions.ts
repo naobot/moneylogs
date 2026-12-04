@@ -1,6 +1,11 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { applyEntryChange, NoteSuggestions, SuggestibleEntry } from "./noteSuggestionsPlan";
+import {
+  applyEntryChange,
+  keepsSuggestions,
+  NoteSuggestions,
+  SuggestibleEntry,
+} from "./noteSuggestionsPlan";
 import { withSentry } from "./sentry";
 
 /**
@@ -11,6 +16,10 @@ import { withSentry } from "./sentry";
  * Triggers are at-least-once, so a retried event can count a note twice: counts only rank
  * suggestions, and scripts/backfill-note-suggestions.ts rebuilds them exactly. Imports
  * count like any entry; scheduled payments don't (the plan skips them).
+ *
+ * Only members keep a doc. The membership check reads the ledger inside the same
+ * transaction that writes, and deleteAccount drops the doc in the transaction that removes
+ * the member, so a trigger landing during an account deletion can't bring the notes back.
  */
 export const updateNoteSuggestions = onDocumentWritten(
   "ledgers/{ledgerId}/entries/{entryId}",
@@ -32,6 +41,11 @@ export const updateNoteSuggestions = onDocumentWritten(
         const ledger = await tx.get(ledgerRef);
         if (!ledger.exists || ledger.get("deleting") === true) return;
         const snap = await tx.get(ref);
+        if (!keepsSuggestions(ledger.data(), uid)) {
+          // Not (or no longer) a member: never write, and clear anything left behind.
+          if (snap.exists) tx.delete(ref);
+          return;
+        }
         const notes = (snap.get("notes") ?? {}) as NoteSuggestions;
         const next = applyEntryChange(notes, before, after, uid);
         if (!next) return;

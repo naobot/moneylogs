@@ -197,10 +197,6 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
       for (const schedule of schedules.docs) {
         bulk.delete(schedule.ref).catch(failures.record(`delete schedule ${schedule.id}`));
       }
-      // Their past notes for the autocomplete (noteSuggestions.ts).
-      bulk
-        .delete(ledger.ref.collection("noteSuggestions").doc(uid))
-        .catch(failures.record(`delete note suggestions in ${ledger.id}`));
       await bulk.close();
       if (failures.count) break;
 
@@ -215,6 +211,11 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
           memberUids: freshPlan.memberUids,
           ...(freshPlan.createdBy ? { createdBy: freshPlan.createdBy } : {}),
         });
+        // Their past notes for the autocomplete, in the same transaction as leaving: the
+        // updateNoteSuggestions trigger reads the ledger in its own transaction, so it
+        // either writes before this (and the doc goes here) or sees they've left (and
+        // writes nothing). Deleting earlier would let a late trigger put the doc back.
+        tx.delete(ledger.ref.collection("noteSuggestions").doc(uid));
       });
       stats.left++;
     }
