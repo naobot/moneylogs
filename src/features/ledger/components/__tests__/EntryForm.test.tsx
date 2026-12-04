@@ -242,8 +242,9 @@ describe("EntryForm", () => {
         note().dispatchEvent(new Event("input", { bubbles: true }));
       });
     };
+    // The list floats on a Popover, portalled outside the form.
     const shown = () =>
-      Array.from(container.querySelectorAll(".NoteInput__note")).map((o) => o.textContent);
+      Array.from(document.querySelectorAll(".NoteInput__note")).map((o) => o.textContent);
     const key = (k: string) =>
       act(() => {
         note().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
@@ -254,17 +255,15 @@ describe("EntryForm", () => {
       expect(shown()).toEqual([]);
       typeNote("co");
       expect(shown()).toEqual(["Coffee", "Cocoa"]);
-      expect(container.querySelector(".NoteInput__category")?.textContent).toBe("Transport");
+      expect(document.querySelector(".NoteInput__category")?.textContent).toBe("Transport");
     });
 
     it("picking a note sets it and its category, but not the amount", () => {
       const onUsed = vi.fn();
       render({ noteSuggestions: SUGGESTIONS, onNoteSuggestionUsed: onUsed });
       typeNote("cof");
-      const option = container.querySelector(".NoteInput__option")!;
-      act(() => {
-        option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-      });
+      const option = document.querySelector<HTMLElement>(".NoteInput__option")!;
+      act(() => option.click());
       expect(note().value).toBe("Coffee");
       expect(field("Category").value).toBe("transport");
       expect(field("Amount").value).toBe("");

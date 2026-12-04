@@ -1,5 +1,5 @@
 import type { NoteSuggestion } from "@/types/ledger";
-import { normalise } from "@/utils/citySearch";
+import { normaliseText } from "@/utils/normaliseText";
 
 /** How many suggestions the note field lists at most. */
 export const MAX_NOTE_MATCHES = 6;
@@ -9,6 +9,9 @@ export const MAX_NOTE_MATCHES = 6;
  * starting with it, then ones with a word starting with it, then any containing it; each
  * group by how often, then how lately, you've used it. Only notes logged the same way
  * (spent or received), and never the note exactly as typed.
+ *
+ * Matches each note's own text, not the key the server stored it under, so a change to
+ * how the server builds keys can't make the list miss notes.
  */
 export const matchNotes = (
   suggestions: Readonly<Record<string, NoteSuggestion>>,
@@ -16,11 +19,13 @@ export const matchNotes = (
   credit: boolean,
   limit = MAX_NOTE_MATCHES,
 ): NoteSuggestion[] => {
-  const q = normalise(typed);
+  const q = normaliseText(typed);
   if (!q) return [];
   const ranked: { s: NoteSuggestion; rank: number }[] = [];
-  for (const [key, s] of Object.entries(suggestions)) {
-    if (key === q || (s.kind === "credit") !== credit) continue;
+  for (const s of Object.values(suggestions)) {
+    if ((s.kind === "credit") !== credit) continue;
+    const key = normaliseText(s.note);
+    if (key === q) continue;
     const rank = key.startsWith(q) ? 0 : key.includes(` ${q}`) ? 1 : key.includes(q) ? 2 : -1;
     if (rank >= 0) ranked.push({ s, rank });
   }

@@ -2,10 +2,12 @@ import cx from "classnames";
 import { KeyboardEvent, useId, useMemo, useState } from "react";
 
 import { FieldFrame } from "@/components/Field";
+import Popover from "@/components/Popover";
 import type { LedgerCategory, NoteSuggestion } from "@/types/ledger";
 import { resolveCategory } from "@/utils/ledger";
 import { matchNotes } from "@/utils/noteSuggest";
 
+import "@/components/SelectButton.scss";
 import "./NoteInput.scss";
 
 type NoteInputProps = {
@@ -24,11 +26,12 @@ type NoteInputProps = {
 };
 
 /**
- * The entry form's note, offering your past notes in this log as you type: a design-system
- * Field whose list floats under the box (44px options, the active one inverted), each with
- * the category it was last logged under. Nothing is highlighted until you arrow into the
- * list, so Enter still adds the entry as typed; with a row highlighted, Enter or Tab takes
- * it. Escape closes the list and keeps the text.
+ * The entry form's note, offering your past notes in this log as you type. The list is
+ * the design system's Select list (SelectList, on a Popover under the field), each option
+ * with the category it was last logged under. Nothing is chosen, so no row is inverted:
+ * the one you've arrowed to is ringed, as in any Select. Until you arrow in, Enter still
+ * adds the entry as typed; then Enter or Tab takes that note. Escape closes the list and
+ * keeps the text.
  */
 export const NoteInput = ({
   label,
@@ -43,6 +46,7 @@ export const NoteInput = ({
 }: NoteInputProps) => {
   const id = useId();
   const listId = `${id}-list`;
+  const [box, setBox] = useState<HTMLSpanElement | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
@@ -67,7 +71,7 @@ export const NoteInput = ({
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
-      // -1 (nothing highlighted) is part of the cycle: back to just what's typed.
+      // -1 (nothing ringed) is part of the cycle: back to just what's typed.
       const n = matches.length + 1;
       setActive((i) => ((i + 1 + step + n) % n) - 1);
     } else if ((e.key === "Enter" || e.key === "Tab") && matches[active]) {
@@ -84,7 +88,7 @@ export const NoteInput = ({
   return (
     <FieldFrame label={label} className="NoteInput">
       {({ inputId }) => (
-        <span className="Field__box NoteInput__box">
+        <span ref={setBox} className="Field__box">
           <input
             id={inputId}
             type="text"
@@ -106,30 +110,46 @@ export const NoteInput = ({
             onKeyDown={onKeyDown}
             onBlur={close}
           />
-          {showList && (
-            <ul id={listId} role="listbox" aria-label="past notes" className="NoteInput__list">
+          <Popover
+            anchor={box}
+            open={showList}
+            onClose={close}
+            placement="bottom"
+            align="start"
+            className="SelectList NoteInput__list"
+          >
+            <div
+              id={listId}
+              role="listbox"
+              aria-label="past notes"
+              // Exactly as wide as the field it opens under, its own 2px frame included:
+              // a long note is cut short, never widening the list past the field.
+              style={{
+                width: box ? `calc(${box.offsetWidth}px - 2 * var(--border-rule))` : undefined,
+              }}
+              // Pressing an option mustn't take focus off the note.
+              onMouseDown={(e) => e.preventDefault()}
+            >
               {matches.map((s, i) => (
-                <li
+                <div
                   key={s.note}
                   id={`${id}-opt-${i}`}
                   role="option"
-                  aria-selected={i === active}
-                  className={cx("NoteInput__option", { "NoteInput__option--active": i === active })}
-                  // mousedown, not click, so the input doesn't blur and close the list first.
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    pick(s);
-                  }}
-                  onMouseEnter={() => setActive(i)}
+                  aria-selected={false}
+                  className={cx("SelectList__option", "NoteInput__option", {
+                    "SelectList__option--active": i === active,
+                  })}
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => pick(s)}
                 >
                   <span className="NoteInput__note keep-case">{s.note}</span>
                   <span className="NoteInput__category">
                     {resolveCategory(s.categoryId, categories).name}
                   </span>
-                </li>
+                </div>
               ))}
-            </ul>
-          )}
+            </div>
+          </Popover>
         </span>
       )}
     </FieldFrame>

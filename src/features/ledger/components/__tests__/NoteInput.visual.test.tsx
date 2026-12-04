@@ -59,7 +59,7 @@ describe("note autocomplete (visual)", () => {
       note.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
     await v.settled();
-    expect(v.container.querySelectorAll(".NoteInput__option")).toHaveLength(3);
+    expect(document.querySelectorAll(".NoteInput__option")).toHaveLength(3);
     await v.sizes("note autocomplete · list open");
   });
 });
