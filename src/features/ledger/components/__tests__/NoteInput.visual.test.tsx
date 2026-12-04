@@ -12,7 +12,7 @@ vi.mock("@/config/firebase-config", () => ({
 }));
 import EntryForm from "@/features/ledger/components/EntryForm";
 import { LedgerCategory } from "@/types/ledger";
-import { useVisualHarness } from "@/test/visual";
+import { PHONE, useVisualHarness } from "@/test/visual";
 // The form's layout lives with the rest of the ledger's.
 import "@/features/ledger/components/Ledger.scss";
 
@@ -71,5 +71,84 @@ describe("note autocomplete (visual)", () => {
     await v.settled();
     expect(document.querySelectorAll(".NoteInput__option")).toHaveLength(3);
     await v.sizes("note autocomplete · list open");
+  });
+
+  // Devin review on #373: in a list that scrolls, the row you arrow to stays in view, and
+  // a long category name never squeezes out the note.
+  it("keeps the arrowed-to row in view, and long categories cut short", async () => {
+    await v.viewport({ width: PHONE.width, height: 420 });
+    const categories: LedgerCategory[] = [
+      ...CATEGORIES,
+      { id: "long", name: "weekend trips with the whole extended family", order: 2 },
+    ];
+    const many = Object.fromEntries(
+      ["Cafe", "Cake", "Candles", "Canal boat", "Candy", "Cat food"].map((note, i) => [
+        note.toLowerCase(),
+        {
+          note,
+          categoryId: i === 0 ? "long" : "food",
+          count: 10 - i,
+          lastDate: "2026-12-01",
+        },
+      ]),
+    );
+    v.render(
+      // As tall as the screen, so the shot takes in the list floating under the field.
+      <div style={{ minHeight: 400 }}>
+        <EntryForm
+          mode="add"
+          categories={categories}
+          initial={{
+            kind: "spend",
+            amount: "",
+            currency: "CAD",
+            categoryId: "food",
+            date: "2026-12-04",
+            note: "",
+          }}
+          isSaving={false}
+          onSubmit={async () => {}}
+          noteSuggestions={many}
+        />
+      </div>,
+    );
+    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+    if (bar) act(() => bar.click());
+    const note = v.container.querySelector<HTMLInputElement>(".NoteInput input")!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      note.focus();
+      setValue.call(note, "ca");
+      note.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await v.settled();
+    const list = document.querySelector<HTMLElement>(".NoteInput__list")!;
+    const options = Array.from(document.querySelectorAll<HTMLElement>(".NoteInput__option"));
+    expect(options).toHaveLength(6);
+    // Room for only some of them: the list scrolls.
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+
+    // Arrow up wraps to the last row, out of view until it's scrolled to.
+    act(() => {
+      note.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    });
+    await v.settled();
+    const last = options[5].getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    expect(options[5].classList).toContain("SelectList__option--active");
+    expect(last.top).toBeGreaterThanOrEqual(box.top - 1);
+    expect(last.bottom).toBeLessThanOrEqual(box.bottom + 1);
+
+    // The long category takes at most half the row; the note keeps the rest.
+    const first = options[0];
+    const category = first.querySelector<HTMLElement>(".NoteInput__category")!;
+    const noteText = first.querySelector<HTMLElement>(".NoteInput__note")!;
+    expect(category.getBoundingClientRect().width).toBeLessThanOrEqual(
+      first.getBoundingClientRect().width / 2 + 1,
+    );
+    expect(noteText.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(noteText.textContent).toBe("Cafe");
+    // A snapshot, not sizes(): sizes() shoots at a full phone height, where nothing scrolls.
+    await v.snapshot("note autocomplete · scrolled to the last row");
   });
 });

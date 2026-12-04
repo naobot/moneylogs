@@ -1,5 +1,5 @@
 import cx from "classnames";
-import { KeyboardEvent, useId, useMemo, useState } from "react";
+import { KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 
 import { FieldFrame } from "@/components/Field";
 import Popover from "@/components/Popover";
@@ -55,6 +55,13 @@ export const NoteInput = ({
     [open, suggestions, value, credit],
   );
   const showList = matches.length > 0;
+
+  // Keep the row you've arrowed to in view when the list scrolls (as SelectButton does):
+  // focus stays in the field, so the browser won't scroll to it by itself.
+  useEffect(() => {
+    if (!showList || active < 0) return;
+    document.getElementById(`${id}-opt-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [showList, active, id]);
 
   const close = () => {
     setOpen(false);

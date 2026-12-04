@@ -23,8 +23,12 @@
   white-space: nowrap;
 }
 
+// At most half the row, cut short: a long category name never squeezes out the note.
 .NoteInput__category {
   flex-shrink: 0;
+  max-inline-size: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--phone-caption);
   color: var(--ink-muted);
   white-space: nowrap;
