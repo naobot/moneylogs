@@ -31,6 +31,9 @@ const AllLogsDigest = ({
   isReadOnly = false,
   isPostingClosed = false,
   isSpectator = false,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: {
   groupId: string;
   logs: LogPost[];
@@ -43,6 +46,10 @@ const AllLogsDigest = ({
   isReadOnly: boolean;
   isPostingClosed?: boolean;
   isSpectator?: boolean;
+  // Older posts beyond the loaded window (active logs page 200 posts at a time).
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }) => {
   const { markCommentsAsViewedFn } = useUserQuery();
   const { user: loggedInUser } = useCurrentUser();
@@ -87,14 +94,11 @@ const AllLogsDigest = ({
   const today = inZone(Date.now(), viewerTz).format("YYYY-MM-DD");
   const latestPostDay = dayKeys[dayKeys.length - 1];
 
-  // Land on the most recent day with posts; browse forward up to today (active
-  // groups) or the last post day (ended groups). Back-navigation is capped at a
-  // single day: commenting on older posts would surface "new comment" indicators
-  // for activity that's hard to locate without a dedicated notification page.
+  // Land on the most recent day with posts; browse back to the first post day and
+  // forward up to today (active groups) or the last post day (ended groups).
   const defaultDay = latestPostDay ?? today;
-  const dayBeforeDefault = dayjs(defaultDay).subtract(1, "day").format("YYYY-MM-DD");
   const firstPostDay = dayKeys[0];
-  const minDay = firstPostDay && firstPostDay > dayBeforeDefault ? firstPostDay : dayBeforeDefault;
+  const minDay = firstPostDay && firstPostDay < defaultDay ? firstPostDay : defaultDay;
   const maxDay = isReadOnly
     ? defaultDay
     : latestPostDay && latestPostDay > today
@@ -133,9 +137,19 @@ const AllLogsDigest = ({
     forceFresh: shouldForceFresh,
   });
 
+  // Only the most recent posts are loaded at first, so the oldest loaded day may be
+  // partial and earlier days may exist: reaching it fetches the next page. Re-runs
+  // after each page until that day is complete or the history runs out.
+  const isAtLoadedEdge = hasMore && (!firstPostDay || currentDay <= firstPostDay);
+  useEffect(() => {
+    if (isAtLoadedEdge && !isLoadingMore) onLoadMore?.();
+  }, [isAtLoadedEdge, isLoadingMore, firstPostDay]);
+
+  const canGoBack = currentDay > minDay || hasMore;
+
   const goToDay = (offset: number) => {
     const target = dayjs(currentDay).add(offset, "day").format("YYYY-MM-DD");
-    if (target < minDay || target > maxDay) return;
+    if ((target < minDay && !hasMore) || target > maxDay) return;
     setSelectedDay(target);
     setSelectedPost(null);
   };
@@ -208,7 +222,7 @@ const AllLogsDigest = ({
           <PeriodNav
             label={dayLabel}
             kind="day"
-            onPrevious={currentDay > minDay ? () => goToDay(-1) : undefined}
+            onPrevious={canGoBack ? () => goToDay(-1) : undefined}
             onNext={currentDay < maxDay ? () => goToDay(1) : undefined}
           />
           <SectionLabel
@@ -270,9 +284,12 @@ const AllLogsDigest = ({
               })}
             ></div>
           )}
-          {visibleLogs.length == 0 && (
-            <div className="LogPosts__error LogPosts__empty">No log entries yet</div>
-          )}
+          {visibleLogs.length == 0 &&
+            (isAtLoadedEdge ? (
+              <div className="LogPosts__empty">Loading older entries…</div>
+            ) : (
+              <div className="LogPosts__error LogPosts__empty">No log entries yet</div>
+            ))}
         </div>
       </div>
       <CommentsPane post={selectedPost} onClose={() => setSelectedPost(null)}>
