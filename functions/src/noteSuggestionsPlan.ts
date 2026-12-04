@@ -3,7 +3,12 @@
  * log, ledgers/{ledgerId}/noteSuggestions/{uid}, listing the distinct notes that member has
  * written there with the category they last used it for. Kept by the updateNoteSuggestions
  * trigger (noteSuggestions.ts) and built from scratch by
- * scripts/backfill-note-suggestions.ts, both through applyEntryChange.
+ * scripts/backfill-note-suggestions.ts.
+ *
+ * Counts are never adjusted per event: each entry write recounts the notes it touched from
+ * the entries there now (noteSuggestions.ts), so the order and repeats of trigger events
+ * can't skew them, and a note's wording and category always come from its latest
+ * surviving entry.
  *
  * Pure: no Firestore here.
  */
@@ -18,6 +23,11 @@ export type NoteSuggestion = {
   count: number;
   /** YYYY-MM-DD of the latest entry with this note. */
   lastDate: string;
+  /**
+   * Every exact spelling of the note seen ("Coffee", "coffee"), which is how its entries
+   * are found again: entries carry the note as written, not its key. At most MAX_VARIANTS.
+   */
+  variants: string[];
 };
 
 export type NoteSuggestions = Record<string, NoteSuggestion>;
@@ -25,14 +35,16 @@ export type NoteSuggestions = Record<string, NoteSuggestion>;
 /** The doc keeps this many notes; the oldest, least used go first. */
 export const MAX_NOTE_SUGGESTIONS = 300;
 
-/** What applyEntryChange reads from an entry. */
+/** Spellings kept per note: Firestore's limit on an `in` filter. */
+export const MAX_VARIANTS = 30;
+
+/** What a recount reads from an entry. */
 export type SuggestibleEntry = {
   note?: unknown;
   categoryId?: unknown;
   kind?: unknown;
   date?: unknown;
   authorUid?: unknown;
-  scheduleId?: unknown;
 };
 
 // Letters that NFD doesn't decompose into a base letter + accent.
@@ -63,58 +75,82 @@ export const noteKey = (s: string): string =>
     .replace(/[\s\-_/.]+/g, " ")
     .trim();
 
-type Use = { key: string; note: string; categoryId: string; credit: boolean; date: string };
+/** A note an entry counts towards: its key, and its spelling exactly as stored. */
+export type NoteUse = { key: string; variant: string };
 
 /**
- * The suggestion an entry counts towards, for its author `uid`; null when it counts for
- * nothing: no note, someone else's, or logged by a scheduled payment (schedules keep their
- * own labels).
+ * The note an entry by `uid` counts towards; null when it counts for nothing (no note, or
+ * someone else's). Scheduled payments count too: their label is the note they log.
  */
-const entryUse = (entry: SuggestibleEntry | undefined, uid: string): Use | null => {
-  if (!entry || entry.authorUid !== uid || entry.scheduleId != null) return null;
-  if (typeof entry.note !== "string" || typeof entry.categoryId !== "string") return null;
-  if (typeof entry.date !== "string") return null;
-  const note = entry.note.trim();
-  const key = noteKey(note);
-  if (!key) return null;
-  return {
-    key,
-    note,
-    categoryId: entry.categoryId,
-    credit: entry.kind === "credit",
-    date: entry.date,
-  };
+export const noteUse = (entry: SuggestibleEntry | undefined, uid: string): NoteUse | null => {
+  if (!entry || entry.authorUid !== uid || typeof entry.note !== "string") return null;
+  const key = noteKey(entry.note);
+  return key ? { key, variant: entry.note } : null;
 };
 
-const sameUse = (a: Use | null, b: Use | null) =>
-  a?.key === b?.key &&
-  a?.note === b?.note &&
-  a?.categoryId === b?.categoryId &&
-  a?.credit === b?.credit &&
-  a?.date === b?.date;
+/** The fields of an entry a suggestion shows: a change to any other needs no recount. */
+const shown = (entry: SuggestibleEntry | undefined) =>
+  entry && [entry.note, entry.categoryId, entry.kind ?? null, entry.date, entry.authorUid];
 
-const remove = (notes: NoteSuggestions, use: Use) => {
-  const current = notes[use.key];
-  if (!current) return;
-  if (current.count <= 1) delete notes[use.key];
-  else notes[use.key] = { ...current, count: current.count - 1 };
-};
-
-const add = (notes: NoteSuggestions, use: Use) => {
-  const current = notes[use.key];
-  // The latest use (ties go to the newest write) sets the wording, category and kind.
-  const count = (current?.count ?? 0) + 1;
-  if (current && use.date < current.lastDate) {
-    notes[use.key] = { ...current, count };
-    return;
+/**
+ * The notes `uid`'s suggestions must recount after an entry was created (no `before`),
+ * edited, or deleted (no `after`), each with every spelling to look its entries up by:
+ * what the doc knows plus the entry's own. Empty when nothing a suggestion shows changed.
+ */
+export const notesToRecount = (
+  notes: NoteSuggestions,
+  before: SuggestibleEntry | undefined,
+  after: SuggestibleEntry | undefined,
+  uid: string,
+): { key: string; variants: string[] }[] => {
+  if (JSON.stringify(shown(before)) === JSON.stringify(shown(after))) return [];
+  const byKey = new Map<string, Set<string>>();
+  for (const use of [noteUse(before, uid), noteUse(after, uid)]) {
+    if (!use) continue;
+    const variants = byKey.get(use.key) ?? new Set(notes[use.key]?.variants ?? []);
+    variants.add(use.variant);
+    byKey.set(use.key, variants);
   }
-  notes[use.key] = {
-    note: use.note,
-    categoryId: use.categoryId,
-    ...(use.credit ? { kind: "credit" as const } : {}),
+  return [...byKey].map(([key, variants]) => ({
+    key,
+    // The entry's own spelling was added last: keep it if over the limit.
+    variants: [...variants].slice(-MAX_VARIANTS),
+  }));
+};
+
+/** What a recount found: how many entries use the note, and the latest of them. */
+export type Recount = { count: number; latest: SuggestibleEntry | null };
+
+/**
+ * `notes` with one note set from a recount of its entries: gone when none are left, else
+ * the latest entry's wording, category and kind with the count. Capped.
+ */
+export const applyRecount = (
+  notes: NoteSuggestions,
+  key: string,
+  variants: string[],
+  { count, latest }: Recount,
+): NoteSuggestions => {
+  const next = { ...notes };
+  if (
+    !count ||
+    !latest ||
+    typeof latest.note !== "string" ||
+    typeof latest.categoryId !== "string" ||
+    typeof latest.date !== "string"
+  ) {
+    delete next[key];
+    return next;
+  }
+  next[key] = {
+    note: latest.note.trim(),
+    categoryId: latest.categoryId,
+    ...(latest.kind === "credit" ? { kind: "credit" as const } : {}),
     count,
-    lastDate: use.date,
+    lastDate: latest.date,
+    variants,
   };
+  return capSuggestions(next);
 };
 
 /** Keep the MAX_NOTE_SUGGESTIONS most recent (then most used) notes. */
@@ -136,51 +172,47 @@ export const capSuggestions = (
 };
 
 /**
- * `uid`'s suggestions after one entry was created (no `before`), edited, or deleted (no
- * `after`). Returns null when nothing changes, so the caller can skip the write.
- *
- * An edit that moves an entry off the latest use of its note leaves the suggestion's
- * category and date as they were: counts and recency only rank suggestions, and the
- * backfill rebuilds them exactly.
+ * Whether `uid` may have a suggestions doc in a log: only while it exists, isn't being
+ * deleted, and they're a member. Someone who has left (an account deletion) gets none,
+ * even from a trigger or the backfill running late.
  */
-export const applyEntryChange = (
-  notes: NoteSuggestions,
-  before: SuggestibleEntry | undefined,
-  after: SuggestibleEntry | undefined,
+export const keepsSuggestions = (
+  ledger: { memberUids?: unknown; deleting?: unknown } | undefined,
   uid: string,
-): NoteSuggestions | null => {
-  const was = entryUse(before, uid);
-  const is = entryUse(after, uid);
-  if (sameUse(was, is)) return null;
-  const next = { ...notes };
-  if (was) remove(next, was);
-  if (is) add(next, is);
-  return capSuggestions(next);
+) =>
+  !!ledger &&
+  ledger.deleting !== true &&
+  Array.isArray(ledger.memberUids) &&
+  ledger.memberUids.includes(uid);
+
+type Dated = SuggestibleEntry & { createdAt?: { toMillis?: () => number } | null };
+
+/** Latest first: by date, then by when it was logged (as the trigger's recount orders). */
+const latestFirst = (a: Dated, b: Dated) => {
+  const ad = typeof a.date === "string" ? a.date : "";
+  const bd = typeof b.date === "string" ? b.date : "";
+  if (ad !== bd) return ad < bd ? 1 : -1;
+  return (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0);
 };
 
-/**
- * Whether `uid` may have a suggestions doc in a log: only while they're a member. Someone
- * who has left (an account deletion) gets none, even from a trigger that runs late.
- */
-export const keepsSuggestions = (ledger: { memberUids?: unknown } | undefined, uid: string) =>
-  Array.isArray(ledger?.memberUids) && ledger.memberUids.includes(uid);
-
-/** Every author's suggestions for one log, from all its entries (the backfill). */
-export const buildSuggestions = (
-  entries: ReadonlyArray<SuggestibleEntry>,
-): Map<string, NoteSuggestions> => {
-  const byUid = new Map<string, NoteSuggestions>();
-  // Oldest first, so each note ends on its latest use.
-  const sorted = [...entries].sort((a, b) =>
-    (typeof a.date === "string" ? a.date : "").localeCompare(
-      typeof b.date === "string" ? b.date : "",
-    ),
-  );
-  for (const entry of sorted) {
-    if (typeof entry.authorUid !== "string") continue;
-    const notes = byUid.get(entry.authorUid) ?? {};
-    const next = applyEntryChange(notes, undefined, entry, entry.authorUid);
-    if (next) byUid.set(entry.authorUid, next);
+/** One author's suggestions in a log, from all their entries there (the backfill). */
+export const buildSuggestions = (entries: ReadonlyArray<Dated>, uid: string): NoteSuggestions => {
+  const groups = new Map<string, { variants: Set<string>; entries: Dated[] }>();
+  for (const entry of entries) {
+    const use = noteUse(entry, uid);
+    if (!use) continue;
+    const group = groups.get(use.key) ?? { variants: new Set(), entries: [] };
+    group.variants.add(use.variant);
+    group.entries.push(entry);
+    groups.set(use.key, group);
   }
-  return byUid;
+  let notes: NoteSuggestions = {};
+  for (const [key, group] of groups) {
+    const latest = [...group.entries].sort(latestFirst)[0];
+    notes = applyRecount(notes, key, [...group.variants].slice(-MAX_VARIANTS), {
+      count: group.entries.length,
+      latest,
+    });
+  }
+  return notes;
 };
