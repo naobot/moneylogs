@@ -283,4 +283,24 @@ describe("Amount", () => {
     choose(select, "CAD");
     expect(onCurrency).toHaveBeenCalledWith("CAD");
   });
+  it("closes its currency list when the number is tapped", () => {
+    render(
+      <Amount
+        label="amount"
+        value=""
+        onChange={() => {}}
+        currency="JPY"
+        onCurrencyChange={() => {}}
+      />,
+    );
+    const select = getByRole(container, "combobox", { name: "Currency" });
+    act(() => select.click());
+    expect(listOf(select)).not.toBeNull();
+    const input = getByRole(container, "textbox", { name: "amount" });
+    act(() => {
+      input.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      input.focus();
+    });
+    expect(listOf(select)).toBeNull();
+  });
 });

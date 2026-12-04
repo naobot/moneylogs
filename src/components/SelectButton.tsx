@@ -100,6 +100,25 @@ const SelectButton = ({
     return () => observer.disconnect();
   }, [open, anchorEl]);
 
+  // The list opens under a frame that can hold more than this button (Amount's number
+  // field), and Popover only closes on presses outside that frame. So a press, or focus
+  // moving, anywhere but the button or the list closes it here: tapping the number
+  // mustn't leave the currency list open over the keyboard.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      const target = e.target as Node;
+      if (buttonEl?.contains(target) || document.getElementById(listId)?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open, buttonEl, listId]);
+
   // Keep the active option in view in a long list (thirty currencies).
   useEffect(() => {
     if (!open || active < 0) return;
