@@ -178,7 +178,7 @@ describe("knick-knack sheets (visual)", () => {
 
   it("gift: the art, who it goes to, how many you keep", async () => {
     await v.viewport(PHONE);
-    v.render(<GiftModal item="acorn" toUserDocId="mika" onClose={noop} />);
+    v.render(<GiftModal item="acorn" onClose={noop} />);
     await v.settled();
     expect(document.querySelector<HTMLButtonElement>(".GiftModal [role=combobox]")!.value).toBe(
       "mika",
@@ -189,8 +189,35 @@ describe("knick-knack sheets (visual)", () => {
 
   it("gift on wide screens", async () => {
     await v.viewport(WIDE);
-    v.render(<GiftModal item="acorn" toUserDocId="mika" onClose={noop} />);
+    v.render(<GiftModal item="acorn" onClose={noop} />);
     await v.settled();
     await v.snapshot("gift sheet wide");
+  });
+
+  it("gift from a profile: pick what to give, achievement things put away", async () => {
+    fixtures.finds = [
+      ...fixtures.finds,
+      find("persimmon", { id: "p1", seenAt: stamp(4) as KnickKnackFind["seenAt"] }),
+      find("copper_coin", {
+        id: "c1",
+        source: "milestone",
+        seenAt: stamp(5) as KnickKnackFind["seenAt"],
+      }),
+    ];
+    await v.viewport(PHONE);
+    v.render(<GiftModal toUserDocId="mika" onClose={noop} />);
+    await v.settled();
+    expect(document.querySelector(".Modal__header")!.textContent).toContain("A gift for mika");
+    expect(document.querySelectorAll(".GiftModal__items .KnickKnack")).toHaveLength(3);
+    expect(document.querySelector(".GiftModal__items .KnickKnack--disabled")).not.toBeNull();
+    await v.sizes("gift picker");
+
+    act(() => document.querySelector<HTMLButtonElement>(".GiftModal__items .KnickKnack")!.click());
+    await v.settled();
+    // To mika, not a dropdown; ‹ back to the rest.
+    expect(document.querySelector(".GiftModal [role=combobox]")).toBeNull();
+    expect(document.querySelector(".GiftModal__words")!.textContent).toContain("to mika");
+    expect(document.querySelector(".Modal__back")).not.toBeNull();
+    await v.sizes("gift picker picked");
   });
 });

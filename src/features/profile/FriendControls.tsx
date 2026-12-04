@@ -9,6 +9,7 @@ import Menu, { MenuItem } from "@/components/Menu";
 import RowButton from "@/components/RowButton";
 import TitleBar from "@/components/TitleBar";
 import NudgeActions from "@/features/nudges/NudgeActions";
+import GiftModal from "@/features/gifts/GiftModal";
 import { useBlocks } from "@/features/moderation/useBlocks";
 import ReportModal from "@/features/moderation/ReportModal";
 import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
@@ -24,6 +25,7 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
   const { run, pending } = useFriendAction();
   const state = stateWith(userDocId);
   const friendUid = uidOf(userDocId);
+  const [giving, setGiving] = useState(false);
 
   if (isLoading) return null;
 
@@ -79,7 +81,8 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
         </FreshCard>
       )}
 
-      {/* Friends: the one main action; poke · cheer, light and repeatable, as a pair under
+      {/* Friends: the one main action (it opens the gift sheet here, to pick what to give
+          them); poke · cheer, light and repeatable, as a pair under
           it. "✓ friends" is status text by the avatar, and unfriend is in the title bar's ⋯
           (FriendStatus, FriendMenu). */}
       {state === "friends" && (
@@ -88,9 +91,10 @@ export const FriendControls = ({ userDocId, name }: FriendControlsProps) => {
             text="Send a gift"
             variant="primary"
             icon="gift"
-            to={`/dashboard?giftTo=${userDocId}#knickknacks`}
+            onClick={() => setGiving(true)}
           />
           {friendUid && <NudgeActions userDocId={userDocId} toUid={friendUid} name={name} />}
+          {giving && <GiftModal toUserDocId={userDocId} onClose={() => setGiving(false)} />}
         </>
       )}
     </div>
