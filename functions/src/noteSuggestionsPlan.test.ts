@@ -3,6 +3,7 @@ import {
   applyEntryChange,
   buildSuggestions,
   capSuggestions,
+  keepsSuggestions,
   noteKey,
   NoteSuggestions,
 } from "./noteSuggestionsPlan";
@@ -121,5 +122,14 @@ describe("buildSuggestions", () => {
       coffee: { note: "Coffee", categoryId: "latest", count: 2, lastDate: "2026-12-03" },
     });
     expect(Object.keys(built.get("u2")!)).toEqual(["rent"]);
+  });
+});
+
+describe("keepsSuggestions", () => {
+  it("only for current members", () => {
+    expect(keepsSuggestions({ memberUids: ["u1", "u2"] }, "u1")).toBe(true);
+    expect(keepsSuggestions({ memberUids: ["u2"] }, "u1")).toBe(false);
+    expect(keepsSuggestions({}, "u1")).toBe(false);
+    expect(keepsSuggestions(undefined, "u1")).toBe(false);
   });
 });
