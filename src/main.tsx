@@ -14,6 +14,7 @@ import { TutorialProvider } from "@/contexts/TutorialContext";
 import { ConfirmEmailProvider } from "@/features/account/confirmEmail/ConfirmEmailProvider";
 import { BlocksProvider } from "@/features/moderation/BlocksContext";
 import { classifyErrorMessage } from "@/utils/errorNoise";
+import { captureReviewDate, reviewDateOverride } from "@/features/yearReview/reviewDate";
 
 // Message of the thrown error, wherever Sentry put it.
 const eventMessage = (event: Sentry.ErrorEvent, hint: Sentry.EventHint): string => {
@@ -71,6 +72,10 @@ if (import.meta.env.DEV) {
     url.searchParams.delete("fresh-device");
     window.history.replaceState(null, "", url);
     console.info(`fresh-device: cleared ${cleared} stored app keys`);
+  }
+  if (captureReviewDate(url)) {
+    window.history.replaceState(null, "", url);
+    console.info(`review-date: ${reviewDateOverride() ?? "cleared"}`);
   }
 }
 

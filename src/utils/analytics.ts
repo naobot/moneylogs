@@ -107,6 +107,14 @@ export type AnalyticsEvents = {
     amounts: boolean;
   };
 
+  /**
+   * The year in review: opened (from where), read to the end, or left before it, with how
+   * many slides the person's year had.
+   */
+  year_review:
+    | { action: "open"; from: YearReviewFrom; slides: number }
+    | { action: "finish" | "leave"; slides: number };
+
   // Display
   chart_colours: { charts: "colour" | "mono" };
   /** UI size switched in /me Display, or the nav's quick display settings. */
@@ -135,6 +143,9 @@ export type CategoriesOpenedFrom =
   | "total";
 
 export type ShareCardResult = "shared" | "cancelled" | "downloaded";
+
+/** Where the year in review was opened: year stats, the dashboard pop-up, or a link (a notification). */
+export type YearReviewFrom = "stats" | "popup" | "link";
 
 /** Log kinds as the app names them: notifications say "ledger", the UI "financial". */
 export type LogKindParam = "social" | "financial";
