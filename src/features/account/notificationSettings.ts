@@ -55,6 +55,7 @@ export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
       "gift_received",
       "milestone_earned",
       "achievement_earned",
+      "year_review_ready",
     ],
   },
 ];

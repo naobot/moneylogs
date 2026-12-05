@@ -87,6 +87,11 @@ export const pushCopy = (data: Data): PushCopy | null => {
         title,
         body: `Logged ${str(data.label)}: ${money(num(data.amount), str(data.currency))}. If it changed, edit the entry.`,
       };
+    case "year_review_ready":
+      return {
+        title,
+        body: `Your ${num(data.year) || "year"} in review is ready: a look back at your year.`,
+      };
     default:
       return null;
   }

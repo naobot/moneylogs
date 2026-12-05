@@ -1,6 +1,11 @@
-import { isReviewOpen, reviewOpensOn } from "../../functions/src/yearReviewPlan";
+import {
+  isReviewOpen,
+  PROMPT_MIN_ENTRIES,
+  promptYear,
+  reviewOpensOn,
+} from "../../functions/src/yearReviewPlan";
 
-export { isReviewOpen, reviewOpensOn };
+export { isReviewOpen, PROMPT_MIN_ENTRIES, promptYear, reviewOpensOn };
 
 /** The latest year whose review is open on a local `today` ("YYYY-MM-DD"). */
 export const openReviewYear = (today: string): number => {

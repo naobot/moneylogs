@@ -508,6 +508,55 @@ export const isReviewOpen = (year: number, today: string): boolean => today >= r
 export const isReviewFinal = (year: number, today: string): boolean =>
   today >= `${year + 1}-${REVIEW_FINAL_ON}`;
 
+/** The dashboard pop-up asks until the end of this day of the next January (local). */
+export const PROMPT_CLOSES_ON = "01-31";
+
+/** Fewer of their own entries in the year than this and nobody is prompted (pop-up, push). */
+export const PROMPT_MIN_ENTRIES = 7;
+
+/** The push goes out from this local hour on the day the review opens. */
+export const NOTICE_HOUR = 10;
+
+/**
+ * The year whose pop-up is showing on a local `today`: 24 Dec to 31 Jan. Null outside it.
+ */
+export const promptYear = (today: string): number | null => {
+  const year = Number(today.slice(0, 4));
+  if (isReviewOpen(year, today)) return year;
+  return today <= `${year}-${PROMPT_CLOSES_ON}` ? year - 1 : null;
+};
+
+/**
+ * The year whose push could be due at `now` anywhere on Earth: from 23 Dec (UTC), when
+ * the first zones reach the 24th, to the end of 27 Dec, which leaves a few days for runs
+ * that failed. Null the rest of the year, when the hourly job stops straight away.
+ */
+export const noticeRunYear = (now: number): number | null => {
+  const d = new Date(now);
+  const day = d.getUTCDate();
+  return d.getUTCMonth() === 11 && day >= 23 && day <= 27 ? d.getUTCFullYear() : null;
+};
+
+/**
+ * Whether the person's push is due: on or after 24 Dec in their zone, from 10:00 on the
+ * day itself. Without a zone, UTC.
+ */
+export const isNoticeDue = ({
+  year,
+  today,
+  hour,
+}: {
+  year: number;
+  /** Their local date, "YYYY-MM-DD". */
+  today: string;
+  /** Their local hour, 0–23. */
+  hour: number;
+}): boolean =>
+  today > reviewOpensOn(year) || (today === reviewOpensOn(year) && hour >= NOTICE_HOUR);
+
+/** The fixed id of a year's inbox notification, so a second run can't make another. */
+export const noticeId = (year: number): string => `year_review_${year}`;
+
 /** Whether a cached review can be served as it is. */
 export const isCacheFresh = ({
   final,
