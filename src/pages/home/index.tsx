@@ -10,6 +10,7 @@ import { KnickKnackDrawer } from "@/features/dashboard/KnickKnackDrawer";
 import { PersonalLogNudge } from "@/features/ledger/tour/PersonalLogNudge";
 import { GuestBanner } from "@/features/dashboard/GuestBanner";
 import { HomeSublogIntro } from "@/features/ledger/sublogs/HomeSublogIntro";
+import YearReviewPrompt from "@/features/yearReview/YearReviewPrompt";
 import { partitionArchived } from "@/utils/archivedLogs";
 import { reportError } from "@/utils/reportError";
 
@@ -65,6 +66,8 @@ export const Home = () => {
     <>
       <GuestBanner />
       <PersonalLogNudge ledgerIds={ledgerParts.active.map((l) => l.id)} />
+      {/* Every log, archived ones too: they count toward the year's review. */}
+      <YearReviewPrompt ledgerIds={ledgers.map((l) => l.id)} />
     </>
   );
 

@@ -87,4 +87,26 @@ describe("year cards", () => {
     expect(yearCardsFor(quiet)).not.toContain("habit");
     expect(yearCardsFor(quiet)).not.toContain("shelf");
   });
+
+  it("keep the calendar and its legend above the footer, location and all", () => {
+    const grid = (n: number) => Array.from({ length: n }, () => "#".repeat(n));
+    const spec = yearCardSpec(
+      "days",
+      FULL_YEAR,
+      { ...keepsakes, avatar: grid(30), location: "Osaka" },
+      percent,
+    );
+    for (const format of ["story", "square"] as const) {
+      const ops = layoutCard(spec, format);
+      const word = ops.find((o) => o.op === "text" && o.text === "moneylogs");
+      if (word?.op !== "text") throw new Error("no wordmark");
+      const footerTop = word.y - word.size;
+      for (const o of ops) {
+        if (o.op === "text" && !o.text.startsWith("moneylogs") && o.y > footerTop * 0.5)
+          expect(o.y, `${format}: ${o.text}`).toBeLessThan(footerTop);
+        if ((o.op === "rect" || o.op === "frame") && o.y > footerTop * 0.5 && o.h < 100)
+          expect(o.y + o.h, format).toBeLessThanOrEqual(footerTop);
+      }
+    }
+  });
 });

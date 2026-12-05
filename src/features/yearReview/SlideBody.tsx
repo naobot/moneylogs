@@ -149,12 +149,14 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
     </>
   ),
 
-  total: ({ r, money }) => {
+  total: ({ r }) => {
     const [main, ...others] = r.totals.filter((t) => t.amount > 0);
     return (
       <>
         <p className="YearReview__muted">you spent</p>
-        <p className="YearReview__big">{main ? money(main.amount) : ""}</p>
+        <p className="YearReview__big">
+          {main ? formatAmount(main.amount, main.currency as Currency) : ""}
+        </p>
         {others.length > 0 && (
           <p>
             and{" "}
@@ -372,8 +374,9 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
       k.giftsGiven > 0 && `you gave ${plural(k.giftsGiven, "gift")}`,
       k.giftsReceived > 0 && `unwrapped ${k.giftsReceived}`,
       r.posts.count > 0 &&
-        r.posts.reactionsReceived > 0 &&
-        `your ${plural(r.posts.count, "post")} got ${plural(r.posts.reactionsReceived, "reaction")}`,
+        (r.posts.reactionsReceived > 0
+          ? `your ${plural(r.posts.count, "post")} got ${plural(r.posts.reactionsReceived, "reaction")}`
+          : `you wrote ${plural(r.posts.count, "post")}`),
     ].filter(Boolean);
     return (
       <>

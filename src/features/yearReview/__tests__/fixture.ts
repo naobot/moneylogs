@@ -27,6 +27,7 @@ export const FULL_YEAR: YearReview = {
   weekdays: [148, 139, 151, 160, 182, 214, 152],
   busiestWeekday: 5,
   weekendShare: 0.34,
+  categorySpend: 18240.55,
   topCategories: [
     {
       key: "flat:food",

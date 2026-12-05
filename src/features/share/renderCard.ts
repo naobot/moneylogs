@@ -706,20 +706,26 @@ const CALENDAR_COLUMNS = 26;
 
 const calendarBlock = (days: string, hairline: number): Block => {
   const rows = Math.ceil(days.length / CALENDAR_COLUMNS);
-  const cellOf = (w: number) => {
+  // Cells from the width, made smaller when the rows wouldn't fit the room (a square card
+  // with a location and both day counts), so the legend under it stays off the footer.
+  const cellOf = (w: number, room: number) => {
     const gap = Math.max(hairline, Math.round(w / CALENDAR_COLUMNS / 6));
-    return { gap, cell: Math.floor((w - (CALENDAR_COLUMNS - 1) * gap) / CALENDAR_COLUMNS) };
+    const byWidth = Math.floor((w - (CALENDAR_COLUMNS - 1) * gap) / CALENDAR_COLUMNS);
+    const byHeight = room > 0 ? Math.floor((room - (rows - 1) * gap) / rows) : byWidth;
+    const cell = Math.max(1, Math.min(byWidth, byHeight));
+    const inset = Math.round((w - (CALENDAR_COLUMNS * (cell + gap) - gap)) / 2);
+    return { gap, cell, inset };
   };
   return {
-    height: (w) => {
-      const { gap, cell } = cellOf(w);
+    height: (w, room) => {
+      const { gap, cell } = cellOf(w, room);
       return rows * (cell + gap) - gap;
     },
-    draw: (x, y, w) => {
-      const { gap, cell } = cellOf(w);
+    draw: (x, y, w, room) => {
+      const { gap, cell, inset } = cellOf(w, room);
       return Array.from(days).flatMap((d, i): DrawOp[] => {
         const r = {
-          x: x + (i % CALENDAR_COLUMNS) * (cell + gap),
+          x: x + inset + (i % CALENDAR_COLUMNS) * (cell + gap),
           y: y + Math.floor(i / CALENDAR_COLUMNS) * (cell + gap),
           w: cell,
           h: cell,

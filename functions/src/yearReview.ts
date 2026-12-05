@@ -11,6 +11,7 @@ import { dayIn, KNICK_KNACK_FINDS, KnickKnackId } from "./knickknacks";
 import { withSentryCall } from "./sentry";
 import {
   buildYearReview,
+  FIRST_REVIEW_YEAR,
   isCacheFresh,
   isReviewFinal,
   isReviewOpen,
@@ -37,7 +38,7 @@ const ms = (v: unknown): number | null => (v instanceof Timestamp ? v.toMillis()
 
 /** A year a review can be asked for: a sane four-digit number. */
 const parseYear = (v: unknown): number | null =>
-  typeof v === "number" && Number.isInteger(v) && v >= 2024 && v <= 2100 ? v : null;
+  typeof v === "number" && Number.isInteger(v) && v >= FIRST_REVIEW_YEAR && v <= 2100 ? v : null;
 
 /**
  * "YYYY-MM-DD" to treat as today. The emulator honours `asOf`, so the app can be tried on

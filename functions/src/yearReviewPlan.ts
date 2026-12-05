@@ -116,7 +116,7 @@ export type ReviewCategory = {
   name: string;
   logTitle: string;
   amount: number;
-  /** Of the main currency's spending. */
+  /** Of everything spent in the main currency's categories (YearReview.categorySpend). */
   share: number;
   entryCount: number;
   fixed: boolean;
@@ -169,6 +169,12 @@ export type YearReview = {
   /** Weekend share of the main currency's spending; null with no spending. */
   weekendShare: number | null;
   topCategories: ReviewCategory[];
+  /**
+   * What the categories' shares are of: the sum of every category that came out spent
+   * (refunds net off their own category). Not the net total, which a refund booked to
+   * another category can bring to zero while purchases remain.
+   */
+  categorySpend: number;
   /** How many categories they spent in. */
   categoryCount: number;
   fixedShare: number | null;
@@ -344,10 +350,11 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     if (fixed) fixedSpend += spendingEffect(e);
   }
   const spentCategories = [...categories.values()].filter((c) => c.amount > 0);
+  const categorySpend = round2(spentCategories.reduce((n, c) => n + c.amount, 0));
   const topCategories = spentCategories
     .sort((a, b) => b.amount - a.amount)
     .slice(0, TOP_CATEGORIES)
-    .map((c) => ({ ...c, share: mainTotal > 0 ? c.amount / mainTotal : 0 }));
+    .map((c) => ({ ...c, share: categorySpend > 0 ? c.amount / categorySpend : 0 }));
 
   // Habits: words and phrases inside notes, not only whole notes repeated.
   const habits = topHabits(
@@ -449,6 +456,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     busiestWeekday,
     weekendShare: mainTotal > 0 ? round2(weekendSpend / mainTotal) : null,
     topCategories,
+    categorySpend,
     categoryCount: spentCategories.length,
     fixedShare: mainTotal > 0 ? round2(fixedSpend / mainTotal) : null,
     habits,
@@ -501,8 +509,12 @@ export const calendarOf = (
 /** "YYYY-MM-DD" from which the year's review can be opened. */
 export const reviewOpensOn = (year: number): string => `${year}-${REVIEW_OPENS_ON}`;
 
+/** The earliest year getYearReview serves; the stats card and ?review= links agree. */
+export const FIRST_REVIEW_YEAR = 2024;
+
 /** Whether `year`'s review is open on the person's local `today`. */
-export const isReviewOpen = (year: number, today: string): boolean => today >= reviewOpensOn(year);
+export const isReviewOpen = (year: number, today: string): boolean =>
+  Number.isInteger(year) && year >= FIRST_REVIEW_YEAR && today >= reviewOpensOn(year);
 
 /** Whether `year`'s review can no longer change on the person's local `today`. */
 export const isReviewFinal = (year: number, today: string): boolean =>

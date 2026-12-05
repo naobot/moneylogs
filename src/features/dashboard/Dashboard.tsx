@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useCurrentUser } from "@/contexts";
 import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
@@ -21,7 +20,6 @@ import { formatNewCount } from "@/utils/logActivity";
 
 import { DashboardFriends } from "./DashboardFriends";
 import { KnickKnackDrawer } from "./KnickKnackDrawer";
-import YearReviewPrompt from "@/features/yearReview/YearReviewPrompt";
 import { LogCard, LogCardBadge, LogRow } from "./LogCard";
 
 import "./Dashboard.scss";
@@ -49,7 +47,6 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
     item.kind === "financial" ? [item.ledger, ...item.sublogs] : [],
   );
   const today = todayInTz(user?.timezone);
-  const ledgerIds = useMemo(() => ledgers.map((l) => l.id), [ledgers]);
   const month = monthKeyOf(today);
   const summaries = useLedgerMonthSummaries(
     currentLedgers.map((l) => l.id),
@@ -221,7 +218,6 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
       <div className="Dashboard__drawer">
         <KnickKnackDrawer />
       </div>
-      <YearReviewPrompt ledgerIds={ledgerIds} />
     </div>
   );
 };

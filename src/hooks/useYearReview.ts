@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 
-import { functions } from "@/config/firebase-config";
+import { auth, functions } from "@/config/firebase-config";
 import type { YearReview } from "@/types/yearReview";
 import { reportError } from "@/utils/reportError";
 
@@ -9,11 +9,14 @@ type Request = { year: number; asOf?: string };
 
 const getYearReviewCallable = httpsCallable<Request, YearReview>(functions, "getYearReview");
 
-/** One request per year (and dev date) at a time, shared by every mount. */
+/**
+ * One request per account, year (and dev date) at a time, shared by every mount. The
+ * account is in the key: after a same-tab switch, the next person mustn't be handed the
+ * last one's review still on its way.
+ */
 const inFlight = new Map<string, Promise<YearReview>>();
 
-const fetchReview = (request: Request): Promise<YearReview> => {
-  const key = `${request.year}|${request.asOf ?? ""}`;
+const fetchReview = (key: string, request: Request): Promise<YearReview> => {
   const pending = inFlight.get(key);
   if (pending) return pending;
   const call = getYearReviewCallable(request)
@@ -35,12 +38,13 @@ export type YearReviewState =
  */
 export const useYearReview = (year: number | null, asOf?: string): YearReviewState => {
   const [state, setState] = useState<{ key: string; value: YearReviewState } | null>(null);
-  const key = `${year}|${asOf ?? ""}`;
+  const uid = auth.currentUser?.uid ?? "";
+  const key = `${uid}|${year}|${asOf ?? ""}`;
 
   useEffect(() => {
-    if (year == null) return;
+    if (year == null || !uid) return;
     let cancelled = false;
-    fetchReview({ year, ...(asOf ? { asOf } : {}) })
+    fetchReview(key, { year, ...(asOf ? { asOf } : {}) })
       .then((review) => {
         if (!cancelled) setState({ key, value: { status: "ready", review } });
       })
@@ -51,7 +55,7 @@ export const useYearReview = (year: number | null, asOf?: string): YearReviewSta
     return () => {
       cancelled = true;
     };
-  }, [year, asOf, key]);
+  }, [year, asOf, key, uid]);
 
   return state?.key === key ? state.value : { status: "loading" };
 };

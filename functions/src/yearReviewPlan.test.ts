@@ -135,6 +135,23 @@ describe("buildYearReview", () => {
     expect(r.biggestEntry?.amount).toBe(70);
   });
 
+  it("shares categories out of what was spent, even when a refund nets the year to zero", () => {
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ categoryId: "food", amount: 80 }),
+          entry({ categoryId: "housing", amount: 20 }),
+          entry({ categoryId: "old", amount: 100, kind: "credit" }),
+        ],
+      }),
+    );
+    expect(r.categorySpend).toBe(100);
+    expect(r.topCategories.map((c) => [c.name, c.share])).toEqual([
+      ["Food", 0.8],
+      ["Housing", 0.2],
+    ]);
+  });
+
   it("counts each social log once, and none for a post without one", () => {
     const post = (groupId: string) => ({
       createdAtMs: ms("2026-04-01T00:00:00Z"),
@@ -376,6 +393,11 @@ describe("helpers", () => {
     expect(isReviewOpen(2026, "2027-03-01")).toBe(true);
     expect(isReviewFinal(2026, "2027-01-01")).toBe(false);
     expect(isReviewFinal(2026, "2027-01-02")).toBe(true);
+  });
+
+  it("never opens a year before the first one served", () => {
+    expect(isReviewOpen(2023, "2026-12-25")).toBe(false);
+    expect(isReviewOpen(2024, "2026-12-25")).toBe(true);
   });
 
   it("serves the cache while recent: a few hours, or a day once final", () => {

@@ -74,7 +74,8 @@ const pie = (
   { figures }: YearCardOptions,
 ): Pick<CardSpec, "slices" | "total"> => {
   const currency = (r.mainCurrency ?? "CAD") as Currency;
-  const total = r.totals.find((t) => t.currency === r.mainCurrency)?.amount ?? 0;
+  // The shares are of the categories' spending, so the amounts and total are too.
+  const total = r.categorySpend;
   const cats = r.topCategories.slice(0, top);
   const rest = Math.max(0, 1 - cats.reduce((sum, c) => sum + c.share, 0));
   const slices = [

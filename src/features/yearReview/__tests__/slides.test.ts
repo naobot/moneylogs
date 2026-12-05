@@ -22,6 +22,7 @@ const empty: YearReview = {
   busiestWeekday: null,
   weekendShare: null,
   topCategories: [],
+  categorySpend: 0,
   categoryCount: 0,
   fixedShare: null,
   habits: [],
