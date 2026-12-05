@@ -834,6 +834,8 @@ describe("financial log screen (visual)", () => {
     v.render(screen("search"));
     const c = v.container;
     expect(c.querySelector(".Ledger__empty")!.textContent).toContain("Every month of this log");
+    // No dates to narrow before there's a search.
+    expect(c.querySelector(".LedgerSearch__period")).toBeNull();
     // Advanced search starts folded.
     expect(c.querySelector(".LedgerSearch__advanced .Disclosure__content")).toHaveProperty(
       "hidden",

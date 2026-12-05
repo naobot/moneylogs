@@ -125,7 +125,12 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   const categories = ledger.categories ?? [];
   const period = useMemo(() => parseSearchPeriod(searchParams), [searchParams]);
   const setPeriod = (next: SearchPeriod) => {
-    if (!trackedPeriod.current && next.kind !== "all") {
+    // Counted once the dates actually narrow the search: picking "dates" isn't yet.
+    const narrows =
+      next.kind === "year" ||
+      next.kind === "month" ||
+      (next.kind === "range" && !!(next.from || next.to));
+    if (!trackedPeriod.current && narrows) {
       trackedPeriod.current = true;
       track("log_search_period", { period: next.kind });
     }
@@ -235,7 +240,15 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
         </div>
       </Disclosure>
 
-      <SearchPeriodPicker period={period} onChange={setPeriod} today={today} earliest={earliest} />
+      {/* Before a search, the page stays as quiet as it was; a link with dates shows them. */}
+      {(query || period.kind !== "all") && (
+        <SearchPeriodPicker
+          period={period}
+          onChange={setPeriod}
+          today={today}
+          earliest={earliest}
+        />
+      )}
 
       {isError && <p className="error-message">Couldn't load this log's entries.</p>}
       {!isError && isLoading && query && (
