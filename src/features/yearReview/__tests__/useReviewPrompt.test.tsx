@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+
+const state = vi.hoisted(() => ({
+  today: "2026-12-24",
+  user: { id: "me", userId: "uid-me", timezone: "UTC" } as Record<string, unknown>,
+  counts: [3, 5] as number[],
+  modalOpen: false,
+}));
+
+vi.mock("@/config/firebase-config", () => ({ db: {} }));
+vi.mock("firebase/firestore", () => ({
+  collection: (_db: unknown, ...path: string[]) => path.join("/"),
+  query: (ref: string) => ref,
+  where: () => null,
+  getCountFromServer: vi.fn(async (ref: string) => ({
+    data: () => ({ count: state.counts[Number(ref.split("/")[1].slice(1))] ?? 0 }),
+  })),
+}));
+vi.mock("@/contexts", () => ({ useCurrentUser: () => ({ user: state.user }) }));
+vi.mock("@/components/Modal", () => ({ anyModalOpen: () => state.modalOpen }));
+vi.mock("../reviewDate", () => ({ reviewToday: () => state.today }));
+vi.mock("@/utils/reportError", () => ({ reportError: () => {} }));
+
+import { useReviewPrompt } from "../useReviewPrompt";
+
+let root: Root | undefined;
+
+/** Mounts the hook and lets the counts and the settle wait run; `result.current` is its value. */
+const run = async (ids = ["l0", "l1"]) => {
+  const result = { current: null as number | null };
+  const Probe = () => {
+    result.current = useReviewPrompt(ids);
+    return null;
+  };
+  act(() => root?.unmount());
+  root = createRoot(document.createElement("div"));
+  act(() => root!.render(<Probe />));
+  // The counts land first (that's when the settle wait starts), then the wait.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000);
+  });
+  return { result };
+};
+
+describe("useReviewPrompt", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    state.today = "2026-12-24";
+    state.user = { id: "me", userId: "uid-me", timezone: "UTC" };
+    state.counts = [3, 5];
+    state.modalOpen = false;
+  });
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    vi.useRealTimers();
+  });
+
+  it("asks from 24 Dec with seven entries across the logs", async () => {
+    expect((await run()).result.current).toBe(2026);
+  });
+
+  it("stays quiet before the 24th, after January, and under seven entries", async () => {
+    state.today = "2026-12-23";
+    expect((await run()).result.current).toBeNull();
+    state.today = "2027-02-01";
+    expect((await run()).result.current).toBeNull();
+    state.today = "2027-01-15";
+    state.counts = [3, 3];
+    expect((await run()).result.current).toBeNull();
+  });
+
+  it("stays quiet once answered or opened", async () => {
+    state.user = { ...state.user, yearReview: { "2026": { promptedAt: { seconds: 1 } } } };
+    expect((await run()).result.current).toBeNull();
+    state.user = { ...state.user, yearReview: { "2026": { openedAt: { seconds: 1 } } } };
+    expect((await run()).result.current).toBeNull();
+  });
+
+  it("waits for another sheet (a gift waiting) to close", async () => {
+    state.modalOpen = true;
+    const { result } = await run();
+    expect(result.current).toBeNull();
+    state.modalOpen = false;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(result.current).toBe(2026);
+  });
+});

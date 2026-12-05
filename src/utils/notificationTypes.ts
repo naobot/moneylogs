@@ -280,6 +280,16 @@ export const NOTIFICATION_TYPES: Specs = {
     detail: (n) => `${amount(n.amount, n.currency)}: if it changed, edit the entry`,
     href: (n) => `/l/${n.groupId}?month=${n.month}`,
   },
+  year_review_ready: {
+    label: "Your year in review is ready",
+    defaultEnabled: true,
+    email: "off",
+    icon: "star",
+    describe: (n) => [`your ${n.year} in review is ready`],
+    detail: () => "a look back at your year, from every log",
+    // Opens over the dashboard (YearReviewHost).
+    href: (n) => `/dashboard?review=${n.year}`,
+  },
 };
 
 const specOf = <N extends AppNotification>(n: N) =>

@@ -1,0 +1,368 @@
+@use "/src/constants.scss";
+@use "@/texture" as *;
+@use "@/ui-size" as *;
+
+// The year in review (mockups: https://claude.ai/artifact/Ra2dUTu8ML96aKbWd4gVUw). The
+// app's Modal: a tall sheet on phones, a centred 560px box over the page from medium up.
+// Each slide is ground (no frames of its own) under the black header: heading and a
+// knick-knack, one big figure or picture, a line or two, the buddy at the foot.
+.Modal__content.YearReview {
+  --modal-width: 560px;
+}
+
+.YearReview {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    min-height: min(640px, 72dvh);
+  }
+
+  &__loading {
+    margin: auto;
+    text-align: center;
+  }
+
+  &__stage {
+    flex: 1;
+    display: flex;
+    cursor: pointer;
+    user-select: none;
+    outline-offset: -4px;
+  }
+
+  &__slide {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: var(--phone-heading);
+  }
+
+  &__shareThis {
+    margin-left: auto;
+    align-self: center;
+  }
+
+  // The finale's cards: a button each, two to a row.
+  &__cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    ul {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      // Rows far enough apart that each button's 44px tap area stays its own.
+      gap: 14px 8px;
+
+      .Button {
+        width: 100%;
+      }
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  &__motif {
+    flex: none;
+    color: var(--ink);
+    line-height: 0;
+  }
+
+  &__big {
+    font-size: var(--phone-display);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  &__face {
+    font-size: 2rem;
+    white-space: nowrap;
+  }
+
+  &__muted {
+    color: var(--ink-muted);
+    font-size: var(--phone-small);
+  }
+
+  // The buddy speaks last, at the foot of the slide.
+  &__buddy {
+    margin-top: auto;
+  }
+
+  // Bars: no values, the text says what they mean; the one that matters filled.
+  &__chart {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 160px;
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  &__bar {
+    flex: 1;
+    min-height: 1px;
+    background: var(--ink-wash);
+    border: var(--border-hairline) solid var(--ink);
+    border-bottom: 0;
+
+    &--on {
+      background: var(--ink);
+    }
+  }
+
+  &__barLabels {
+    display: flex;
+    gap: 4px;
+    color: var(--ink-muted);
+    font-size: type-floor(0.75rem);
+
+    span {
+      flex: 1;
+      text-align: center;
+    }
+  }
+
+  // Categories: swatch, name · log, amount · share, the share's track under it.
+  &__categories {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__category {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
+    font-size: var(--phone-small);
+  }
+
+  &__swatch {
+    width: 14px;
+    height: 14px;
+    border: var(--border-hairline) solid var(--ink);
+    box-sizing: border-box;
+  }
+
+  &__categoryName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__categoryAmount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__track {
+    grid-column: 2 / 4;
+    height: 6px;
+    border: var(--border-hairline) solid var(--ink);
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--ink);
+    }
+  }
+
+  // The calendar: a square a day, 26 to a row (two weeks a row, the year in 14 rows).
+  &__calendar {
+    display: grid;
+    grid-template-columns: repeat(26, minmax(0, 1fr));
+    gap: 2px;
+
+    span {
+      aspect-ratio: 1;
+      background: var(--ink-wash);
+    }
+  }
+
+  &__day--logged {
+    background: var(--ink) !important;
+  }
+
+  &__day--noSpend {
+    @include texture(hatch);
+    outline: var(--border-hairline) solid var(--ink);
+    outline-offset: -1px;
+  }
+
+  &__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    color: var(--ink-muted);
+    font-size: var(--phone-caption);
+  }
+
+  &__keySwatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+
+  // The shelf: the year's finds as small tiles, the rarest in a heavier frame.
+  &__shelf {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 4px;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+    font-size: type-floor(0.75rem);
+    text-align: center;
+
+    &--rarest {
+      border-width: var(--border-rule);
+    }
+  }
+
+  &__tag {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+    padding: 0 3px;
+    font-size: type-floor(0.6875rem);
+  }
+
+  // Avatars: friends, and who else is in a shared log.
+  &__mosaic {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      aspect-ratio: 1;
+      background: var(--sheet);
+      border: var(--border-hairline) solid var(--ink);
+    }
+
+    .YearReview__tag {
+      position: absolute;
+      left: -1px;
+      bottom: -1px;
+    }
+  }
+
+  &__friend--new {
+    border-width: var(--border-rule) !important;
+  }
+
+  &__you {
+    border-style: dashed !important;
+    font-size: var(--phone-caption);
+  }
+
+  // A shared log: this person's share filled, everyone else's dithered.
+  &__split {
+    @include texture(dither);
+    display: flex;
+    height: 18px;
+    border: var(--border-hairline) solid var(--ink);
+
+    span {
+      background: var(--ink);
+    }
+  }
+
+  &__split--others {
+    @include texture(dither);
+    outline: var(--border-hairline) solid var(--ink);
+    outline-offset: -1px;
+  }
+
+  // Where you are: a segment per slide, above the slide.
+  &__progress {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 14px;
+
+    span {
+      flex: 1;
+      height: 4px;
+      background: var(--ink-ghost);
+    }
+
+    .YearReview__progress--on {
+      background: var(--ink);
+    }
+  }
+
+  @media (max-width: constants.$breakpoint-sm) {
+    &__body {
+      min-height: 70dvh;
+    }
+  }
+}
+
+// The dashboard's pop-up: the review's knick-knack, the buddy, one line.
+.YearReviewTeaser__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.YearReviewTeaser__art {
+  line-height: 0;
+}
+
+.YearReviewTeaser__face {
+  font-size: 1.5rem;
+  white-space: nowrap;
+}

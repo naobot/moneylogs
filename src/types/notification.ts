@@ -26,7 +26,8 @@ export type NotificationType =
   | "gift_received"
   | "milestone_earned"
   | "achievement_earned"
-  | "scheduled_logged";
+  | "scheduled_logged"
+  | "year_review_ready";
 
 /** Which collection `groupId` points into. Missing on older docs, which are all social. */
 export type LogKind = "social" | "ledger";
@@ -178,6 +179,15 @@ export type AchievementNotification = Omit<Base, "groupId" | "groupName" | "logK
   logKind?: undefined;
 };
 
+/** A year's review is open (functions/src/yearReviewNotice.ts), once per person and year. */
+export type YearReviewNotification = Omit<Base, "groupId" | "groupName" | "logKind"> & {
+  type: "year_review_ready";
+  year: number;
+  groupId?: undefined;
+  groupName?: undefined;
+  logKind?: undefined;
+};
+
 export type AppNotification =
   | FriendNotification
   | MilestoneNotification
@@ -190,7 +200,8 @@ export type AppNotification =
   | LogTimelineNotification
   | SublogCountedNotification
   | BudgetNotification
-  | ScheduledLoggedNotification;
+  | ScheduledLoggedNotification
+  | YearReviewNotification;
 
 /** The notification shape for one type, even where a variant covers several types. */
 export type NotificationOf<T extends NotificationType> = AppNotification extends infer N
