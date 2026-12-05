@@ -58,6 +58,8 @@ export type AnalyticsEvents = {
    * via_form when the advanced search form had been used.
    */
   log_search_operators: { shared_log: boolean; via_form: boolean };
+  /** Narrowed a log search to a year, a month or dates (once a visit to its search view). */
+  log_search_period: { period: "year" | "month" | "range" };
   /** A past note picked from the entry form's note autocomplete. */
   note_suggestion_used: { shared_log: boolean };
   import_entries: { source: string; created: number };

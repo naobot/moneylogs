@@ -19,8 +19,16 @@ import {
   usesOperators,
 } from "@/utils/entrySearch";
 import { formatMonth } from "@/utils/ledger";
+import {
+  formatSearchPeriod,
+  inSearchPeriod,
+  parseSearchPeriod,
+  SearchPeriod,
+  searchPeriodParams,
+} from "@/utils/searchPeriod";
 import { netSpendingByCurrency } from "@/utils/ledgerEntries";
 import EntryList from "./EntryList";
+import SearchPeriodPicker from "./SearchPeriodPicker";
 import LedgerShell from "./LedgerShell";
 import Totals from "./Totals";
 
@@ -60,6 +68,7 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   const [shown, setShown] = useState(PAGE);
   const tracked = useRef(false);
   const trackedOperators = useRef(false);
+  const trackedPeriod = useRef(false);
   // The advanced form shows the box's search, read back from it, except while the form
   // is what wrote it: then its boxes as typed (reading back would drop a trailing space).
   const [fromForm, setFromForm] = useState<{ built: string; fields: AdvancedFields } | null>(null);
@@ -84,7 +93,16 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   useEffect(() => {
     if (text.trim() === query.trim()) return;
     const timer = setTimeout(() => {
-      setSearchParams(text.trim() ? { q: text.trim() } : {}, { replace: true });
+      // The dates searched stay as they are.
+      setSearchParams(
+        (params) => {
+          const next = new URLSearchParams(params);
+          if (text.trim()) next.set("q", text.trim());
+          else next.delete("q");
+          return next;
+        },
+        { replace: true },
+      );
       setShown(PAGE);
       // Counted once a visit: that search was used, not each keystroke.
       if (text.trim() && !tracked.current) {
@@ -105,9 +123,38 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   const { entries, isLoading, isError } = useAllLedgerEntries(ledger.id);
   const { editEntry, deleteEntry } = useLedgerEntryQuery();
   const categories = ledger.categories ?? [];
+  const period = useMemo(() => parseSearchPeriod(searchParams), [searchParams]);
+  const setPeriod = (next: SearchPeriod) => {
+    if (!trackedPeriod.current && next.kind !== "all") {
+      trackedPeriod.current = true;
+      track("log_search_period", { period: next.kind });
+    }
+    // The search itself stays as it is.
+    setSearchParams(
+      (params) => {
+        const q = params.get("q");
+        return { ...(q ? { q } : {}), ...searchPeriodParams(next) };
+      },
+      { replace: true },
+    );
+  };
+  // The log's first day, so a year or month steps back no further.
+  const earliest = useMemo(
+    () =>
+      entries.reduce<string | undefined>(
+        (min, e) => (!min || e.date < min ? e.date : min),
+        undefined,
+      ),
+    [entries],
+  );
   const results = useMemo(
-    () => searchEntries(entries, categories, query),
-    [entries, categories, query],
+    () =>
+      searchEntries(
+        entries.filter((e) => inSearchPeriod(e.date, period)),
+        categories,
+        query,
+      ),
+    [entries, categories, query, period],
   );
   const months = byMonth(results.slice(0, shown));
   // Spending, as the month totals count it: refunds come off, income is left out.
@@ -188,6 +235,8 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
         </div>
       </Disclosure>
 
+      <SearchPeriodPicker period={period} onChange={setPeriod} today={today} earliest={earliest} />
+
       {isError && <p className="error-message">Couldn't load this log's entries.</p>}
       {!isError && isLoading && query && (
         <p className="Ledger__empty">
@@ -202,7 +251,13 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
       )}
       {!isError && !isLoading && query && results.length === 0 && (
         <p className="Ledger__empty">
-          Nothing matches “<span className="keep-case">{query}</span>”.
+          Nothing matches “<span className="keep-case">{query}</span>”
+          {period.kind === "year" || period.kind === "month"
+            ? ` in ${formatSearchPeriod(period)}`
+            : period.kind === "range" && (period.from || period.to)
+              ? " in these dates"
+              : ""}
+          .
         </p>
       )}
 

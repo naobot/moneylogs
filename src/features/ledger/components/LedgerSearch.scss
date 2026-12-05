@@ -96,3 +96,17 @@
     white-space: nowrap;
   }
 }
+
+// Which dates are searched: all | year | month | dates, then the year or month's
+// ‹ › stepper or the from and to days.
+.LedgerSearch__period {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+}
+
+.LedgerSearch__range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap-between);
+}
