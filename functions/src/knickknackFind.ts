@@ -21,6 +21,7 @@ import {
   visitRollsLeft,
 } from "./knickknacks";
 import {
+  isBoosted,
   isSoloLog,
   LuckState,
   luckOf,
@@ -214,7 +215,11 @@ export const takeDailyChance = async ({
       streakDays: streakSnap.get("days") as number | undefined,
     });
     if (next) tx.set(luckRef, next);
-    return { value: next?.momentum ?? state?.momentum ?? 0, changed: !!next };
+    return {
+      value: next?.momentum ?? state?.momentum ?? 0,
+      changed: !!next,
+      boosted: isBoosted(next ?? state, today),
+    };
   });
 
   const day = rollDay({
@@ -242,7 +247,7 @@ export const takeDailyChance = async ({
 
     const item = rollFind({
       rand,
-      chance: rollChance({ luck, findsToday: current.finds }),
+      chance: rollChance({ luck, findsToday: current.finds, boosted: momentum.boosted }),
       findable,
     });
     const after = {

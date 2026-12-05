@@ -40,13 +40,23 @@ export const MIN_ACTIVE_DAYS = 3;
 /**
  * The chance on a roll with no luck at all, at average luck (0.5), and with full luck. The
  * climb above average is gentler than below it, so high luck still finds more, just not
- * as many more.
+ * as many more. Set so someone at average luck who takes all three rolls a day finds
+ * about 3 knick-knacks a month (from about 1.6 at no luck to 3.8 at full luck).
  */
-export const MIN_CHANCE = 0.04;
-export const AVERAGE_CHANCE = 0.095;
-export const MAX_CHANCE = 0.12;
+export const MIN_CHANCE = 0.015;
+export const AVERAGE_CHANCE = 0.034;
+export const MAX_CHANCE = 0.043;
 /** Luck past this no longer softens the drop after a find (see rollChance). */
 export const REPEAT_LUCK_CAP = 0.85;
+
+/**
+ * Someone new to luck, or back after HIATUS_DAYS or more away, finds more for a while:
+ * every roll's chance is multiplied by WELCOME_BOOST for WELCOME_BOOST_DAYS days (today
+ * included). At average luck that's about 4 finds in the first two weeks.
+ */
+export const WELCOME_BOOST = 3;
+export const WELCOME_BOOST_DAYS = 14;
+export const HIATUS_DAYS = 30;
 
 /** users/{id}/buddy/luck (server only). */
 export type LuckState = {
@@ -57,6 +67,8 @@ export type LuckState = {
   entryDay?: string;
   /** The confirmed no-spend day whose extra momentum is currently applied. */
   noSpendDay?: string;
+  /** The last day of a welcome boost (see WELCOME_BOOST); "" or missing for none. */
+  boostUntil?: string;
 };
 
 export const LUCK_TIERS = [
@@ -78,11 +90,22 @@ export const daysBetween = (from: string, to: string): number =>
       86_400_000,
   );
 
+/** The "YYYY-MM-DD" day `n` days after `day`. */
+export const addDays = (day: string, n: number): string =>
+  new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + n))
+    .toISOString()
+    .slice(0, 10);
+
+/** Whether a welcome boost is running on `today`. */
+export const isBoosted = (state: LuckState | null | undefined, today: string): boolean =>
+  !!state?.boostUntil && today <= state.boostUntil;
+
 /**
  * Momentum after a check-in on `today` (and, with `entry`, a logged entry). A new day
  * first drains what the missed days cost, then adds the day's gain; the same day again
  * only adds the entry bonus, once. A day earlier than the last one (a timezone change)
- * changes nothing. Null when nothing changes.
+ * changes nothing. Someone new to luck, or back after HIATUS_DAYS or more, starts a welcome
+ * boost. Null when nothing changes.
  */
 export const nextLuckState = ({
   state,
@@ -102,13 +125,19 @@ export const nextLuckState = ({
   let entryDay = state?.entryDay ?? "";
   // Carried through untouched, so a later entry can still take a no-spend bonus back.
   const noSpendDay = state?.noSpendDay ?? "";
-  let changed = state?.momentum === undefined;
+  const isNew = state?.momentum === undefined;
+  let boostUntil = state?.boostUntil ?? "";
+  let changed = isNew;
+  if (isNew) boostUntil = addDays(today, WELCOME_BOOST_DAYS - 1);
 
   if (lastDay && today < lastDay) {
-    return changed ? { momentum, lastDay, entryDay, noSpendDay } : null;
+    return changed ? { momentum, lastDay, entryDay, noSpendDay, boostUntil } : null;
   }
   if (today !== lastDay) {
     const missed = lastDay ? Math.max(0, daysBetween(lastDay, today) - 1) : 0;
+    if (lastDay && daysBetween(lastDay, today) >= HIATUS_DAYS) {
+      boostUntil = addDays(today, WELCOME_BOOST_DAYS - 1);
+    }
     // Drained to no lower than nothing, then the day's gain: coming back always counts.
     momentum = clamp01(clamp01(momentum - MOMENTUM_DECAY * missed) + MOMENTUM_GAIN);
     lastDay = today;
@@ -119,7 +148,7 @@ export const nextLuckState = ({
     entryDay = today;
     changed = true;
   }
-  return changed ? { momentum, lastDay, entryDay, noSpendDay } : null;
+  return changed ? { momentum, lastDay, entryDay, noSpendDay, boostUntil } : null;
 };
 
 /**
@@ -243,8 +272,19 @@ const baseChance = (luck: number): number =>
 /**
  * The chance on one roll. After a find the same day, each later roll is scaled by luck²
  * per find (luck capped at REPEAT_LUCK_CAP), so a second find in a day is rare and needs
- * high luck, and never comes as easily as the first.
+ * high luck, and never comes as easily as the first. A welcome boost multiplies it.
  */
-export const rollChance = ({ luck, findsToday }: { luck: number; findsToday: number }): number =>
-  baseChance(clamp01(luck)) *
-  Math.min(clamp01(luck), REPEAT_LUCK_CAP) ** (2 * Math.max(0, findsToday));
+export const rollChance = ({
+  luck,
+  findsToday,
+  boosted = false,
+}: {
+  luck: number;
+  findsToday: number;
+  boosted?: boolean;
+}): number =>
+  clamp01(
+    baseChance(clamp01(luck)) *
+      (boosted ? WELCOME_BOOST : 1) *
+      Math.min(clamp01(luck), REPEAT_LUCK_CAP) ** (2 * Math.max(0, findsToday)),
+  );
