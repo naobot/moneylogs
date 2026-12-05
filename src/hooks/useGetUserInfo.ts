@@ -20,6 +20,11 @@ export type MoneyLog = {
   id: number;
 };
 
+export type YearReviewSeen = Record<
+  string,
+  { openedAt?: { seconds: number }; promptedAt?: { seconds: number } } | undefined
+>;
+
 export type UserTutorials = {
   /** Per financial log: when its tooltip tour was finished or skipped. */
   ledgerTours?: Record<string, Timestamp>;
@@ -99,6 +104,8 @@ export type UserData = {
   onboardingPending?: boolean;
   /** One-time guided tours and nudges this user has already seen. */
   tutorials?: UserTutorials;
+  /** The year in review, per year ("2026"): when it was first opened, when the pop-up was answered. */
+  yearReview?: YearReviewSeen;
   /** Self-drawn 30×30 pixel avatar ("#"/"." rows), mirrored to profiles/{id}. */
   avatar?: string[] | null;
   /**
@@ -133,6 +140,7 @@ export interface CacheableUserData {
   defaultCurrency?: Currency;
   onboardingPending?: boolean;
   tutorials?: UserTutorials;
+  yearReview?: YearReviewSeen;
   avatar?: string[] | null;
 }
 
@@ -268,6 +276,8 @@ export const useGetUserInfo = (userId: string) => {
             defaultCurrency: userData.defaultCurrency,
             onboardingPending: userData.onboardingPending,
             tutorials: userData.tutorials,
+            // So the year-in-review pop-up doesn't flash before the listener lands.
+            yearReview: userData.yearReview,
             avatar: userData.avatar,
           };
 

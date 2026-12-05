@@ -39,6 +39,7 @@ import Totals from "./Totals";
 import { CategorySection } from "./LedgerStats";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import FixedCostsSwitch from "./FixedCostsSwitch";
+import YearReviewCard from "@/features/yearReview/YearReviewCard";
 import { useChartFixed } from "./useChartFixed";
 import { fixedIdsOf, totalsWithoutFixed } from "@/utils/fixedCosts";
 
@@ -173,6 +174,8 @@ export const PeriodStats = ({
           <span className="LedgerSummary__nothing">Nothing spent yet</span>
         ),
       )}
+
+      {period.kind === "year" && <YearReviewCard year={Number(period.key)} />}
 
       {currencies.length > 1 && (
         <Segmented

@@ -76,6 +76,7 @@ amounts or free text.
 | `text_size`             | Text size switched in /me Display or the nav menu                    | `size` (`s`, `m`, `l`), `from` (`me`, `nav`)                                                                                           |
 | `quick_display`         | Quick display settings opened from the nav menu                      | `signed_in`                                                                                                                            |
 | `open_me_section`       | A /me section picked from its nav                                    | `section`                                                                                                                              |
+| `year_review`           | The year in review opened, read to the end, or left before it        | `action` (`open`, `finish`, `leave`), `from` (`stats`, `popup`, `link`; on open), `slides` (metric)                                    |
 
 `log_kind` is `social` or `financial`. Booleans arrive as `"true"` / `"false"`.
 
@@ -93,7 +94,7 @@ In the Firebase console → Analytics (or analytics.google.com, property for mon
    `log_kind`, `tutorial`, `archived`, `travelling`, `has_comments`, `shared_log`,
    `has_note`, `source`, `drawer`, `signed_in`, `period`, `action`, `kind`, `from`,
    `include_past`, `shared_parent`, `result`, `repeat`, `visibility`.
-   And as custom **metrics** (unit: standard): `invited_friends`, `created`.
+   And as custom **metrics** (unit: standard): `invited_friends`, `created`, `slides`.
    `method` and `content_type` are built in. Dimensions only apply to data from the
    time they're created, not before.
 3. **Mark key events** (optional). Admin → Events → star e.g. `sign_up`, `create_log`,
