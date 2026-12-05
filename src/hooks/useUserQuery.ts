@@ -46,6 +46,7 @@ export type UserFieldsPatch = UpdateData<{
   avatar: string[] | null;
   "tutorials.ledgerNudge": FieldValue;
   "tutorials.sublogIntro": FieldValue;
+  "tutorials.firstPost": FieldValue;
   emailPaused: boolean;
   checkInReminder: boolean;
   buddyLocal: boolean;

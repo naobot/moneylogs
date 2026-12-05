@@ -135,6 +135,9 @@ As: `empty@test.com`.
 
 - Create a social log from `/create`; check the empty log page before the first post.
 - First post, first comment, first reaction: tips, empty states and the notification inbox.
+  The first-post tips show once per account (`users.tutorials.firstPost`, set when the
+  new-post tip is dismissed, the editor is opened from it, or a post is saved); reload or
+  sign in elsewhere and they stay gone.
 - Joining someone else's log (via F3's link) as someone with no other logs.
 
 ### F5. Returning after a long gap

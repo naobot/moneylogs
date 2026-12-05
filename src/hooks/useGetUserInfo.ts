@@ -29,6 +29,8 @@ export type UserTutorials = {
   ledgerNudge?: Timestamp;
   /** When the "what's a sublog?" slides were first closed (read or skipped). */
   sublogIntro?: Timestamp;
+  /** When the social-log "first post" tips were shown (or the first post saved). */
+  firstPost?: Timestamp;
 };
 
 export type UserData = {
