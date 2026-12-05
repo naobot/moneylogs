@@ -114,6 +114,7 @@ vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
 import { Group } from "../Group";
 import LogPostEditor from "../LogPosts/LogPostEditor";
 import { PHONE, useVisualHarness } from "@/test/visual";
+import { setDisplayPrefs } from "@/utils/displayPrefs";
 
 const MEDIUM = { width: 1024, height: 900 };
 
@@ -388,6 +389,46 @@ describe("social log screen (visual)", () => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(PHONE.width);
       await v.sizes("social log phone · many currencies");
     } finally {
+      POSTS[3] = saved;
+    }
+  });
+
+  it("on a phone, a post's image sits centred in its own paragraph, whatever the alignment", async () => {
+    const saved = POSTS[3];
+    POSTS[3] = {
+      ...saved,
+      content:
+        "Coffee and a melon pan.\n\n![image](/src/test/fixtures/photo-120.svg)\n\nThen the market.",
+    } as (typeof POSTS)[number];
+    try {
+      await v.viewport(PHONE);
+      v.render(screen());
+      await v.settled();
+      const card = [...v.container.querySelectorAll<HTMLElement>(".Post")].find((p) =>
+        p.textContent?.includes("melon pan"),
+      )!;
+      const markdown = card.querySelector<HTMLElement>(".Post__content .wmde-markdown")!;
+      const img = markdown.querySelector("img")!;
+      // Its own paragraph, between the text's two.
+      expect(img.closest("p")!.textContent!.trim()).toBe("");
+      expect(markdown.querySelectorAll("p")).toHaveLength(3);
+      const centred = () => {
+        const box = markdown.getBoundingClientRect();
+        const pic = img.getBoundingClientRect();
+        // A photo narrower than the post, so centred and not is a real difference.
+        expect(pic.width).toBeLessThan(130);
+        expect(Math.abs(pic.left - box.left - (box.right - pic.right))).toBeLessThan(2);
+      };
+      // Left-aligned text (the default), justified text: the image is centred either way.
+      expect(getComputedStyle(markdown).textAlign).toMatch(/left|start/);
+      centred();
+      await v.snapshot("social log phone · post with an image");
+      act(() => setDisplayPrefs({ entryAlign: "justify" }));
+      await v.settled();
+      expect(getComputedStyle(markdown).textAlign).toBe("justify");
+      centred();
+    } finally {
+      act(() => setDisplayPrefs({ entryAlign: "left" }));
       POSTS[3] = saved;
     }
   });

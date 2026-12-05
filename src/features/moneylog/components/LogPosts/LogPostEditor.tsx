@@ -41,6 +41,7 @@ import { parseAmount } from "@/utils/ledgerEntries";
 import { appendPulled, mergeIntoRows } from "@/utils/pullLines";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import PullSpendingModal, { PulledSpending } from "./PullSpendingModal";
+import { insertImageParagraph } from "./imageParagraph";
 import { clearPostDraft, readPostDraft, writePostDraft } from "@/utils/postDraft";
 import { markdownColorMode, useTheme } from "@/utils/theme";
 import { storage } from "@/platform";
@@ -160,7 +161,7 @@ const LogPostEditor = forwardRef(
 
       try {
         const url = await uploadInlineImage(file, groupId);
-        api.replaceSelection(`![image](${url})`);
+        insertImageParagraph(api, `![image](${url})`);
       } catch (err) {
         if (!(err instanceof ImageValidationError)) {
           reportError(err, { feature: "log_post", action: "upload_inline_image" });

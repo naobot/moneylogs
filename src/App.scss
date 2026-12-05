@@ -72,6 +72,7 @@ html {
 
 // Entry text follows the viewer's display prefs (the --entry-* tokens). Images are
 // always centred whatever the alignment; code keeps its own left edge.
+.Post__content,
 .LogPosts__posts__item__content,
 .PostPreview,
 .DisplayPreview__note {
