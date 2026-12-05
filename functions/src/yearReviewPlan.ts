@@ -1,0 +1,417 @@
+/**
+ * The year in review: one person's year across every financial log they're in (their own
+ * entries only), plus their no-spend days, knick-knacks, achievements, friends and posts.
+ *
+ * Pure: yearReview.ts reads the docs and passes them in as plain values (times in ms), and
+ * the result is cached at users/{id}/yearReviews/{year}. The app picks the slides to show
+ * from it (src/features/yearReview). Every optional value is null, never undefined, so the
+ * result can be written to Firestore as is. Keep this file dependency-free apart from the
+ * pure helpers it imports, so the web app can import its types.
+ */
+
+import { INCOME_CATEGORY, isCredit, isIncome, spendingEffect } from "./ledgerAggregate";
+import { DEFAULT_FIXED_IDS } from "./ledgerBudget";
+import { noteKey } from "./noteSuggestionsPlan";
+
+/** The recap opens on this day of December, in the person's own zone. */
+export const REVIEW_OPENS_ON = "12-24";
+
+/**
+ * Until this day of the next January (local) entries can still be logged against the year,
+ * so a cached review goes stale; from then on it's final.
+ */
+export const REVIEW_FINAL_ON = "01-02";
+
+/** How long a review of a year that can still change is served from the cache. */
+export const REVIEW_CACHE_MS = 6 * 60 * 60 * 1000;
+
+/** How many top categories and notes the review keeps. */
+export const TOP_CATEGORIES = 5;
+export const TOP_NOTES = 3;
+
+export type ReviewAmounts = { [currency: string]: number };
+
+export type ReviewLedger = {
+  id: string;
+  title: string;
+  /** Category names and fixed flags, archived ones included (old entries still use them). */
+  categories: ReadonlyArray<{ id: string; name: string; fixed?: boolean }>;
+  /** When the log was made, and whether this person made it. */
+  createdAtMs: number | null;
+  startedByMe: boolean;
+};
+
+export type ReviewEntry = {
+  ledgerId: string;
+  amount: number;
+  currency: string;
+  categoryId: string;
+  kind?: string;
+  date: string; // YYYY-MM-DD
+  note?: string;
+};
+
+export type ReviewFind = {
+  item: string;
+  source: string; // found | gift | milestone | special | granted
+  foundAtMs: number | null;
+  giftedAtMs: number | null;
+};
+
+export type ReviewPost = {
+  createdAtMs: number;
+  groupId: string;
+  commentCount: number;
+  /** Reactions by other people (the author's own are left out by the caller or here). */
+  reactions: Record<string, string[]>;
+};
+
+export type YearReviewInput = {
+  year: number;
+  /** The person's users/ doc id, to leave their own reactions out. */
+  userDocId: string;
+  defaultCurrency: string | null;
+  ledgers: ReadonlyArray<ReviewLedger>;
+  /** Their own entries dated in the year. */
+  entries: ReadonlyArray<ReviewEntry>;
+  /** Their confirmed no-spend days ("YYYY-MM-DD"). */
+  noSpendDays: ReadonlyArray<string>;
+  /** Their knick-knack collection as it stands (finds they gave away are gone from it). */
+  finds: ReadonlyArray<ReviewFind>;
+  /** Gifts they gave: the recipients' copies, with `giftedAtMs`. */
+  giftsGiven: ReadonlyArray<{ item: string; giftedAtMs: number | null }>;
+  achievements: ReadonlyArray<{ type: string; unlockedAtMs: number | null }>;
+  /** Accepted friendships' acceptedAt. */
+  friendsAcceptedAtMs: ReadonlyArray<number | null>;
+  posts: ReadonlyArray<ReviewPost>;
+  /** Rarity per knick-knack id, to name the rarest find. */
+  rarityOf: (item: string) => string | null;
+};
+
+export type ReviewCategory = {
+  key: string; // `${ledgerId}:${categoryId}`
+  name: string;
+  logTitle: string;
+  amount: number;
+  /** Of the main currency's spending. */
+  share: number;
+  entryCount: number;
+  fixed: boolean;
+};
+
+export type ReviewNote = { note: string; count: number };
+
+export type YearReview = {
+  year: number;
+  /** The currency the amounts below (months, categories…) are in; null with no spending. */
+  mainCurrency: string | null;
+  /** Net spending per currency, main first. */
+  totals: Array<{ currency: string; amount: number }>;
+  income: ReviewAmounts | null;
+  entryCount: number;
+  /** Days with at least one entry. */
+  daysLogged: number;
+  /** The most days in a row with an entry. */
+  longestLoggingRun: number;
+  firstEntryDate: string | null;
+  /** Net spending in the main currency for each month, January first (12 values). */
+  months: number[];
+  /** Entries per month (all currencies), January first. */
+  monthEntryCounts: number[];
+  /** Among months with entries: index 0–11, or null. */
+  biggestMonth: number | null;
+  quietestMonth: number | null;
+  /** 0 = Monday … 6 = Sunday, by entry count; null with no entries. */
+  busiestWeekday: number | null;
+  /** Weekend share of the main currency's spending; null with no spending. */
+  weekendShare: number | null;
+  topCategories: ReviewCategory[];
+  /** How many categories they spent in. */
+  categoryCount: number;
+  fixedShare: number | null;
+  topNotes: ReviewNote[];
+  /** The biggest single spending entry in the main currency. */
+  biggestEntry: { amount: number; note: string | null; date: string; category: string } | null;
+  /** How many logs they logged in, and how many they started this year. */
+  logsUsed: number;
+  logsStarted: number;
+  noSpendDays: number;
+  longestNoSpendRun: number;
+  knickKnacks: {
+    found: number;
+    /** Distinct items found this year. */
+    kinds: number;
+    rarest: { item: string; rarity: string } | null;
+    giftsReceived: number;
+    giftsGiven: number;
+  };
+  achievements: string[];
+  friendsMade: number;
+  posts: {
+    count: number;
+    socialLogs: number;
+    reactionsReceived: number;
+    comments: number;
+  };
+};
+
+/** Rarity order for "rarest": the later, the rarer. */
+const RARITY_RANK = ["super_common", "common", "rare", "milestone", "special"];
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** The local-ish calendar year of a time: UTC is close enough for counting finds and friends. */
+const inYear = (ms: number | null, year: number): boolean =>
+  ms != null && new Date(ms).getUTCFullYear() === year;
+
+/** 0 = Monday … 6 = Sunday, for a "YYYY-MM-DD". */
+export const weekdayOf = (date: string): number =>
+  (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+/** The longest run of consecutive days in a set of "YYYY-MM-DD" strings. */
+export const longestRun = (days: Iterable<string>): number => {
+  const sorted = [...new Set(days)].sort();
+  let best = 0;
+  let run = 0;
+  let prev: number | null = null;
+  for (const day of sorted) {
+    const t = Date.parse(`${day}T00:00:00Z`);
+    run = prev != null && t - prev === 86_400_000 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = t;
+  }
+  return best;
+};
+
+/**
+ * The currency the review's amounts are in: the person's default if they spent in it,
+ * otherwise the one they logged most entries in (ties: the larger total).
+ */
+export const mainCurrencyOf = (
+  entries: ReadonlyArray<ReviewEntry>,
+  defaultCurrency: string | null,
+): string | null => {
+  const counts = new Map<string, number>();
+  for (const e of entries) {
+    if (isIncome(e)) continue;
+    counts.set(e.currency, (counts.get(e.currency) ?? 0) + 1);
+  }
+  if (defaultCurrency && counts.has(defaultCurrency)) return defaultCurrency;
+  let best: string | null = null;
+  for (const [currency, count] of counts) {
+    if (best == null || count > (counts.get(best) ?? 0)) best = currency;
+  }
+  return best;
+};
+
+const isValidEntry = (e: ReviewEntry, year: number): boolean =>
+  typeof e.amount === "number" &&
+  isFinite(e.amount) &&
+  e.amount > 0 &&
+  typeof e.currency === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
+  e.date.startsWith(`${year}-`);
+
+export const buildYearReview = (input: YearReviewInput): YearReview => {
+  const { year } = input;
+  const entries = input.entries.filter((e) => isValidEntry(e, year));
+  const ledgers = new Map(input.ledgers.map((l) => [l.id, l]));
+  const main = mainCurrencyOf(entries, input.defaultCurrency);
+
+  // Totals and income per currency.
+  const totals: ReviewAmounts = {};
+  const income: ReviewAmounts = {};
+  for (const e of entries) {
+    if (isIncome(e)) income[e.currency] = round2((income[e.currency] ?? 0) + e.amount);
+    else totals[e.currency] = round2((totals[e.currency] ?? 0) + spendingEffect(e));
+  }
+  const totalList = Object.entries(totals)
+    .map(([currency, amount]) => ({ currency, amount }))
+    .sort((a, b) =>
+      a.currency === main ? -1 : b.currency === main ? 1 : a.currency.localeCompare(b.currency),
+    );
+
+  // Days, months and weekdays.
+  const days = new Set(entries.map((e) => e.date));
+  const months = Array<number>(12).fill(0);
+  const monthEntryCounts = Array<number>(12).fill(0);
+  // Spending entries only (income isn't spending): which months and weekdays were busy.
+  const monthSpendCounts = Array<number>(12).fill(0);
+  const weekdayCounts = Array<number>(7).fill(0);
+  let weekendSpend = 0;
+  for (const e of entries) {
+    const m = Number(e.date.slice(5, 7)) - 1;
+    monthEntryCounts[m] += 1;
+    if (isIncome(e)) continue;
+    weekdayCounts[weekdayOf(e.date)] += 1;
+    if (e.currency !== main) continue;
+    monthSpendCounts[m] += 1;
+    const effect = spendingEffect(e);
+    months[m] = round2(months[m] + effect);
+    if (weekdayOf(e.date) >= 5) weekendSpend += effect;
+  }
+  const mainTotal = main ? (totals[main] ?? 0) : 0;
+  const activeMonths = months
+    .map((amount, i) => ({ amount, i }))
+    .filter(({ i }) => monthSpendCounts[i] > 0);
+  const biggestMonth = activeMonths.length
+    ? activeMonths.reduce((a, b) => (b.amount > a.amount ? b : a)).i
+    : null;
+  // A quietest month only means something next to a busier one.
+  const quietestMonth =
+    activeMonths.length > 1 ? activeMonths.reduce((a, b) => (b.amount < a.amount ? b : a)).i : null;
+  const busiestWeekday = weekdayCounts.some((n) => n > 0)
+    ? weekdayCounts.indexOf(Math.max(...weekdayCounts))
+    : null;
+
+  // Categories, in the main currency, across logs (each log's categories are its own).
+  const categories = new Map<string, ReviewCategory>();
+  let fixedSpend = 0;
+  for (const e of entries) {
+    if (e.currency !== main || e.categoryId === INCOME_CATEGORY) continue;
+    const ledger = ledgers.get(e.ledgerId);
+    const category = ledger?.categories.find((c) => c.id === e.categoryId);
+    const fixed = category?.fixed ?? DEFAULT_FIXED_IDS.includes(e.categoryId);
+    const key = `${e.ledgerId}:${e.categoryId}`;
+    const row = categories.get(key) ?? {
+      key,
+      name: category?.name ?? e.categoryId,
+      logTitle: ledger?.title ?? "",
+      amount: 0,
+      share: 0,
+      entryCount: 0,
+      fixed,
+    };
+    row.amount = round2(row.amount + spendingEffect(e));
+    if (!isCredit(e)) row.entryCount += 1;
+    categories.set(key, row);
+    if (fixed) fixedSpend += spendingEffect(e);
+  }
+  const spentCategories = [...categories.values()].filter((c) => c.amount > 0);
+  const topCategories = spentCategories
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, TOP_CATEGORIES)
+    .map((c) => ({ ...c, share: mainTotal > 0 ? c.amount / mainTotal : 0 }));
+
+  // Notes: the most repeated, shown as most often written.
+  const notes = new Map<string, { count: number; spellings: Map<string, number> }>();
+  for (const e of entries) {
+    const written = e.note?.trim();
+    if (!written || isIncome(e)) continue;
+    const key = noteKey(written);
+    if (!key) continue;
+    const row = notes.get(key) ?? { count: 0, spellings: new Map() };
+    row.count += 1;
+    row.spellings.set(written, (row.spellings.get(written) ?? 0) + 1);
+    notes.set(key, row);
+  }
+  const topNotes = [...notes.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, TOP_NOTES)
+    .map(({ count, spellings }) => ({
+      note: [...spellings].sort((a, b) => b[1] - a[1])[0][0],
+      count,
+    }));
+
+  // The biggest single spend.
+  let biggest: YearReview["biggestEntry"] = null;
+  for (const e of entries) {
+    if (e.currency !== main || isCredit(e)) continue;
+    if (biggest && e.amount <= biggest.amount) continue;
+    const category = ledgers.get(e.ledgerId)?.categories.find((c) => c.id === e.categoryId);
+    biggest = {
+      amount: e.amount,
+      note: e.note?.trim() || null,
+      date: e.date,
+      category: category?.name ?? e.categoryId,
+    };
+  }
+
+  // No-spend days.
+  const noSpend = input.noSpendDays.filter((d) => d.startsWith(`${year}-`));
+
+  // Knick-knacks. Finds given away left this collection, so "found" counts what's kept.
+  const found = input.finds.filter((f) => f.source !== "gift" && inYear(f.foundAtMs, year));
+  let rarest: YearReview["knickKnacks"]["rarest"] = null;
+  for (const f of found) {
+    const rarity = input.rarityOf(f.item);
+    if (!rarity) continue;
+    if (!rarest || RARITY_RANK.indexOf(rarity) > RARITY_RANK.indexOf(rarest.rarity)) {
+      rarest = { item: f.item, rarity };
+    }
+  }
+
+  // Posts and reactions from other people.
+  const posts = input.posts.filter((p) => inYear(p.createdAtMs, year));
+  const reactionsReceived = posts.reduce(
+    (sum, p) =>
+      sum +
+      Object.entries(p.reactions ?? {})
+        .filter(([by]) => by !== input.userDocId)
+        .reduce((n, [, emoji]) => n + (Array.isArray(emoji) ? emoji.length : 0), 0),
+    0,
+  );
+
+  return {
+    year,
+    mainCurrency: main,
+    totals: totalList,
+    income: Object.keys(income).length ? income : null,
+    entryCount: entries.length,
+    daysLogged: days.size,
+    longestLoggingRun: longestRun(days),
+    firstEntryDate: entries.length ? [...days].sort()[0] : null,
+    months,
+    monthEntryCounts,
+    biggestMonth,
+    quietestMonth,
+    busiestWeekday,
+    weekendShare: mainTotal > 0 ? round2(weekendSpend / mainTotal) : null,
+    topCategories,
+    categoryCount: spentCategories.length,
+    fixedShare: mainTotal > 0 ? round2(fixedSpend / mainTotal) : null,
+    topNotes,
+    biggestEntry: biggest,
+    logsUsed: new Set(entries.map((e) => e.ledgerId)).size,
+    logsStarted: input.ledgers.filter((l) => l.startedByMe && inYear(l.createdAtMs, year)).length,
+    noSpendDays: noSpend.length,
+    longestNoSpendRun: longestRun(noSpend),
+    knickKnacks: {
+      found: found.length,
+      kinds: new Set(found.map((f) => f.item)).size,
+      rarest,
+      giftsReceived: input.finds.filter((f) => f.source === "gift" && inYear(f.giftedAtMs, year))
+        .length,
+      giftsGiven: input.giftsGiven.filter((g) => inYear(g.giftedAtMs, year)).length,
+    },
+    achievements: input.achievements.filter((a) => inYear(a.unlockedAtMs, year)).map((a) => a.type),
+    friendsMade: input.friendsAcceptedAtMs.filter((t) => inYear(t, year)).length,
+    posts: {
+      count: posts.length,
+      socialLogs: new Set(posts.map((p) => p.groupId)).size,
+      reactionsReceived,
+      comments: posts.reduce((n, p) => n + (p.commentCount || 0), 0),
+    },
+  };
+};
+
+/** "YYYY-MM-DD" from which the year's review can be opened. */
+export const reviewOpensOn = (year: number): string => `${year}-${REVIEW_OPENS_ON}`;
+
+/** Whether `year`'s review is open on the person's local `today`. */
+export const isReviewOpen = (year: number, today: string): boolean => today >= reviewOpensOn(year);
+
+/** Whether `year`'s review can no longer change on the person's local `today`. */
+export const isReviewFinal = (year: number, today: string): boolean =>
+  today >= `${year + 1}-${REVIEW_FINAL_ON}`;
+
+/** Whether a cached review can be served as it is. */
+export const isCacheFresh = ({
+  final,
+  computedAtMs,
+  now,
+}: {
+  final: boolean;
+  computedAtMs: number | null;
+  now: number;
+}): boolean => final || (computedAtMs != null && now - computedAtMs < REVIEW_CACHE_MS);
