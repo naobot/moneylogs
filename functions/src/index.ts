@@ -624,6 +624,7 @@ export { joinLedger } from "./ledgerJoin";
 export { adminRemovedList, adminRestoreRemoved } from "./removedContent";
 export { giftKnickKnack } from "./gifts";
 export { getYearReview } from "./yearReview";
+export { notifyYearReview } from "./yearReviewNotice";
 export { awardSocialLogJoin } from "./awardSocialLogJoin";
 export { revokeLogImageLinks } from "./revokeLogImageLinks";
 export { syncLogMemberUids } from "./syncLogMemberUids";

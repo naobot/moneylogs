@@ -33,6 +33,7 @@ vi.mock("../reviewSeen", () => ({
 }));
 
 import YearReviewModal from "../YearReviewModal";
+import YearReviewTeaser from "../YearReviewTeaser";
 import { pickSlides, SLIDE_IDS } from "../slides";
 import { FULL_YEAR } from "./fixture";
 import { PHONE, useVisualHarness } from "@/test/visual";
@@ -112,6 +113,21 @@ describe("year in review (visual)", () => {
     expect(document.querySelector(".ShareCardModal .Modal__title")?.textContent).toContain(
       "month by month",
     );
+  });
+
+  it("the dashboard's pop-up", async () => {
+    await v.viewport(PHONE);
+    v.render(<YearReviewTeaser year={2026} onLook={noop} onClose={noop} />);
+    await v.settled();
+    expect(document.querySelector(".YearReviewTeaser .Modal__button--close")).not.toBeNull();
+    await v.sizes("year review pop-up");
+  });
+
+  it("the dashboard's pop-up on wide screens", async () => {
+    await v.viewport(WIDE);
+    v.render(<YearReviewTeaser year={2026} onLook={noop} onClose={noop} />);
+    await v.settled();
+    await v.snapshot("year review pop-up wide");
   });
 
   it("taps: the right of the slide goes on, the left goes back", async () => {

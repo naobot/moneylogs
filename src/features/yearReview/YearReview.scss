@@ -344,3 +344,25 @@
     }
   }
 }
+
+// The dashboard's pop-up: the review's knick-knack, the buddy, one line.
+.YearReviewTeaser__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.YearReviewTeaser__art {
+  line-height: 0;
+}
+
+.YearReviewTeaser__face {
+  font-size: 1.5rem;
+  white-space: nowrap;
+}

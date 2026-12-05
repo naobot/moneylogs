@@ -90,6 +90,8 @@ export type AnalyticsEvents = {
   gift_knickknack: { from: "drawer" | "profile" };
   /** The "a gift is waiting" pop-up on the dashboard answered: unwrapped, or closed (×). */
   gift_popup: { action: "unwrap" | "close" };
+  /** The dashboard's "your 2026 in review" pop-up answered. */
+  year_review_popup: { action: "look" | "close" };
   /** The whole knick-knack collection (found, had once, still out there) opened from the drawer. */
   open_knickknack_collection: Record<string, never>;
   send_nudge: { kind: "poke" | "cheer" };

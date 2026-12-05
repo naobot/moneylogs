@@ -67,6 +67,8 @@ export type DigestNotification = {
   amount?: unknown;
   /** gift_received: the wrapped gift in the drawer. */
   findId?: unknown;
+  /** year_review_ready: which year. */
+  year?: unknown;
   /** sublog_counted: where it counts, and as what. */
   parentTitle?: unknown;
   lineName?: unknown;
@@ -266,6 +268,12 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     parts: ["achievement unlocked"],
     detail: "your budget buddy has something for you",
     href: "/#knickknacks",
+  }),
+  year_review_ready: (n) => ({
+    section: "friends & finds",
+    parts: [`your ${typeof n.year === "number" ? n.year : "year"} in review is ready`],
+    detail: "a look back at your year, from every log",
+    href: `/dashboard?review=${typeof n.year === "number" ? n.year : ""}`,
   }),
   achievement_earned: (n) => {
     const name = engagementTitle(n.achievement);

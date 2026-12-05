@@ -5,7 +5,11 @@ import {
   isCacheFresh,
   isReviewFinal,
   FINAL_REVIEW_CACHE_MS,
+  isNoticeDue,
   isReviewOpen,
+  noticeId,
+  noticeRunYear,
+  promptYear,
   longestRun,
   mainCurrencyOf,
   REVIEW_CACHE_MS,
@@ -384,5 +388,31 @@ describe("helpers", () => {
     expect(isCacheFresh({ final: false, computedAtMs: now - REVIEW_CACHE_MS + 1, now })).toBe(true);
     expect(isCacheFresh({ final: false, computedAtMs: now - REVIEW_CACHE_MS, now })).toBe(false);
     expect(isCacheFresh({ final: false, computedAtMs: null, now })).toBe(false);
+  });
+});
+
+describe("prompt and push windows", () => {
+  it("prompts from 24 Dec to 31 Jan", () => {
+    expect(promptYear("2026-12-23")).toBeNull();
+    expect(promptYear("2026-12-24")).toBe(2026);
+    expect(promptYear("2027-01-31")).toBe(2026);
+    expect(promptYear("2027-02-01")).toBeNull();
+    expect(promptYear("2027-06-01")).toBeNull();
+  });
+
+  it("runs the push job only from 23 to 27 Dec (UTC)", () => {
+    expect(noticeRunYear(Date.UTC(2026, 11, 22, 23))).toBeNull();
+    expect(noticeRunYear(Date.UTC(2026, 11, 23, 0))).toBe(2026);
+    expect(noticeRunYear(Date.UTC(2026, 11, 27, 23))).toBe(2026);
+    expect(noticeRunYear(Date.UTC(2026, 11, 28, 0))).toBeNull();
+    expect(noticeRunYear(Date.UTC(2027, 0, 2))).toBeNull();
+  });
+
+  it("is due from 10:00 local on the 24th, and any time after", () => {
+    expect(isNoticeDue({ year: 2026, today: "2026-12-23", hour: 23 })).toBe(false);
+    expect(isNoticeDue({ year: 2026, today: "2026-12-24", hour: 9 })).toBe(false);
+    expect(isNoticeDue({ year: 2026, today: "2026-12-24", hour: 10 })).toBe(true);
+    expect(isNoticeDue({ year: 2026, today: "2026-12-26", hour: 3 })).toBe(true);
+    expect(noticeId(2026)).toBe("year_review_2026");
   });
 });
