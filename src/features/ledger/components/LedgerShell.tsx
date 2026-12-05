@@ -373,6 +373,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         logTitle={ledger.title}
         kind="financial"
         creatorUid={creatorUid(ledger, "financial")}
+        memberIds={(ledger.members ?? []).map((ref) => ref.id)}
         settings={
           <>
             <LedgerCurrencySection ledger={ledger} />

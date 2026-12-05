@@ -292,6 +292,11 @@ As: Alice (seeded with entries from January on), on a dev build, with `?review-d
 
 As: any persona (then reset it).
 
+- Leaving a shared log (Manage → "leave…", then confirm): it drops out of Home and `/me` straight away. A social log
+  that anyone can see opens to them as a spectator; a members-only log or a ledger shows "no access". Their posts,
+  comments and entries stay under their name; reactions, scheduled payments, and the log's achievements and inbox
+  items go. Bob leaving Alice's log changes nothing for her but the member list. If its creator leaves, the confirm
+  names who takes over (the longest-standing member). No leave option for the last member, or on the personal log.
 - Deleting the account from `/me` signs them out cleanly; their posts in shared logs show as "deleted user".
 
 ## Walkthroughs (Playwright)

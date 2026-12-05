@@ -12,6 +12,7 @@ describe("manageTarget", () => {
       kind: "social",
       creatorUid: "uid-1",
       visibility: "link",
+      memberIds: [],
     });
   });
 
@@ -32,6 +33,16 @@ describe("manageTarget", () => {
       title: "Home",
       kind: "financial",
       creatorUid: "uid-9",
+      memberIds: [],
     });
+  });
+
+  it("lists members' doc ids in stored order", () => {
+    const group = {
+      id: "g1",
+      title: "Tokyo",
+      members: [{ id: "b" }, { id: "a" }],
+    } as unknown as Group;
+    expect(manageTargetForGroup(group).memberIds).toEqual(["b", "a"]);
   });
 });

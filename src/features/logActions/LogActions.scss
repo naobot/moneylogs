@@ -131,4 +131,9 @@
     padding-bottom: 0;
     border-bottom: 0;
   }
+
+  // Leave, then delete: one heavy rule over the zone, a hairline between the two.
+  & + & {
+    border-top-width: var(--border-hairline);
+  }
 }

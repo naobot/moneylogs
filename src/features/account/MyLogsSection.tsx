@@ -94,6 +94,8 @@ export const MyLogsSection = ({
           onClose={close}
           // Stay on /me: the deleted log simply drops out of these live lists.
           onDeleted={close}
+          onLeft={close}
+          memberIds={managing.memberIds}
           logId={managing.id}
           logTitle={managing.title}
           kind={managing.kind}
