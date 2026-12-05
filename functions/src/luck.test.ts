@@ -10,9 +10,11 @@ import {
   undoNoSpend,
   luckOf,
   luckTier,
+  AVERAGE_CHANCE,
   MAX_CHANCE,
   MIN_ACTIVE_DAYS,
   MIN_CHANCE,
+  REPEAT_LUCK_CAP,
   MOMENTUM_DECAY,
   MOMENTUM_ENTRY_GAIN,
   MOMENTUM_GAIN,
@@ -236,16 +238,27 @@ describe("luck", () => {
 
   it("turns luck into a chance per roll", () => {
     expect(rollChance({ luck: 0, findsToday: 0 })).toBe(MIN_CHANCE);
+    expect(rollChance({ luck: 0.5, findsToday: 0 })).toBeCloseTo(AVERAGE_CHANCE);
     expect(rollChance({ luck: 1, findsToday: 0 })).toBeCloseTo(MAX_CHANCE);
-    expect(rollChance({ luck: 0.5, findsToday: 0 })).toBeCloseTo((MIN_CHANCE + MAX_CHANCE) / 2);
+  });
+
+  it("climbs more gently above average luck than below it", () => {
+    const low = rollChance({ luck: 0.5, findsToday: 0 }) - rollChance({ luck: 0, findsToday: 0 });
+    const high = rollChance({ luck: 1, findsToday: 0 }) - rollChance({ luck: 0.5, findsToday: 0 });
+    expect(high).toBeLessThan(low);
+    expect(rollChance({ luck: 0.75, findsToday: 0 })).toBeGreaterThan(AVERAGE_CHANCE);
   });
 
   it("makes a second find in a day rare, and needs high luck for it", () => {
-    expect(rollChance({ luck: 1, findsToday: 1 })).toBeCloseTo(MAX_CHANCE);
-    expect(rollChance({ luck: 0.5, findsToday: 1 })).toBeCloseTo(
-      ((MIN_CHANCE + MAX_CHANCE) / 2) * 0.25,
-    );
+    expect(rollChance({ luck: 0.5, findsToday: 1 })).toBeCloseTo(AVERAGE_CHANCE * 0.25);
     expect(rollChance({ luck: 0, findsToday: 1 })).toBe(0);
+  });
+
+  it("never makes a second find as easy as the first, even at full luck", () => {
+    expect(rollChance({ luck: 1, findsToday: 1 })).toBeCloseTo(MAX_CHANCE * REPEAT_LUCK_CAP ** 2);
+    expect(rollChance({ luck: 1, findsToday: 1 })).toBeLessThan(
+      rollChance({ luck: 1, findsToday: 0 }),
+    );
   });
 });
 

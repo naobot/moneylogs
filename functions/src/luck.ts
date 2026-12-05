@@ -37,9 +37,16 @@ export const NO_SPEND_RECENT_ENTRY_DAYS = 7;
 /** Days with spending, out of the last 14, that make a log count towards luck. */
 export const MIN_ACTIVE_DAYS = 3;
 
-/** The chance on a roll with no luck at all, and with full luck. */
+/**
+ * The chance on a roll with no luck at all, at average luck (0.5), and with full luck. The
+ * climb above average is gentler than below it, so high luck still finds more, just not
+ * as many more.
+ */
 export const MIN_CHANCE = 0.04;
-export const MAX_CHANCE = 0.15;
+export const AVERAGE_CHANCE = 0.095;
+export const MAX_CHANCE = 0.12;
+/** Luck past this no longer softens the drop after a find (see rollChance). */
+export const REPEAT_LUCK_CAP = 0.85;
 
 /** users/{id}/buddy/luck (server only). */
 export type LuckState = {
@@ -227,10 +234,17 @@ export const settledLuck = (luck: number, dayOfMonth: number): number =>
 export const luckTier = (luck: number): LuckTier =>
   LUCK_TIERS[Math.min(LUCK_TIERS.length - 1, Math.floor(clamp01(luck) * LUCK_TIERS.length))];
 
+/** The chance on a day's first find: MIN → AVERAGE over the lower half, → MAX over the upper. */
+const baseChance = (luck: number): number =>
+  luck <= 0.5
+    ? MIN_CHANCE + (AVERAGE_CHANCE - MIN_CHANCE) * (luck / 0.5)
+    : AVERAGE_CHANCE + (MAX_CHANCE - AVERAGE_CHANCE) * ((luck - 0.5) / 0.5);
+
 /**
  * The chance on one roll. After a find the same day, each later roll is scaled by luck²
- * per find, so a second find in a day is rare and needs high luck.
+ * per find (luck capped at REPEAT_LUCK_CAP), so a second find in a day is rare and needs
+ * high luck, and never comes as easily as the first.
  */
 export const rollChance = ({ luck, findsToday }: { luck: number; findsToday: number }): number =>
-  (MIN_CHANCE + (MAX_CHANCE - MIN_CHANCE) * clamp01(luck)) *
-  clamp01(luck) ** (2 * Math.max(0, findsToday));
+  baseChance(clamp01(luck)) *
+  Math.min(clamp01(luck), REPEAT_LUCK_CAP) ** (2 * Math.max(0, findsToday));
