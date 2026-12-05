@@ -54,6 +54,32 @@
     font-size: var(--phone-heading);
   }
 
+  &__shareThis {
+    margin-left: auto;
+    align-self: center;
+  }
+
+  // The finale's cards: a button each, two to a row.
+  &__cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    ul {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      // Rows far enough apart that each button's 44px tap area stays its own.
+      gap: 14px 8px;
+
+      .Button {
+        width: 100%;
+      }
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
   &__motif {
     flex: none;
     color: var(--ink);

@@ -55,6 +55,30 @@ export type CardSpec = {
    * header thinner and the pie smaller to make room.
    */
   photos?: ReadonlyArray<CardPhoto>;
+  /** A thinner header (the year cards: the picture matters more than the heading). */
+  compact?: boolean;
+  /** Year-in-review parts, with (or instead of) the pie. Photos aren't taken with them. */
+  extras?: CardExtras;
+};
+
+/**
+ * What a year-in-review card holds besides the lines and the pie, top to bottom: one big
+ * line, then the pictures (the pie's box, bars, a calendar, a shelf), then bold notes and
+ * one small footnote. With a pie on a square, the rest stands in a column beside it.
+ */
+export type CardExtras = {
+  /** One large line at the top ("“coffee”"). */
+  big?: string;
+  /** Bars without values, the one that matters filled, a short label under each. */
+  bars?: { values: ReadonlyArray<number>; labels: ReadonlyArray<string>; on: number | null };
+  /** A square a day: "L" logged (ink), "N" no-spend (hatched), anything else empty. */
+  calendar?: string;
+  /** Pixel art (32×32) in framed tiles. */
+  shelf?: ReadonlyArray<PixelGrid>;
+  /** Bold lines under the pictures. */
+  notes?: ReadonlyArray<string>;
+  /** One small line at the very end. */
+  footnote?: string;
 };
 
 /** A slice as the card draws it: `figure` ("1,200 JPY", "32%") goes on its key row. */
@@ -345,9 +369,10 @@ export const layoutCard = (
   const photos = (spec.photos ?? []).slice(0, MAX_CARD_PHOTOS);
   const base = METRICS[format];
   // Photos need room: a thinner header, and a smaller pie (below).
-  const m: Metrics = photos.length
-    ? { ...base, header: { ...base.header, ...base.photos.header } }
-    : base;
+  const m: Metrics =
+    photos.length || spec.compact
+      ? { ...base, header: { ...base.header, ...base.photos.header } }
+      : base;
   const frame = style.rule * CARD_SCALE;
   const hairline = style.hairline * CARD_SCALE;
   const ops: DrawOp[] = [];
@@ -507,6 +532,22 @@ export const layoutCard = (
   const S = m.section;
   const top = tearY + S;
   const bottom = footerTop - S;
+  if (spec.extras) {
+    ops.push(
+      ...extrasMiddle({
+        spec,
+        extras: spec.extras,
+        style,
+        m,
+        hairline,
+        pad,
+        contentW,
+        top,
+        bottom,
+      }),
+    );
+    return ops;
+  }
   const middle: DrawOp[] = [];
   const ln = m.lines;
   const marker = "› ";
@@ -591,6 +632,290 @@ export const layoutCard = (
 
 type Rect = { x: number; y: number; w: number; h: number };
 
+/** One part of a year card's middle: how tall it is at a width, and its ops placed at (x, y). */
+type Block = {
+  height: (w: number, room: number) => number;
+  draw: (x: number, y: number, w: number, room: number) => DrawOp[];
+};
+
+/** Wrapped text, every line `leading` apart, left-aligned (first line may carry a marker). */
+const textBlock = (
+  text: string,
+  size: number,
+  leading: number,
+  weight: 400 | 700,
+  marker = "",
+): Block => {
+  const markerW = marker ? textWidth(`${marker} `, size) : 0;
+  const lines = (w: number) => wrapText(text, size, w - markerW);
+  return {
+    height: (w) => lines(w).length * leading,
+    draw: (x, y, w) =>
+      lines(w).flatMap((line, i): DrawOp[] => {
+        const mid = y + (i + 0.5) * leading;
+        const base = { y: mid, size, weight, align: "left", fill: "ink" } as const;
+        return [
+          ...(marker && i === 0 ? [{ op: "text" as const, text: marker, x, ...base }] : []),
+          { op: "text", text: line, x: x + markerW, ...base },
+        ];
+      }),
+  };
+};
+
+/** Bars on a baseline, `on` filled; labels under them. `tall`: the bars' own height. */
+const barsBlock = (
+  bars: NonNullable<CardExtras["bars"]>,
+  tall: number,
+  lg: Metrics["legend"],
+  hairline: number,
+): Block => {
+  const n = bars.values.length;
+  const max = Math.max(0, ...bars.values);
+  const gapOf = (w: number) => Math.max(2 * hairline, Math.round(w / n / 6));
+  return {
+    height: () => tall + lg.row,
+    draw: (x, y, w) => {
+      const gap = gapOf(w);
+      const bw = (w - (n - 1) * gap) / n;
+      const ops: DrawOp[] = [];
+      bars.values.forEach((v, i) => {
+        const bx = x + i * (bw + gap);
+        const h = Math.max(hairline, max > 0 ? Math.round((v / max) * tall) : 0);
+        const by = y + tall - h;
+        ops.push({ op: "rect", x: bx, y: by, w: bw, h, fill: i === bars.on ? "ink" : "sheet" });
+        ops.push({ op: "frame", x: bx, y: by, w: bw, h, width: hairline });
+        ops.push({
+          op: "text",
+          text: truncate(bars.labels[i] ?? "", lg.size, bw + gap),
+          x: bx + bw / 2,
+          y: y + tall + lg.row / 2,
+          size: lg.size,
+          weight: 400,
+          align: "center",
+          fill: "ink",
+        });
+      });
+      ops.push({ op: "rect", x, y: y + tall, w, h: hairline, fill: "ink" });
+      return ops;
+    },
+  };
+};
+
+/** CALENDAR_COLUMNS squares a row (two weeks), as on the slide. */
+const CALENDAR_COLUMNS = 26;
+
+const calendarBlock = (days: string, hairline: number): Block => {
+  const rows = Math.ceil(days.length / CALENDAR_COLUMNS);
+  const cellOf = (w: number) => {
+    const gap = Math.max(hairline, Math.round(w / CALENDAR_COLUMNS / 6));
+    return { gap, cell: Math.floor((w - (CALENDAR_COLUMNS - 1) * gap) / CALENDAR_COLUMNS) };
+  };
+  return {
+    height: (w) => {
+      const { gap, cell } = cellOf(w);
+      return rows * (cell + gap) - gap;
+    },
+    draw: (x, y, w) => {
+      const { gap, cell } = cellOf(w);
+      return Array.from(days).flatMap((d, i): DrawOp[] => {
+        const r = {
+          x: x + (i % CALENDAR_COLUMNS) * (cell + gap),
+          y: y + Math.floor(i / CALENDAR_COLUMNS) * (cell + gap),
+          w: cell,
+          h: cell,
+        };
+        if (d === "L") return [{ op: "rect", ...r, fill: "ink" }];
+        const frame: DrawOp = { op: "frame", ...r, width: hairline };
+        return d === "N" ? [{ op: "tile", ...r, tile: "hatch", scale: 2 }, frame] : [frame];
+      });
+    },
+  };
+};
+
+/** Framed tiles of 32×32 art, as many to a row as fit `cols`, scaled to the room. */
+const shelfBlock = (
+  items: ReadonlyArray<PixelGrid>,
+  cols: number,
+  maxScale: number,
+  hairline: number,
+): Block => {
+  const n = items.length;
+  const perRow = Math.min(n, cols);
+  const rows = Math.ceil(n / perRow);
+  const layout = (w: number, room: number) => {
+    const gap = Math.round(w / perRow / 8);
+    const tileW = (w - (perRow - 1) * gap) / perRow;
+    const tileH = (room - (rows - 1) * gap) / rows;
+    const size = Math.min(tileW, tileH);
+    const scale = Math.max(1, Math.min(maxScale, Math.floor((size * 0.8) / 32)));
+    const tile = Math.min(tileW, 32 * scale * 1.25);
+    return { gap, tile, scale };
+  };
+  return {
+    height: (w, room) => {
+      const { gap, tile } = layout(w, room);
+      return rows * tile + (rows - 1) * gap;
+    },
+    draw: (x, y, w, room) => {
+      const { gap, tile, scale } = layout(w, room);
+      const rowW = perRow * tile + (perRow - 1) * gap;
+      const x0 = x + (w - rowW) / 2;
+      const art = 32 * scale;
+      return items.flatMap((grid, i): DrawOp[] => {
+        const tx = x0 + (i % perRow) * (tile + gap);
+        const ty = y + Math.floor(i / perRow) * (tile + gap);
+        return [
+          { op: "rect", x: tx, y: ty, w: tile, h: tile, fill: "sheet" },
+          { op: "frame", x: tx, y: ty, w: tile, h: tile, width: hairline },
+          { op: "pixels", grid, x: tx + (tile - art) / 2, y: ty + (tile - art) / 2, scale },
+        ];
+      });
+    },
+  };
+};
+
+/** Year cards' bars and big line by format: alone on the card, or beside/under a pie. */
+const EXTRAS: Record<
+  CardFormat,
+  { big: number; bars: number; barsWithPie: number; shelfCols: number; shelfScale: number }
+> = {
+  story: { big: 120, bars: 520, barsWithPie: 200, shelfCols: 3, shelfScale: 8 },
+  square: { big: 84, bars: 280, barsWithPie: 150, shelfCols: 4, shelfScale: 5 },
+};
+
+/**
+ * A year card's middle: the big line and the brag lines, the pictures, then notes and the
+ * footnote. A pie takes all the room the rest leaves (on a square, the left of the row,
+ * the rest beside it); without one the whole block sits centred between the tear lines.
+ */
+const extrasMiddle = ({
+  spec,
+  extras: ex,
+  style,
+  m,
+  hairline,
+  pad,
+  contentW,
+  top,
+  bottom,
+}: {
+  spec: CardSpec;
+  extras: CardExtras;
+  style: CardStyle;
+  m: Metrics;
+  hairline: number;
+  pad: number;
+  contentW: number;
+  top: number;
+  bottom: number;
+}): DrawOp[] => {
+  const square = m.pie.sideBySide;
+  const sizes = EXTRAS[square ? "square" : "story"];
+  const hasPie = toArcs(spec.slices.map((sl) => ({ value: sl.share }))).length > 0;
+  const gap = Math.round(m.section * 0.6);
+  const lg = m.legend;
+
+  const head: Block[] = [
+    ...(ex.big ? [textBlock(ex.big, sizes.big, sizes.big * 1.15, 700)] : []),
+    ...spec.lines.map((l) => textBlock(l, m.lines.size, m.lines.leading, 700, "›")),
+  ];
+  const pictures: Block[] = [
+    ...(ex.bars ? [barsBlock(ex.bars, hasPie ? sizes.barsWithPie : sizes.bars, lg, hairline)] : []),
+    ...(ex.calendar ? [calendarBlock(ex.calendar, hairline)] : []),
+    ...(ex.shelf?.length
+      ? [shelfBlock(ex.shelf, sizes.shelfCols, sizes.shelfScale, hairline)]
+      : []),
+  ];
+  const tail: Block[] = [
+    ...(ex.notes ?? []).map((n) => textBlock(n, m.lines.size, m.lines.leading, 700)),
+    ...(ex.footnote ? [textBlock(ex.footnote, lg.size, lg.row, 400)] : []),
+  ];
+
+  // Blocks from y down, `gap` apart, each measured and drawn with the same room.
+  const stack = (blocks: Block[], x: number, y: number, w: number, room: number) => {
+    const ops: DrawOp[] = [];
+    let at = y;
+    for (const b of blocks) {
+      ops.push(...b.draw(x, at, w, room));
+      at += b.height(w, room) + gap;
+    }
+    return { ops, bottom: blocks.length ? at - gap : y };
+  };
+  const heightOf = (blocks: Block[], w: number, room: number) =>
+    blocks.reduce((sum, b, i) => sum + b.height(w, room) + (i ? gap : 0), 0);
+
+  if (!hasPie) {
+    // Text first; the pictures share what's left of the room.
+    const text = [...head, ...tail];
+    const between = (head.length + pictures.length + tail.length - 1) * gap;
+    const room =
+      (bottom - top - heightOf(text, contentW, 0) - between) / Math.max(1, pictures.length);
+    const h =
+      heightOf(head, contentW, 0) +
+      heightOf(pictures, contentW, room) +
+      heightOf(tail, contentW, 0) +
+      between;
+    let y = top + Math.max(0, (bottom - top - h) / 2);
+    const ops: DrawOp[] = [];
+    for (const [blocks, r] of [
+      [head, 0],
+      [pictures, room],
+      [tail, 0],
+    ] as const) {
+      if (!blocks.length) continue;
+      const part = stack([...blocks], pad, y, contentW, r);
+      ops.push(...part.ops);
+      y = part.bottom + gap;
+    }
+    return ops;
+  }
+
+  const headPart = stack(head, pad, top, contentW, 0);
+  const restTop = head.length ? headPart.bottom + m.section : top;
+  const side = [...pictures, ...tail];
+  if (square && side.length) {
+    // The pie's box on the left, the rest in a column beside it, centred on it.
+    const boxW = Math.round(contentW * 0.6);
+    const colX = pad + boxW + m.section;
+    const colW = contentW - boxW - m.section;
+    const pie = pieBox({
+      spec,
+      style,
+      m,
+      hairline,
+      bottom,
+      x: pad,
+      w: boxW,
+      top: restTop,
+      sideBySide: true,
+      maxR: m.pie.maxR,
+    });
+    const colH = heightOf(side, colW, bottom - restTop);
+    const colTop = restTop + Math.max(0, (bottom - restTop - colH) / 2);
+    return [...headPart.ops, ...pie, ...stack(side, colX, colTop, colW, bottom - restTop).ops];
+  }
+  // Story (or nothing else): the box fills what the column under it leaves.
+  const sideH = heightOf(side, contentW, bottom - restTop);
+  const boxBottom = side.length ? bottom - sideH - m.section : bottom;
+  const pie = pieBox({
+    spec,
+    style,
+    m,
+    hairline,
+    bottom: boxBottom,
+    x: pad,
+    w: contentW,
+    top: restTop,
+    // Two key columns, so the names keep their room.
+    maxCols: 2,
+  });
+  return [
+    ...headPart.ops,
+    ...pie,
+    ...stack(side, pad, boxBottom + m.section, contentW, bottom - restTop).ops,
+  ];
+};
+
 /** Tiles keep to between portrait 3:4 and landscape 4:3, so no photo is cropped to a sliver. */
 const TILE_ASPECT = { min: 3 / 4, max: 4 / 3 };
 
@@ -654,6 +979,8 @@ type PieLayout = {
   /** The key beside the pie, or below it in columns. */
   sideBySide: boolean;
   maxR: number;
+  /** Most key columns when stacked (default 3, 2 with amounts). */
+  maxCols: number;
 };
 
 /**
@@ -676,7 +1003,15 @@ const pieBox = ({
   hairline: number;
 } & Pick<PieLayout, "x" | "w" | "top" | "bottom"> &
   Partial<PieLayout>): DrawOp[] => {
-  const { x, w, top, bottom, sideBySide = m.pie.sideBySide, maxR = m.pie.maxR } = layout;
+  const {
+    x,
+    w,
+    top,
+    bottom,
+    sideBySide = m.pie.sideBySide,
+    maxR = m.pie.maxR,
+    maxCols = 3,
+  } = layout;
   const arcs = toArcs(spec.slices.map((sl) => ({ ...sl, value: sl.share })));
   if (!arcs.length) return [];
   const pp = m.pie;
@@ -772,7 +1107,10 @@ const pieBox = ({
   // Stacked: the title anchors the box's top and the key, in up to three columns on its
   // left edge, its bottom; the pie sits centred in the room between them. Amounts need the
   // width, so they keep the key to two columns (percentages don't). Rows shrink before the pie would be lost.
-  const cols = Math.min(wideFigures ? 2 : 3, rows <= 2 ? Math.max(rows, 1) : rows <= 4 ? 2 : 3);
+  const cols = Math.min(
+    wideFigures ? 2 : maxCols,
+    rows <= 2 ? Math.max(rows, 1) : rows <= 4 ? 2 : 3,
+  );
   const perCol = Math.ceil(rows / cols);
   const key = fitKey(
     perCol ? Math.max(MIN_KEY_ROW, (areaH - pp.gap - 2 * (pp.minR + rim)) / perCol) : lg.row,
