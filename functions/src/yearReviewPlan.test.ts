@@ -29,6 +29,8 @@ const base = (over: Partial<YearReviewInput> = {}): YearReviewInput => ({
       ],
       createdAtMs: ms("2026-02-01T00:00:00Z"),
       startedByMe: true,
+      otherMemberIds: [],
+      entriesInYear: null,
     },
     {
       id: "shared",
@@ -36,6 +38,8 @@ const base = (over: Partial<YearReviewInput> = {}): YearReviewInput => ({
       categories: [{ id: "food", name: "Groceries" }],
       createdAtMs: ms("2025-06-01T00:00:00Z"),
       startedByMe: false,
+      otherMemberIds: ["bob", "cat"],
+      entriesInYear: 40,
     },
   ],
   entries: [],
@@ -43,7 +47,7 @@ const base = (over: Partial<YearReviewInput> = {}): YearReviewInput => ({
   finds: [],
   giftsGiven: [],
   achievements: [],
-  friendsAcceptedAtMs: [],
+  friendships: [],
   posts: [],
   rarityOf: (item) => ({ pebble: "super_common", apple: "rare", acorn: "common" })[item] ?? null,
   ...over,
@@ -187,22 +191,35 @@ describe("buildYearReview", () => {
     expect(r.monthEntryCounts[6]).toBe(1);
   });
 
-  it("finds the most repeated notes, however they're spelled", () => {
+  it("finds habits inside notes, however they're written, leaving income out", () => {
     const r = buildYearReview(
       base({
         entries: [
           entry({ note: "Café" }),
           entry({ note: "cafe" }),
-          entry({ note: "Café " }),
+          entry({ note: "café w/ Jo" }),
           entry({ note: "bus" }),
           entry({ note: "salary", kind: "credit", categoryId: "__income" }),
         ],
       }),
     );
-    expect(r.topNotes).toEqual([
-      { note: "Café", count: 3 },
-      { note: "bus", count: 1 },
+    expect(r.habits).toEqual([
+      { term: "Café", count: 3, examples: ["café w/ Jo"] },
+      { term: "bus", count: 1, examples: [] },
     ]);
+  });
+
+  it("names shared logs this person logged in, busiest first, with everyone's count", () => {
+    const r = buildYearReview(
+      base({
+        entries: [entry({ ledgerId: "shared" }), entry({ ledgerId: "shared" }), entry({})],
+      }),
+    );
+    expect(r.sharedLogs).toEqual([
+      { title: "Flat", memberIds: ["bob", "cat"], memberCount: 3, entries: 40, mine: 2 },
+    ]);
+    // A shared log they never logged in isn't named.
+    expect(buildYearReview(base({ entries: [entry({})] })).sharedLogs).toEqual([]);
   });
 
   it("counts no-spend days, finds, gifts, achievements, friends and posts in the year", () => {
@@ -246,7 +263,12 @@ describe("buildYearReview", () => {
           { type: "first_gift", unlockedAtMs: ms("2026-08-01T00:00:00Z") },
           { type: "top_spender", unlockedAtMs: ms("2025-08-01T00:00:00Z") },
         ],
-        friendsAcceptedAtMs: [ms("2026-04-01T00:00:00Z"), null, ms("2025-04-01T00:00:00Z")],
+        friendships: [
+          { friendId: "old", acceptedAtMs: ms("2025-04-01T00:00:00Z") },
+          { friendId: "new", acceptedAtMs: ms("2026-04-01T00:00:00Z") },
+          { friendId: "legacy", acceptedAtMs: null },
+          { friendId: "later", acceptedAtMs: ms("2027-01-03T00:00:00Z") },
+        ],
         posts: [
           {
             createdAtMs: ms("2026-04-01T00:00:00Z"),
@@ -280,6 +302,12 @@ describe("buildYearReview", () => {
     });
     expect(r.achievements).toEqual(["first_gift"]);
     expect(r.friendsMade).toBe(1);
+    expect(r.friendCount).toBe(3);
+    expect(r.friends).toEqual([
+      { id: "new", isNew: true },
+      { id: "old", isNew: false },
+      { id: "legacy", isNew: false },
+    ]);
     expect(r.posts).toEqual({ count: 2, socialLogs: 1, reactionsReceived: 2, comments: 3 });
   });
 });

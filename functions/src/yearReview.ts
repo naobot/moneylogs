@@ -26,8 +26,8 @@ import {
  * after that the cached one is final.
  *
  * Reads, per call that misses the cache: the person's logs, their own entries dated in
- * the year from each (authorUid + date range: the entries index), and a handful of their
- * own collections. Gifts they gave are only in the recipients' collections, hence the
+ * the year from each (authorUid + date range: the entries index), shared logs' month docs
+ * (everyone's entry counts), and a handful of their own collections. Gifts they gave are only in the recipients' collections, hence the
  * collection-group query on giftedBy.
  */
 
@@ -53,7 +53,12 @@ const todayFor = (now: number, timezone: string | undefined, asOf: unknown): str
 const rarityOf = (item: string): string | null =>
   item in KNICK_KNACK_FINDS ? KNICK_KNACK_FINDS[item as KnickKnackId].rarity : null;
 
-const ledgerOf = (snap: DocumentSnapshot, uid: string): ReviewLedger => {
+const ledgerOf = (
+  snap: DocumentSnapshot,
+  uid: string,
+  userDocId: string,
+  entriesInYear: number | null,
+): ReviewLedger => {
   const memberUids = (snap.get("memberUids") as string[] | undefined) ?? [];
   const createdBy = (snap.get("createdBy") as string | undefined) ?? memberUids[0];
   const categories = ((snap.get("categories") as unknown[] | undefined) ?? []).flatMap((c) => {
@@ -74,6 +79,11 @@ const ledgerOf = (snap: DocumentSnapshot, uid: string): ReviewLedger => {
     categories,
     createdAtMs: ms(snap.get("createdAt")),
     startedByMe: createdBy === uid,
+    otherMemberIds: ((snap.get("members") as unknown[] | undefined) ?? []).flatMap((m) => {
+      const id = (m as { id?: unknown } | null)?.id;
+      return typeof id === "string" && id !== userDocId ? [id] : [];
+    }),
+    entriesInYear,
   };
 };
 
@@ -142,6 +152,19 @@ export const yearReviewFor = async ({
     db.collection("log_posts").where("author", "==", userRef).get(),
   ]);
 
+  // Everyone's entries in each shared log, from its (at most 12) month docs for the year.
+  const sharedEntries = await Promise.all(
+    ledgerSnaps.map(async (l) => {
+      if (((l.get("memberUids") as string[] | undefined) ?? []).length < 2) return null;
+      const months = await l.ref
+        .collection("months")
+        .where(FieldPath.documentId(), ">=", `${year}-01`)
+        .where(FieldPath.documentId(), "<=", `${year}-12`)
+        .get();
+      return months.docs.reduce((n, d) => n + (Number(d.get("entryCount")) || 0), 0);
+    }),
+  );
+
   const entries: ReviewEntry[] = entrySnaps.flatMap((q, i) =>
     q.docs.map((d) => ({
       ledgerId: ledgerSnaps[i].id,
@@ -158,7 +181,7 @@ export const yearReviewFor = async ({
     year,
     userDocId: userRef.id,
     defaultCurrency: (user.get("defaultCurrency") as string | undefined) ?? null,
-    ledgers: ledgerSnaps.map((l) => ledgerOf(l, uid)),
+    ledgers: ledgerSnaps.map((l, i) => ledgerOf(l, uid, userRef.id, sharedEntries[i])),
     entries,
     noSpendDays: noSpend.docs.map((d) => d.id),
     finds: finds.docs.map((d) => ({
@@ -175,9 +198,14 @@ export const yearReviewFor = async ({
       type: String(d.get("type") ?? d.id),
       unlockedAtMs: ms(d.get("unlockedAt")),
     })),
-    friendsAcceptedAtMs: friendships.docs
+    friendships: friendships.docs
       .filter((d) => d.get("status") === "accepted")
-      .map((d) => ms(d.get("acceptedAt"))),
+      .flatMap((d) => {
+        const friendId = ((d.get("users") as string[] | undefined) ?? []).find(
+          (id) => id !== userRef.id,
+        );
+        return friendId ? [{ friendId, acceptedAtMs: ms(d.get("acceptedAt")) }] : [];
+      }),
     posts: posts.docs.flatMap((d) => {
       const createdAtMs = ms(d.get("createdAt"));
       return createdAtMs == null

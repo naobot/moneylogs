@@ -11,7 +11,7 @@
 
 import { INCOME_CATEGORY, isCredit, isIncome, spendingEffect } from "./ledgerAggregate";
 import { DEFAULT_FIXED_IDS } from "./ledgerBudget";
-import { noteKey } from "./noteSuggestionsPlan";
+import { NoteHabit, topHabits } from "./noteKeywords";
 
 /** The recap opens on this day of December, in the person's own zone. */
 export const REVIEW_OPENS_ON = "12-24";
@@ -25,9 +25,14 @@ export const REVIEW_FINAL_ON = "01-02";
 /** How long a review of a year that can still change is served from the cache. */
 export const REVIEW_CACHE_MS = 6 * 60 * 60 * 1000;
 
-/** How many top categories and notes the review keeps. */
+/** How many top categories, habits and shared logs the review keeps. */
 export const TOP_CATEGORIES = 5;
-export const TOP_NOTES = 3;
+export const TOP_HABITS = 3;
+export const TOP_SHARED_LOGS = 2;
+
+/** How many friends (and log mates) the review names for the avatar mosaics. */
+export const MAX_FRIENDS_SHOWN = 24;
+export const MAX_MEMBERS_SHOWN = 12;
 
 export type ReviewAmounts = { [currency: string]: number };
 
@@ -39,6 +44,10 @@ export type ReviewLedger = {
   /** When the log was made, and whether this person made it. */
   createdAtMs: number | null;
   startedByMe: boolean;
+  /** The other members' users/ doc ids. */
+  otherMemberIds: ReadonlyArray<string>;
+  /** Everyone's entries dated in the year (from its month docs); null when not read. */
+  entriesInYear: number | null;
 };
 
 export type ReviewEntry = {
@@ -81,8 +90,8 @@ export type YearReviewInput = {
   /** Gifts they gave: the recipients' copies, with `giftedAtMs`. */
   giftsGiven: ReadonlyArray<{ item: string; giftedAtMs: number | null }>;
   achievements: ReadonlyArray<{ type: string; unlockedAtMs: number | null }>;
-  /** Accepted friendships' acceptedAt. */
-  friendsAcceptedAtMs: ReadonlyArray<number | null>;
+  /** Accepted friendships: the friend's users/ doc id, and when. */
+  friendships: ReadonlyArray<{ friendId: string; acceptedAtMs: number | null }>;
   posts: ReadonlyArray<ReviewPost>;
   /** Rarity per knick-knack id, to name the rarest find. */
   rarityOf: (item: string) => string | null;
@@ -99,7 +108,20 @@ export type ReviewCategory = {
   fixed: boolean;
 };
 
-export type ReviewNote = { note: string; count: number };
+export type ReviewHabit = NoteHabit;
+
+export type ReviewSharedLog = {
+  title: string;
+  /** Other members' users/ doc ids, for avatars (at most MAX_MEMBERS_SHOWN). */
+  memberIds: string[];
+  /** Everyone in it, this person included. */
+  memberCount: number;
+  /** Everyone's entries in the year, and this person's. */
+  entries: number;
+  mine: number;
+};
+
+export type ReviewFriend = { id: string; isNew: boolean };
 
 export type YearReview = {
   year: number;
@@ -129,7 +151,8 @@ export type YearReview = {
   /** How many categories they spent in. */
   categoryCount: number;
   fixedShare: number | null;
-  topNotes: ReviewNote[];
+  /** Words and phrases they kept writing in notes ("coffee" in "iced coffee"). */
+  habits: ReviewHabit[];
   /** The biggest single spending entry in the main currency. */
   biggestEntry: { amount: number; note: string | null; date: string; category: string } | null;
   /** How many logs they logged in, and how many they started this year. */
@@ -146,7 +169,13 @@ export type YearReview = {
     giftsGiven: number;
   };
   achievements: string[];
+  /** Friends made this year, and everyone who was a friend by its end. */
   friendsMade: number;
+  friendCount: number;
+  /** For the mosaic: new friends first (at most MAX_FRIENDS_SHOWN). */
+  friends: ReviewFriend[];
+  /** Logs shared with others that this person logged in, busiest first. */
+  sharedLogs: ReviewSharedLog[];
   posts: {
     count: number;
     socialLogs: number;
@@ -293,25 +322,39 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     .slice(0, TOP_CATEGORIES)
     .map((c) => ({ ...c, share: mainTotal > 0 ? c.amount / mainTotal : 0 }));
 
-  // Notes: the most repeated, shown as most often written.
-  const notes = new Map<string, { count: number; spellings: Map<string, number> }>();
-  for (const e of entries) {
-    const written = e.note?.trim();
-    if (!written || isIncome(e)) continue;
-    const key = noteKey(written);
-    if (!key) continue;
-    const row = notes.get(key) ?? { count: 0, spellings: new Map() };
-    row.count += 1;
-    row.spellings.set(written, (row.spellings.get(written) ?? 0) + 1);
-    notes.set(key, row);
-  }
-  const topNotes = [...notes.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, TOP_NOTES)
-    .map(({ count, spellings }) => ({
-      note: [...spellings].sort((a, b) => b[1] - a[1])[0][0],
-      count,
-    }));
+  // Habits: words and phrases inside notes, not only whole notes repeated.
+  const habits = topHabits(
+    entries.filter((e) => !isIncome(e) && e.note).map((e) => e.note as string),
+    TOP_HABITS,
+  );
+
+  // Shared logs: everyone's entries (month docs) next to this person's own.
+  const mineByLedger = new Map<string, number>();
+  for (const e of entries) mineByLedger.set(e.ledgerId, (mineByLedger.get(e.ledgerId) ?? 0) + 1);
+  const sharedLogs = input.ledgers
+    .filter((l) => l.otherMemberIds.length > 0 && (mineByLedger.get(l.id) ?? 0) > 0)
+    .map((l) => {
+      const mine = mineByLedger.get(l.id) ?? 0;
+      return {
+        title: l.title,
+        memberIds: l.otherMemberIds.slice(0, MAX_MEMBERS_SHOWN),
+        memberCount: l.otherMemberIds.length + 1,
+        entries: Math.max(l.entriesInYear ?? 0, mine),
+        mine,
+      };
+    })
+    .sort((a, b) => b.entries - a.entries)
+    .slice(0, TOP_SHARED_LOGS);
+
+  // Friends by the year's end, the year's new ones first.
+  const yearEndMs = Date.UTC(year + 1, 0, 1);
+  const friendsByEnd = input.friendships
+    .filter((f) => f.acceptedAtMs == null || f.acceptedAtMs < yearEndMs)
+    .map((f) => ({ id: f.friendId, isNew: inYear(f.acceptedAtMs, year) }));
+  const friends = [
+    ...friendsByEnd.filter((f) => f.isNew),
+    ...friendsByEnd.filter((f) => !f.isNew),
+  ].slice(0, MAX_FRIENDS_SHOWN);
 
   // The biggest single spend.
   let biggest: YearReview["biggestEntry"] = null;
@@ -370,7 +413,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     topCategories,
     categoryCount: spentCategories.length,
     fixedShare: mainTotal > 0 ? round2(fixedSpend / mainTotal) : null,
-    topNotes,
+    habits,
     biggestEntry: biggest,
     logsUsed: new Set(entries.map((e) => e.ledgerId)).size,
     logsStarted: input.ledgers.filter((l) => l.startedByMe && inYear(l.createdAtMs, year)).length,
@@ -385,7 +428,10 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
       giftsGiven: input.giftsGiven.filter((g) => inYear(g.giftedAtMs, year)).length,
     },
     achievements: input.achievements.filter((a) => inYear(a.unlockedAtMs, year)).map((a) => a.type),
-    friendsMade: input.friendsAcceptedAtMs.filter((t) => inYear(t, year)).length,
+    friendsMade: friendsByEnd.filter((f) => f.isNew).length,
+    friendCount: friendsByEnd.length,
+    friends,
+    sharedLogs,
     posts: {
       count: posts.length,
       socialLogs: new Set(posts.map((p) => p.groupId)).size,
