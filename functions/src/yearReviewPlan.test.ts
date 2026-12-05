@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildYearReview,
+  calendarOf,
   isCacheFresh,
   isReviewFinal,
   isReviewOpen,
@@ -297,6 +298,7 @@ describe("buildYearReview", () => {
       found: 3,
       kinds: 2,
       rarest: { item: "apple", rarity: "rare" },
+      items: ["apple", "pebble"],
       giftsReceived: 1,
       giftsGiven: 1,
     });
@@ -309,6 +311,20 @@ describe("buildYearReview", () => {
       { id: "legacy", isNew: false },
     ]);
     expect(r.posts).toEqual({ count: 2, socialLogs: 1, reactionsReceived: 2, comments: 3 });
+  });
+});
+
+describe("calendarOf", () => {
+  it("marks each day of the year, logged over no-spend", () => {
+    const c = calendarOf(
+      2026,
+      new Set(["2026-01-01", "2026-12-31"]),
+      new Set(["2026-01-02", "2026-01-01"]),
+    );
+    expect(c).toHaveLength(365);
+    expect(c.slice(0, 3)).toBe("LN.");
+    expect(c.at(-1)).toBe("L");
+    expect(calendarOf(2028, new Set(), new Set())).toHaveLength(366);
   });
 });
 

@@ -34,6 +34,14 @@ export const TOP_SHARED_LOGS = 2;
 export const MAX_FRIENDS_SHOWN = 24;
 export const MAX_MEMBERS_SHOWN = 12;
 
+/** How many of the year's finds the review names for the shelf. */
+export const MAX_FINDS_SHOWN = 12;
+
+/** One character per day of the year in `calendar`. */
+export const CALENDAR_LOGGED = "L";
+export const CALENDAR_NO_SPEND = "N";
+export const CALENDAR_EMPTY = ".";
+
 export type ReviewAmounts = { [currency: string]: number };
 
 export type ReviewLedger = {
@@ -136,6 +144,11 @@ export type YearReview = {
   /** The most days in a row with an entry. */
   longestLoggingRun: number;
   firstEntryDate: string | null;
+  /**
+   * The year day by day from 1 January, one character each: "L" logged something, "N" a
+   * confirmed no-spend day, "." neither. 365 or 366 long.
+   */
+  calendar: string;
   /** Net spending in the main currency for each month, January first (12 values). */
   months: number[];
   /** Entries per month (all currencies), January first. */
@@ -165,6 +178,8 @@ export type YearReview = {
     /** Distinct items found this year. */
     kinds: number;
     rarest: { item: string; rarity: string } | null;
+    /** The distinct items found, rarest first (at most MAX_FINDS_SHOWN). */
+    items: string[];
     giftsReceived: number;
     giftsGiven: number;
   };
@@ -384,6 +399,15 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     }
   }
 
+  // The shelf: each kind once, rarest first, then the most recently found.
+  const latestFind = new Map<string, number>();
+  for (const f of found)
+    latestFind.set(f.item, Math.max(latestFind.get(f.item) ?? 0, f.foundAtMs ?? 0));
+  const rank = (item: string) => RARITY_RANK.indexOf(input.rarityOf(item) ?? "");
+  const items = [...latestFind.keys()]
+    .sort((a, b) => rank(b) - rank(a) || (latestFind.get(b) ?? 0) - (latestFind.get(a) ?? 0))
+    .slice(0, MAX_FINDS_SHOWN);
+
   // Posts and reactions from other people.
   const posts = input.posts.filter((p) => inYear(p.createdAtMs, year));
   const reactionsReceived = posts.reduce(
@@ -404,6 +428,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     daysLogged: days.size,
     longestLoggingRun: longestRun(days),
     firstEntryDate: entries.length ? [...days].sort()[0] : null,
+    calendar: calendarOf(year, days, new Set(noSpend)),
     months,
     monthEntryCounts,
     biggestMonth,
@@ -423,6 +448,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
       found: found.length,
       kinds: new Set(found.map((f) => f.item)).size,
       rarest,
+      items,
       giftsReceived: input.finds.filter((f) => f.source === "gift" && inYear(f.giftedAtMs, year))
         .length,
       giftsGiven: input.giftsGiven.filter((g) => inYear(g.giftedAtMs, year)).length,
@@ -439,6 +465,24 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
       comments: posts.reduce((n, p) => n + (p.commentCount || 0), 0),
     },
   };
+};
+
+/** The year as one character per day: see YearReview.calendar. */
+export const calendarOf = (
+  year: number,
+  logged: ReadonlySet<string>,
+  noSpend: ReadonlySet<string>,
+): string => {
+  let out = "";
+  for (let t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86_400_000) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    out += logged.has(day)
+      ? CALENDAR_LOGGED
+      : noSpend.has(day)
+        ? CALENDAR_NO_SPEND
+        : CALENDAR_EMPTY;
+  }
+  return out;
 };
 
 /** "YYYY-MM-DD" from which the year's review can be opened. */
