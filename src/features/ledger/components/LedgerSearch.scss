@@ -1,0 +1,75 @@
+// The search view (/l/:ledgerId/search): the design-system listbox's `>` search line as a
+// container on top, then the count with what the matches spent, then the matches month by
+// month, each month's days as on the entries view.
+.LedgerSearch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  min-width: 0;
+}
+
+.LedgerSearch__box {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-between);
+  min-height: var(--tap-target);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: var(--border-rule) solid var(--ink);
+  background: var(--sheet);
+  color: var(--ink);
+
+  &:focus-within {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--tap-target);
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-body);
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    appearance: none;
+
+    &::placeholder {
+      color: var(--ink-muted);
+      opacity: 1;
+    }
+  }
+}
+
+.LedgerSearch__count {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gap-between);
+  margin: 0;
+  font-size: var(--phone-small);
+  color: var(--ink-muted);
+
+  .Totals {
+    color: var(--ink);
+    font-weight: 700;
+  }
+}
+
+.LedgerSearch__month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+}
+
+.LedgerSearch__monthName {
+  margin: 0;
+  font-size: var(--phone-heading);
+  font-weight: 700;
+  color: var(--ink);
+}

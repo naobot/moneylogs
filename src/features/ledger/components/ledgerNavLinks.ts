@@ -7,7 +7,11 @@ import {
   switchPeriod,
 } from "@/utils/ledgerPeriods";
 
-export const VIEW_LABELS: Record<LedgerView, string> = { entries: "entries", stats: "stats" };
+export const VIEW_LABELS: Record<LedgerView, string> = {
+  entries: "entries",
+  stats: "stats",
+  search: "search",
+};
 export const PERIOD_LABELS: Record<PeriodKind, string> = {
   week: "week",
   month: "month",
@@ -18,9 +22,9 @@ export const PERIOD_LABELS: Record<PeriodKind, string> = {
 export type LedgerNavLink<Id extends string> = { id: Id; label: string; to: string };
 
 /**
- * Where the financial log's view and period choices lead: entries | stats, and the stats
- * period (a week, a month or a year). Weeks and years are stats-only, so from the entries
- * view picking one moves to stats. Switching period keeps your place: the week or year
+ * Where the financial log's view and period choices lead: entries | stats | search, and the
+ * stats period (a week, a month or a year). Weeks and years are stats-only, so from the
+ * entries or search view picking one moves to stats (a month, to entries). Switching period keeps your place: the week or year
  * around today while you're in it, else around where you are. Shared by the sidebar and
  * the phone's toggles.
  */
@@ -38,7 +42,7 @@ export const ledgerNavLinks = ({
   /** YYYY-MM-DD, to find this week. */
   today: string;
 }) => {
-  const views: LedgerNavLink<LedgerView>[] = (["entries", "stats"] as const).map((v) => ({
+  const views: LedgerNavLink<LedgerView>[] = (["entries", "stats", "search"] as const).map((v) => ({
     id: v,
     label: VIEW_LABELS[v],
     to: ledgerPeriodPath(ledgerId, v, period, currentMonth),
@@ -47,11 +51,12 @@ export const ledgerNavLinks = ({
     id: kind,
     label: PERIOD_LABELS[kind],
     to:
-      view === "entries" && kind === "month"
+      view !== "stats" && kind === "month"
         ? ledgerPeriodPath(ledgerId, "entries", period, currentMonth)
         : ledgerPeriodPath(ledgerId, "stats", switchPeriod(period, kind, today), currentMonth),
   }));
-  // On the entries view it's always a month.
-  const activePeriod: PeriodKind = view === "stats" ? period.kind : "month";
+  // On the entries view it's always a month; search covers them all, so none is picked.
+  const activePeriod: PeriodKind | null =
+    view === "stats" ? period.kind : view === "entries" ? "month" : null;
   return { views, periods, activePeriod };
 };

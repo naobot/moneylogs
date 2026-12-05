@@ -199,3 +199,18 @@ describe("switchPeriod", () => {
     expect(PERIOD_KINDS).toEqual(["week", "month", "year"]);
   });
 });
+
+describe("the search view", () => {
+  it("has no period in its path", () => {
+    expect(ledgerPeriodPath("abc", "search", { kind: "year", key: "2026" }, "2026-11")).toBe(
+      "/l/abc/search",
+    );
+  });
+
+  it("reads a month for the views it links back to, like entries", () => {
+    expect(parsePeriod(new URLSearchParams("q=coffee&year=2025"), "2026-11", "search")).toEqual({
+      kind: "month",
+      key: "2025-12",
+    });
+  });
+});

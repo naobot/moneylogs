@@ -48,6 +48,10 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
 // The coffee fund sublog's November, rolled up into household.
 // No past notes: the add form's note is the plain field it looks like at rest.
 vi.mock("@/hooks/useNoteSuggestions", () => ({ useNoteSuggestions: () => ({}) }));
+// The search view's every-month read: November plus a few earlier months.
+vi.mock("@/hooks/useAllLedgerEntries", () => ({
+  useAllLedgerEntries: () => ({ entries: ALL_ENTRIES, isLoading: false, isError: false }),
+}));
 vi.mock("@/hooks/useLedgerRollups", () => ({
   useLedgerRollups: ({ ledger, month }: { ledger: { id: string }; month: string }) => ({
     rollups:
@@ -151,6 +155,7 @@ vi.mock("@/features/invites/FriendPicker", () => ({ default: () => null }));
 
 import { Ledger } from "../Ledger";
 import { LedgerStatsView } from "../LedgerStatsView";
+import { LedgerSearch } from "../LedgerSearch";
 import { PHONE, useVisualHarness } from "@/test/visual";
 // The charts' styles load with the app (the social summary's stylesheet), not with them.
 import "@/features/moneylog/components/LogsSummary/styles.scss";
@@ -227,9 +232,28 @@ const CREDIT_ENTRIES = [
   { ...entry("c2", "__income", 320000, "2026-11-25", "november pay"), kind: "credit" },
 ] as unknown as LedgerEntry[];
 
-const screen = (view: "entries" | "stats" = "entries", ledger = LEDGER) => (
-  <MemoryRouter initialEntries={[`/l/${ledger.id}${view === "stats" ? "/stats" : ""}`]}>
-    {view === "entries" ? <Ledger ledger={ledger} /> : <LedgerStatsView ledger={ledger} />}
+// Earlier months, for search: it reads every month of the log.
+const ALL_ENTRIES = [
+  ...ENTRIES,
+  {
+    ...entry("o1", "dining", 1450, "2026-10-18", "coffee and cake with Kai", "u2"),
+    month: "2026-10",
+  },
+  { ...entry("o2", "groceries", 980, "2026-10-03", "coffee beans"), month: "2026-10" },
+  { ...entry("o3", "dining", 520, "2025-12-30", "coffee at the station"), month: "2025-12" },
+] as unknown as LedgerEntry[];
+
+const screen = (view: "entries" | "stats" | "search" = "entries", ledger = LEDGER, search = "") => (
+  <MemoryRouter
+    initialEntries={[`/l/${ledger.id}${view === "entries" ? "" : `/${view}`}${search}`]}
+  >
+    {view === "entries" ? (
+      <Ledger ledger={ledger} />
+    ) : view === "stats" ? (
+      <LedgerStatsView ledger={ledger} />
+    ) : (
+      <LedgerSearch ledger={ledger} />
+    )}
   </MemoryRouter>
 );
 
@@ -783,5 +807,43 @@ describe("financial log screen (visual)", () => {
     expect(v.container.querySelector(".LedgerSummary__cta")).not.toBeNull();
     expect(v.container.querySelector(".Breakdown")).toBeNull();
     await v.snapshot("financial log phone · empty");
+  });
+
+  it("on a phone, search: matches from every month, under each month's name", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, "?q=coffee"));
+    const c = v.container;
+    await v.settled();
+    // search is the toggle's third view.
+    expect(c.querySelector('.Segmented [aria-current="page"]')?.textContent).toBe("search");
+    expect(c.querySelector<HTMLInputElement>(".LedgerSearch__box input")!.value).toBe("coffee");
+    const months = Array.from(c.querySelectorAll(".LedgerSearch__monthName")).map(
+      (h) => h.textContent,
+    );
+    expect(months.length).toBeGreaterThanOrEqual(2);
+    expect(c.querySelector(".LedgerSearch__count")!.textContent).toMatch(
+      /^\d+ entr(y|ies) · spent/,
+    );
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.sizes("financial log search phone");
+  });
+
+  it("on a phone, search before typing", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search"));
+    const c = v.container;
+    expect(c.querySelector(".Ledger__empty")!.textContent).toContain("Every month of this log");
+    await v.snapshot("financial log search phone · empty");
+  });
+
+  it("wide, search: the sidebar's third view, no period picked", async () => {
+    await v.viewport(WIDE);
+    v.render(screen("search", LEDGER, "?q=coffee"));
+    const c = v.container;
+    await v.settled();
+    const current = c.querySelectorAll(".LedgerSidebar [aria-current]");
+    expect(Array.from(current).map((a) => a.textContent)).toEqual(["search"]);
+    await v.snapshot("financial log search wide");
   });
 });

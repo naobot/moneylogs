@@ -35,7 +35,7 @@ import { UserSettings } from "@/pages/me";
 import { CreateNewLog } from "@/pages/create";
 import { GroupPage } from "@/pages/group";
 import { InvitePage } from "@/pages/group/invite";
-import { LedgerPage, LedgerStatsPage } from "@/pages/ledger";
+import { LedgerPage, LedgerSearchPage, LedgerStatsPage } from "@/pages/ledger";
 import { LedgerInvitePage } from "@/pages/ledger/invite";
 import { Privacy } from "@/pages/privacy";
 import { Terms } from "@/pages/terms";
@@ -267,6 +267,16 @@ const App = () => {
                   <CheckAuth>
                     <KeyByParam param="ledgerId">
                       <LedgerStatsPage />
+                    </KeyByParam>
+                  </CheckAuth>
+                }
+              />
+              <Route
+                path="/l/:ledgerId/search"
+                element={
+                  <CheckAuth>
+                    <KeyByParam param="ledgerId">
+                      <LedgerSearchPage />
                     </KeyByParam>
                   </CheckAuth>
                 }

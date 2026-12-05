@@ -7,6 +7,7 @@ import { useStampLogVisit } from "@/hooks/useStampLogVisit";
 import { Ledger as LedgerType } from "@/types/ledger";
 import { Ledger } from "@/features/ledger/components/Ledger";
 import { LedgerStatsView } from "@/features/ledger/components/LedgerStatsView";
+import { LedgerSearch } from "@/features/ledger/components/LedgerSearch";
 import { useForgetLastPage } from "@/features/startPage/StartPage";
 
 /** Loads the ledger and handles the private / not-found / error states for its pages. */
@@ -53,4 +54,8 @@ export const LedgerPage = () => <LedgerRoute render={(ledger) => <Ledger ledger=
 
 export const LedgerStatsPage = () => (
   <LedgerRoute render={(ledger) => <LedgerStatsView ledger={ledger} />} />
+);
+
+export const LedgerSearchPage = () => (
+  <LedgerRoute render={(ledger) => <LedgerSearch ledger={ledger} />} />
 );
