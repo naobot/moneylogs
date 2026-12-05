@@ -70,7 +70,11 @@ export const noteKey = (s: string): string =>
   s
     .toLowerCase()
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+    // Only Latin-style accents (é → e). Other scripts' marks are part of the word: kana
+    // voicing (パン isn't ハン), Indic vowel signs (चाय). NFC then puts back what NFD split
+    // that wasn't an accent: those, and Hangul syllables (NFD breaks 라면 into jamo).
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
     .replace(/[ßæœøłđðþı]/g, (c) => FOLDS[c] ?? c)
     .replace(/['’‘`]/g, "")
     .replace(/[\s\-_/.]+/g, " ")

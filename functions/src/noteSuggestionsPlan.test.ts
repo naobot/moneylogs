@@ -23,9 +23,25 @@ const at = (ms: number) => ({ toMillis: () => ms });
 
 describe("noteKey", () => {
   it("matches the client's normaliseText", () => {
-    for (const s of ["Café  Latte", "Xi’an-noodles", "Straße", "  BÆR. ", "foo_bar/baz"]) {
+    for (const s of [
+      "Café  Latte",
+      "Xi’an-noodles",
+      "Straße",
+      "  BÆR. ",
+      "foo_bar/baz",
+      "라면 김밥",
+    ]) {
       expect(noteKey(s)).toBe(normaliseText(s));
     }
+  });
+
+  it("drops Latin accents only, keeping other scripts' words whole", () => {
+    expect(noteKey("Crème brûlée")).toBe("creme brulee");
+    expect(noteKey("Ñandú")).toBe("nandu");
+    expect(noteKey("라면")).toBe("라면");
+    expect(noteKey("パン")).toBe("パン");
+    expect(noteKey("パン")).not.toBe(noteKey("ハン"));
+    expect(noteKey("चाय")).toBe("चाय");
   });
 });
 
