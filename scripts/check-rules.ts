@@ -480,6 +480,10 @@ async function main() {
     },
     { merge: true },
   );
+  await signInAs(bob);
+  await denied("leaving a ledger by removing yourself (only leaveLog does)", () =>
+    updateDoc(ledgerRef, { members: [alice.ref], memberUids: [alice.uid] }),
+  );
   const scheduleData = (owner: User, overrides: Record<string, unknown> = {}) => ({
     categoryId: "housing",
     label: "rent",
@@ -721,6 +725,11 @@ async function main() {
   await denied("the creator rewriting memberUids", () =>
     updateDoc(settingLog, { memberUids: [alice.uid] }),
   );
+  await signInAs(bob);
+  await denied("a member leaving by removing themselves (only leaveLog does)", () =>
+    updateDoc(settingLog, { members: arrayRemove(bob.ref) }),
+  );
+  await signInAs(alice);
 
   console.log("\nlog invite codes");
   await ownerWrite("log_invites/abcdefghij", { logId: settingLog.id });

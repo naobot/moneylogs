@@ -591,6 +591,7 @@ export const Group = ({
             kind="social"
             creatorUid={creatorUid(group, "social")}
             visibility={logVisibility(group)}
+            memberIds={(group.members ?? []).map((ref) => ref.id)}
           />
         )}
         {groupId && showInviteModal && (

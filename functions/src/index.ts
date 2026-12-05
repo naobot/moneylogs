@@ -587,6 +587,7 @@ export {
   finishEndedSublogLinks,
 } from "./sublogs";
 export { deleteLog } from "./deleteLog";
+export { leaveLog } from "./leaveLog";
 export { deleteAccount } from "./deleteAccount";
 export {
   adminLookupUser,

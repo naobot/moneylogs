@@ -59,6 +59,7 @@ describe("GroupArchive", () => {
       kind: "social",
       creatorUid: "uid-1",
       visibility: "link",
+      memberIds: [],
     });
   });
 });

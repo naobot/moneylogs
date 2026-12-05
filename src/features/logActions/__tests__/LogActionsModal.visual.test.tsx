@@ -34,6 +34,13 @@ vi.mock("@/features/invites/logInviteLinks", () => ({
   }),
 }));
 
+vi.mock("@/hooks/useProfiles", () => ({
+  useProfile: (id?: string) => ({
+    profile: id ? { id, displayName: "mika" } : null,
+    isLoading: false,
+  }),
+}));
+
 import LogActionsModal from "../LogActionsModal";
 import { useVisualHarness } from "@/test/visual";
 
@@ -124,5 +131,40 @@ describe("LogActionsModal (visual)", () => {
     expect(link.querySelector("input")).not.toBeNull();
     expect(link.textContent).not.toContain("reset link");
     await v.snapshot("manage social log visibility member");
+  });
+
+  // Leaving a shared log: its own danger section above delete, a hairline between them.
+  const shared = (
+    <LogActionsModal
+      isOpen
+      onClose={() => {}}
+      logId="g1"
+      logTitle="household"
+      kind="financial"
+      creatorUid="uid-1"
+      memberIds={["doc-1", "doc-2"]}
+    />
+  );
+
+  it("phone: a shared log's creator sees leave above delete", async () => {
+    await page.viewport(390, 844);
+    v.render(shared);
+    await v.settled();
+    const [leave, del] = Array.from(document.querySelectorAll(".LogActions__danger"));
+    expect(leave.querySelector("h4")?.textContent).toBe("! leave this financial log");
+    expect(getComputedStyle(leave).borderTopWidth).toBe("3px");
+    expect(getComputedStyle(del).borderTopWidth).toBe("1px");
+    await v.sizes("manage shared log leave");
+  });
+
+  it("phone: the leave confirm names who takes over", async () => {
+    await page.viewport(390, 844);
+    v.render(shared);
+    await v.settled();
+    act(() => document.querySelector<HTMLElement>(".LogActions__danger .Button--danger")!.click());
+    await v.settled();
+    expect(document.querySelector(".Modal__title")?.textContent).toBe("leave financial log");
+    expect(document.body.textContent).toContain("mika becomes its creator");
+    await v.sizes("leave log confirm");
   });
 });

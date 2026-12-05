@@ -12,12 +12,22 @@ vi.mock("@/contexts", () => ({
 }));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast }) }));
 // Hoisted: the modal creates its callable at import time.
-const { deleteCall, navigate } = vi.hoisted(() => ({
+const { deleteCall, leaveCall, navigate } = vi.hoisted(() => ({
   deleteCall: vi.fn(async () => ({ data: { deleted: true } })),
+  leaveCall: vi.fn(async () => ({ data: { left: true } })),
   navigate: vi.fn(),
 }));
 vi.mock("@/config/firebase-config", () => ({ functions: {} }));
-vi.mock("firebase/functions", () => ({ httpsCallable: () => deleteCall }));
+vi.mock("firebase/functions", () => ({
+  httpsCallable: (_functions: unknown, name: string) =>
+    name === "leaveLog" ? leaveCall : deleteCall,
+}));
+vi.mock("@/hooks/useProfiles", () => ({
+  useProfile: (id?: string) => ({
+    profile: id ? { id, displayName: `name of ${id}` } : null,
+    isLoading: false,
+  }),
+}));
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 vi.mock("@/hooks/useUserQuery", () => ({
   useUserQuery: () => ({
@@ -341,6 +351,114 @@ describe("LogActionsModal", () => {
       type("Tokyo");
       await act(async () => deleteButton().click());
       expect(document.body.textContent).toContain("Only the person who created this log");
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("leave", () => {
+    const renderLeave = (
+      props: Partial<{
+        creatorUid: string;
+        memberIds: string[];
+        logId: string;
+        onLeft: () => void;
+      }>,
+      kind: "social" | "financial" = "social",
+    ) =>
+      act(() =>
+        root.render(
+          <LogActionsModal
+            isOpen
+            onClose={onClose}
+            logId={props.logId ?? "g1"}
+            logTitle="Tokyo"
+            kind={kind}
+            creatorUid={props.creatorUid}
+            memberIds={props.memberIds}
+            onLeft={props.onLeft}
+          />,
+        ),
+      );
+    const startLeave = () => act(() => button("leave…")!.click());
+    const confirmLeave = () =>
+      act(async () => button("leave log group")!.click() as unknown as Promise<void>);
+
+    beforeEach(() => {
+      archivedLogs = {};
+      leaveCall.mockClear();
+      navigate.mockClear();
+    });
+
+    it("is offered to a member of a shared log", () => {
+      renderLeave({ creatorUid: "uid-9", memberIds: ["doc-2", "doc-1"] });
+      expect(document.body.textContent).toContain("leave this log group");
+      expect(document.body.textContent).not.toContain("Someone else becomes its creator");
+    });
+
+    it("isn't offered to the last member, nor without member ids", () => {
+      renderLeave({ creatorUid: "uid-1", memberIds: ["doc-1"] });
+      expect(button("leave…")).toBeUndefined();
+      renderLeave({ creatorUid: "uid-1" });
+      expect(button("leave…")).toBeUndefined();
+    });
+
+    it("isn't offered on the personal ledger, even when shared", () => {
+      renderLeave(
+        { creatorUid: "uid-1", memberIds: ["doc-1", "doc-2"], logId: "personal-uid-1" },
+        "financial",
+      );
+      expect(button("leave…")).toBeUndefined();
+    });
+
+    it("names who takes over when the creator of a social log leaves", () => {
+      // Social logs list newest first: the longest-standing member is last.
+      renderLeave({ creatorUid: "uid-1", memberIds: ["doc-new", "doc-1", "doc-old"] });
+      expect(document.body.textContent).toContain("Someone else becomes its creator");
+      startLeave();
+      expect(document.body.textContent).toContain("name of doc-old becomes its creator");
+      expect(leaveCall).not.toHaveBeenCalled();
+    });
+
+    it("hands a ledger to its first remaining member", () => {
+      renderLeave({ creatorUid: "uid-1", memberIds: ["doc-1", "doc-old", "doc-new"] }, "financial");
+      startLeave();
+      expect(document.body.textContent).toContain("name of doc-old becomes its creator");
+      expect(document.body.textContent).toContain("Your entries stay in it");
+    });
+
+    it("goes back to Manage without leaving", () => {
+      renderLeave({ memberIds: ["doc-2", "doc-1"] });
+      startLeave();
+      act(() => button("back")!.click());
+      expect(document.body.textContent).toContain("Hide this log group");
+      expect(leaveCall).not.toHaveBeenCalled();
+    });
+
+    it("calls the function, then goes home", async () => {
+      renderLeave({ memberIds: ["doc-2", "doc-1"] });
+      startLeave();
+      await confirmLeave();
+      expect(leaveCall).toHaveBeenCalledWith({ kind: "social", id: "g1" });
+      expect(showToast).toHaveBeenCalledWith("Left Tokyo", "success");
+      expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true });
+    });
+
+    it("calls onLeft instead when managed from a list", async () => {
+      const onLeft = vi.fn();
+      renderLeave({ memberIds: ["doc-2", "doc-1"], onLeft });
+      startLeave();
+      await confirmLeave();
+      expect(onLeft).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("explains a refusal and stays put", async () => {
+      const { FirebaseError } = await import("firebase/app");
+      leaveCall.mockRejectedValueOnce(new FirebaseError("functions/failed-precondition", "no"));
+      renderLeave({ memberIds: ["doc-2", "doc-1"] });
+      startLeave();
+      await confirmLeave();
+      expect(document.body.textContent).toContain("You're the only member left");
       expect(navigate).not.toHaveBeenCalled();
     });
   });

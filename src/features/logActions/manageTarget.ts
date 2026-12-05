@@ -13,6 +13,8 @@ export type ManageTarget = {
   creatorUid?: string;
   /** Social logs only: who can see it. */
   visibility?: LogVisibility;
+  /** Members' user doc ids, in stored order (for leaving and its handover). */
+  memberIds: string[];
 };
 
 export const manageTargetForGroup = (group: Group): ManageTarget => ({
@@ -21,6 +23,7 @@ export const manageTargetForGroup = (group: Group): ManageTarget => ({
   kind: "social",
   creatorUid: creatorUid(group, "social"),
   visibility: logVisibility(group),
+  memberIds: (group.members ?? []).map((ref) => ref.id),
 });
 
 export const manageTargetForLedger = (ledger: Ledger): ManageTarget => ({
@@ -28,4 +31,5 @@ export const manageTargetForLedger = (ledger: Ledger): ManageTarget => ({
   title: ledger.title,
   kind: "financial",
   creatorUid: creatorUid(ledger, "financial"),
+  memberIds: (ledger.members ?? []).map((ref) => ref.id),
 });

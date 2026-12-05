@@ -33,6 +33,8 @@ export type AnalyticsEvents = {
   join_log: { log_kind: LogKindParam };
   archive_log: { log_kind: LogKindParam; archived: boolean };
   delete_log: { log_kind: LogKindParam };
+  /** A member left a shared log (a creator hands it to the longest-standing member). */
+  leave_log: { log_kind: LogKindParam };
   rename_log: { log_kind: LogKindParam };
   /** A social log's creator changed who can see it (utils/logVisibility). */
   change_log_visibility: { visibility: "link" | "signed_in" | "members" };
