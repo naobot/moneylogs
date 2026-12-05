@@ -156,6 +156,8 @@ export type YearReview = {
   /** Among months with entries: index 0–11, or null. */
   biggestMonth: number | null;
   quietestMonth: number | null;
+  /** Spending entries per weekday, Monday first (7 values). */
+  weekdays: number[];
   /** 0 = Monday … 6 = Sunday, by entry count; null with no entries. */
   busiestWeekday: number | null;
   /** Weekend share of the main currency's spending; null with no spending. */
@@ -433,6 +435,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     monthEntryCounts,
     biggestMonth,
     quietestMonth,
+    weekdays: weekdayCounts,
     busiestWeekday,
     weekendShare: mainTotal > 0 ? round2(weekendSpend / mainTotal) : null,
     topCategories,

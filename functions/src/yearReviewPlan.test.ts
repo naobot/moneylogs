@@ -158,6 +158,7 @@ describe("buildYearReview", () => {
     expect(r.quietestMonth).toBe(6);
     expect(r.busiestWeekday).toBe(0);
     expect(r.weekendShare).toBe(0.38);
+    expect(r.weekdays).toEqual([3, 0, 0, 0, 0, 1, 1]);
     expect(r.fixedShare).toBe(0.57);
     expect(r.daysLogged).toBe(4);
     expect(r.longestLoggingRun).toBe(3);
