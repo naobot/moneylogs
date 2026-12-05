@@ -23,6 +23,10 @@ vi.mock("@/hooks/useProfiles", async (importOriginal) => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
+  useKnickKnackFinds: () => ({ data: [], isLoading: false }),
+}));
+vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
 vi.mock("../reviewSeen", () => ({
   hasOpenedReview: () => true,
   markReviewOpened: async () => {},
@@ -63,7 +67,7 @@ describe("year in review (visual)", () => {
     });
   }
 
-  for (const id of ["total", "months", "rhythm", "big", "shelf", "finale"]) {
+  for (const id of ["total", "months", "rhythm", "big", "shelf"]) {
     it(`${id} on phones`, async () => {
       await v.viewport(PHONE);
       v.render(<YearReviewModal year={2026} from="link" onClose={noop} />);
@@ -80,6 +84,34 @@ describe("year in review (visual)", () => {
     goTo("months");
     await v.settled();
     await v.snapshot("year review months wide");
+  });
+
+  it("finale: the cards to share, one opens in the share sheet and back returns", async () => {
+    await v.viewport(PHONE);
+    v.render(<YearReviewModal year={2026} from="link" onClose={noop} />);
+    goTo("finale");
+    await v.settled();
+    const cards = [...document.querySelectorAll<HTMLButtonElement>(".YearReview__cards .Button")];
+    expect(cards.map((b) => b.textContent)).toContain("everything");
+    await v.sizes("year review finale cards");
+    act(() => cards[0].click());
+    await v.settled();
+    expect(document.querySelector(".ShareCardModal")).not.toBeNull();
+    await v.snapshot("year review share everything");
+    act(() => document.querySelector<HTMLButtonElement>(".Modal__back")!.click());
+    expect(document.querySelector(".YearReview__slide--finale")).not.toBeNull();
+  });
+
+  it("a shareable slide offers share this", async () => {
+    await v.viewport(PHONE);
+    v.render(<YearReviewModal year={2026} from="link" onClose={noop} />);
+    goTo("months");
+    await v.settled();
+    act(() => document.querySelector<HTMLButtonElement>(".YearReview__shareThis")!.click());
+    await v.settled();
+    expect(document.querySelector(".ShareCardModal .Modal__title")?.textContent).toContain(
+      "month by month",
+    );
   });
 
   it("taps: the right of the slide goes on, the left goes back", async () => {

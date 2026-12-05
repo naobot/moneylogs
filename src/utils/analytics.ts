@@ -99,7 +99,7 @@ export type AnalyticsEvents = {
   block_user: { action: "block" | "unblock" };
   share: { method: "copy"; content_type: ShareContent };
   share_card: {
-    card: "daily" | "breakdown";
+    card: ShareCardName;
     format: "story" | "square";
     result: ShareCardResult;
     /** How many photos the sharer added (0–3). */
@@ -143,6 +143,17 @@ export type CategoriesOpenedFrom =
   | "total";
 
 export type ShareCardResult = "shared" | "cancelled" | "downloaded";
+/** Which share card: a log's day or month, or one of the year in review's. */
+export type ShareCardName =
+  | "daily"
+  | "breakdown"
+  | "year_everything"
+  | "year_categories"
+  | "year_months"
+  | "year_rhythm"
+  | "year_days"
+  | "year_habit"
+  | "year_shelf";
 
 /** Where the year in review was opened: year stats, the dashboard pop-up, or a link (a notification). */
 export type YearReviewFrom = "stats" | "popup" | "link";

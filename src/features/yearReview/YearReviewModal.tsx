@@ -13,6 +13,8 @@ import { reviewDateOverride } from "./reviewDate";
 import { hasOpenedReview, markReviewOpened } from "./reviewSeen";
 import { pickSlides } from "./slides";
 import SlideBody from "./SlideBody";
+import { YEAR_CARD_NAMES, YearCardKind, yearCardsFor } from "./yearCards";
+import YearShareModal from "./YearShareModal";
 import "./YearReview.scss";
 
 type YearReviewModalProps = {
@@ -35,6 +37,9 @@ export const YearReviewModal = ({ year, from, onClose }: YearReviewModalProps) =
   const review = state.status === "ready" ? state.review : null;
   const slides = useMemo(() => (review ? pickSlides(review) : []), [review]);
   const [index, setIndex] = useState(0);
+  // A card being shared: its sheet stands in for the slides until back.
+  const [sharing, setSharing] = useState<YearCardKind | null>(null);
+  const cards = useMemo(() => (review ? yearCardsFor(review) : []), [review]);
   const last = slides.length - 1;
   const atEnd = index >= last;
   const id = slides[Math.min(index, Math.max(last, 0))];
@@ -78,6 +83,17 @@ export const YearReviewModal = ({ year, from, onClose }: YearReviewModalProps) =
     e.preventDefault();
   };
 
+  if (review && sharing)
+    return (
+      <YearShareModal
+        review={review}
+        card={sharing}
+        onBack={() => setSharing(null)}
+        // Shared, or closed: back to the slides, which are still under it.
+        onClose={() => setSharing(null)}
+      />
+    );
+
   return (
     <Modal isOpen onClose={close} className="YearReview">
       <Modal.Header title={`your ${year} in review`} />
@@ -113,7 +129,38 @@ export const YearReviewModal = ({ year, from, onClose }: YearReviewModalProps) =
             aria-roledescription="slideshow"
             aria-label={`slide ${index + 1} of ${slides.length}`}
           >
-            <SlideBody key={id} id={id} review={review} profiles={profiles} />
+            <SlideBody
+              key={id}
+              id={id}
+              review={review}
+              profiles={profiles}
+              onShare={
+                (cards as readonly string[]).includes(id)
+                  ? () => setSharing(id as YearCardKind)
+                  : undefined
+              }
+              finale={
+                cards.length > 0 && (
+                  <div className="YearReview__cards">
+                    <p className="YearReview__muted">
+                      share a card: percentages and counts, no amounts unless you add them.
+                    </p>
+                    <ul>
+                      {cards.map((card) => (
+                        <li key={card}>
+                          <Button
+                            text={YEAR_CARD_NAMES[card]}
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setSharing(card)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              }
+            />
           </div>
         )}
       </Modal.Body>

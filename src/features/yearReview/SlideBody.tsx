@@ -3,6 +3,7 @@ import cx from "classnames";
 
 import Avatar from "@/components/Avatar";
 import { BubbleSpeaker } from "@/components/Bubble";
+import TextButton from "@/components/TextButton";
 import KnickKnack from "@/features/ledger/buddy/knickknacks/KnickKnack";
 import {
   KNICK_KNACKS,
@@ -94,12 +95,14 @@ type SlideBodyProps = {
   review: YearReview;
   /** Friends' and log mates' public profiles, by users/ doc id (for avatars). */
   profiles: ReadonlyMap<string, Profile>;
-  /** The finale's own ending: a button, or (PR 3) the share picker. */
+  /** The finale's own ending: the share picker. */
   finale?: ReactNode;
+  /** A slide that is also a share card: "share this", in the heading row. */
+  onShare?: () => void;
 };
 
 /** One slide: its heading and knick-knack, then what it shows. */
-export const SlideBody = ({ id, review: r, profiles, finale }: SlideBodyProps) => {
+export const SlideBody = ({ id, review: r, profiles, finale, onShare }: SlideBodyProps) => {
   const currency = (r.mainCurrency ?? "CAD") as Currency;
   const money = (n: number) => formatAmount(n, currency);
   const motif = SLIDE_MOTIFS[id];
@@ -108,6 +111,11 @@ export const SlideBody = ({ id, review: r, profiles, finale }: SlideBodyProps) =
     <section className={cx("YearReview__slide", `YearReview__slide--${id}`)} aria-live="polite">
       <div className="YearReview__head">
         <h3 className="YearReview__heading">{HEADINGS[id](r)}</h3>
+        {onShare && (
+          <TextButton className="YearReview__shareThis" onClick={onShare}>
+            share this
+          </TextButton>
+        )}
         <span className="YearReview__motif" title={KNICK_KNACKS[motif].name}>
           <KnickKnack id={motif} size={32} />
         </span>

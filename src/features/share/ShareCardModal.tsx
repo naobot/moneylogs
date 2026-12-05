@@ -16,7 +16,7 @@ import { useToastContext } from "@/hooks/useToastContext";
 import { canShareImages, downloadBlob, shareImage } from "@/platform";
 import { Ledger, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { ShareCardResult, track } from "@/utils/analytics";
+import { ShareCardName, ShareCardResult, track } from "@/utils/analytics";
 import { initialAvatarGrid, normaliseAvatar } from "@/utils/avatar";
 import { hourInTz } from "@/utils/ledger";
 import { formatAmount } from "@/utils/ledgerEntries";
@@ -307,7 +307,7 @@ const BreakdownShare = ({
   );
 };
 
-const NamesOption = ({
+export const NamesOption = ({
   checked,
   onChange,
 }: {
@@ -325,7 +325,7 @@ const FIGURES: { id: PieFigures; label: string; ariaLabel: string }[] = [
 ];
 
 /** What the pie's key shows beside each category: percentages or amounts. */
-const FiguresOption = ({
+export const FiguresOption = ({
   value,
   onChange,
 }: {
@@ -473,9 +473,11 @@ const FORMATS: { id: CardFormat; label: string }[] = [
  * The modal around a card: a live preview, story/square, the card's own options, and
  * SHARE (or SAVE IMAGE where the device has no share sheet for files).
  */
-const ShareCardFrame = ({
+export const ShareCardFrame = ({
   card,
   title,
+  label,
+  onBack,
   filename,
   spec,
   isLoading,
@@ -488,8 +490,12 @@ const ShareCardFrame = ({
   amounts = false,
   onClose,
 }: {
-  card: ShareCardKind;
+  card: ShareCardName;
   title: string;
+  /** What the card says, for screen readers (default: its lines). */
+  label?: string;
+  /** A ‹ back before the title, to the year in review where the card was picked. */
+  onBack?: () => void;
   filename: string;
   spec: CardSpec | null;
   isLoading: boolean;
@@ -582,7 +588,10 @@ const ShareCardFrame = ({
       disabled={pending}
       className="ShareCardModal"
     >
-      <Modal.Header title={title} />
+      <Modal.Header
+        title={title}
+        back={onBack && !pending ? { label: "your year", onClick: onBack } : undefined}
+      />
       <Modal.Body className="ShareCardModal__body">
         {picker}
         {isError ? (
@@ -610,7 +619,7 @@ const ShareCardFrame = ({
                   ) : shown ? (
                     <CardCanvas
                       canvas={shapeCard.value}
-                      label={`Share card: ${spec.lines.join(" ")}`}
+                      label={`Share card: ${label ?? spec.lines.join(" ")}`}
                       redrawing={shapeCard.specKey !== specKey}
                     />
                   ) : (
