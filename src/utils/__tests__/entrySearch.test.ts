@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { INCOME_CATEGORY } from "@/utils/ledger";
-import { searchEntries } from "../entrySearch";
+import {
+  buildQuery,
+  EMPTY_FIELDS,
+  fieldsFromQuery,
+  parseQuery,
+  searchEntries,
+  usesOperators,
+} from "../entrySearch";
 
 const CATEGORIES: LedgerCategory[] = [
   { id: "food", name: "Groceries", order: 0 },
@@ -67,5 +74,144 @@ describe("searchEntries", () => {
 
   it("matches nothing for an empty query", () => {
     expect(ids("   ")).toEqual([]);
+  });
+
+  describe("operators", () => {
+    it("OR and | take either side; lowercase or is a word", () => {
+      expect(ids("latte OR shoes")).toEqual(["coffee", "shoes"]);
+      expect(ids("box | pay")).toEqual(["veg", "pay"]);
+      expect(ids("latte or shoes")).toEqual([]);
+    });
+
+    it("NOT and a leading - leave matches out", () => {
+      expect(ids("groceries -shoes")).toEqual(["veg", "veg2"]);
+      expect(ids("groceries NOT jpy")).toEqual(["veg", "shoes"]);
+      expect(ids("-(groceries OR fun)")).toEqual(["pay"]);
+    });
+
+    it("a query of only exclusions finds everything else", () => {
+      expect(ids("-groceries")).toEqual(["pay", "coffee"]);
+    });
+
+    it("-12 leaves out the amount 12, cents included", () => {
+      expect(ids("groceries -12")).toEqual(["shoes"]);
+    });
+
+    it("a - inside a word still joins its two halves", () => {
+      expect(ids("veg-box")).toEqual(["veg"]);
+      expect(ids("new-shoes")).toEqual(["shoes"]);
+    });
+
+    it("groups with ( ); NOT binds tighter than AND, AND tighter than OR", () => {
+      expect(ids("(latte OR shoes) -ana")).toEqual(["coffee"]);
+      expect(ids("veg box OR latte")).toEqual(["veg", "coffee"]);
+      expect(ids("groceries (box OR jpy)")).toEqual(["veg", "veg2"]);
+      expect(ids("groceries AND ana")).toEqual(["shoes"]);
+    });
+
+    it("a phrase is words together and in order, inside one field", () => {
+      expect(ids('"veg box"')).toEqual(["veg"]);
+      expect(ids('"box veg"')).toEqual([]);
+      expect(ids('"veg bo"')).toEqual(["veg"]);
+      // The note ends in "box" and the category starts with "groceries".
+      expect(ids("box groceries")).toEqual(["veg"]);
+      expect(ids('"box groceries"')).toEqual([]);
+      expect(ids("“cafe latte”")).toEqual(["coffee"]);
+    });
+
+    it("forgives a broken query instead of finding nothing", () => {
+      expect(ids("(latte")).toEqual(["coffee"]);
+      expect(ids('"veg box')).toEqual(["veg"]);
+      expect(ids("OR latte")).toEqual(["coffee"]);
+      expect(ids("latte OR")).toEqual(["coffee"]);
+      expect(ids("latte OR OR shoes")).toEqual(["coffee", "shoes"]);
+      expect(ids("latte) cafe")).toEqual(["coffee"]);
+      expect(ids("latte -")).toEqual(["coffee"]);
+      expect(ids("latte NOT")).toEqual(["coffee"]);
+    });
+
+    it("finds nothing when there's nothing to look for", () => {
+      for (const q of ["OR", ")", "()", '""', "-", "NOT", "| |"]) expect(ids(q)).toEqual([]);
+    });
+  });
+
+  describe("parseQuery", () => {
+    it("reads precedence and groups", () => {
+      expect(parseQuery("a b OR -c")).toEqual({
+        kind: "or",
+        qs: [
+          {
+            kind: "and",
+            qs: [
+              { kind: "term", raw: "a" },
+              { kind: "term", raw: "b" },
+            ],
+          },
+          { kind: "not", q: { kind: "term", raw: "c" } },
+        ],
+      });
+      expect(parseQuery('("Veg Box")')).toEqual({
+        kind: "phrase",
+        words: "veg box",
+        raw: "Veg Box",
+      });
+      expect(parseQuery("  ")).toBeNull();
+    });
+  });
+
+  describe("usesOperators", () => {
+    it("is true only for OR, NOT, - or a phrase", () => {
+      expect(usesOperators("veg box")).toBe(false);
+      expect(usesOperators("new-york or 12")).toBe(false);
+      expect(usesOperators("(veg box)")).toBe(false);
+      expect(usesOperators("veg OR box")).toBe(true);
+      expect(usesOperators("veg -box")).toBe(true);
+      expect(usesOperators('"veg box"')).toBe(true);
+    });
+  });
+
+  describe("the advanced form", () => {
+    const form = (over: Partial<typeof EMPTY_FIELDS>) => ({ ...EMPTY_FIELDS, ...over });
+
+    it("writes each box in the search's own operators", () => {
+      expect(
+        buildQuery(
+          form({ all: "veg  box", phrase: "Café latte", any: "tea juice", none: "rent bills" }),
+        ),
+      ).toBe('veg box "Café latte" (tea OR juice) -rent -bills');
+      expect(buildQuery(form({ any: "tea" }))).toBe("tea");
+      expect(buildQuery(EMPTY_FIELDS)).toBe("");
+    });
+
+    it("keeps what's typed in a box from turning into operators", () => {
+      expect(buildQuery(form({ all: 'OR -x (y) "z" a|b' }))).toBe("or x y z a b");
+      expect(buildQuery(form({ phrase: '"veg box"' }))).toBe('"veg box"');
+    });
+
+    it("finds what the form says", () => {
+      expect(ids(buildQuery(form({ any: "latte shoes", none: "ana" })))).toEqual(["coffee"]);
+      expect(ids(buildQuery(form({ all: "groceries", phrase: "veg box" })))).toEqual(["veg"]);
+    });
+
+    it("reads a typed query back into the form", () => {
+      expect(fieldsFromQuery('veg "Café latte" (tea OR juice) -rent box')).toEqual({
+        all: "veg box",
+        phrase: "Café latte",
+        any: "tea juice",
+        none: "rent",
+      });
+      expect(fieldsFromQuery("tea | juice")).toEqual(form({ any: "tea juice" }));
+      expect(fieldsFromQuery("")).toEqual(EMPTY_FIELDS);
+      const round = form({ all: "a b", phrase: "c d", any: "e f", none: "g" });
+      expect(fieldsFromQuery(buildQuery(round))).toEqual(round);
+    });
+
+    it("gives up on what the form can't show", () => {
+      expect(fieldsFromQuery('"a" "b"')).toBeNull();
+      expect(fieldsFromQuery("(a OR b) (c OR d)")).toBeNull();
+      expect(fieldsFromQuery("a b OR c")).toBeNull();
+      expect(fieldsFromQuery("-(a OR b)")).toBeNull();
+      expect(fieldsFromQuery('-"a b"')).toBeNull();
+    });
   });
 });

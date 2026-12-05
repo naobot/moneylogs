@@ -834,7 +834,82 @@ describe("financial log screen (visual)", () => {
     v.render(screen("search"));
     const c = v.container;
     expect(c.querySelector(".Ledger__empty")!.textContent).toContain("Every month of this log");
+    // No dates to narrow before there's a search.
+    expect(c.querySelector(".LedgerSearch__period")).toBeNull();
+    // Advanced search starts folded.
+    expect(c.querySelector(".LedgerSearch__advanced .Disclosure__content")).toHaveProperty(
+      "hidden",
+      true,
+    );
     await v.snapshot("financial log search phone · empty");
+  });
+
+  it("on a phone, search with operators: OR, a phrase and an exclusion", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      screen("search", LEDGER, `?q=${encodeURIComponent('"coffee beans" OR coffee -cake')}`),
+    );
+    const c = v.container;
+    await v.settled();
+    const notes = Array.from(c.querySelectorAll(".LedgerSearch__month")).map((m) => m.textContent);
+    expect(notes.join(" ")).toContain("coffee beans");
+    expect(notes.join(" ")).not.toContain("coffee and cake");
+    expect(c.querySelector(".LedgerSearch__count")!.textContent).toMatch(/^\d+ entr(y|ies)/);
+    await v.snapshot("financial log search phone · operators");
+  });
+
+  it("on a phone, search narrowed to a year: ‹ 2025 › and only its months", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, "?q=coffee&in=2025"));
+    const c = v.container;
+    await v.settled();
+    expect(c.querySelector('.LedgerSearch__period [aria-pressed="true"]')?.textContent).toBe(
+      "year",
+    );
+    expect(c.querySelector(".LedgerSearch__period .PeriodNav__label")?.textContent).toBe("2025");
+    const months = Array.from(c.querySelectorAll(".LedgerSearch__monthName")).map(
+      (h) => h.textContent ?? "",
+    );
+    expect(months.length).toBeGreaterThan(0);
+    expect(months.every((m) => m.includes("2025"))).toBe(true);
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.sizes("financial log search phone · a year");
+  });
+
+  it("on a phone, search between two dates", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, "?q=coffee&from=2026-10-01&to=2026-10-31"));
+    const c = v.container;
+    await v.settled();
+    const days = Array.from(c.querySelectorAll<HTMLInputElement>(".LedgerSearch__range input"));
+    expect(days.map((d) => d.value)).toEqual(["2026-10-01", "2026-10-31"]);
+    const months = Array.from(c.querySelectorAll(".LedgerSearch__monthName")).map(
+      (h) => h.textContent ?? "",
+    );
+    expect(months).toHaveLength(1);
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.sizes("financial log search phone · dates");
+  });
+
+  it("on a phone, advanced search: the typed search read into four boxes", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, `?q=${encodeURIComponent("coffee (beans OR cake) -kai")}`));
+    const c = v.container;
+    await v.settled();
+    c.querySelector<HTMLButtonElement>(".LedgerSearch__advanced .Disclosure__toggle")!.click();
+    await v.settled();
+    const boxes = Array.from(c.querySelectorAll<HTMLInputElement>(".LedgerSearch__form input"));
+    expect(boxes.map((b) => b.value)).toEqual(["coffee", "", "beans cake", "kai"]);
+    expect(c.querySelector(".LedgerSearch__form")!.textContent).toContain(
+      "These work typed straight into the search too",
+    );
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.sizes("financial log search phone · advanced");
+    // Folded again, so later scenes start as a first visit would.
+    localStorage.removeItem("ML__disclosures");
   });
 
   it("wide, search: the sidebar's third view, no period picked", async () => {
