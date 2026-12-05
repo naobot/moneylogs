@@ -213,7 +213,8 @@ export const yearReviewFor = async ({
         : [
             {
               createdAtMs,
-              groupId: String(d.get("groupId") ?? ""),
+              // Posts keep their log as a `group` reference (useLogPostQuery).
+              groupId: groupIdOf(d.get("group")),
               commentCount: Number(d.get("commentCount") ?? 0) || 0,
               reactions: (d.get("reactions") as Record<string, string[]> | undefined) ?? {},
             },
@@ -229,6 +230,11 @@ export const yearReviewFor = async ({
   };
   await cacheRef.set(stored);
   return stored;
+};
+
+const groupIdOf = (group: unknown): string => {
+  const id = (group as { id?: unknown } | null | undefined)?.id;
+  return typeof id === "string" ? id : "";
 };
 
 /** { year } → the caller's year in review (see yearReviewFor). */

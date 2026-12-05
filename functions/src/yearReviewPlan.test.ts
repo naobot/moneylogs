@@ -4,6 +4,7 @@ import {
   calendarOf,
   isCacheFresh,
   isReviewFinal,
+  FINAL_REVIEW_CACHE_MS,
   isReviewOpen,
   longestRun,
   mainCurrencyOf,
@@ -117,6 +118,31 @@ describe("buildYearReview", () => {
     ];
     expect(mainCurrencyOf(entries, "CAD")).toBe("JPY");
     expect(mainCurrencyOf(entries, null)).toBe("JPY");
+  });
+
+  it("doesn't pick a currency that only has money coming back in", () => {
+    const entries = [
+      entry({ currency: "CAD", kind: "credit", amount: 40 }),
+      entry({ currency: "USD", amount: 70 }),
+    ];
+    expect(mainCurrencyOf(entries, "CAD")).toBe("USD");
+    const r = buildYearReview(base({ entries }));
+    expect(r.mainCurrency).toBe("USD");
+    expect(r.biggestEntry?.amount).toBe(70);
+  });
+
+  it("counts each social log once, and none for a post without one", () => {
+    const post = (groupId: string) => ({
+      createdAtMs: ms("2026-04-01T00:00:00Z"),
+      groupId,
+      commentCount: 0,
+      reactions: {},
+    });
+    const r = buildYearReview(
+      base({ posts: [post("travel"), post("travel"), post("home"), post("")] }),
+    );
+    expect(r.posts.count).toBe(4);
+    expect(r.posts.socialLogs).toBe(2);
   });
 
   it("keeps each log's categories apart and names archived ones", () => {
@@ -348,9 +374,13 @@ describe("helpers", () => {
     expect(isReviewFinal(2026, "2027-01-02")).toBe(true);
   });
 
-  it("serves the cache when final or recent", () => {
+  it("serves the cache while recent: a few hours, or a day once final", () => {
     const now = ms("2026-12-25T00:00:00Z");
-    expect(isCacheFresh({ final: true, computedAtMs: 0, now })).toBe(true);
+    expect(isCacheFresh({ final: true, computedAtMs: now - REVIEW_CACHE_MS, now })).toBe(true);
+    expect(isCacheFresh({ final: true, computedAtMs: now - FINAL_REVIEW_CACHE_MS, now })).toBe(
+      false,
+    );
+    expect(isCacheFresh({ final: true, computedAtMs: null, now })).toBe(false);
     expect(isCacheFresh({ final: false, computedAtMs: now - REVIEW_CACHE_MS + 1, now })).toBe(true);
     expect(isCacheFresh({ final: false, computedAtMs: now - REVIEW_CACHE_MS, now })).toBe(false);
     expect(isCacheFresh({ final: false, computedAtMs: null, now })).toBe(false);

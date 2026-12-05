@@ -25,6 +25,12 @@ export const REVIEW_FINAL_ON = "01-02";
 /** How long a review of a year that can still change is served from the cache. */
 export const REVIEW_CACHE_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * And a final one: past entries can still be corrected later, so even a closed year is
+ * rebuilt now and then, just rarely (it's opened rarely after January).
+ */
+export const FINAL_REVIEW_CACHE_MS = 24 * 60 * 60 * 1000;
+
 /** How many top categories, habits and shared logs the review keeps. */
 export const TOP_CATEGORIES = 5;
 export const TOP_HABITS = 3;
@@ -186,7 +192,10 @@ export type YearReview = {
     giftsGiven: number;
   };
   achievements: string[];
-  /** Friends made this year, and everyone who was a friend by its end. */
+  /**
+   * Friends made this year, and everyone who was a friend by its end, among the friends
+   * the person still has: a removed friendship leaves no record, and isn't brought back.
+   */
   friendsMade: number;
   friendCount: number;
   /** For the mosaic: new friends first (at most MAX_FRIENDS_SHOWN). */
@@ -231,7 +240,8 @@ export const longestRun = (days: Iterable<string>): number => {
 
 /**
  * The currency the review's amounts are in: the person's default if they spent in it,
- * otherwise the one they logged most entries in (ties: the larger total).
+ * otherwise the one they logged most purchases in. Money in (income, refunds) doesn't
+ * count: a refund alone mustn't pick a currency with nothing spent in it.
  */
 export const mainCurrencyOf = (
   entries: ReadonlyArray<ReviewEntry>,
@@ -239,7 +249,7 @@ export const mainCurrencyOf = (
 ): string | null => {
   const counts = new Map<string, number>();
   for (const e of entries) {
-    if (isIncome(e)) continue;
+    if (isIncome(e) || isCredit(e)) continue;
     counts.set(e.currency, (counts.get(e.currency) ?? 0) + 1);
   }
   if (defaultCurrency && counts.has(defaultCurrency)) return defaultCurrency;
@@ -463,7 +473,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     sharedLogs,
     posts: {
       count: posts.length,
-      socialLogs: new Set(posts.map((p) => p.groupId)).size,
+      socialLogs: new Set(posts.map((p) => p.groupId).filter(Boolean)).size,
       reactionsReceived,
       comments: posts.reduce((n, p) => n + (p.commentCount || 0), 0),
     },
@@ -507,4 +517,5 @@ export const isCacheFresh = ({
   final: boolean;
   computedAtMs: number | null;
   now: number;
-}): boolean => final || (computedAtMs != null && now - computedAtMs < REVIEW_CACHE_MS);
+}): boolean =>
+  computedAtMs != null && now - computedAtMs < (final ? FINAL_REVIEW_CACHE_MS : REVIEW_CACHE_MS);
