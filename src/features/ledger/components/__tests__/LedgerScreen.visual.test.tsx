@@ -834,7 +834,22 @@ describe("financial log screen (visual)", () => {
     v.render(screen("search"));
     const c = v.container;
     expect(c.querySelector(".Ledger__empty")!.textContent).toContain("Every month of this log");
+    expect(c.querySelector(".LedgerSearch__hint")!.textContent).toContain("coffee OR tea");
     await v.snapshot("financial log search phone · empty");
+  });
+
+  it("on a phone, search with operators: OR, a phrase and an exclusion", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      screen("search", LEDGER, `?q=${encodeURIComponent('"coffee beans" OR coffee -cake')}`),
+    );
+    const c = v.container;
+    await v.settled();
+    const notes = Array.from(c.querySelectorAll(".LedgerSearch__month")).map((m) => m.textContent);
+    expect(notes.join(" ")).toContain("coffee beans");
+    expect(notes.join(" ")).not.toContain("coffee and cake");
+    expect(c.querySelector(".LedgerSearch__count")!.textContent).toMatch(/^\d+ entr(y|ies)/);
+    await v.snapshot("financial log search phone · operators");
   });
 
   it("wide, search: the sidebar's third view, no period picked", async () => {

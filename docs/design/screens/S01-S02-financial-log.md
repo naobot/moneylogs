@@ -29,6 +29,8 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - Under it, a caption line: the number of matches, and what they spent (refunds off, income left out) at the right.
 - Matches are grouped by month under an 18px bold month name with its year, and each month's days look as they do on the entries view (rows edit and delete in place). At most 200 are drawn, then "show more".
 - A word matches the note, the category's name, who logged it, the currency, "received" for money in, or the amount. Every word has to match.
+- Operators (2026-12): `OR` or `|` takes either side; `NOT` or a leading `-` leaves matches out (`-12` leaves out that amount; a `-` inside a word, as in `new-york`, doesn't); `( )` groups; `"…"` is a phrase, its words together and in order inside one field (a note, a category's name…). Only uppercase `OR` / `AND` / `NOT` are operators. NOT binds tightest, then words side by side, then OR. A query of only exclusions shows everything else. A broken query is read as far as it makes sense (an unclosed bracket or quote closes at the end; a stray `)` or a dangling `OR` is ignored), never an error.
+- Before typing, under the caption, one muted line of examples in the typed case: `coffee OR tea · -rent · "veg box" · (bus OR train) -pass`.
 - The add form's note offers your past notes in this log as you type (the post editor's floating list, with the category it was last logged under). Picking one sets the note and that category, never the amount.
 
 ## Canvas notes

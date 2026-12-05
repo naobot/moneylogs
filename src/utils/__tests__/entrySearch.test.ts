@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { INCOME_CATEGORY } from "@/utils/ledger";
-import { searchEntries } from "../entrySearch";
+import { parseQuery, searchEntries, usesOperators } from "../entrySearch";
 
 const CATEGORIES: LedgerCategory[] = [
   { id: "food", name: "Groceries", order: 0 },
@@ -67,5 +67,95 @@ describe("searchEntries", () => {
 
   it("matches nothing for an empty query", () => {
     expect(ids("   ")).toEqual([]);
+  });
+
+  describe("operators", () => {
+    it("OR and | take either side; lowercase or is a word", () => {
+      expect(ids("latte OR shoes")).toEqual(["coffee", "shoes"]);
+      expect(ids("box | pay")).toEqual(["veg", "pay"]);
+      expect(ids("latte or shoes")).toEqual([]);
+    });
+
+    it("NOT and a leading - leave matches out", () => {
+      expect(ids("groceries -shoes")).toEqual(["veg", "veg2"]);
+      expect(ids("groceries NOT jpy")).toEqual(["veg", "shoes"]);
+      expect(ids("-(groceries OR fun)")).toEqual(["pay"]);
+    });
+
+    it("a query of only exclusions finds everything else", () => {
+      expect(ids("-groceries")).toEqual(["pay", "coffee"]);
+    });
+
+    it("-12 leaves out the amount 12, cents included", () => {
+      expect(ids("groceries -12")).toEqual(["shoes"]);
+    });
+
+    it("a - inside a word still joins its two halves", () => {
+      expect(ids("veg-box")).toEqual(["veg"]);
+      expect(ids("new-shoes")).toEqual(["shoes"]);
+    });
+
+    it("groups with ( ); NOT binds tighter than AND, AND tighter than OR", () => {
+      expect(ids("(latte OR shoes) -ana")).toEqual(["coffee"]);
+      expect(ids("veg box OR latte")).toEqual(["veg", "coffee"]);
+      expect(ids("groceries (box OR jpy)")).toEqual(["veg", "veg2"]);
+      expect(ids("groceries AND ana")).toEqual(["shoes"]);
+    });
+
+    it("a phrase is words together and in order, inside one field", () => {
+      expect(ids('"veg box"')).toEqual(["veg"]);
+      expect(ids('"box veg"')).toEqual([]);
+      expect(ids('"veg bo"')).toEqual(["veg"]);
+      // The note ends in "box" and the category starts with "groceries".
+      expect(ids("box groceries")).toEqual(["veg"]);
+      expect(ids('"box groceries"')).toEqual([]);
+      expect(ids("“cafe latte”")).toEqual(["coffee"]);
+    });
+
+    it("forgives a broken query instead of finding nothing", () => {
+      expect(ids("(latte")).toEqual(["coffee"]);
+      expect(ids('"veg box')).toEqual(["veg"]);
+      expect(ids("OR latte")).toEqual(["coffee"]);
+      expect(ids("latte OR")).toEqual(["coffee"]);
+      expect(ids("latte OR OR shoes")).toEqual(["coffee", "shoes"]);
+      expect(ids("latte) cafe")).toEqual(["coffee"]);
+      expect(ids("latte -")).toEqual(["coffee"]);
+      expect(ids("latte NOT")).toEqual(["coffee"]);
+    });
+
+    it("finds nothing when there's nothing to look for", () => {
+      for (const q of ["OR", ")", "()", '""', "-", "NOT", "| |"]) expect(ids(q)).toEqual([]);
+    });
+  });
+
+  describe("parseQuery", () => {
+    it("reads precedence and groups", () => {
+      expect(parseQuery("a b OR -c")).toEqual({
+        kind: "or",
+        qs: [
+          {
+            kind: "and",
+            qs: [
+              { kind: "term", raw: "a" },
+              { kind: "term", raw: "b" },
+            ],
+          },
+          { kind: "not", q: { kind: "term", raw: "c" } },
+        ],
+      });
+      expect(parseQuery('("Veg Box")')).toEqual({ kind: "phrase", words: "veg box" });
+      expect(parseQuery("  ")).toBeNull();
+    });
+  });
+
+  describe("usesOperators", () => {
+    it("is true only for OR, NOT, - or a phrase", () => {
+      expect(usesOperators("veg box")).toBe(false);
+      expect(usesOperators("new-york or 12")).toBe(false);
+      expect(usesOperators("(veg box)")).toBe(false);
+      expect(usesOperators("veg OR box")).toBe(true);
+      expect(usesOperators("veg -box")).toBe(true);
+      expect(usesOperators('"veg box"')).toBe(true);
+    });
   });
 });

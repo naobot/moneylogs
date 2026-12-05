@@ -53,6 +53,8 @@ export type AnalyticsEvents = {
   add_entry: { shared_log: boolean; has_note: boolean; kind: "spend" | "refund" | "income" };
   /** Searched a financial log (once a visit to its search view). */
   log_search: { shared_log: boolean };
+  /** Used OR, NOT / -, or a "phrase" in a log search (once a visit to its search view). */
+  log_search_operators: { shared_log: boolean };
   /** A past note picked from the entry form's note autocomplete. */
   note_suggestion_used: { shared_log: boolean };
   import_entries: { source: string; created: number };

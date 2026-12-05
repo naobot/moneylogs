@@ -8,7 +8,7 @@ import { useAllLedgerEntries } from "@/hooks/useAllLedgerEntries";
 import { useLedgerEntryQuery } from "@/hooks/useLedgerEntryQuery";
 import { Ledger, LedgerEntry } from "@/types/ledger";
 import { track } from "@/utils/analytics";
-import { searchEntries } from "@/utils/entrySearch";
+import { searchEntries, usesOperators } from "@/utils/entrySearch";
 import { formatMonth } from "@/utils/ledger";
 import { netSpendingByCurrency } from "@/utils/ledgerEntries";
 import EntryList from "./EntryList";
@@ -50,6 +50,7 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   const [text, setText] = useState(query);
   const [shown, setShown] = useState(PAGE);
   const tracked = useRef(false);
+  const trackedOperators = useRef(false);
 
   // Back/forward to another ?q= puts that search in the box (but the box's own trailing
   // space, mid-word, stays).
@@ -64,6 +65,10 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
       if (text.trim() && !tracked.current) {
         tracked.current = true;
         track("log_search", { shared_log: (ledger.memberUids?.length ?? 0) > 1 });
+      }
+      if (!trackedOperators.current && usesOperators(text)) {
+        trackedOperators.current = true;
+        track("log_search_operators", { shared_log: (ledger.memberUids?.length ?? 0) > 1 });
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -106,10 +111,15 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
         </p>
       )}
       {!isError && !query && (
-        <p className="Ledger__empty">
-          Every month of this log: notes, categories, amounts
-          {isShared ? ", and who logged them" : ""}.
-        </p>
+        <>
+          <p className="Ledger__empty">
+            Every month of this log: notes, categories, amounts
+            {isShared ? ", and who logged them" : ""}.
+          </p>
+          <p className="Ledger__empty LedgerSearch__hint keep-case">
+            coffee OR tea · -rent · "veg box" · (bus OR train) -pass
+          </p>
+        </>
       )}
       {!isError && !isLoading && query && results.length === 0 && (
         <p className="Ledger__empty">
