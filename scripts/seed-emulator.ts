@@ -605,6 +605,49 @@ type EntrySeed = {
   note?: string;
 };
 
+/**
+ * Alice's year before last month, for the year in review (docs/user-states.md): a few
+ * everyday entries most weeks from January on, with repeating notes (her habit is coffee)
+ * and the odd quiet week. Deterministic, so every seed gives the same review.
+ */
+const aliceYearEntries = (thisMonth: string) => {
+  const NOTES: [string, string, number][] = [
+    ["food", "Coffee", 4.75],
+    ["food", "Iced coffee", 5.5],
+    ["food", "coffee + bagel", 8.25],
+    ["transport", "Bus", 3.15],
+    ["groceries", "", 64],
+    ["food", "Ramen", 18],
+    ["groceries", "Bakery", 9.5],
+  ];
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const [year, month] = thisMonth.split("-").map(Number);
+  const entries: {
+    date: string;
+    month: string;
+    categoryId: string;
+    note: string;
+    amount: number;
+  }[] = [];
+  // January up to two months ago: last month and this one come from sampleEntries.
+  for (let m = 1; m <= month - 2; m++) {
+    const key = `${year}-${String(m).padStart(2, "0")}`;
+    for (let day = 1; day <= 28; day++) {
+      if (rnd() < 0.45) continue;
+      const [categoryId, note, base] = NOTES[Math.floor(rnd() * NOTES.length)];
+      entries.push({
+        date: `${key}-${String(day).padStart(2, "0")}`,
+        month: key,
+        categoryId,
+        note,
+        amount: Math.round(base * (0.8 + rnd() * 0.5) * 100) / 100,
+      });
+    }
+  }
+  return entries;
+};
+
 const sampleEntries: EntrySeed[] = [
   // Alice personal, this month
   {
@@ -1057,6 +1100,27 @@ async function createLedgers() {
     });
   }
   console.log(`✅ ${sampleEntries.length} financial entries`);
+
+  // Alice's earlier months, so her year in review has a year in it.
+  const alice = users.alice;
+  const yearEntries = aliceYearEntries(dateKeyIn(alice.timezone, NOW).slice(0, 7));
+  await signInAs("alice");
+  for (const e of yearEntries) {
+    await addDoc(collection(db, "ledgers", ids["personal:alice"], "entries"), {
+      amount: e.amount,
+      currency: "CAD",
+      categoryId: e.categoryId,
+      date: e.date,
+      month: e.month,
+      ...(e.note ? { note: e.note } : {}),
+      author: userRef("alice"),
+      authorUid: alice.uid,
+      authorName: alice.displayName,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  console.log(`✅ ${yearEntries.length} more of Alice's entries, from January on`);
   return ids;
 }
 

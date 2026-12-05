@@ -403,6 +403,10 @@ service cloud.firestore {
           || request.resource.data.snoozedUntil is string)
         && request.resource.data.updatedAt == request.time;
     }
+    match /users/{userDocId}/yearReviews/{year} {
+      // The year in review, built and cached by getYearReview; the owner only reads it.
+      allow read: if ownsUserDoc(userDocId);
+    }
     match /users/{userDocId}/knickknacks/{findId} {
       // Owner only: how many of anything someone has is private. Other people see the
       // shelves/ mirror instead, which lists each kept item once. The one exception: a

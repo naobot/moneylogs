@@ -29,7 +29,8 @@ export type Feature =
   | "log_analytics"
   | "push"
   | "admin"
-  | "share_card";
+  | "share_card"
+  | "year_review";
 
 type ReportContext = {
   feature: Feature;
