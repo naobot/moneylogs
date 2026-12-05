@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { INCOME_CATEGORY } from "@/utils/ledger";
-import { parseQuery, searchEntries, usesOperators } from "../entrySearch";
+import {
+  buildQuery,
+  EMPTY_FIELDS,
+  fieldsFromQuery,
+  parseQuery,
+  searchEntries,
+  usesOperators,
+} from "../entrySearch";
 
 const CATEGORIES: LedgerCategory[] = [
   { id: "food", name: "Groceries", order: 0 },
@@ -143,7 +150,11 @@ describe("searchEntries", () => {
           { kind: "not", q: { kind: "term", raw: "c" } },
         ],
       });
-      expect(parseQuery('("Veg Box")')).toEqual({ kind: "phrase", words: "veg box" });
+      expect(parseQuery('("Veg Box")')).toEqual({
+        kind: "phrase",
+        words: "veg box",
+        raw: "Veg Box",
+      });
       expect(parseQuery("  ")).toBeNull();
     });
   });
@@ -156,6 +167,51 @@ describe("searchEntries", () => {
       expect(usesOperators("veg OR box")).toBe(true);
       expect(usesOperators("veg -box")).toBe(true);
       expect(usesOperators('"veg box"')).toBe(true);
+    });
+  });
+
+  describe("the advanced form", () => {
+    const form = (over: Partial<typeof EMPTY_FIELDS>) => ({ ...EMPTY_FIELDS, ...over });
+
+    it("writes each box in the search's own operators", () => {
+      expect(
+        buildQuery(
+          form({ all: "veg  box", phrase: "Café latte", any: "tea juice", none: "rent bills" }),
+        ),
+      ).toBe('veg box "Café latte" (tea OR juice) -rent -bills');
+      expect(buildQuery(form({ any: "tea" }))).toBe("tea");
+      expect(buildQuery(EMPTY_FIELDS)).toBe("");
+    });
+
+    it("keeps what's typed in a box from turning into operators", () => {
+      expect(buildQuery(form({ all: 'OR -x (y) "z" a|b' }))).toBe("or x y z a b");
+      expect(buildQuery(form({ phrase: '"veg box"' }))).toBe('"veg box"');
+    });
+
+    it("finds what the form says", () => {
+      expect(ids(buildQuery(form({ any: "latte shoes", none: "ana" })))).toEqual(["coffee"]);
+      expect(ids(buildQuery(form({ all: "groceries", phrase: "veg box" })))).toEqual(["veg"]);
+    });
+
+    it("reads a typed query back into the form", () => {
+      expect(fieldsFromQuery('veg "Café latte" (tea OR juice) -rent box')).toEqual({
+        all: "veg box",
+        phrase: "Café latte",
+        any: "tea juice",
+        none: "rent",
+      });
+      expect(fieldsFromQuery("tea | juice")).toEqual(form({ any: "tea juice" }));
+      expect(fieldsFromQuery("")).toEqual(EMPTY_FIELDS);
+      const round = form({ all: "a b", phrase: "c d", any: "e f", none: "g" });
+      expect(fieldsFromQuery(buildQuery(round))).toEqual(round);
+    });
+
+    it("gives up on what the form can't show", () => {
+      expect(fieldsFromQuery('"a" "b"')).toBeNull();
+      expect(fieldsFromQuery("(a OR b) (c OR d)")).toBeNull();
+      expect(fieldsFromQuery("a b OR c")).toBeNull();
+      expect(fieldsFromQuery("-(a OR b)")).toBeNull();
+      expect(fieldsFromQuery('-"a b"')).toBeNull();
     });
   });
 });

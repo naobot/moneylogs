@@ -8,11 +8,11 @@ const NUMBER_RE = /^\d+(?:[.,]\d+)?$/;
 
 /**
  * A parsed search. A term is one typed word (`raw` as typed, for the amount rule); a phrase
- * is quoted words, normalised, that have to sit together in one field.
+ * is quoted words (`words` normalised, `raw` as typed) that have to sit together in one field.
  */
 export type Query =
   | { kind: "term"; raw: string }
-  | { kind: "phrase"; words: string }
+  | { kind: "phrase"; words: string; raw: string }
   | { kind: "not"; q: Query }
   | { kind: "and" | "or"; qs: Query[] };
 
@@ -127,7 +127,7 @@ export const parseQuery = (query: string): Query | null => {
     }
     if (token.t === "phrase") {
       const words = normalise(token.text);
-      return words ? { kind: "phrase", words } : null;
+      return words ? { kind: "phrase", words, raw: token.text.trim() } : null;
     }
     if (token.t === "term") {
       return normalise(token.text) || NUMBER_RE.test(token.text)
@@ -227,4 +227,80 @@ export const searchEntries = <T extends LedgerEntry>(
   const parsed = parseQuery(query);
   if (!parsed) return [];
   return sortEntries(entries.filter((entry) => matches(parsed, subject(entry, categories))));
+};
+
+/** The advanced search form: each box is one way of combining words. */
+export type AdvancedFields = {
+  /** Every one of these words. */
+  all: string;
+  /** These words together, in this order. */
+  phrase: string;
+  /** At least one of these words. */
+  any: string;
+  /** None of these words. */
+  none: string;
+};
+
+export const EMPTY_FIELDS: AdvancedFields = { all: "", phrase: "", any: "", none: "" };
+
+/**
+ * A box's words, safe to write into a query: quotes, brackets and | become spaces, a
+ * leading - is dropped, and OR / AND / NOT are written lowercase so they stay words.
+ */
+const plainWords = (box: string): string[] =>
+  box
+    .replace(/["“”()|]/g, " ")
+    .split(/\s+/)
+    .map((w) => w.replace(/^-+/, ""))
+    .map((w) => (w === "OR" || w === "AND" || w === "NOT" ? w.toLowerCase() : w))
+    .filter(Boolean);
+
+/**
+ * The query the advanced form stands for, written in the search's own operators, so the
+ * search box shows how to type it: `veg "cafe latte" (tea OR juice) -rent`.
+ */
+export const buildQuery = (fields: AdvancedFields): string => {
+  const any = plainWords(fields.any);
+  const phrase = fields.phrase.replace(/["“”]/g, " ").replace(/\s+/g, " ").trim();
+  return [
+    ...plainWords(fields.all),
+    phrase && `"${phrase}"`,
+    any.length > 1 ? `(${any.join(" OR ")})` : (any[0] ?? ""),
+    ...plainWords(fields.none).map((w) => `-${w}`),
+  ]
+    .filter(Boolean)
+    .join(" ");
+};
+
+/**
+ * The advanced form for a typed query, or null when the form can't show it: more than one
+ * phrase or OR group, an OR inside a group, NOT on a group or a phrase. An empty query is
+ * the empty form.
+ */
+export const fieldsFromQuery = (query: string): AdvancedFields | null => {
+  const parsed = parseQuery(query);
+  if (!parsed) return { ...EMPTY_FIELDS };
+  const parts = parsed.kind === "and" ? parsed.qs : [parsed];
+  const all: string[] = [];
+  const none: string[] = [];
+  let phrase: string | null = null;
+  let any: string[] | null = null;
+  for (const part of parts) {
+    if (part.kind === "term") all.push(part.raw);
+    else if (part.kind === "not" && part.q.kind === "term") none.push(part.q.raw);
+    else if (part.kind === "phrase" && phrase === null) phrase = part.raw;
+    else if (
+      part.kind === "or" &&
+      any === null &&
+      part.qs.every((q): q is Extract<Query, { kind: "term" }> => q.kind === "term")
+    )
+      any = part.qs.map((q) => q.raw);
+    else return null;
+  }
+  return {
+    all: all.join(" "),
+    phrase: phrase ?? "",
+    any: (any ?? []).join(" "),
+    none: none.join(" "),
+  };
 };

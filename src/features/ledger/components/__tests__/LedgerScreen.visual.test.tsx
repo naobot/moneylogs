@@ -834,7 +834,11 @@ describe("financial log screen (visual)", () => {
     v.render(screen("search"));
     const c = v.container;
     expect(c.querySelector(".Ledger__empty")!.textContent).toContain("Every month of this log");
-    expect(c.querySelector(".LedgerSearch__hint")!.textContent).toContain("coffee OR tea");
+    // Advanced search starts folded.
+    expect(c.querySelector(".LedgerSearch__advanced .Disclosure__content")).toHaveProperty(
+      "hidden",
+      true,
+    );
     await v.snapshot("financial log search phone · empty");
   });
 
@@ -850,6 +854,25 @@ describe("financial log screen (visual)", () => {
     expect(notes.join(" ")).not.toContain("coffee and cake");
     expect(c.querySelector(".LedgerSearch__count")!.textContent).toMatch(/^\d+ entr(y|ies)/);
     await v.snapshot("financial log search phone · operators");
+  });
+
+  it("on a phone, advanced search: the typed search read into four boxes", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, `?q=${encodeURIComponent("coffee (beans OR cake) -kai")}`));
+    const c = v.container;
+    await v.settled();
+    c.querySelector<HTMLButtonElement>(".LedgerSearch__advanced .Disclosure__toggle")!.click();
+    await v.settled();
+    const boxes = Array.from(c.querySelectorAll<HTMLInputElement>(".LedgerSearch__form input"));
+    expect(boxes.map((b) => b.value)).toEqual(["coffee", "", "beans cake", "kai"]);
+    expect(c.querySelector(".LedgerSearch__form")!.textContent).toContain(
+      "These work typed straight into the search too",
+    );
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.sizes("financial log search phone · advanced");
+    // Folded again, so later scenes start as a first visit would.
+    localStorage.removeItem("ML__disclosures");
   });
 
   it("wide, search: the sidebar's third view, no period picked", async () => {

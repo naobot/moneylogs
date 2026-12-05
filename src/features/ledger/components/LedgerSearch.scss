@@ -73,3 +73,26 @@
   font-weight: 700;
   color: var(--ink);
 }
+
+// Advanced search: `[+] advanced search` under the box, folded by default. Its four boxes
+// each write one operator into the search box above, so the search line keeps showing
+// how the same search is typed.
+.LedgerSearch__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+}
+
+.LedgerSearch__note {
+  margin: 0;
+  font-size: var(--phone-small);
+  color: var(--ink-muted);
+
+  // The search's own syntax: in ink and bold, as it's typed.
+  code {
+    font: inherit;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+}

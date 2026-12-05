@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import Disclosure from "@/components/Disclosure";
+import Field from "@/components/Field";
 import { LoadingDots } from "@/components/LoadingDots";
 import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
@@ -8,7 +10,14 @@ import { useAllLedgerEntries } from "@/hooks/useAllLedgerEntries";
 import { useLedgerEntryQuery } from "@/hooks/useLedgerEntryQuery";
 import { Ledger, LedgerEntry } from "@/types/ledger";
 import { track } from "@/utils/analytics";
-import { searchEntries, usesOperators } from "@/utils/entrySearch";
+import {
+  AdvancedFields,
+  buildQuery,
+  EMPTY_FIELDS,
+  fieldsFromQuery,
+  searchEntries,
+  usesOperators,
+} from "@/utils/entrySearch";
 import { formatMonth } from "@/utils/ledger";
 import { netSpendingByCurrency } from "@/utils/ledgerEntries";
 import EntryList from "./EntryList";
@@ -51,6 +60,22 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   const [shown, setShown] = useState(PAGE);
   const tracked = useRef(false);
   const trackedOperators = useRef(false);
+  // The advanced form shows the box's search, read back from it, except while the form
+  // is what wrote it: then its boxes as typed (reading back would drop a trailing space).
+  const [fromForm, setFromForm] = useState<{ built: string; fields: AdvancedFields } | null>(null);
+  const formWroteIt = fromForm?.built === text;
+  const readBack = formWroteIt ? null : fieldsFromQuery(text);
+  const fields = formWroteIt ? fromForm.fields : (readBack ?? EMPTY_FIELDS);
+  const formCantShow = !formWroteIt && !readBack;
+  const usedForm = useRef(false);
+
+  const setField = (key: keyof AdvancedFields, value: string) => {
+    const next = { ...fields, [key]: value };
+    const built = buildQuery(next);
+    usedForm.current = true;
+    setFromForm({ built, fields: next });
+    setText(built);
+  };
 
   // Back/forward to another ?q= puts that search in the box (but the box's own trailing
   // space, mid-word, stays).
@@ -68,7 +93,10 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
       }
       if (!trackedOperators.current && usesOperators(text)) {
         trackedOperators.current = true;
-        track("log_search_operators", { shared_log: (ledger.memberUids?.length ?? 0) > 1 });
+        track("log_search_operators", {
+          shared_log: (ledger.memberUids?.length ?? 0) > 1,
+          via_form: usedForm.current,
+        });
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -104,6 +132,62 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
         />
       </label>
 
+      <Disclosure
+        id="ledger-search-advanced"
+        title="advanced search"
+        className="LedgerSearch__advanced"
+      >
+        <div className="LedgerSearch__form">
+          {formCantShow && (
+            <p className="LedgerSearch__note" role="status">
+              Your search is more than these boxes can show. Typing in one starts it again from the
+              boxes.
+            </p>
+          )}
+          <Field
+            label="All of these words"
+            hint="Each one has to be there."
+            value={fields.all}
+            onChange={(e) => setField("all", e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Field
+            label="This exact phrase"
+            hint="Together, in this order, in one note or name."
+            value={fields.phrase}
+            onChange={(e) => setField("phrase", e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Field
+            label="Any of these words"
+            hint="At least one has to be there."
+            value={fields.any}
+            onChange={(e) => setField("any", e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Field
+            label="None of these words"
+            hint="Leaves out entries with any of them."
+            value={fields.none}
+            onChange={(e) => setField("none", e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <p className="LedgerSearch__note">
+            These work typed straight into the search too:{" "}
+            <span className="keep-case">
+              <code>"veg box"</code> for a phrase, <code>tea OR juice</code> (or{" "}
+              <code>tea | juice</code>) for either, <code>-rent</code> or <code>NOT rent</code> to
+              leave out, and <code>( )</code> to group: <code>(bus OR train) -pass</code>.
+            </span>{" "}
+            Words side by side all have to match.
+          </p>
+        </div>
+      </Disclosure>
+
       {isError && <p className="error-message">Couldn't load this log's entries.</p>}
       {!isError && isLoading && query && (
         <p className="Ledger__empty">
@@ -111,15 +195,10 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
         </p>
       )}
       {!isError && !query && (
-        <>
-          <p className="Ledger__empty">
-            Every month of this log: notes, categories, amounts
-            {isShared ? ", and who logged them" : ""}.
-          </p>
-          <p className="Ledger__empty LedgerSearch__hint keep-case">
-            coffee OR tea · -rent · "veg box" · (bus OR train) -pass
-          </p>
-        </>
+        <p className="Ledger__empty">
+          Every month of this log: notes, categories, amounts
+          {isShared ? ", and who logged them" : ""}.
+        </p>
       )}
       {!isError && !isLoading && query && results.length === 0 && (
         <p className="Ledger__empty">
