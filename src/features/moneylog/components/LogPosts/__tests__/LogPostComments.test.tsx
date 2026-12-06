@@ -12,7 +12,12 @@ vi.mock("@/hooks/useLogPostQuery", () => ({
   useLogPostQuery: () => ({ addComment: { mutate: vi.fn(), isLoading: false } }),
 }));
 const platform = vi.hoisted(() => ({ native: null as "ios" | "android" | null }));
-vi.mock("@/platform", () => ({ nativePlatform: () => platform.native }));
+vi.mock("@capacitor/core", () => ({
+  Capacitor: {
+    isNativePlatform: () => platform.native !== null,
+    getPlatform: () => platform.native ?? "web",
+  },
+}));
 vi.mock("@uiw/react-md-editor", () => ({
   default: Object.assign(() => null, { Markdown: () => null }),
 }));

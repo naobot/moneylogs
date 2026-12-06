@@ -14,4 +14,4 @@ export {
   shareLink,
   type ShareResult,
 } from "./share";
-export { isNative, nativePlatform, type NativePlatform } from "./native";
+export { fieldSpellCheck, isNative, nativePlatform, type NativePlatform } from "./native";
