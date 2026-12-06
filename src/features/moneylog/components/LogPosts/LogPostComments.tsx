@@ -24,9 +24,17 @@ import { useBlocks } from "@/features/moderation/useBlocks";
 import HiddenByBlock from "@/features/moderation/HiddenByBlock";
 import ReportModal from "@/features/moderation/ReportModal";
 import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
+import { nativePlatform } from "@/platform";
 
 /** Comments are short: the box says so near the limit. */
 const COMMENT_MAX_LENGTH = 400;
+
+/**
+ * The Android app turns off the web view's spell-check in the reply box. Tapping an
+ * underlined word opens Android's own suggestions popup, and the next key press closes
+ * it and the keyboard with it instead of typing. The keyboard still autocorrects.
+ */
+const replySpellCheck = () => nativePlatform() !== "android";
 
 type LogPostCommentsProps = {
   currentLogAuthorId: string;
@@ -181,6 +189,7 @@ const LogPostComments = ({
               value={newCommentContent}
               onChange={(e) => newCommentContentSet(e.target.value)}
               maxLength={COMMENT_MAX_LENGTH}
+              spellCheck={replySpellCheck()}
               counter="near-limit"
               markdown={!inPanel}
               minRows={inPanel ? 1 : undefined}

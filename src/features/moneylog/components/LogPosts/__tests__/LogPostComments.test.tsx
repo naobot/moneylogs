@@ -11,6 +11,8 @@ vi.mock("@/contexts", () => ({
 vi.mock("@/hooks/useLogPostQuery", () => ({
   useLogPostQuery: () => ({ addComment: { mutate: vi.fn(), isLoading: false } }),
 }));
+const platform = vi.hoisted(() => ({ native: null as "ios" | "android" | null }));
+vi.mock("@/platform", () => ({ nativePlatform: () => platform.native }));
 vi.mock("@uiw/react-md-editor", () => ({
   default: Object.assign(() => null, { Markdown: () => null }),
 }));
@@ -40,6 +42,7 @@ describe("LogPostComments — commenting affordance", () => {
 
   afterEach(() => {
     currentUser.user = { id: "u1", userId: "auth1" };
+    platform.native = null;
     act(() => root.unmount());
     container.remove();
   });
@@ -78,5 +81,21 @@ describe("LogPostComments — commenting affordance", () => {
     act(() => root.render(<LogPostComments {...baseProps} isReadOnly={true} isSpectator={true} />));
     expect(container.querySelector(".LogPostComments__item--notice")).toBeNull();
     expect(buttonLabels()).not.toContain("Send");
+  });
+
+  const replySpellcheck = () => container.querySelector("textarea")?.getAttribute("spellcheck");
+
+  it("keeps spell-check in the reply box on the web and in the iOS app", () => {
+    act(() => root.render(<LogPostComments {...baseProps} isReadOnly={false} />));
+    expect(replySpellcheck()).toBe("true");
+    platform.native = "ios";
+    act(() => root.render(<LogPostComments {...baseProps} isReadOnly={false} postId="p2" />));
+    expect(replySpellcheck()).toBe("true");
+  });
+
+  it("turns spell-check off in the reply box in the Android app", () => {
+    platform.native = "android";
+    act(() => root.render(<LogPostComments {...baseProps} isReadOnly={false} />));
+    expect(replySpellcheck()).toBe("false");
   });
 });
