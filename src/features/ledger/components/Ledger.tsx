@@ -21,7 +21,12 @@ import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
 import { useToastContext } from "@/hooks/useToastContext";
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import { reportError } from "@/utils/reportError";
-import { describeRepeat, scheduleLabelOf, schedulesByCategory } from "@/utils/schedules";
+import {
+  describeRepeat,
+  formatDueDay,
+  scheduleLabelOf,
+  schedulesByCategory,
+} from "@/utils/schedules";
 import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
@@ -66,7 +71,7 @@ const LedgerEntries = ({
   const { addEntry, editEntry, deleteEntry } = useLedgerEntryQuery();
   const tour = useLedgerTour();
   const noteSuggestions = useNoteSuggestions(ledger.id, user?.userId);
-  const { addSchedule } = useLedgerScheduleQuery();
+  const { repeatEntry } = useLedgerScheduleQuery();
   const { saveCategoryOps } = useLedgerCategoryQuery();
   const { showToast } = useToastContext();
   // Read once the add form's repeat window has opened (for its per-category cap).
@@ -118,7 +123,7 @@ const LedgerEntries = ({
         });
       }
       if (extras.repeat) {
-        await addSchedule.mutate({
+        const result = await repeatEntry.mutate({
           ledgerId: ledger.id,
           input: {
             categoryId: category.id,
@@ -128,11 +133,14 @@ const LedgerEntries = ({
             repeat: extras.repeat,
           },
           owner: { uid: user.userId, userDocId: user.id },
-          after: input.date,
+          date: input.date,
+          today,
         });
         track("schedule_payment", { action: "create", repeat: extras.repeat.every });
         showToast(
-          `Repeats ${describeRepeat(extras.repeat)}. Find it under ${category.name} in Categories.`,
+          result === "set"
+            ? `Repeats ${describeRepeat(extras.repeat)}. Find it under ${category.name} in Categories.`
+            : `Entry added. Its repeat waits, paused, so ${formatDueDay(input.date)} isn't logged twice: resume it under ${category.name} in Categories after that day.`,
           "success",
         );
       }

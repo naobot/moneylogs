@@ -109,9 +109,9 @@ export const nextOccurrence = (repeat: ScheduleRepeat, day: string): string =>
  * logged at LOG_HOUR, or by the next hourly run if that's passed). A changed repeat or an
  * unpause starts from tomorrow: today may already be logged, and paused days aren't caught up.
  *
- * `after` (a new schedule only) is a day already logged by hand: the add form's "repeat
- * this entry" sets it to the entry's date, so the schedule starts with the next one and
- * never logs that day a second time, even when it's today or ahead.
+ * `after` is a day already logged by hand: the add form's "repeat this entry" sets it to
+ * the entry's date, so no booking (the first, or one after a resume) lands on or before
+ * it, even when it's today or ahead. It's set on create and never changes (rules).
  */
 export const firstBooking = (
   repeat: ScheduleRepeat,
@@ -119,9 +119,9 @@ export const firstBooking = (
   isNew: boolean,
   after?: string,
 ): string => {
-  if (!isNew) return nextOccurrence(repeat, today);
-  const from = after && DAY_RE.test(after) ? nextDay(after) : today;
-  return firstDue(repeat, from > today ? from : today);
+  const from = isNew ? today : nextDay(today);
+  const afterFrom = after && DAY_RE.test(after) ? nextDay(after) : from;
+  return firstDue(repeat, afterFrom > from ? afterFrom : from);
 };
 
 /** The instant (ms) of LOG_HOUR on `day` in the zone (UTC when it's missing or unknown). */

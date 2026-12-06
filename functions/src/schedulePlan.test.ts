@@ -87,8 +87,14 @@ describe("firstBooking", () => {
     expect(firstBooking(monthly(8), "2026-12-06", true, "2026-11-08")).toBe("2026-12-08");
   });
 
-  it("ignores after for a changed schedule or a malformed day", () => {
-    expect(firstBooking(monthly(6), "2026-12-06", false, "2027-03-01")).toBe("2027-01-06");
+  it("keeps to after on a resume too", () => {
+    // Created paused, then resumed (how the add form sets one up): still after the entry.
+    expect(firstBooking(monthly(20), "2026-12-06", false, "2026-12-20")).toBe("2027-01-20");
+    expect(firstBooking(monthly(6), "2026-12-06", false, "2026-12-06")).toBe("2027-01-06");
+    expect(firstBooking(monthly(8), "2026-12-06", false, "2026-11-08")).toBe("2026-12-08");
+  });
+
+  it("ignores a malformed after", () => {
     expect(firstBooking(monthly(6), "2026-12-06", true, "soon")).toBe("2026-12-06");
   });
 });

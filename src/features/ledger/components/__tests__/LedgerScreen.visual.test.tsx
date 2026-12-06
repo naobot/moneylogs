@@ -127,7 +127,7 @@ vi.mock("@/hooks/useMonthReview", () => ({
 vi.mock("@/hooks/useLedgerSchedules", () => ({ useLedgerSchedules: () => ({ schedules: [] }) }));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
 vi.mock("@/hooks/useLedgerScheduleQuery", () => ({
-  useLedgerScheduleQuery: () => ({ addSchedule: { mutate: vi.fn() } }),
+  useLedgerScheduleQuery: () => ({ repeatEntry: { mutate: vi.fn() } }),
 }));
 // The buddy reads and writes its month review; here it's only its face.
 vi.mock("@/features/ledger/buddy/BudgetBuddy", () => ({

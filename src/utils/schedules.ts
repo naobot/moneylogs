@@ -159,3 +159,20 @@ export type EntryRepeat = {
 };
 
 export const NO_REPEAT: EntryRepeat = { repeat: null, dayPicked: false, makeFixed: false };
+
+/**
+ * How the add form sets up a schedule repeating an entry logged by hand on `date`, so that
+ * day is never logged again, whichever rules and functions are deployed:
+ * - "plain": a new schedule's first booking comes after it anyway, so no `after` needed.
+ * - "resume": create it paused (with `after`), then resume it. Every backend books a
+ *   resume strictly after today; one that knows `after`, after the entry's day too.
+ */
+export const repeatSetup = (
+  repeat: ScheduleRepeat,
+  today: string,
+  date: string,
+): "plain" | "resume" => (firstBooking(repeat, today, true) > date ? "plain" : "resume");
+
+/** Whether a resume skips `date` even on a backend from before `after` (from today on). */
+export const resumeSkips = (repeat: ScheduleRepeat, today: string, date: string): boolean =>
+  firstBooking(repeat, today, false) > date;

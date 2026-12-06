@@ -7,6 +7,8 @@ import {
   ordinal,
   repeatOnDate,
   repeatPhrase,
+  repeatSetup,
+  resumeSkips,
   scheduleFormError,
   scheduleLabelOf,
   schedulesByCategory,
@@ -106,5 +108,27 @@ describe("repeatPhrase", () => {
   it("reads as part of a sentence", () => {
     expect(repeatPhrase({ every: "month", day: 22 })).toBe("on the 22nd of every month");
     expect(repeatPhrase({ every: "year", month: 3, day: 12 })).toBe("every year on 12 mar");
+  });
+});
+
+describe("repeatSetup / resumeSkips", () => {
+  const monthly = (day: number) => ({ every: "month" as const, day });
+
+  it("books it plainly when the first one is after the entry anyway", () => {
+    // Logged for 5 nov, repeating on the 5th: next is 5 jan, after today.
+    expect(repeatSetup(monthly(5), "2026-12-06", "2026-11-05")).toBe("plain");
+    expect(repeatSetup(monthly(8), "2026-12-06", "2026-11-08")).toBe("plain");
+  });
+
+  it("creates it paused and resumes it when a plain booking could land on the entry", () => {
+    expect(repeatSetup(monthly(6), "2026-12-06", "2026-12-06")).toBe("resume");
+    expect(repeatSetup(monthly(20), "2026-12-06", "2026-12-20")).toBe("resume");
+  });
+
+  it("knows when a resume skips the entry's day without after", () => {
+    // Today's entry: a resume books from tomorrow, so it's skipped on any backend.
+    expect(resumeSkips(monthly(6), "2026-12-06", "2026-12-06")).toBe(true);
+    // An entry ahead of time on its due day: only after keeps it from logging twice.
+    expect(resumeSkips(monthly(20), "2026-12-06", "2026-12-20")).toBe(false);
   });
 });
