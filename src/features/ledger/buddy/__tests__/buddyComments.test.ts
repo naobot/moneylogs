@@ -4,6 +4,7 @@ import {
   buddyComment,
   CHECK_IN_LINES,
   NO_SPEND_LINES,
+  SHARED_LINES,
   buddyNoSpendComment,
   dayLines,
   daysLeftInWords,
@@ -86,6 +87,29 @@ describe("buddyComment", () => {
     expect(line.startsWith("zzz") || line.startsWith("five") || line.startsWith("*yawn*")).toBe(
       true,
     );
+  });
+});
+
+describe("buddyComment in a shared log", () => {
+  const shared: BuddyFacts = { ...budgetFacts, shared: true };
+  const lines = (mood: BuddyState["mood"]) =>
+    Array.from({ length: 12 }, (_, nth) => say(mood, { ...shared, day: undefined }, nth));
+
+  it("states the shared budget without judging it", () => {
+    for (const mood of ["content", "happy"] as const) {
+      const said = lines(mood);
+      expect(said).toContain(
+        "we've used about a third of the budget, and there's lots of month left.",
+      );
+      for (const line of said) {
+        expect(line).not.toMatch(/run past|last month|on track|too fast|amazing|a lot…/);
+      }
+    }
+    expect(SHARED_LINES.length).toBeGreaterThan(3);
+  });
+
+  it("keeps the idle lines when nothing's logged", () => {
+    expect(lines("idle").some((l) => l.includes("nothing logged this month"))).toBe(true);
   });
 });
 
