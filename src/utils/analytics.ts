@@ -59,6 +59,8 @@ export type AnalyticsEvents = {
     kind: "spend" | "refund" | "income";
     repeats: boolean;
   };
+  /** Dragged an entry to another place within its day. */
+  reorder_entry: { shared_log: boolean };
   /** Searched a financial log (once a visit to its search view). */
   log_search: { shared_log: boolean };
   /**

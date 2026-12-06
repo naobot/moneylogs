@@ -6,6 +6,7 @@ import {
   groupEntriesByDay,
   orderedCurrencies,
   parseAmount,
+  positionBetween,
   sortEntries,
   sumByCurrency,
 } from "@/utils/ledgerEntries";
@@ -41,6 +42,63 @@ describe("sortEntries", () => {
       entry("new", "2026-11-01", 1, "JPY", null),
     ]);
     expect(sorted[0].id).toBe("new");
+  });
+
+  it("puts a dragged entry where its position says, among unmoved ones", () => {
+    const moved = { ...entry("moved", "2026-11-01", 1, "JPY", 30), position: 15 };
+    const sorted = sortEntries([
+      entry("a", "2026-11-01", 1, "JPY", 10),
+      entry("b", "2026-11-01", 1, "JPY", 20),
+      moved,
+    ]);
+    expect(sorted.map((e) => e.id)).toEqual(["b", "moved", "a"]);
+  });
+
+  it("keeps a moved entry within its own day", () => {
+    const moved = { ...entry("moved", "2026-11-01", 1, "JPY", 1), position: 1e15 };
+    const sorted = sortEntries([entry("later", "2026-11-02", 1, "JPY", 0), moved]);
+    expect(sorted.map((e) => e.id)).toEqual(["later", "moved"]);
+  });
+
+  it("orders two pending entries by id rather than leaving them unsorted", () => {
+    const sorted = sortEntries([
+      entry("y", "2026-11-01", 1, "JPY", null),
+      entry("x", "2026-11-01", 1, "JPY", null),
+    ]);
+    expect(sorted.map((e) => e.id)).toEqual(["x", "y"]);
+  });
+});
+
+describe("positionBetween", () => {
+  const at = (createdAt: number | null, position?: number) => ({
+    createdAt: ts(createdAt),
+    ...(position === undefined ? {} : { position }),
+  });
+
+  it("goes halfway between its new neighbours' ranks", () => {
+    expect(positionBetween(at(20), at(10))).toBe(15);
+    expect(positionBetween(at(20, 12), at(10))).toBe(11);
+  });
+
+  it("steps past the end entry at the top or the bottom", () => {
+    expect(positionBetween(undefined, at(20))).toBe(21);
+    expect(positionBetween(at(10), undefined)).toBe(9);
+    expect(positionBetween(undefined, undefined)).toBeUndefined();
+  });
+
+  it("treats a pending neighbour as added now", () => {
+    vi.spyOn(Date, "now").mockReturnValue(100);
+    expect(positionBetween(at(null), at(50))).toBe(75);
+    vi.restoreAllMocks();
+  });
+
+  it("sorts the moved entry between the two it was dropped between", () => {
+    const a = entry("a", "2026-11-01", 1, "JPY", 30);
+    const b = entry("b", "2026-11-01", 1, "JPY", 20);
+    const c = { ...entry("c", "2026-11-01", 1, "JPY", 10) };
+    // Drag c (the bottom) between a and b.
+    c.position = positionBetween(a, b);
+    expect(sortEntries([a, b, c]).map((e) => e.id)).toEqual(["a", "c", "b"]);
   });
 });
 

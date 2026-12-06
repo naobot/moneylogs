@@ -531,12 +531,13 @@ service cloud.firestore {
       function validEntry(d) {
         // importSource / importBatchId are set only by the importLedgerEntries function,
         // scheduleId only by logScheduledEntries.
+        // position: where the author dragged it within its day (utils/ledgerEntries.ts).
         // kind 'credit' is money in (functions/src/ledgerAggregate.ts): a refund against
         // its category, or income under the reserved '__income' id, which only credits use.
         return d.keys().hasOnly(
                ['amount', 'currency', 'categoryId', 'date', 'month', 'note', 'kind',
                 'author', 'authorUid', 'authorName', 'createdAt', 'updatedAt',
-                'importSource', 'importBatchId', 'scheduleId'])
+                'importSource', 'importBatchId', 'scheduleId', 'position'])
           && d.keys().hasAll(
                ['amount', 'currency', 'categoryId', 'date', 'month',
                 'author', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
@@ -548,6 +549,7 @@ service cloud.firestore {
           && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
           && d.date is string && d.date.matches('^' + d.month + '-(0[1-9]|[12][0-9]|3[01])$')
           && (!('note' in d) || (d.note is string && d.note.size() <= 140))
+          && (!('position' in d) || d.position is int || d.position is float)
           && d.authorName is string
           && d.authorUid == request.auth.uid
           && d.updatedAt == request.time;

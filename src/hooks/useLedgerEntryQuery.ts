@@ -74,6 +74,23 @@ export const useLedgerEntryQuery = () => {
     return true;
   };
 
+  /** Drag an entry within its day: only its position changes (see positionBetween). */
+  const moveEntryFn = async ({
+    ledgerId,
+    entryId,
+    position,
+  }: {
+    ledgerId: string;
+    entryId: string;
+    position: number;
+  }): Promise<boolean> => {
+    await updateDoc(doc(db, "ledgers", ledgerId, "entries", entryId), {
+      position,
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  };
+
   const deleteEntryFn = async ({
     ledgerId,
     entryId,
@@ -88,6 +105,7 @@ export const useLedgerEntryQuery = () => {
   return {
     addEntry: useMutation(addEntryFn),
     editEntry: useMutation(editEntryFn),
+    moveEntry: useMutation(moveEntryFn),
     deleteEntry: useMutation(deleteEntryFn),
   };
 };

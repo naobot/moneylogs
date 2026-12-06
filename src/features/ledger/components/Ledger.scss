@@ -730,6 +730,89 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
+  // Reordering (onMove): your rows carry a ⋮⋮ handle at the left, in room every row of
+  // the day leaves for it so they stay aligned. Wider screens: the handle shows on hover
+  // or focus, like pencil and bin. Phones: only in the day put in reorder mode (⋯ →
+  // reorder), where the ⋯ steps aside until "done".
+  &__row--sortable {
+    position: relative; // holds the handle
+  }
+
+  // Wider: every row of the list leaves the room, days with one entry included, so the
+  // categories make one column down the page.
+  @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+    &--reorderable &__row:not(.EntryList__row--editing) {
+      padding-left: 32px;
+    }
+  }
+
+  &__row--dragging {
+    z-index: var(--z-selected);
+    background: var(--sheet);
+    outline: var(--border-rule) solid var(--ink);
+    outline-offset: calc(-1 * var(--border-rule));
+  }
+
+  &__handle {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--tap-target);
+    cursor: grab;
+    user-select: none;
+    opacity: 0.7; // muted text floor
+    touch-action: none;
+
+    .EntryList__row--dragging & {
+      cursor: grabbing;
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      outline: var(--border-hairline) dashed currentColor;
+      outline-offset: calc(-1 * var(--border-hairline));
+    }
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      display: flex;
+      width: 32px;
+
+      @media (hover: hover) {
+        opacity: 0;
+      }
+
+      @include hover(".EntryList__row:focus-within &", ".EntryList__row:hover &") {
+        opacity: 0.7;
+      }
+    }
+  }
+
+  // ⋯ → reorder: the grip in the menu's icon slot.
+  &__menuGrip {
+    display: inline-flex;
+    justify-content: center;
+    flex-shrink: 0;
+    width: calc(24px * var(--icon-scale, 1));
+  }
+
+  @media (max-width: constants.$breakpoint-sm) {
+    &__day--reordering &__row--sortable {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-left: var(--tap-target);
+    }
+
+    &__day--reordering &__handle {
+      display: flex;
+    }
+
+    &__day--reordering &__actions {
+      display: none;
+    }
+  }
+
   // Wider screens: pencil and bin, shown while the row is hovered or holds focus. A
   // screen that can't hover always shows them.
   &__icon {

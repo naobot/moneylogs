@@ -68,7 +68,7 @@ const LedgerEntries = ({
   const { rollups } = rollupsQuery;
   const isLoading = entriesQuery.isLoading || rollupsQuery.isLoading;
   const isError = entriesQuery.isError || rollupsQuery.isError;
-  const { addEntry, editEntry, deleteEntry } = useLedgerEntryQuery();
+  const { addEntry, editEntry, moveEntry, deleteEntry } = useLedgerEntryQuery();
   const tour = useLedgerTour();
   const noteSuggestions = useNoteSuggestions(ledger.id, user?.userId);
   const { repeatEntry } = useLedgerScheduleQuery();
@@ -257,6 +257,10 @@ const LedgerEntries = ({
           isDeleting={deleteEntry.isLoading}
           onEdit={(entryId, input) => editEntry.mutate({ ledgerId: ledger.id, entryId, input })}
           onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
+          onMove={(entryId, position) => {
+            track("reorder_entry", { shared_log: isShared });
+            return moveEntry.mutate({ ledgerId: ledger.id, entryId, position });
+          }}
         />
       )}
 

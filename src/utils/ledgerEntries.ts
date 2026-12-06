@@ -7,17 +7,49 @@ import { monthKeyOf } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
 
 type Timestamped = { createdAt?: { toMillis?: () => number } | null };
+type Ranked = Timestamped & { position?: number };
 
 // Pending server timestamps (a just-written entry) count as "now" so they sort first.
 const createdMillis = (e: Timestamped) => e.createdAt?.toMillis?.() ?? Number.POSITIVE_INFINITY;
 
-/** Newest day first; within a day, most recently added first. Does not mutate. */
-export const sortEntries = <T extends Pick<LedgerEntry, "date"> & Timestamped>(
+/**
+ * Where an entry sits within its day, higher first: the `position` it was dragged to, or
+ * else when it was added. Positions live on the same scale as creation times, so an entry
+ * added after a reorder still lands on top.
+ */
+export const entryRank = (e: Ranked) => e.position ?? createdMillis(e);
+
+/** Newest day first; within a day, by rank (most recently added first). Does not mutate. */
+export const sortEntries = <T extends Pick<LedgerEntry, "date" | "id"> & Ranked>(
   entries: ReadonlyArray<T>,
 ): T[] =>
-  [...entries].sort((a, b) =>
-    a.date === b.date ? createdMillis(b) - createdMillis(a) : a.date < b.date ? 1 : -1,
-  );
+  [...entries].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    const byRank = entryRank(b) - entryRank(a);
+    // Infinity - Infinity is NaN: two pending entries, or a rare tie, fall back to the id.
+    return byRank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  });
+
+/**
+ * The position for an entry dropped between two others in a day's list (sorted by
+ * entryRank, highest first): halfway between their ranks, a step past the one there is
+ * at either end, or undefined when it has no neighbours. Only the moved entry is written,
+ * so in a shared log you can place your entry among anyone's without touching theirs.
+ */
+export const positionBetween = (
+  above: Ranked | undefined,
+  below: Ranked | undefined,
+): number | undefined => {
+  // A pending entry's rank is Infinity: it was added just now.
+  const rank = (e: Ranked) => {
+    const r = entryRank(e);
+    return Number.isFinite(r) ? r : Date.now();
+  };
+  if (above && below) return (rank(above) + rank(below)) / 2;
+  if (below) return rank(below) + 1;
+  if (above) return rank(above) - 1;
+  return undefined;
+};
 
 /** Sum amounts per currency. Floating-point noise is rounded to 2dp. */
 export const sumByCurrency = (

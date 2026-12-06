@@ -105,5 +105,19 @@
     .SectionLabel__count {
       color: inherit;
     }
+
+    // An action on the black bar (a day's reorder "done"): the bar's own ink, centred, and
+    // pressed back to paper. The bar grows to the action's 44px while it's there.
+    .SectionLabel__action {
+      align-items: center;
+      padding-bottom: 0;
+      color: inherit;
+
+      @include hover('&:focus-visible, &:active, &[aria-expanded="true"]') {
+        background: var(--paper);
+        box-shadow: var(--gap-between) 0 0 var(--paper);
+        color: var(--ink);
+      }
+    }
   }
 }
