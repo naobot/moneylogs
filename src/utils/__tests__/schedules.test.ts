@@ -9,6 +9,7 @@ import {
   repeatPhrase,
   repeatSetup,
   resumeSkips,
+  schedulerToday,
   scheduleFormError,
   scheduleLabelOf,
   schedulesByCategory,
@@ -130,5 +131,16 @@ describe("repeatSetup / resumeSkips", () => {
     expect(resumeSkips(monthly(6), "2026-12-06", "2026-12-06")).toBe(true);
     // An entry ahead of time on its due day: only after keeps it from logging twice.
     expect(resumeSkips(monthly(20), "2026-12-06", "2026-12-20")).toBe(false);
+  });
+});
+
+describe("schedulerToday", () => {
+  // 7 dec 07:00 in Tokyo, still 6 dec in UTC.
+  const now = Date.parse("2026-12-06T22:00:00Z");
+
+  it("is the saved timezone's day, or UTC's without one (as the functions do)", () => {
+    expect(schedulerToday("Asia/Tokyo", now)).toBe("2026-12-07");
+    expect(schedulerToday(undefined, now)).toBe("2026-12-06");
+    expect(schedulerToday("Not/AZone", now)).toBe("2026-12-06");
   });
 });

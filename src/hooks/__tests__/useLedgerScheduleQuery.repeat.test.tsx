@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vite-plus/test";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { FirebaseError } from "firebase/app";
@@ -25,7 +25,7 @@ const repeatEntry = () => {
     return null;
   };
   act(() => createRoot(document.createElement("div")).render(<Probe />));
-  return (date: string, day: number) =>
+  return (date: string, day: number, timezone?: string) =>
     hook.repeatEntry.mutate({
       ledgerId: "l",
       input: {
@@ -37,7 +37,7 @@ const repeatEntry = () => {
       },
       owner: { uid: "u", userDocId: "d" },
       date,
-      today: "2026-12-06",
+      timezone,
     });
 };
 
@@ -50,16 +50,50 @@ const denied = new FirebaseError("permission-denied", "Missing or insufficient p
  */
 describe("useLedgerScheduleQuery: repeatEntry", () => {
   beforeEach(() => {
+    // 6 dec, midday UTC (evening in Tokyo, still 6 dec there too).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
     fb.addDoc.mockReset().mockResolvedValue({ id: "s1" });
     fb.updateDoc.mockReset().mockResolvedValue(undefined);
   });
 
-  it("books plainly when the first due day is after the entry anyway", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("books plainly when the first due day is after the entry anyway, with after", async () => {
     const run = repeatEntry();
     expect(await act(() => run("2026-11-05", 5))).toBe("set");
-    expect(created()[0]).not.toHaveProperty("after");
+    expect(created()[0]).toMatchObject({ after: "2026-11-05" });
     expect(created()[0]).not.toHaveProperty("paused");
     expect(fb.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it("decides by the scheduler's today (UTC without a saved timezone), not the browser's", async () => {
+    // 7 dec 07:00 in Tokyo is still 6 dec in UTC: a schedule on the 6th, booked new, would
+    // be due today for the scheduler, so it's created paused and resumed.
+    vi.setSystemTime(new Date("2026-12-06T22:00:00Z"));
+    const run = repeatEntry();
+    expect(await act(() => run("2026-12-06", 6))).toBe("set");
+    expect(created()[0]).toMatchObject({ after: "2026-12-06", paused: true });
+    expect(fb.updateDoc).toHaveBeenCalledOnce();
+  });
+
+  it("with a saved timezone, decides by that zone's today", async () => {
+    vi.setSystemTime(new Date("2026-12-06T22:00:00Z"));
+    const run = repeatEntry();
+    // 7 dec in Tokyo: a plain booking on the 6th is next month, after the entry.
+    expect(await act(() => run("2026-12-06", 6, "Asia/Tokyo"))).toBe("set");
+    expect(created()[0]).not.toHaveProperty("paused");
+    expect(created()[0]).toMatchObject({ after: "2026-12-06" });
+  });
+
+  it("books plainly without after where the rules don't know it", async () => {
+    fb.addDoc.mockRejectedValueOnce(denied);
+    const run = repeatEntry();
+    expect(await act(() => run("2026-11-05", 5))).toBe("set");
+    expect(created()[1]).not.toHaveProperty("after");
+    expect(created()[1]).not.toHaveProperty("paused");
   });
 
   it("creates it paused with after, then resumes it", async () => {

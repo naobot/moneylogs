@@ -70,7 +70,7 @@ const RepeatEntryForm = ({
       next === "never"
         ? { ...d, repeat: null, dayPicked: false }
         : // A new repeat (or monthly ↔ yearly) falls on the entry's date again.
-          { ...d, repeat: repeatOnDate(next, date), dayPicked: false, makeFixed: true },
+          { ...d, repeat: repeatOnDate(next, date), dayPicked: false },
     );
   const pick = (next: ScheduleRepeat) => setDraft((d) => ({ ...d, repeat: next, dayPicked: true }));
 
@@ -153,8 +153,9 @@ const RepeatEntryForm = ({
           size="sm"
           variant="primary"
           onClick={() => {
-            // Already fixed: nothing for Add to change.
-            onDone({ ...draft, makeFixed: !fixed && (draft.makeFixed || !!draft.repeat) });
+            // Only the switch's own value: a repeat's need for a fixed category is worked
+            // out when it's added, for whichever category the entry is in by then.
+            onDone(draft);
             onClose();
           }}
         />

@@ -27,6 +27,7 @@ import RepeatEntryModal from "./RepeatEntryModal";
 import {
   describeRepeat,
   EntryRepeat,
+  MAX_SCHEDULES_PER_CATEGORY,
   NO_REPEAT,
   repeatOnDate,
   ScheduleRepeat,
@@ -208,9 +209,6 @@ const EntryFormFields = ({
 
   const input = toEntryInput(values);
   const errors = validateEntry(input, categories);
-  // Adds clear instantly, so let the next one go while the previous write is in flight;
-  // edits wait for their save.
-  const canSave = errors.length === 0 && (mode === "add" || !isSaving);
   const amountTouched = values.amount.trim() !== "";
 
   // Money in can be income, or a refund against one of the categories.
@@ -224,6 +222,13 @@ const EntryFormFields = ({
       ? repeatOnDate(repeat.repeat.every, values.date)
       : repeat.repeat;
   const repeatSet = canRepeat && (!!repeats || repeat.makeFixed);
+  // The sheet checked the cap for the category it was opened on: the entry may have moved
+  // to a full one since. Add waits until it's another category or the repeat is dropped.
+  const scheduleCount = repeatSet && repeats ? repeatOptions.scheduleCount(category.id) : undefined;
+  const repeatFull = scheduleCount !== undefined && scheduleCount >= MAX_SCHEDULES_PER_CATEGORY;
+  // Adds clear instantly, so let the next one go while the previous write is in flight;
+  // edits wait for their save.
+  const canSave = errors.length === 0 && !repeatFull && (mode === "add" || !isSaving);
   const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   const notePlaceholder = credit
     ? "Example: pay, refund, cashback"
@@ -471,6 +476,13 @@ const EntryFormFields = ({
           fixed={isFixedCategory(category)}
           scheduleCount={repeatOptions.scheduleCount(category.id)}
         />
+      )}
+      {repeatFull && (
+        <p className="EntryForm__error">
+          <span className="keep-case">{category?.name}</span> already has{" "}
+          {MAX_SCHEDULES_PER_CATEGORY} scheduled payments. Pick another category, or drop the repeat
+          with its ×.
+        </p>
       )}
       {failed && <p className="EntryForm__error">Couldn't save that entry. Please try again.</p>}
     </form>

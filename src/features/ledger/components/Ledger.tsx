@@ -115,7 +115,8 @@ const LedgerEntries = ({
     const category = categories.find((c) => c.id === input.categoryId);
     if (!category) return;
     try {
-      if (extras.makeFixed && !isFixedCategory(category)) {
+      // A repeat needs a fixed category, whichever one the entry ended up in.
+      if ((extras.makeFixed || extras.repeat) && !isFixedCategory(category)) {
         await saveCategoryOps.mutate({
           ledgerId: ledger.id,
           ops: [{ type: "setFixed", id: category.id, fixed: true }],
@@ -134,7 +135,7 @@ const LedgerEntries = ({
           },
           owner: { uid: user.userId, userDocId: user.id },
           date: input.date,
-          today,
+          timezone: user.timezone,
         });
         track("schedule_payment", { action: "create", repeat: extras.repeat.every });
         showToast(

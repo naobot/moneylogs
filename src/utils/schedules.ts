@@ -11,6 +11,8 @@ import {
   scheduleInputError,
   ScheduleRepeat,
 } from "../../functions/src/schedulePlan";
+import { zoneOrUtc } from "../../functions/src/zones";
+import { todayInTz } from "@/utils/ledger";
 
 export { firstBooking, MAX_SCHEDULE_LABEL_LENGTH, MAX_SCHEDULES_PER_CATEGORY, scheduleInputError };
 export type { ScheduleInput, ScheduleRepeat };
@@ -154,11 +156,19 @@ export type EntryRepeat = {
   repeat: ScheduleRepeat | null;
   /** A day was picked for it, so the repeat stops following the entry's date. */
   dayPicked: boolean;
-  /** Make the entry's category a fixed cost (always, when it repeats). */
+  /** The fixed-cost switch, as the user set it (a repeat makes it fixed regardless). */
   makeFixed: boolean;
 };
 
 export const NO_REPEAT: EntryRepeat = { repeat: null, dayPicked: false, makeFixed: false };
+
+/**
+ * Today as the scheduler sees it: in the owner's saved timezone, or UTC without one (the
+ * functions' zoneOrUtc), never the browser's. Booking decisions must use this day: a
+ * browser ahead of UTC would otherwise think a plain booking already skips the entry.
+ */
+export const schedulerToday = (timezone?: string | null, now: number = Date.now()): string =>
+  todayInTz(zoneOrUtc(timezone), now);
 
 /**
  * How the add form sets up a schedule repeating an entry logged by hand on `date`, so that

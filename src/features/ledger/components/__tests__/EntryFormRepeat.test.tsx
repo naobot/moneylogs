@@ -74,9 +74,17 @@ describe("EntryForm: repeat this entry", () => {
   const fixedSwitch = () => modal()!.querySelector<HTMLButtonElement>('[role="switch"]')!;
 
   const setValue = (label: string, value: string) => {
-    const el = container.querySelector<HTMLElement>(
-      label === "amount" ? ".Amount__input" : `[aria-label="${label}"]`,
-    )!;
+    const byLabel = () => {
+      const l = Array.from(container.querySelectorAll("label")).find(
+        (el) => el.textContent === label,
+      );
+      return l ? document.getElementById(l.htmlFor) : null;
+    };
+    const el = (
+      label === "amount"
+        ? container.querySelector(".Amount__input")
+        : (container.querySelector(`[aria-label="${label}"]`) ?? byLabel())
+    ) as HTMLElement;
     if (el.getAttribute("role") === "combobox") return choose(el as HTMLButtonElement, value);
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     act(() => {
@@ -141,8 +149,8 @@ describe("EntryForm: repeat this entry", () => {
     setValue("amount", "1200");
     await act(async () => button("Add", container)!.click());
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amount: 1200 }), {
+      // Not makeFixed: Add makes whichever category it ends up in fixed (Ledger).
       repeat: { every: "year", month: 12, day: 6 },
-      makeFixed: true,
     });
     expect(chip()).toBeNull();
   });
@@ -179,5 +187,41 @@ describe("EntryForm: repeat this entry", () => {
     expect(button("monthly", modal()!)!.hasAttribute("aria-pressed")).toBe(false);
     done();
     expect(chip()).toBeNull();
+  });
+
+  it("dropping the repeat leaves the fixed-cost switch as the user had it", () => {
+    render();
+    openAndPick("monthly");
+    act(() => button("never", modal()!)!.click());
+    expect(fixedSwitch().getAttribute("aria-checked")).toBe("false");
+    done();
+    expect(chip()).toBeNull();
+  });
+
+  it("keeps the repeat when the category changes, and Add makes no fixed claim", async () => {
+    const { onSubmit } = render({ initial: { ...INITIAL, categoryId: "rent" } });
+    openAndPick("monthly");
+    done();
+    setValue("category", "food");
+    setValue("amount", "900");
+    await act(async () => button("Add", container)!.click());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "food" }), {
+      repeat: { every: "month", day: 6 },
+    });
+  });
+
+  it("waits when the entry moves to a category that's full of scheduled payments", async () => {
+    const { onSubmit } = render({}, { scheduleCount: (id) => (id === "rent" ? 20 : 0) });
+    openAndPick("monthly");
+    done();
+    setValue("amount", "900");
+    setValue("category", "rent");
+    expect(button("Add", container)!.disabled).toBe(true);
+    expect(container.textContent).toContain("Rent already has 20 scheduled payments");
+    // Dropping the repeat lets it go.
+    act(() => button("Don't repeat", container)!.click());
+    expect(button("Add", container)!.disabled).toBe(false);
+    await act(async () => button("Add", container)!.click());
+    expect(onSubmit.mock.calls[0]).toHaveLength(1);
   });
 });
