@@ -342,17 +342,21 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     text-transform: lowercase;
   }
 
-  &__fold {
+  // [↻] (repeat this entry) and [-], across from the date.
+  &__tools {
     grid-area: fold;
     justify-self: end;
-    // Phones pull its tap area into the padding so [-] lines up with the edge of the
+    display: flex;
+    // Phones pull the tap area into the padding so [-] lines up with the edge of the
     // boxes; wider screens leave it the padding (PR #336 review: too close to the edge).
     margin-right: -14px;
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
       margin-right: 0;
     }
+  }
 
+  &__fold {
     width: var(--tap-target);
     height: var(--tap-target);
     padding: 0;
@@ -368,6 +372,46 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       color: var(--inverse-ink);
       outline: none;
     }
+  }
+
+  // Set to repeat: pressed is a state, so it stays inverted.
+  &__repeat[aria-pressed="true"] {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  // What Add will do besides logging it ("↻ monthly · 6th ×"), beside the date: waiting,
+  // so a dotted frame.
+  &__repeatChip {
+    grid-area: repeat;
+    justify-self: start;
+    align-self: center;
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    border: var(--border-hairline) dotted var(--ink);
+    font-size: var(--phone-caption);
+
+    > button {
+      min-height: var(--tap-target);
+      padding: 0 ui(0.5em);
+      font: inherit;
+      color: var(--ink);
+      background: none;
+      border: 0;
+      cursor: pointer;
+      white-space: nowrap;
+
+      @include hover("&:focus-visible, &:active") {
+        background: var(--inverse-surface);
+        color: var(--inverse-ink);
+        outline: none;
+      }
+    }
+  }
+
+  &__repeatChipClear {
+    font-weight: 700;
   }
 
   // The date (and [-]), category | amount, the note across, then the action (with the
@@ -391,6 +435,24 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
         "category amount amount"
         "note note actions";
       gap: 10px 12px;
+    }
+  }
+
+  // Set to repeat: the chip gets its own row on phones, and sits between the date and
+  // [↻] [-] on wider screens.
+  &__fields--repeat {
+    grid-template-areas:
+      "date fold"
+      "repeat repeat"
+      "category amount"
+      "note note"
+      "actions actions";
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-template-areas:
+        "date repeat fold"
+        "category amount amount"
+        "note note actions";
     }
   }
 
@@ -2169,5 +2231,32 @@ $budget-pinned-top: 10px;
 
   &__share {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+// "Repeat this entry", from the add form's [↻] (RepeatEntryModal.tsx).
+.RepeatEntryModal {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+  }
+
+  &__on {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: ui(0.4em);
+    margin: 0;
+  }
+
+  &__help {
+    margin: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  &__fixedNote {
+    margin: 0;
   }
 }

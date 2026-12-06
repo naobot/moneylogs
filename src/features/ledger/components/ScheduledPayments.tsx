@@ -19,8 +19,9 @@ import {
   formatDueDay,
   MAX_SCHEDULE_LABEL_LENGTH,
   MAX_SCHEDULES_PER_CATEGORY,
-  MONTH_NAMES,
+  MONTH_OPTIONS,
   ordinal,
+  REPEAT_OPTIONS,
   ScheduleFormValues,
   scheduleFormError,
   scheduleFormOf,
@@ -32,11 +33,6 @@ import {
 } from "@/utils/schedules";
 
 const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c, label: c }));
-const REPEAT_OPTIONS = [
-  { value: "month", label: "monthly" },
-  { value: "year", label: "yearly" },
-];
-const MONTH_OPTIONS = MONTH_NAMES.map((m, i) => ({ value: String(i + 1), label: m }));
 
 export const SCHEDULE_HELP =
   "Scheduled payments are logged for you on the day, around 8am your time, and you'll get a notification so you can fix the amount if it changed. A day past a month's end falls on its last day.";

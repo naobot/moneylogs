@@ -20,6 +20,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - Sidebar: views, periods and sublogs as joined stacks with no headings, 18px apart, the first flush with the main column's top.
 - Wide rows: edit (pencil) and delete (bin) icon buttons on hover. Entry rows: `min-height: 44px; padding: 10px 12px; line-height: 1.4` so multi-line notes don't crowd the borders.
 - Entry form (PR #336 review): folds into the "[+] add entry" bar at every width, like the social log's "new post". Opened: the date as text (a tap opens the OS calendar, no label) with [-] across, category | amount, the note on its own row, then add (full width with its label centred on phones). Editing an entry on a wide screen keeps one row.
+- Repeat this entry: `[↻]` beside `[-]` in the open add form (spending only, not when editing) opens a sheet: **never | monthly | yearly**, the day (it follows the entry's date until one is picked), and the category as a fixed cost (a switch, or a sentence when repeating makes it one). Nothing saves there: a dotted chip (`↻ monthly · 6th ×`) shows what Add will do; Add logs the entry, then sets up the scheduled payment starting after the entry's day. The schedule lives under the category in Categories as before.
 - Sublogs: nav chip `↳ coffee fund`; the sublog line in the parent is framed with the nested-frame mark; inside a sublog the crumb "counts as coffee fund in household ›" is a fixed footer.
 
 ## Search (2026-12, after the audit)

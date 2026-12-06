@@ -108,9 +108,21 @@ export const nextOccurrence = (repeat: ScheduleRepeat, day: string): string =>
  * The first due day a booking takes. A new schedule counts today when it's due today (it's
  * logged at LOG_HOUR, or by the next hourly run if that's passed). A changed repeat or an
  * unpause starts from tomorrow: today may already be logged, and paused days aren't caught up.
+ *
+ * `after` (a new schedule only) is a day already logged by hand: the add form's "repeat
+ * this entry" sets it to the entry's date, so the schedule starts with the next one and
+ * never logs that day a second time, even when it's today or ahead.
  */
-export const firstBooking = (repeat: ScheduleRepeat, today: string, isNew: boolean): string =>
-  isNew ? firstDue(repeat, today) : nextOccurrence(repeat, today);
+export const firstBooking = (
+  repeat: ScheduleRepeat,
+  today: string,
+  isNew: boolean,
+  after?: string,
+): string => {
+  if (!isNew) return nextOccurrence(repeat, today);
+  const from = after && DAY_RE.test(after) ? nextDay(after) : today;
+  return firstDue(repeat, from > today ? from : today);
+};
 
 /** The instant (ms) of LOG_HOUR on `day` in the zone (UTC when it's missing or unknown). */
 export const dueInstant = (day: string, timezone?: unknown): number => {
@@ -175,6 +187,8 @@ export type ParsedSchedule = ScheduleInput & {
   ownerDocId: string;
   paused: boolean;
   nextDue?: string;
+  /** A day logged by hand already: the first booking comes after it (see firstBooking). */
+  after?: string;
 };
 
 export const parseSchedule = (raw: unknown): ParsedSchedule | null => {
@@ -197,6 +211,7 @@ export const parseSchedule = (raw: unknown): ParsedSchedule | null => {
     ownerDocId: r.ownerDocId,
     paused: r.paused === true,
     ...(typeof r.nextDue === "string" && DAY_RE.test(r.nextDue) ? { nextDue: r.nextDue } : {}),
+    ...(typeof r.after === "string" && DAY_RE.test(r.after) ? { after: r.after } : {}),
   };
 };
 

@@ -125,6 +125,10 @@ vi.mock("@/hooks/useMonthReview", () => ({
   saveMonthReview: async () => {},
 }));
 vi.mock("@/hooks/useLedgerSchedules", () => ({ useLedgerSchedules: () => ({ schedules: [] }) }));
+vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));
+vi.mock("@/hooks/useLedgerScheduleQuery", () => ({
+  useLedgerScheduleQuery: () => ({ addSchedule: { mutate: vi.fn() } }),
+}));
 // The buddy reads and writes its month review; here it's only its face.
 vi.mock("@/features/ledger/buddy/BudgetBuddy", () => ({
   BudgetBuddy: () => <button className="BudgetBuddy BudgetBuddy--happy">ฅ^•ω•^ฅ</button>,
@@ -401,6 +405,32 @@ describe("financial log screen (visual)", () => {
     expect(getComputedStyle(add).justifyContent).toBe("center");
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · new entry");
+  });
+
+  it("on a phone, repeating an entry: [↻] beside [-], its window, then the chip", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    click(v.container.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = v.container.querySelector<HTMLElement>("form.EntryForm")!;
+    click(form.querySelector('[aria-label="Repeat this entry"]'));
+    await v.settled();
+    const modal = document.querySelector<HTMLElement>(".RepeatEntryModal")!;
+    click(Array.from(modal.querySelectorAll("button")).find((b) => b.textContent === "monthly")!);
+    await v.settled();
+    await v.sizes("financial log phone · repeat this entry");
+    click(Array.from(modal.querySelectorAll("button")).find((b) => b.textContent === "Done")!);
+    await v.settled();
+    const chip = form.querySelector<HTMLElement>(".EntryForm__repeatChip")!;
+    expect(chip.textContent).toContain("monthly");
+    // On phones the chip has a row of its own, between the date and the boxes.
+    const date = form.querySelector(".EntryForm__cell--date")!.getBoundingClientRect();
+    const category = form.querySelector(".EntryForm__cell--category")!.getBoundingClientRect();
+    const box = chip.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(date.bottom);
+    expect(box.bottom).toBeLessThanOrEqual(category.top);
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("financial log phone · new entry repeating");
   });
 
   it("wide: the add form folds into its bar too, and opens with Add right of the note", async () => {

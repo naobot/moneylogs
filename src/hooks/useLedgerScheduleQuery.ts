@@ -17,10 +17,13 @@ export const useLedgerScheduleQuery = () => {
     ledgerId,
     input,
     owner,
+    after,
   }: {
     ledgerId: string;
     input: ScheduleInput;
     owner: ScheduleOwner;
+    /** A day already logged by hand ("YYYY-MM-DD"): the first one booked comes after it. */
+    after?: string;
   }): Promise<string> => {
     const res = await addDoc(collection(db, "ledgers", ledgerId, "schedules"), {
       categoryId: input.categoryId,
@@ -30,6 +33,7 @@ export const useLedgerScheduleQuery = () => {
       repeat: input.repeat,
       ownerUid: owner.uid,
       ownerDocId: owner.userDocId,
+      ...(after ? { after } : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });

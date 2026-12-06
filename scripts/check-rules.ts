@@ -520,6 +520,12 @@ async function main() {
   await denied("a schedule with no amount", () =>
     addDoc(schedules, scheduleData(alice, { amount: 0 })),
   );
+  await allowed("a schedule starting after a day logged by hand", () =>
+    addDoc(schedules, scheduleData(alice, { after: "2026-12-06" })),
+  );
+  await denied("a schedule with a malformed after", () =>
+    addDoc(schedules, scheduleData(alice, { after: "tomorrow" })),
+  );
   await allowed("the owner changing the amount and pausing", () =>
     updateDoc(scheduleRef, { amount: 1250, paused: true, updatedAt: serverTimestamp() }),
   );
@@ -528,6 +534,9 @@ async function main() {
   );
   await denied("the owner moving it to another category", () =>
     updateDoc(scheduleRef, { categoryId: "food", updatedAt: serverTimestamp() }),
+  );
+  await denied("the owner setting after later", () =>
+    updateDoc(scheduleRef, { after: "2026-12-30", updatedAt: serverTimestamp() }),
   );
   await signInAs(bob);
   await allowed("another member reading it", () => getDoc(scheduleRef));

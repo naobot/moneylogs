@@ -3,8 +3,12 @@ import {
   dayChoices,
   describeRepeat,
   formatDueDay,
+  MAX_SCHEDULE_LABEL_LENGTH,
   ordinal,
+  repeatOnDate,
+  repeatPhrase,
   scheduleFormError,
+  scheduleLabelOf,
   schedulesByCategory,
   switchRepeat,
   withMonth,
@@ -79,5 +83,28 @@ describe("schedules", () => {
     ]);
     expect(grouped.get("a")!.map((x) => x.label)).toEqual(["insurance", "rent"]);
     expect(grouped.get("b")!.map((x) => x.label)).toEqual(["gym"]);
+  });
+});
+
+describe("repeatOnDate", () => {
+  it("falls on the entry's day monthly and its date yearly", () => {
+    expect(repeatOnDate("month", "2026-12-06")).toEqual({ every: "month", day: 6 });
+    expect(repeatOnDate("year", "2026-02-29")).toEqual({ every: "year", month: 2, day: 29 });
+  });
+});
+
+describe("scheduleLabelOf", () => {
+  it("uses the note, else the category's name, cut to fit", () => {
+    expect(scheduleLabelOf(" netflix ", "subscriptions")).toBe("netflix");
+    expect(scheduleLabelOf("", "rent")).toBe("rent");
+    expect(scheduleLabelOf(undefined, "rent")).toBe("rent");
+    expect(scheduleLabelOf("x".repeat(60), "rent")).toHaveLength(MAX_SCHEDULE_LABEL_LENGTH);
+  });
+});
+
+describe("repeatPhrase", () => {
+  it("reads as part of a sentence", () => {
+    expect(repeatPhrase({ every: "month", day: 22 })).toBe("on the 22nd of every month");
+    expect(repeatPhrase({ every: "year", month: 3, day: 12 })).toBe("every year on 12 mar");
   });
 });

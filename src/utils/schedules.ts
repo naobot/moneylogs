@@ -4,6 +4,7 @@ import { parseAmount } from "@/utils/ledgerEntries";
 // Shared with the Cloud Functions, so the form checks what the hourly run will accept.
 import {
   daysInMonth,
+  firstBooking,
   MAX_SCHEDULE_LABEL_LENGTH,
   MAX_SCHEDULES_PER_CATEGORY,
   ScheduleInput,
@@ -11,7 +12,7 @@ import {
   ScheduleRepeat,
 } from "../../functions/src/schedulePlan";
 
-export { MAX_SCHEDULE_LABEL_LENGTH, MAX_SCHEDULES_PER_CATEGORY, scheduleInputError };
+export { firstBooking, MAX_SCHEDULE_LABEL_LENGTH, MAX_SCHEDULES_PER_CATEGORY, scheduleInputError };
 export type { ScheduleInput, ScheduleRepeat };
 
 export const MONTH_NAMES = [
@@ -29,6 +30,12 @@ export const MONTH_NAMES = [
   "dec",
 ] as const;
 
+export const REPEAT_OPTIONS = [
+  { value: "month", label: "monthly" },
+  { value: "year", label: "yearly" },
+];
+export const MONTH_OPTIONS = MONTH_NAMES.map((m, i) => ({ value: String(i + 1), label: m }));
+
 /** 1 → "1st", 22 → "22nd", 13 → "13th". */
 export const ordinal = (n: number): string => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
@@ -41,6 +48,12 @@ export const describeRepeat = (repeat: ScheduleRepeat): string =>
   repeat.every === "month"
     ? `monthly · ${ordinal(repeat.day)}`
     : `yearly · ${repeat.day} ${MONTH_NAMES[repeat.month - 1]}`;
+
+/** For a sentence: "on the 5th of every month", "every year on 12 mar". */
+export const repeatPhrase = (repeat: ScheduleRepeat): string =>
+  repeat.every === "month"
+    ? `on the ${ordinal(repeat.day)} of every month`
+    : `every year on ${repeat.day} ${MONTH_NAMES[repeat.month - 1]}`;
 
 /** "2026-12-05" → "5 dec", with the year only when it isn't `thisYear`. */
 export const formatDueDay = (day: string, thisYear?: string): string => {
@@ -121,3 +134,28 @@ export const schedulesByCategory = (
   for (const s of sorted) out.set(s.categoryId, [...(out.get(s.categoryId) ?? []), s]);
   return out;
 };
+
+/** A repeat that falls on an entry's date ("YYYY-MM-DD"): its day monthly, its date yearly. */
+export const repeatOnDate = (every: "month" | "year", date: string): ScheduleRepeat => {
+  const [, m, d] = date.split("-").map(Number);
+  return every === "month" ? { every: "month", day: d } : { every: "year", month: m, day: d };
+};
+
+/**
+ * A scheduled payment's name from an entry: its note, or the category's name when there's
+ * none, cut to fit.
+ */
+export const scheduleLabelOf = (note: string | undefined, categoryName: string): string =>
+  ((note ?? "").trim() || categoryName).slice(0, MAX_SCHEDULE_LABEL_LENGTH).trim();
+
+/** What the add form holds for its next entry: set in its repeat window, acted on by Add. */
+export type EntryRepeat = {
+  /** Log it again for you on this schedule (spending only). */
+  repeat: ScheduleRepeat | null;
+  /** A day was picked for it, so the repeat stops following the entry's date. */
+  dayPicked: boolean;
+  /** Make the entry's category a fixed cost (always, when it repeats). */
+  makeFixed: boolean;
+};
+
+export const NO_REPEAT: EntryRepeat = { repeat: null, dayPicked: false, makeFixed: false };

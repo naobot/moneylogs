@@ -61,7 +61,12 @@ export const bookSchedule = onDocumentWritten(
     const owner = await db.collection("users").doc(schedule.ownerDocId).get();
     const timezone = zoneOrUtc(owner.get("timezone"));
     const isNew = !before?.exists;
-    const nextDue = firstBooking(schedule.repeat, dayIn(Date.now(), timezone), isNew);
+    const nextDue = firstBooking(
+      schedule.repeat,
+      dayIn(Date.now(), timezone),
+      isNew,
+      schedule.after,
+    );
     await after.ref.update({
       nextDue,
       nextDueAt: Timestamp.fromMillis(dueInstant(nextDue, timezone)),

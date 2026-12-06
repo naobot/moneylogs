@@ -596,7 +596,7 @@ service cloud.firestore {
         return d.keys().hasOnly(
                ['categoryId', 'label', 'amount', 'currency', 'repeat', 'paused',
                 'ownerUid', 'ownerDocId', 'createdAt', 'updatedAt',
-                'nextDue', 'nextDueAt', 'lastLogged'])
+                'nextDue', 'nextDueAt', 'lastLogged', 'after'])
           && d.keys().hasAll(
                ['categoryId', 'label', 'amount', 'currency', 'repeat',
                 'ownerUid', 'ownerDocId', 'createdAt', 'updatedAt'])
@@ -606,6 +606,11 @@ service cloud.firestore {
           && d.currency in ['JPY', 'USD', 'CAD', 'KRW', 'CNY', 'SGD', 'EUR', 'GBP', 'NTD', 'AUD', 'MYR']
           && validRepeat(d.repeat)
           && (!('paused' in d) || d.paused is bool)
+          // A day already logged by hand (the add form's "repeat"): booking starts after it.
+          // Set on create only: updates can't touch it (affectedKeys below).
+          && (!('after' in d)
+              || (d.after is string
+                  && d.after.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
           && d.ownerUid == request.auth.uid
           && d.updatedAt == request.time;
       }

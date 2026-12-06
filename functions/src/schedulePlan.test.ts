@@ -74,6 +74,23 @@ describe("firstBooking", () => {
     expect(firstBooking(monthly(1), "2026-12-01", false)).toBe("2027-01-01");
     expect(firstBooking(monthly(5), "2026-12-01", false)).toBe("2026-12-05");
   });
+
+  it("starts after a day already logged by hand", () => {
+    // Logged today, due today: the next one is next month's.
+    expect(firstBooking(monthly(6), "2026-12-06", true, "2026-12-06")).toBe("2027-01-06");
+    expect(firstBooking(yearly(12, 6), "2026-12-06", true, "2026-12-06")).toBe("2027-12-06");
+    // Logged ahead of time: nothing on or before that day.
+    expect(firstBooking(monthly(20), "2026-12-06", true, "2026-12-20")).toBe("2027-01-20");
+    expect(firstBooking(monthly(10), "2026-12-06", true, "2026-12-20")).toBe("2027-01-10");
+    // Logged in the past: from today as usual (missed days aren't caught up).
+    expect(firstBooking(monthly(5), "2026-12-06", true, "2026-11-05")).toBe("2027-01-05");
+    expect(firstBooking(monthly(8), "2026-12-06", true, "2026-11-08")).toBe("2026-12-08");
+  });
+
+  it("ignores after for a changed schedule or a malformed day", () => {
+    expect(firstBooking(monthly(6), "2026-12-06", false, "2027-03-01")).toBe("2027-01-06");
+    expect(firstBooking(monthly(6), "2026-12-06", true, "soon")).toBe("2026-12-06");
+  });
 });
 
 describe("dueInstant", () => {
@@ -176,6 +193,12 @@ describe("scheduleInputError / parseSchedule", () => {
       paused: false,
       nextDue: "2026-12-01",
     });
+    expect(
+      parseSchedule({ ...input, ownerUid: "u", ownerDocId: "d", after: "2026-12-06" })?.after,
+    ).toBe("2026-12-06");
+    expect(
+      parseSchedule({ ...input, ownerUid: "u", ownerDocId: "d", after: "today" }),
+    ).not.toHaveProperty("after");
     expect(parseSchedule({ ...input, ownerDocId: "d" })).toBeNull();
     expect(parseSchedule(null)).toBeNull();
   });
