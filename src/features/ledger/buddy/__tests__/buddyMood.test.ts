@@ -145,6 +145,54 @@ describe("buddyMood without a budget", () => {
   });
 });
 
+describe("buddyMood in a shared log", () => {
+  const shared = { shared: true } as const;
+
+  it.each([150, 575, 800, 1200])(
+    "stays content at %d of 1000, however the group spends",
+    (spent) => {
+      expect(moodAt(spent, budgeted, shared).mood).toBe("content");
+    },
+  );
+
+  it("doesn't compare with last month", () => {
+    const state = buddyMood({
+      ledgerId: "l1",
+      categories: unbudgeted,
+      current: monthDoc("2026-11", { food: { CAD: 200 } }),
+      previous: monthDoc("2026-10", { food: { CAD: 100 } }, ["10"]),
+      today: TODAY,
+      localHour: 12,
+      ...shared,
+    });
+    expect(state.mood).toBe("content");
+    expect(state.facts.change).toBeNull();
+  });
+
+  it("leaves out today's and yesterday's spending", () => {
+    const { day, shared: isShared } = moodAt(575, budgeted, shared).facts;
+    expect(isShared).toBe(true);
+    expect(day?.spending).toBeUndefined();
+    expect(day?.yesterday).toBeUndefined();
+    expect(moodAt(575).facts.day?.spending).toBeDefined();
+  });
+
+  it("still cheers the person's own no-spend days", () => {
+    const state = moodAt(1200, budgeted, {
+      ...shared,
+      confirmedNoSpend: new Set(["2026-11-12", "2026-11-13", "2026-11-14"]),
+    });
+    expect(state.mood).toBe("happy");
+  });
+
+  it("is idle with nothing logged", () => {
+    expect(
+      buddyMood({ ledgerId: "l1", categories: budgeted, today: TODAY, localHour: 12, ...shared })
+        .mood,
+    ).toBe("idle");
+  });
+});
+
 describe("buddyMood quirks", () => {
   it("is idle when nothing's been spent this month", () => {
     expect(

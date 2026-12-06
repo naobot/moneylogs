@@ -19,6 +19,7 @@ import {
   visitRollsLeft,
 } from "./knickknacks";
 import {
+  isSoloLog,
   LuckState,
   luckOf,
   settledLuck,
@@ -39,6 +40,9 @@ type MonthDoc = {
  * Spending habits across the person's financial logs (luck.ts spendingScore): each log
  * they're a member of that isn't archived, graded on this month's budget pace, or on how
  * it compares with recent months when it has no budgets.
+ *
+ * Only solo logs count (isSoloLog): a shared log's totals are everyone's, and nobody's luck
+ * should go up or down with someone else's spending.
  */
 const spendingAcrossLogs = async ({
   db,
@@ -53,7 +57,12 @@ const spendingAcrossLogs = async ({
 }): Promise<number> => {
   const ledgers = (
     await db.collection("ledgers").where("memberUids", "array-contains", uid).get()
-  ).docs.filter((l) => l.get("archived") !== true && l.get("deleting") !== true);
+  ).docs.filter(
+    (l) =>
+      l.get("archived") !== true &&
+      l.get("deleting") !== true &&
+      isSoloLog(l.get("memberUids") as unknown),
+  );
   if (!ledgers.length) return spendingScore([]);
 
   // The person's own current month, then the history: last month first.

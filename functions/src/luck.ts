@@ -187,6 +187,14 @@ export const spendingGrade = (paceRatio: number | null): number | null => {
 };
 
 /**
+ * Whether a log's spending can grade the person's luck: only a log with no other members,
+ * since a shared log's totals are everyone's and nobody is punished or rewarded for
+ * someone else's habits.
+ */
+export const isSoloLog = (memberUids: unknown): boolean =>
+  Array.isArray(memberUids) && memberUids.length <= 1;
+
+/**
  * Spending habits across the person's active logs: the mean grade, leaving out logs
  * with too little recent spending (so a fresh, empty log with a huge budget can't prop
  * luck up) and logs with nothing to grade. Neutral (0.5) when no log counts.

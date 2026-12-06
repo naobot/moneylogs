@@ -55,6 +55,14 @@ describe("eveningCheckIn", () => {
     expect(check("2026-11-20", {}, CHECK_IN_FROM_HOUR)).toBe("quiet");
   });
 
+  it("never checks in on a shared log", () => {
+    const byMonth = docs({ ...history(5, 90), "2026-11-20": { CAD: 1 } });
+    const at = { today: "2026-11-20", localHour: 18, current: byMonth["2026-11"] };
+    expect(eveningCheckIn(at)).toBe("light");
+    expect(eveningCheckIn({ ...at, shared: true })).toBeNull();
+    expect(eveningCheckIn({ today: "2026-11-20", localHour: 18, shared: true })).toBeNull();
+  });
+
   it("cheers a day with nothing spent yet, whatever the history", () => {
     expect(check("2026-11-20", {})).toBe("quiet");
     expect(check("2026-11-20", { ...history(10, 50), "2026-11-20": { CAD: 0 } })).toBe("quiet");

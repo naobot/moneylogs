@@ -17,6 +17,7 @@ import {
   MOMENTUM_ENTRY_GAIN,
   MOMENTUM_GAIN,
   MOMENTUM_START,
+  isSoloLog,
   nextLuckState,
   rollChance,
   spendingGrade,
@@ -201,6 +202,19 @@ describe("spending", () => {
   it("is neutral with no log to go on", () => {
     expect(spendingScore([])).toBe(0.5);
     expect(spendingScore([{ loggedDays: 0, grade: 1 }])).toBe(0.5);
+  });
+});
+
+describe("isSoloLog", () => {
+  it("counts only logs with no other members", () => {
+    expect(isSoloLog(["me"])).toBe(true);
+    // Someone else's spending never moves the person's luck.
+    expect(isSoloLog(["me", "them"])).toBe(false);
+  });
+
+  it("leaves out a log with no member list", () => {
+    expect(isSoloLog(undefined)).toBe(false);
+    expect(isSoloLog("me")).toBe(false);
   });
 });
 

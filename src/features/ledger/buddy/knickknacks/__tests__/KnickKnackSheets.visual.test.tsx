@@ -69,7 +69,8 @@ const find = (item: string, extra: Partial<KnickKnackFind> = {}) =>
 const ledger = {
   id: "l1",
   categories: [{ id: "food", name: "Food", order: 0 }],
-} as unknown as Pick<Ledger, "id" | "categories">;
+  memberUids: ["u1"],
+} as unknown as Pick<Ledger, "id" | "categories" | "memberUids">;
 
 describe("knick-knack sheets (visual)", () => {
   const v = useVisualHarness();
