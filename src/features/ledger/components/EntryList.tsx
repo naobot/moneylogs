@@ -25,6 +25,7 @@ import { resolveCategory } from "@/utils/ledger";
 import { Currency } from "@/types/user";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
+import Marquee from "@/components/Marquee";
 import { formatEntryAmount, groupEntriesByDay, planMove } from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 
@@ -218,7 +219,9 @@ export const EntryList = ({
                 label={`${category}${entry.note ? `, ${entry.note}` : ""}`}
               >
                 <span className="EntryList__what">
-                  <strong className="EntryList__category keep-case">{category}</strong>
+                  <strong className="EntryList__category keep-case">
+                    <Marquee host=".EntryList__row">{category}</Marquee>
+                  </strong>
                   {hasNote && (
                     <span className="EntryList__note">
                       {entry.scheduleId && (
@@ -463,7 +466,7 @@ const SublogRow = ({ row, to }: { row: SublogDayRow; to?: string }) => {
     <>
       <span className="SublogRow__name">
         <SublogMark />
-        <SublogName name={row.name} />
+        <SublogName name={row.name} marqueeHost=".SublogRow" />
       </span>
       <span className="SublogRow__count">
         {row.count} {row.count === 1 ? "entry" : "entries"} · logged in its own log
