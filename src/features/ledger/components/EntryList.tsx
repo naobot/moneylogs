@@ -25,7 +25,7 @@ import { resolveCategory } from "@/utils/ledger";
 import { Currency } from "@/types/user";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
-import { formatEntryAmount, groupEntriesByDay, positionBetween } from "@/utils/ledgerEntries";
+import { formatEntryAmount, groupEntriesByDay, planMove } from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 
 import Icon from "@/components/Icon";
@@ -63,7 +63,7 @@ type EntryListProps = {
    * Phones: ⋯ → reorder shows the handles for that day until "done". Unset: no reordering
    * (search results, the landing preview).
    */
-  onMove?: (entryId: string, position: number) => Promise<unknown>;
+  onMove?: (positions: ReadonlyMap<string, number>) => Promise<unknown>;
 };
 
 export const EntryList = ({
@@ -134,16 +134,17 @@ export const EntryList = ({
     const to = dayEntries.findIndex((e) => e.id === over.id);
     if (from === -1 || to === -1) return;
     const order = arrayMove(dayEntries, from, to);
-    const position = positionBetween(order[to - 1], order[to + 1]);
-    if (position === undefined) return;
-    const id = String(active.id);
-    setMoving((m) => new Map(m).set(id, position));
-    void onMove(id, position)
+    // Usually just the dragged entry; a few of your own around it when there's no room
+    // between its neighbours. Null: no room at all, so it stays where it was.
+    const positions = planMove(order, to, isMine);
+    if (!positions) return;
+    setMoving((m) => new Map([...m, ...positions]));
+    void onMove(positions)
       .catch((err) => reportError(err, { feature: "ledger_entry", action: "move_entry" }))
       .finally(() =>
         setMoving((m) => {
           const next = new Map(m);
-          next.delete(id);
+          for (const id of positions.keys()) next.delete(id);
           return next;
         }),
       );

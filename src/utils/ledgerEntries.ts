@@ -51,6 +51,66 @@ export const positionBetween = (
   return undefined;
 };
 
+/** The rank an entry would be given now: a pending entry's (Infinity) is "just now". */
+const finiteRank = (e: Ranked) => {
+  const r = entryRank(e);
+  return Number.isFinite(r) ? r : Date.now();
+};
+
+/**
+ * The writes that put a dragged entry at index `to` of `order` (the day's entries, highest
+ * rank first, already rearranged as dropped). Usually that's the moved entry alone, at
+ * positionBetween its neighbours. When there's no number strictly between them (entries a
+ * CSV import or a scheduled payment wrote in one batch share a createdAt, and repeated
+ * drops into one gap run out of float precision) it re-spaces the moved entry together
+ * with the user's own entries next to it, evenly between the nearest entries they can't
+ * write. Returns null when even that has no room (dropped between two of someone else's
+ * entries that tie), so the drop is refused instead of landing somewhere else.
+ */
+export const planMove = <T extends Ranked & { id: string }>(
+  order: ReadonlyArray<T>,
+  to: number,
+  canWrite: (entry: T) => boolean,
+): Map<string, number> | null => {
+  const moved = order[to];
+  if (!moved) return null;
+  const above = order[to - 1];
+  const below = order[to + 1];
+  const single = positionBetween(above, below);
+  if (single === undefined) return null;
+  const fits = (!above || finiteRank(above) > single) && (!below || single > finiteRank(below));
+  if (fits) return new Map([[moved.id, single]]);
+
+  // Widen to the run of the user's own entries around the drop.
+  let first = to;
+  while (first > 0 && canWrite(order[first - 1]!)) first--;
+  let last = to;
+  while (last < order.length - 1 && canWrite(order[last + 1]!)) last++;
+  const run = order.slice(first, last + 1);
+  const hi = first > 0 ? finiteRank(order[first - 1]!) : undefined;
+  const lo = last < order.length - 1 ? finiteRank(order[last + 1]!) : undefined;
+
+  let positions: number[];
+  if (hi !== undefined && lo !== undefined) {
+    const step = (hi - lo) / (run.length + 1);
+    positions = run.map((_, i) => hi - step * (i + 1));
+  } else if (hi !== undefined) {
+    positions = run.map((_, i) => hi - (i + 1));
+  } else if (lo !== undefined) {
+    positions = run.map((_, i) => lo + (run.length - i));
+  } else {
+    // The whole day is the user's: keep it where its newest entry already sits.
+    const top = Math.max(...run.map(finiteRank));
+    positions = run.map((_, i) => top - i);
+  }
+
+  const bounded = [hi ?? Infinity, ...positions, lo ?? -Infinity];
+  for (let i = 1; i < bounded.length; i++) {
+    if (!(bounded[i - 1]! > bounded[i]!)) return null;
+  }
+  return new Map(run.map((e, i) => [e.id, positions[i]!]));
+};
+
 /** Sum amounts per currency. Floating-point noise is rounded to 2dp. */
 export const sumByCurrency = (
   entries: ReadonlyArray<Pick<LedgerEntry, "amount" | "currency">>,

@@ -257,9 +257,9 @@ const LedgerEntries = ({
           isDeleting={deleteEntry.isLoading}
           onEdit={(entryId, input) => editEntry.mutate({ ledgerId: ledger.id, entryId, input })}
           onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
-          onMove={(entryId, position) => {
+          onMove={(positions) => {
             track("reorder_entry", { shared_log: isShared });
-            return moveEntry.mutate({ ledgerId: ledger.id, entryId, position });
+            return moveEntry.mutate({ ledgerId: ledger.id, positions });
           }}
         />
       )}
