@@ -10,20 +10,24 @@ import { reportError } from "@/utils/reportError";
 /** New posts/entries by other people per log id. A log missing from the map shows no badge. */
 export type LogActivity = Record<string, number>;
 
-const countQueryFor = (target: ActivityTarget, me: { docId: string; uid: string }) => {
-  const since = Timestamp.fromMillis(target.sinceMs);
+const countQueryFor = (target: ActivityTarget, uid: string) => {
   if (target.kind === "social") {
-    return query(
-      collection(db, "log_posts"),
+    const byMember = [
       where("group", "==", doc(db, "log_groups", target.id)),
-      where("author", "!=", doc(db, "users", me.docId)),
-      where("createdAt", ">", since),
-    );
+      where("author", "==", doc(db, "users", target.authorId)),
+    ];
+    return target.sinceMs === undefined
+      ? query(collection(db, "log_posts"), ...byMember)
+      : query(
+          collection(db, "log_posts"),
+          ...byMember,
+          where("createdAt", ">", Timestamp.fromMillis(target.sinceMs)),
+        );
   }
   return query(
     collection(db, "ledgers", target.id, "entries"),
-    where("authorUid", "!=", me.uid),
-    where("createdAt", ">", since),
+    where("authorUid", "!=", uid),
+    where("createdAt", ">", Timestamp.fromMillis(target.sinceMs)),
   );
 };
 
@@ -31,8 +35,10 @@ const countQueryFor = (target: ActivityTarget, me: { docId: string; uid: string 
 export const ACTIVITY_RECOUNT_MIN_GAP_MS = 60 * 1000;
 
 /**
- * How much other people have added to each of the user's current logs since they last
- * opened it. One aggregation query per log (about one read each), fetched on mount (Home
+ * How much other people have added to each of the user's current logs that they haven't
+ * seen: per member for social logs, since they last opened it for ledgers (see
+ * utils/logActivity). One aggregation query per social-log member or ledger (about one
+ * read each), fetched on mount (Home
  * is re-mounted on every return from a log) and again when the app or tab comes back
  * into view: the phone app resumes on Home without remounting, and a browser tab can sit
  * on it, so counting only on mount missed posts made meanwhile.
@@ -54,7 +60,7 @@ export const useLogActivity = ({
   const targets = useMemo(() => logsToCount({ groups, ledgers, user }), [groups, ledgers, user]);
   // Only refetch when the set of logs or their markers actually change, not on every
   // user-doc or groups snapshot.
-  const key = targets.map((t) => `${t.kind}:${t.id}:${t.sinceMs}`).join("|");
+  const key = targets.length ? JSON.stringify(targets) : "";
 
   const [state, setState] = useState<{ key: string; activity: LogActivity } | null>(null);
   // Bumped to recount the same logs (see the visibility listener below).
@@ -75,16 +81,12 @@ export const useLogActivity = ({
     if (!docId || !uid || !key) return;
     let cancelled = false;
     lastCountAt.current = Date.now();
-    const me = { docId, uid };
-    const pending = key.split("|").map((part) => {
-      const [kind, id, sinceMs] = part.split(":");
-      return { kind, id, sinceMs: Number(sinceMs) } as ActivityTarget;
-    });
+    const pending = JSON.parse(key) as ActivityTarget[];
 
     void Promise.all(
       pending.map(async (target) => {
         try {
-          const snap = await getCountFromServer(countQueryFor(target, me));
+          const snap = await getCountFromServer(countQueryFor(target, uid));
           return [target.id, snap.data().count] as const;
         } catch (err) {
           // permission-denied: a ledger deleted moments ago. Anything else (most often a
@@ -102,7 +104,9 @@ export const useLogActivity = ({
     ).then((results) => {
       if (cancelled) return;
       const activity: LogActivity = {};
-      for (const result of results) if (result) activity[result[0]] = result[1];
+      for (const result of results) {
+        if (result) activity[result[0]] = (activity[result[0]] ?? 0) + result[1];
+      }
       setState({ key, activity });
     });
 

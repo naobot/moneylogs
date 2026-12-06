@@ -23,6 +23,7 @@ const user = {
   id: "doc-1",
   userId: "uid-1",
   logLastViewedAt: { l1: { seconds: (NOW - 3_600_000) / 1000 } },
+  viewTracking: { g1: { ana: { lastViewedAt: { seconds: (NOW - 3_600_000) / 1000 } } } },
 };
 vi.mock("@/contexts", () => ({ useCurrentUser: () => ({ user }) }));
 
@@ -30,9 +31,11 @@ import { ACTIVITY_RECOUNT_MIN_GAP_MS, useLogActivity } from "@/hooks/useLogActiv
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const groups: Group[] = [];
+const noGroups: Group[] = [];
 const ledgers = [{ id: "l1" }];
-const Probe = () => <span>{JSON.stringify(useLogActivity({ groups, ledgers }).activity)}</span>;
+const Probe = ({ groups = noGroups }: { groups?: Group[] }) => (
+  <span>{JSON.stringify(useLogActivity({ groups, ledgers }).activity)}</span>
+);
 
 const setVisibility = (state: "visible" | "hidden") => {
   Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
@@ -90,5 +93,21 @@ describe("useLogActivity recount", () => {
     act(() => setVisibility("visible"));
     await flush();
     expect(getCountFromServer).toHaveBeenCalledTimes(1);
+  });
+
+  it("sums a social log's per-member counts", async () => {
+    count = 2;
+    const at = (ms: number) => ({ toDate: () => new Date(ms), seconds: ms / 1000 });
+    const g1 = {
+      id: "g1",
+      start: at(NOW - 86_400_000),
+      end: at(NOW + 86_400_000),
+      members: [{ id: "doc-1" }, { id: "ana" }, { id: "bo" }],
+    } as unknown as Group;
+    act(() => root.render(<Probe groups={[g1]} />));
+    await flush();
+    // ana and bo (not the user), plus the ledger.
+    expect(getCountFromServer).toHaveBeenCalledTimes(3);
+    expect(shown()).toEqual({ g1: 4, l1: 2 });
   });
 });

@@ -12,7 +12,7 @@ import type { Group } from "@/types/user";
 
 const ts = (iso: string) => ({ toDate: () => new Date(iso), seconds: Date.parse(iso) / 1000 });
 const group = (id: string, start: string, end: string) =>
-  ({ id, title: id, start: ts(start), end: ts(end) }) as unknown as Group;
+  ({ id, title: id, start: ts(start), end: ts(end), members: [] }) as unknown as Group;
 
 describe("markerMillis", () => {
   it("reads Firestore Timestamps and cached plain objects", () => {
@@ -51,33 +51,62 @@ describe("shouldStampVisit", () => {
 
 describe("logsToCount", () => {
   const now = dayjs("2024-06-15T12:00:00Z");
-  const ongoing = group("ongoing", "2024-06-01T00:00:00Z", "2024-06-30T00:00:00Z");
-  const upcoming = group("upcoming", "2024-07-01T00:00:00Z", "2024-07-10T00:00:00Z");
-  const past = group("past", "2024-05-01T00:00:00Z", "2024-05-10T00:00:00Z");
+  const members = [{ id: "me" }, { id: "ana" }, { id: "bo" }];
+  const withMembers = (g: Group) => ({ ...g, members }) as unknown as Group;
+  const ongoing = withMembers(group("ongoing", "2024-06-01T00:00:00Z", "2024-06-30T00:00:00Z"));
+  const upcoming = withMembers(group("upcoming", "2024-07-01T00:00:00Z", "2024-07-10T00:00:00Z"));
+  const past = withMembers(group("past", "2024-05-01T00:00:00Z", "2024-05-10T00:00:00Z"));
   const marker = { seconds: 1_718_000_000 };
 
-  it("counts ongoing groups and ledgers that have a marker", () => {
+  it("counts each other member of an ongoing group from the user's view of them", () => {
     const user = {
-      logLastViewedAt: { ongoing: marker, upcoming: marker, past: marker, l1: marker },
+      id: "me",
+      viewTracking: { ongoing: { ana: { lastViewedAt: marker } } },
+    };
+    expect(logsToCount({ groups: [ongoing, upcoming, past], ledgers: [], user, now })).toEqual([
+      { kind: "social", id: "ongoing", authorId: "ana", sinceMs: 1_718_000_000_000 },
+      { kind: "social", id: "ongoing", authorId: "bo", sinceMs: undefined },
+    ]);
+  });
+
+  // The regression: opening the log (a fresh logLastViewedAt) without viewing a member
+  // must not hide that member's posts, since the in-log bell still shows them.
+  it("ignores the log-wide visit marker for social logs", () => {
+    const user = {
+      id: "me",
+      logLastViewedAt: { ongoing: { seconds: 1_718_400_000 } },
+      viewTracking: { ongoing: { ana: { lastViewedAt: marker }, bo: { lastViewedAt: marker } } },
     };
     expect(
-      logsToCount({ groups: [ongoing, upcoming, past], ledgers: [{ id: "l1" }], user, now }),
-    ).toEqual([
-      { kind: "social", id: "ongoing", sinceMs: 1_718_000_000_000 },
+      logsToCount({ groups: [ongoing], ledgers: [], user, now }).map((t) => t.sinceMs),
+    ).toEqual([1_718_000_000_000, 1_718_000_000_000]);
+  });
+
+  it("skips a member whose view is still being written", () => {
+    const user = { id: "me", viewTracking: { ongoing: { ana: { lastViewedAt: null } } } };
+    expect(logsToCount({ groups: [ongoing], ledgers: [], user, now })).toEqual([
+      { kind: "social", id: "ongoing", authorId: "bo", sinceMs: undefined },
+    ]);
+  });
+
+  it("counts ledgers that have a marker", () => {
+    const user = { id: "me", logLastViewedAt: { l1: marker } };
+    expect(logsToCount({ groups: [], ledgers: [{ id: "l1" }], user, now })).toEqual([
       { kind: "financial", id: "l1", sinceMs: 1_718_000_000_000 },
     ]);
   });
 
-  it("skips logs never visited or with a pending stamp", () => {
-    const user = { logLastViewedAt: { l2: null } };
-    expect(
-      logsToCount({ groups: [ongoing], ledgers: [{ id: "l1" }, { id: "l2" }], user, now }),
-    ).toEqual([]);
+  it("skips ledgers never visited or with a pending stamp", () => {
+    const user = { id: "me", logLastViewedAt: { l2: null } };
+    expect(logsToCount({ groups: [], ledgers: [{ id: "l1" }, { id: "l2" }], user, now })).toEqual(
+      [],
+    );
   });
 
   it("skips logs the user archived", () => {
     const user = {
-      logLastViewedAt: { ongoing: marker, l1: marker },
+      id: "me",
+      logLastViewedAt: { l1: marker },
       archivedLogs: { ongoing: { seconds: 1 }, l1: { seconds: 1 } },
     };
     expect(logsToCount({ groups: [ongoing], ledgers: [{ id: "l1" }], user, now })).toEqual([]);

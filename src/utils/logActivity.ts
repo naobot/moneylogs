@@ -1,10 +1,14 @@
 /**
  * Log-level activity: "what's new in this log since I last looked?"
  *
- * Each user doc keeps `logLastViewedAt: { [logId]: Timestamp }` — one map for social
- * groups and ledgers alike (their ids are random Firestore ids, as with archivedLogs).
- * It's stamped when the user opens a log and again when they leave it. Home counts the
- * posts or entries other people created after that moment.
+ * Ledgers: each user doc keeps `logLastViewedAt: { [logId]: Timestamp }`, stamped when the
+ * user opens a log and again when they leave it. Home counts the entries other people
+ * created after that moment.
+ *
+ * Social logs: Home counts each member's posts since the user last viewed *that member's*
+ * log (`viewTracking.<logId>.<memberId>`), the same marker the in-log post bell reads
+ * (utils/unread). Opening a social log doesn't mean reading everyone in it, so the
+ * log-wide marker would hide posts the bell still shows as new.
  */
 import { absoluteEnd, absoluteStart } from "./groupBoundaries";
 import { isArchived, ArchivedLogsMap } from "./archivedLogs";
@@ -53,23 +57,38 @@ export const shouldStampVisit = (
   return nowMs - lastStampMs >= minGapMs;
 };
 
+/**
+ * One count query. Social: one member's posts in a log, since the user last viewed that
+ * member (`sinceMs` undefined: never viewed, so all of them). Financial: other people's
+ * entries in a ledger since the user last opened it. Home sums them per log id.
+ */
 export type ActivityTarget =
-  | { kind: "social"; id: string; sinceMs: number }
+  | { kind: "social"; id: string; authorId: string; sinceMs?: number }
   | { kind: "financial"; id: string; sinceMs: number };
+
+type ViewTrackingMap = Record<
+  string,
+  Record<string, { lastViewedAt?: VisitMarker | null } | null | undefined> | undefined
+>;
 
 type ActivityUser =
   | {
+      id?: string;
       logLastViewedAt?: LogLastViewedAtMap;
+      viewTracking?: ViewTrackingMap;
       archivedLogs?: ArchivedLogsMap;
     }
   | null
   | undefined;
 
 /**
- * Which logs Home should count new activity for, and since when. Only logs that can
- * still receive posts (ongoing groups, all ledgers), not archived, and visited before —
- * a log with no marker yet shows no badge, so nobody sees their whole history as "new"
- * the first time this ships.
+ * What Home should count new activity for, and since when. Only logs that can still
+ * receive posts (ongoing groups, all ledgers) and aren't archived.
+ *
+ * Social logs: one target per other member, from the user's view of that member — the
+ * rule the in-log bell uses, so the two agree. A view still being written is skipped
+ * (just read). Ledgers: visited before only, so nobody saw their whole history as "new"
+ * the first time this shipped.
  */
 export const logsToCount = ({
   groups,
@@ -82,18 +101,23 @@ export const logsToCount = ({
   user: ActivityUser;
   now?: Dayjs;
 }): ActivityTarget[] => {
-  const since = (id: string) => markerMillis(user?.logLastViewedAt?.[id]);
   const targets: ActivityTarget[] = [];
+  if (!user?.id) return targets;
 
   for (const group of groups) {
     if (isArchived(user, group.id)) continue;
     if (absoluteStart(group).isAfter(now) || absoluteEnd(group).isBefore(now)) continue;
-    const sinceMs = since(group.id);
-    if (typeof sinceMs === "number") targets.push({ kind: "social", id: group.id, sinceMs });
+    const views = user.viewTracking?.[group.id];
+    for (const member of group.members ?? []) {
+      if (member.id === user.id) continue;
+      const sinceMs = markerMillis(views?.[member.id]?.lastViewedAt);
+      if (sinceMs === null) continue;
+      targets.push({ kind: "social", id: group.id, authorId: member.id, sinceMs });
+    }
   }
   for (const ledger of ledgers) {
     if (isArchived(user, ledger.id)) continue;
-    const sinceMs = since(ledger.id);
+    const sinceMs = markerMillis(user.logLastViewedAt?.[ledger.id]);
     if (typeof sinceMs === "number") targets.push({ kind: "financial", id: ledger.id, sinceMs });
   }
   return targets;
