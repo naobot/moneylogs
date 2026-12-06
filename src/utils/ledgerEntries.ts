@@ -7,17 +7,109 @@ import { monthKeyOf } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
 
 type Timestamped = { createdAt?: { toMillis?: () => number } | null };
+type Ranked = Timestamped & { position?: number };
 
 // Pending server timestamps (a just-written entry) count as "now" so they sort first.
 const createdMillis = (e: Timestamped) => e.createdAt?.toMillis?.() ?? Number.POSITIVE_INFINITY;
 
-/** Newest day first; within a day, most recently added first. Does not mutate. */
-export const sortEntries = <T extends Pick<LedgerEntry, "date"> & Timestamped>(
+/**
+ * Where an entry sits within its day, higher first: the `position` it was dragged to, or
+ * else when it was added. Positions live on the same scale as creation times, so an entry
+ * added after a reorder still lands on top.
+ */
+export const entryRank = (e: Ranked) => e.position ?? createdMillis(e);
+
+/** Newest day first; within a day, by rank (most recently added first). Does not mutate. */
+export const sortEntries = <T extends Pick<LedgerEntry, "date" | "id"> & Ranked>(
   entries: ReadonlyArray<T>,
 ): T[] =>
-  [...entries].sort((a, b) =>
-    a.date === b.date ? createdMillis(b) - createdMillis(a) : a.date < b.date ? 1 : -1,
-  );
+  [...entries].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    const byRank = entryRank(b) - entryRank(a);
+    // Infinity - Infinity is NaN: two pending entries, or a rare tie, fall back to the id.
+    return byRank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  });
+
+/**
+ * The position for an entry dropped between two others in a day's list (sorted by
+ * entryRank, highest first): halfway between their ranks, a step past the one there is
+ * at either end, or undefined when it has no neighbours. Only the moved entry is written,
+ * so in a shared log you can place your entry among anyone's without touching theirs.
+ */
+export const positionBetween = (
+  above: Ranked | undefined,
+  below: Ranked | undefined,
+): number | undefined => {
+  // A pending entry's rank is Infinity: it was added just now.
+  const rank = (e: Ranked) => {
+    const r = entryRank(e);
+    return Number.isFinite(r) ? r : Date.now();
+  };
+  if (above && below) return (rank(above) + rank(below)) / 2;
+  if (below) return rank(below) + 1;
+  if (above) return rank(above) - 1;
+  return undefined;
+};
+
+/** The rank an entry would be given now: a pending entry's (Infinity) is "just now". */
+const finiteRank = (e: Ranked) => {
+  const r = entryRank(e);
+  return Number.isFinite(r) ? r : Date.now();
+};
+
+/**
+ * The writes that put a dragged entry at index `to` of `order` (the day's entries, highest
+ * rank first, already rearranged as dropped). Usually that's the moved entry alone, at
+ * positionBetween its neighbours. When there's no number strictly between them (entries a
+ * CSV import or a scheduled payment wrote in one batch share a createdAt, and repeated
+ * drops into one gap run out of float precision) it re-spaces the moved entry together
+ * with the user's own entries next to it, evenly between the nearest entries they can't
+ * write. Returns null when even that has no room (dropped between two of someone else's
+ * entries that tie), so the drop is refused instead of landing somewhere else.
+ */
+export const planMove = <T extends Ranked & { id: string }>(
+  order: ReadonlyArray<T>,
+  to: number,
+  canWrite: (entry: T) => boolean,
+): Map<string, number> | null => {
+  const moved = order[to];
+  if (!moved) return null;
+  const above = order[to - 1];
+  const below = order[to + 1];
+  const single = positionBetween(above, below);
+  if (single === undefined) return null;
+  const fits = (!above || finiteRank(above) > single) && (!below || single > finiteRank(below));
+  if (fits) return new Map([[moved.id, single]]);
+
+  // Widen to the run of the user's own entries around the drop.
+  let first = to;
+  while (first > 0 && canWrite(order[first - 1]!)) first--;
+  let last = to;
+  while (last < order.length - 1 && canWrite(order[last + 1]!)) last++;
+  const run = order.slice(first, last + 1);
+  const hi = first > 0 ? finiteRank(order[first - 1]!) : undefined;
+  const lo = last < order.length - 1 ? finiteRank(order[last + 1]!) : undefined;
+
+  let positions: number[];
+  if (hi !== undefined && lo !== undefined) {
+    const step = (hi - lo) / (run.length + 1);
+    positions = run.map((_, i) => hi - step * (i + 1));
+  } else if (hi !== undefined) {
+    positions = run.map((_, i) => hi - (i + 1));
+  } else if (lo !== undefined) {
+    positions = run.map((_, i) => lo + (run.length - i));
+  } else {
+    // The whole day is the user's: keep it where its newest entry already sits.
+    const top = Math.max(...run.map(finiteRank));
+    positions = run.map((_, i) => top - i);
+  }
+
+  const bounded = [hi ?? Infinity, ...positions, lo ?? -Infinity];
+  for (let i = 1; i < bounded.length; i++) {
+    if (!(bounded[i - 1]! > bounded[i]!)) return null;
+  }
+  return new Map(run.map((e, i) => [e.id, positions[i]!]));
+};
 
 /** Sum amounts per currency. Floating-point noise is rounded to 2dp. */
 export const sumByCurrency = (

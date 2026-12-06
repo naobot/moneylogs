@@ -608,6 +608,22 @@ async function main() {
   );
   await allowed("the author deleting income", () => deleteDoc(income));
 
+  console.log("\nledger entry order (drag within a day)");
+  const moved = doc(entries);
+  await allowed("logging an entry to move", () => setDoc(moved, entryData()));
+  await allowed("the author dragging their entry", () =>
+    updateDoc(moved, { position: 1764633600000.5, updatedAt: serverTimestamp() }),
+  );
+  await denied("a position that isn't a number", () =>
+    updateDoc(moved, { position: "top", updatedAt: serverTimestamp() }),
+  );
+  await signInAs(bob);
+  await denied("another member dragging it", () =>
+    updateDoc(moved, { position: 1, updatedAt: serverTimestamp() }),
+  );
+  await signInAs(alice);
+  await allowed("the author deleting the moved entry", () => deleteDoc(moved));
+
   console.log("\nledger budget snapshots");
   const snapshotData = () => ({
     budgets: { housing: { CAD: 1200 } },

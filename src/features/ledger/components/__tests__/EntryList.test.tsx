@@ -192,3 +192,96 @@ describe("EntryList day headers", () => {
     act(() => root.unmount());
   });
 });
+
+describe("EntryList reordering", () => {
+  const DAY = [
+    ...ENTRIES,
+    {
+      id: "e2",
+      amount: 230,
+      currency: "JPY",
+      categoryId: "food",
+      date: "2026-11-03",
+      month: "2026-11",
+      note: "snack",
+      authorUid: "u2",
+      authorName: "Sam",
+    },
+  ] as unknown as LedgerEntry[];
+
+  let container: HTMLDivElement;
+  let root: Root;
+  const render = (entries: LedgerEntry[], onMove?: () => Promise<unknown>) =>
+    act(() =>
+      root.render(
+        <EntryList
+          entries={entries}
+          categories={CATEGORIES}
+          currentUid="u1"
+          today="2026-11-03"
+          showAuthors
+          isSavingEdit={false}
+          isDeleting={false}
+          onEdit={async () => {}}
+          onDelete={async () => {}}
+          onMove={onMove}
+        />,
+      ),
+    );
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const handles = () => [...container.querySelectorAll(".EntryList__handle")];
+  const menuItem = (label: string) =>
+    [...document.querySelectorAll('[role="menuitem"]')].find((b) =>
+      b.textContent?.trim().endsWith(label),
+    ) as HTMLButtonElement | undefined;
+  const openMenu = () =>
+    act(() => (container.querySelector(".EntryList__more") as HTMLButtonElement).click());
+  const day = () => container.querySelector(".EntryList__day")!;
+
+  it("gives only your own entries a handle, while everyone's rows make way", () => {
+    render(DAY, async () => {});
+    expect(container.querySelectorAll(".EntryList__row--sortable")).toHaveLength(2);
+    expect(handles()).toHaveLength(1);
+    expect(handles()[0]!.getAttribute("aria-label")).toBe("Move Food, lunch");
+  });
+
+  it("puts a phone's day in reorder mode from ⋯, until done", () => {
+    render(DAY, async () => {});
+    expect(day().classList.contains("EntryList__day--reordering")).toBe(false);
+    openMenu();
+    act(() => menuItem("reorder")!.click());
+    expect(day().classList.contains("EntryList__day--reordering")).toBe(true);
+    const done = day().querySelector(".SectionLabel__action") as HTMLButtonElement;
+    expect(done.textContent).toBe("done");
+    act(() => done.click());
+    expect(day().classList.contains("EntryList__day--reordering")).toBe(false);
+    expect(day().querySelector(".SectionLabel__action")).toBeNull();
+  });
+
+  it("offers no reordering where there's nothing to move past", () => {
+    render(ENTRIES, async () => {});
+    expect(handles()).toHaveLength(0);
+    openMenu();
+    expect(menuItem("edit")).toBeDefined();
+    expect(menuItem("reorder")).toBeUndefined();
+  });
+
+  it("offers no reordering without onMove (search results, previews)", () => {
+    render(DAY);
+    expect(handles()).toHaveLength(0);
+    expect(container.querySelector(".EntryList__row--sortable")).toBeNull();
+    openMenu();
+    expect(menuItem("reorder")).toBeUndefined();
+  });
+});

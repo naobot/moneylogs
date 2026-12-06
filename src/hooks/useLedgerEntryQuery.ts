@@ -6,6 +6,7 @@ import {
   doc,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import { LedgerEntryInput } from "@/types/ledger";
@@ -74,6 +75,28 @@ export const useLedgerEntryQuery = () => {
     return true;
   };
 
+  /**
+   * Drag an entry within its day: only positions change (see planMove), usually the
+   * dragged entry's alone. One batch, so a re-spaced day never lands half-written.
+   */
+  const moveEntryFn = async ({
+    ledgerId,
+    positions,
+  }: {
+    ledgerId: string;
+    positions: ReadonlyMap<string, number>;
+  }): Promise<boolean> => {
+    const batch = writeBatch(db);
+    for (const [entryId, position] of positions) {
+      batch.update(doc(db, "ledgers", ledgerId, "entries", entryId), {
+        position,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return true;
+  };
+
   const deleteEntryFn = async ({
     ledgerId,
     entryId,
@@ -88,6 +111,7 @@ export const useLedgerEntryQuery = () => {
   return {
     addEntry: useMutation(addEntryFn),
     editEntry: useMutation(editEntryFn),
+    moveEntry: useMutation(moveEntryFn),
     deleteEntry: useMutation(deleteEntryFn),
   };
 };

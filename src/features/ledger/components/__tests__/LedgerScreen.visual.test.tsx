@@ -489,8 +489,46 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log phone · form and breakdown open");
 
     click(v.container.querySelector(".EntryList__more"));
-    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(2);
+    expect(
+      [...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent?.trim()),
+    ).toEqual(["edit", "⋮⋮reorder", "delete"]);
     await v.snapshot("financial log phone · row menu");
+  });
+
+  it("on a phone, ⋯ → reorder: handles on your rows in that day, done in its header", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    const c = v.container;
+    click(c.querySelector(".EntryList__more"));
+    const reorder = [...document.querySelectorAll('[role="menuitem"]')].find((m) =>
+      m.textContent?.endsWith("reorder"),
+    );
+    click(reorder!);
+    const today = c.querySelector(".EntryList__day--reordering")!;
+    expect(today.querySelector(".SectionLabel--today .SectionLabel__action")!.textContent).toBe(
+      "done",
+    );
+    // Your two rows get handles, Kai's none; every row starts at the same edge.
+    const rows = [...today.querySelectorAll<HTMLElement>(".EntryList__row")];
+    expect(rows.map((r) => !!r.querySelector(".EntryList__handle"))).toEqual([true, true, false]);
+    const lefts = rows.map(
+      (r) => r.querySelector(".EntryList__category")!.getBoundingClientRect().left,
+    );
+    expect(new Set(lefts).size).toBe(1);
+    const handle = rows[0]!.querySelector(".EntryList__handle")!.getBoundingClientRect();
+    expect(handle.width).toBeGreaterThanOrEqual(44);
+    expect(lefts[0]).toBeGreaterThanOrEqual(handle.right);
+    // The ⋯ steps aside; other days keep theirs.
+    expect(getComputedStyle(today.querySelector(".EntryList__actions")!).display).toBe("none");
+    expect(
+      c.querySelectorAll(".EntryList__day")[1]!.querySelector(".EntryList__handle"),
+    ).not.toBeNull();
+    expect(
+      getComputedStyle(
+        c.querySelectorAll(".EntryList__day")[1]!.querySelector(".EntryList__handle")!,
+      ).display,
+    ).toBe("none");
+    await v.sizes("financial log phone · reordering today");
   });
 
   it("on a phone, the title bar's ⋯ holds manage, categories and import", async () => {
@@ -745,6 +783,14 @@ describe("financial log screen (visual)", () => {
       (r) => r.getBoundingClientRect().height,
     );
     expect(Math.min(...rows)).toBe(36);
+    // Your rows carry a drag handle in room every row leaves (days with nothing to move
+    // past too), so the categories make one column.
+    const today = [...c.querySelector(".EntryList__day")!.querySelectorAll(".EntryList__row")];
+    expect(today.map((r) => !!r.querySelector(".EntryList__handle"))).toEqual([true, true, false]);
+    const lefts = [...c.querySelectorAll(".EntryList__row")].map(
+      (r) => r.querySelector(".EntryList__category")!.getBoundingClientRect().left,
+    );
+    expect(new Set(lefts).size).toBe(1);
     await v.snapshot("financial log wide");
   });
 

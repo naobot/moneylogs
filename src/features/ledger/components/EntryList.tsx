@@ -1,5 +1,23 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { CSSProperties, HTMLAttributes, ReactNode, useEffect, useRef, useState } from "react";
 import cx from "classnames";
+import {
+  closestCenter,
+  DndContext,
+  DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 import { Link } from "react-router-dom";
 import { LedgerCategory, LedgerEntry, LedgerEntryInput, LedgerRollup } from "@/types/ledger";
@@ -7,7 +25,7 @@ import { resolveCategory } from "@/utils/ledger";
 import { Currency } from "@/types/user";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
-import { formatEntryAmount, groupEntriesByDay } from "@/utils/ledgerEntries";
+import { formatEntryAmount, groupEntriesByDay, planMove } from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 
 import Icon from "@/components/Icon";
@@ -40,6 +58,12 @@ type EntryListProps = {
   isDeleting: boolean;
   onEdit: (entryId: string, input: LedgerEntryInput) => Promise<unknown>;
   onDelete: (entryId: string) => Promise<unknown>;
+  /**
+   * Drag your own entries within a day. Wider screens: a ⋮⋮ handle on the row's hover.
+   * Phones: ⋯ → reorder shows the handles for that day until "done". Unset: no reordering
+   * (search results, the landing preview).
+   */
+  onMove?: (positions: ReadonlyMap<string, number>) => Promise<unknown>;
 };
 
 export const EntryList = ({
@@ -55,8 +79,14 @@ export const EntryList = ({
   isDeleting,
   onEdit,
   onDelete,
+  onMove,
 }: EntryListProps) => {
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Phones: the day whose handles are out (⋯ → reorder).
+  const [reorderingDay, setReorderingDay] = useState<string | null>(null);
+  // Dropped entries' new positions, shown until their writes settle so the row doesn't
+  // jump back while the snapshot catches up.
+  const [moving, setMoving] = useState<ReadonlyMap<string, number>>(new Map());
   const [deletingEntry, setDeletingEntry] = useState<LedgerEntry | null>(null);
   const editingRowRef = useRef<HTMLLIElement>(null);
 
@@ -71,7 +101,16 @@ export const EntryList = ({
     });
   }, [editingId]);
 
-  const days = withSublogDays(groupEntriesByDay([...entries]), rollups, categories);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const placed = moving.size
+    ? entries.map((e) => (moving.has(e.id) ? { ...e, position: moving.get(e.id) } : e))
+    : entries;
+  const days = withSublogDays(groupEntriesByDay([...placed]), rollups, categories);
   for (const date of dayNotes?.notes.keys() ?? []) {
     if (days.some((d) => d.date === date)) continue;
     const at = days.findIndex((d) => d.date < date);
@@ -83,6 +122,33 @@ export const EntryList = ({
       sublogs: [],
     });
   }
+
+  const isMine = (entry: LedgerEntry) => !!currentUid && entry.authorUid === currentUid;
+  // A day can be reordered when it has one of your entries and something to move it past.
+  const canReorder = (dayEntries: LedgerEntry[]) =>
+    !!onMove && dayEntries.length > 1 && dayEntries.some(isMine);
+
+  const moveEntry = (dayEntries: LedgerEntry[], { active, over }: DragEndEvent) => {
+    if (!onMove || !over || active.id === over.id) return;
+    const from = dayEntries.findIndex((e) => e.id === active.id);
+    const to = dayEntries.findIndex((e) => e.id === over.id);
+    if (from === -1 || to === -1) return;
+    const order = arrayMove(dayEntries, from, to);
+    // Usually just the dragged entry; a few of your own around it when there's no room
+    // between its neighbours. Null: no room at all, so it stays where it was.
+    const positions = planMove(order, to, isMine);
+    if (!positions) return;
+    setMoving((m) => new Map([...m, ...positions]));
+    void onMove(positions)
+      .catch((err) => reportError(err, { feature: "ledger_entry", action: "move_entry" }))
+      .finally(() =>
+        setMoving((m) => {
+          const next = new Map(m);
+          for (const id of positions.keys()) next.delete(id);
+          return next;
+        }),
+      );
+  };
 
   const confirmDelete = async () => {
     if (!deletingEntry) return;
@@ -105,139 +171,182 @@ export const EntryList = ({
           onClick={() => !isSavingEdit && setEditingId(null)}
         />
       )}
-      <div className="EntryList">
+      <div className={cx("EntryList", { "EntryList--reorderable": !!onMove })}>
         {days.map((day) => {
           const isToday = day.date === today;
           const note = dayNotes?.notes.get(day.date);
+          const reorderable = canReorder(day.entries);
+          const reordering = reorderable && reorderingDay === day.date;
+          const rows = day.entries.map((entry) => {
+            const mine = isMine(entry);
+            const category = resolveCategory(entry.categoryId, categories).name;
+            if (editingId === entry.id) {
+              return (
+                <li
+                  key={entry.id}
+                  ref={editingRowRef}
+                  className="EntryList__row EntryList__row--editing"
+                >
+                  <EntryForm
+                    mode="edit"
+                    categories={categories}
+                    isSaving={isSavingEdit}
+                    initial={{
+                      kind: entry.kind ?? "spend",
+                      amount: String(entry.amount),
+                      currency: entry.currency,
+                      categoryId: entry.categoryId,
+                      date: entry.date,
+                      note: entry.note ?? "",
+                    }}
+                    onSubmit={async (input) => {
+                      await onEdit(entry.id, input);
+                      setEditingId(null);
+                    }}
+                    onCancel={() => setEditingId(null)}
+                  />
+                </li>
+              );
+            }
+            const hasNote = !!entry.note || !!entry.scheduleId || showAuthors;
+            return (
+              <EntryRow
+                key={entry.id}
+                id={entry.id}
+                sortable={reorderable}
+                draggable={mine}
+                label={`${category}${entry.note ? `, ${entry.note}` : ""}`}
+              >
+                <span className="EntryList__what">
+                  <strong className="EntryList__category keep-case">{category}</strong>
+                  {hasNote && (
+                    <span className="EntryList__note">
+                      {entry.scheduleId && (
+                        <span
+                          className="EntryList__scheduled"
+                          role="img"
+                          aria-label="scheduled"
+                          title="logged by a scheduled payment"
+                        >
+                          ↻{" "}
+                        </span>
+                      )}
+                      {entry.note}
+                      {showAuthors && (
+                        <span className="EntryList__author">
+                          {entry.note ? " · " : ""}
+                          {entry.authorName}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </span>
+                <strong
+                  className={cx("EntryList__amount", {
+                    "EntryList__amount--credit": entry.kind === "credit",
+                  })}
+                  title={entry.kind === "credit" ? "money in" : undefined}
+                >
+                  {formatEntryAmount(entry)}
+                </strong>
+                <span className="EntryList__actions">
+                  {mine && (
+                    <>
+                      {/* Wider screens: icon buttons, shown on the row's hover. */}
+                      <button
+                        type="button"
+                        className="EntryList__icon"
+                        aria-label={`Edit ${category}`}
+                        title="edit"
+                        onClick={() => setEditingId(entry.id)}
+                      >
+                        <Icon type="pencil" size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        className="EntryList__icon"
+                        aria-label={`Delete ${category}`}
+                        title="delete"
+                        onClick={() => setDeletingEntry(entry)}
+                      >
+                        <Icon type="trash" size={20} />
+                      </button>
+                      {/* Phones: one ⋯ that opens them as a menu. */}
+                      <Menu
+                        aria-label={`Actions for ${category}`}
+                        align="end"
+                        trigger={(trigger) => (
+                          <button
+                            type="button"
+                            {...trigger}
+                            aria-label={`Actions for ${category}`}
+                            className={`EntryList__more ${trigger.className}`}
+                          >
+                            ⋯
+                          </button>
+                        )}
+                      >
+                        <MenuItem icon="pencil" onSelect={() => setEditingId(entry.id)}>
+                          edit
+                        </MenuItem>
+                        {reorderable && (
+                          <MenuItem onSelect={() => setReorderingDay(day.date)}>
+                            {/* In the icons' 24px slot, so the words line up. */}
+                            <span className="EntryList__menuGrip" aria-hidden="true">
+                              <span className="GripDots">⋮⋮</span>
+                            </span>
+                            reorder
+                          </MenuItem>
+                        )}
+                        <MenuItem icon="trash" onSelect={() => setDeletingEntry(entry)}>
+                          delete
+                        </MenuItem>
+                      </Menu>
+                    </>
+                  )}
+                </span>
+              </EntryRow>
+            );
+          });
           return (
-            <section key={day.date} className="EntryList__day" aria-label={day.label}>
+            <section
+              key={day.date}
+              className={cx("EntryList__day", { "EntryList__day--reordering": reordering })}
+              aria-label={day.label}
+            >
               {/* Today keeps the black bar, once per list; earlier days are section labels. */}
               <SectionLabel
                 variant={isToday ? "today" : "default"}
                 className="EntryList__day__header"
-                aside={<Totals totals={day.subtotals} />}
+                aside={
+                  reordering ? (
+                    <SectionLabel.Action onClick={() => setReorderingDay(null)}>
+                      done
+                    </SectionLabel.Action>
+                  ) : (
+                    <Totals totals={day.subtotals} />
+                  )
+                }
               >
                 {isToday ? `today · ${day.label}` : day.label}
               </SectionLabel>
               {note && <div className="EntryList__dayNote">{note}</div>}
-              <ul>
-                {day.entries.map((entry) => {
-                  const isMine = !!currentUid && entry.authorUid === currentUid;
-                  const category = resolveCategory(entry.categoryId, categories).name;
-                  if (editingId === entry.id) {
-                    return (
-                      <li
-                        key={entry.id}
-                        ref={editingRowRef}
-                        className="EntryList__row EntryList__row--editing"
-                      >
-                        <EntryForm
-                          mode="edit"
-                          categories={categories}
-                          isSaving={isSavingEdit}
-                          initial={{
-                            kind: entry.kind ?? "spend",
-                            amount: String(entry.amount),
-                            currency: entry.currency,
-                            categoryId: entry.categoryId,
-                            date: entry.date,
-                            note: entry.note ?? "",
-                          }}
-                          onSubmit={async (input) => {
-                            await onEdit(entry.id, input);
-                            setEditingId(null);
-                          }}
-                          onCancel={() => setEditingId(null)}
-                        />
-                      </li>
-                    );
-                  }
-                  const hasNote = !!entry.note || !!entry.scheduleId || showAuthors;
-                  return (
-                    <li key={entry.id} className="EntryList__row">
-                      <span className="EntryList__what">
-                        <strong className="EntryList__category keep-case">{category}</strong>
-                        {hasNote && (
-                          <span className="EntryList__note">
-                            {entry.scheduleId && (
-                              <span
-                                className="EntryList__scheduled"
-                                role="img"
-                                aria-label="scheduled"
-                                title="logged by a scheduled payment"
-                              >
-                                ↻{" "}
-                              </span>
-                            )}
-                            {entry.note}
-                            {showAuthors && (
-                              <span className="EntryList__author">
-                                {entry.note ? " · " : ""}
-                                {entry.authorName}
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      </span>
-                      <strong
-                        className={cx("EntryList__amount", {
-                          "EntryList__amount--credit": entry.kind === "credit",
-                        })}
-                        title={entry.kind === "credit" ? "money in" : undefined}
-                      >
-                        {formatEntryAmount(entry)}
-                      </strong>
-                      <span className="EntryList__actions">
-                        {isMine && (
-                          <>
-                            {/* Wider screens: icon buttons, shown on the row's hover. */}
-                            <button
-                              type="button"
-                              className="EntryList__icon"
-                              aria-label={`Edit ${category}`}
-                              title="edit"
-                              onClick={() => setEditingId(entry.id)}
-                            >
-                              <Icon type="pencil" size={20} />
-                            </button>
-                            <button
-                              type="button"
-                              className="EntryList__icon"
-                              aria-label={`Delete ${category}`}
-                              title="delete"
-                              onClick={() => setDeletingEntry(entry)}
-                            >
-                              <Icon type="trash" size={20} />
-                            </button>
-                            {/* Phones: one ⋯ that opens them as a menu. */}
-                            <Menu
-                              aria-label={`Actions for ${category}`}
-                              align="end"
-                              trigger={(trigger) => (
-                                <button
-                                  type="button"
-                                  {...trigger}
-                                  aria-label={`Actions for ${category}`}
-                                  className={`EntryList__more ${trigger.className}`}
-                                >
-                                  ⋯
-                                </button>
-                              )}
-                            >
-                              <MenuItem icon="pencil" onSelect={() => setEditingId(entry.id)}>
-                                edit
-                              </MenuItem>
-                              <MenuItem icon="trash" onSelect={() => setDeletingEntry(entry)}>
-                                delete
-                              </MenuItem>
-                            </Menu>
-                          </>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+              {reorderable ? (
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={(event) => moveEntry(day.entries, event)}
+                >
+                  <SortableContext
+                    items={day.entries.map((e) => e.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <ul>{rows}</ul>
+                  </SortableContext>
+                </DndContext>
+              ) : (
+                <ul>{rows}</ul>
+              )}
               {day.sublogs.map((row) => (
                 <SublogRow
                   key={row.categoryId}
@@ -274,6 +383,74 @@ export const EntryList = ({
         </Modal.Actions>
       </Modal>
     </>
+  );
+};
+
+/**
+ * One entry's row. In a day that can be reordered, a sortable item: your own rows get the
+ * ⋮⋮ handle that starts a drag (only the handle, so it can't fight scrolling or taps;
+ * Space on a focused handle, then arrows, for keyboards), and everyone's rows make way.
+ */
+const EntryRow = ({
+  id,
+  sortable,
+  draggable,
+  label,
+  children,
+}: {
+  id: string;
+  sortable: boolean;
+  draggable: boolean;
+  label: string;
+  children: ReactNode;
+}) =>
+  sortable ? (
+    <SortableEntryRow id={id} draggable={draggable} label={label}>
+      {children}
+    </SortableEntryRow>
+  ) : (
+    <li className="EntryList__row">{children}</li>
+  );
+
+const SortableEntryRow = ({
+  id,
+  draggable,
+  label,
+  children,
+}: {
+  id: string;
+  draggable: boolean;
+  label: string;
+  children: ReactNode;
+}) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: { draggable: !draggable, droppable: false },
+  });
+  const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition };
+  return (
+    <li
+      ref={setNodeRef}
+      className={cx("EntryList__row", "EntryList__row--sortable", {
+        "EntryList__row--dragging": isDragging,
+      })}
+      style={style}
+    >
+      {draggable ? (
+        <span
+          className="EntryList__handle"
+          {...(attributes as HTMLAttributes<HTMLSpanElement>)}
+          {...listeners}
+          aria-label={`Move ${label}`}
+          title="drag to reorder"
+        >
+          <span className="GripDots" aria-hidden="true">
+            ⋮⋮
+          </span>
+        </span>
+      ) : null}
+      {children}
+    </li>
   );
 };
 

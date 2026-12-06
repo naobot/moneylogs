@@ -93,6 +93,11 @@ export type LedgerEntry = {
   importBatchId?: string;
   /** Set on entries a scheduled payment logged (functions/src/scheduledEntries.ts). */
   scheduleId?: string;
+  /**
+   * Where its author dragged it within its day, on the createdAt-millis scale; unset:
+   * by createdAt. See entryRank in utils/ledgerEntries.ts.
+   */
+  position?: number;
 };
 
 /**
