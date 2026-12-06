@@ -630,9 +630,10 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       border-bottom: 0;
     }
 
-    // Wider: category · note · amount · actions in columns, actions on hover.
+    // Wider: category · note · amount · actions in columns, actions on hover. The note
+    // takes whatever the narrow category column leaves.
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-      grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 76px;
+      grid-template-columns: 10ch minmax(0, 1fr) minmax(90px, auto) 76px;
       column-gap: 16px;
       padding: 10px 12px;
 
@@ -644,17 +645,17 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
 
     @media (min-width: constants.$breakpoint-xl) {
-      grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
+      grid-template-columns: 14ch minmax(0, 1fr) minmax(110px, auto) 80px;
     }
 
     // With a mouse: rows as tight as their pencil and bin.
     @media #{constants.$wide-mouse} {
-      grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 64px;
+      grid-template-columns: 10ch minmax(0, 1fr) minmax(90px, auto) 64px;
       padding-block: 2px;
     }
 
     @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
-      grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 64px;
+      grid-template-columns: 14ch minmax(0, 1fr) minmax(110px, auto) 64px;
     }
 
     // Lifted above the scrim (see &__scrim) with a little room above when scrolled to.
@@ -684,9 +685,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
+  // One line: a long name ellipsises and slides across on the row's hover or focus
+  // (Marquee). Wider, the column is narrow (10ch, 14ch on big screens) so the note gets
+  // the room; sized in ch so it holds as many letters at every text size.
   &__category {
     min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   // The note follows Display → entries (size and alignment), like post text.
@@ -743,6 +746,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
     &--reorderable &__row:not(.EntryList__row--editing) {
       padding-left: 32px;
+    }
+
+    // Sublog rows (sublogs.scss) keep their 12px but give their name column the rest.
+    &--reorderable .SublogRow {
+      --sublog-gutter: 20px;
     }
   }
 

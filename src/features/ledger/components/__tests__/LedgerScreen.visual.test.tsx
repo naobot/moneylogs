@@ -791,7 +791,22 @@ describe("financial log screen (visual)", () => {
       (r) => r.querySelector(".EntryList__category")!.getBoundingClientRect().left,
     );
     expect(new Set(lefts).size).toBe(1);
+    // The category column is narrow so the note gets the room; a long name is one
+    // ellipsised line that slides across while its row is hovered.
+    const long = [...c.querySelectorAll<HTMLElement>(".EntryList__category .Marquee")].find(
+      (m) => m.textContent === "weekend trips with the whole family",
+    )!;
+    expect(long.scrollWidth).toBeGreaterThan(long.clientWidth);
+    expect(getComputedStyle(long).textOverflow).toBe("ellipsis");
+    const longRow = long.closest<HTMLElement>(".EntryList__row")!;
+    const note = longRow.querySelector(".EntryList__note")!.getBoundingClientRect();
+    expect(note.width).toBeGreaterThan(long.getBoundingClientRect().width * 2.5);
     await v.snapshot("financial log wide");
+    longRow.dispatchEvent(new MouseEvent("mouseenter"));
+    await v.settled();
+    expect(long.classList.contains("Marquee--running")).toBe(true);
+    longRow.dispatchEvent(new MouseEvent("mouseleave"));
+    await v.settled();
   });
 
   it("on a phone with money in: +amounts, a net total, income on its own line", async () => {

@@ -85,27 +85,41 @@
     }
   }
 
-  // Wider: the same columns as the entry rows above it.
+  // Wider: the same columns as the entry rows above it. --sublog-gutter: how much more
+  // room the entry rows leave at their left (their drag handles, Ledger.scss), so the
+  // name column takes it and the count lines up with the notes.
   @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-    grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 76px;
+    grid-template-columns: calc(10ch + var(--sublog-gutter, 0px)) minmax(0, 1fr) minmax(
+        90px,
+        auto
+      ) 76px;
     column-gap: 16px;
     margin-top: var(--gap-between);
     padding: 10px 12px;
   }
 
   @media (min-width: constants.$breakpoint-xl) {
-    grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 80px;
+    grid-template-columns: calc(14ch + var(--sublog-gutter, 0px)) minmax(0, 1fr) minmax(
+        110px,
+        auto
+      ) 80px;
   }
 
   // With a mouse: as tight as the entry rows (Ledger.scss), on their columns.
   @media #{constants.$wide-mouse} {
-    grid-template-columns: 120px minmax(0, 1fr) minmax(90px, auto) 64px;
+    grid-template-columns: calc(10ch + var(--sublog-gutter, 0px)) minmax(0, 1fr) minmax(
+        90px,
+        auto
+      ) 64px;
     margin-top: var(--gap-inside);
     padding-block: 4px;
   }
 
   @media #{constants.$wide-mouse} and (min-width: constants.$breakpoint-xl) {
-    grid-template-columns: 170px minmax(0, 1fr) minmax(110px, auto) 64px;
+    grid-template-columns: calc(14ch + var(--sublog-gutter, 0px)) minmax(0, 1fr) minmax(
+        110px,
+        auto
+      ) 64px;
   }
 
   &__name {

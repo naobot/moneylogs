@@ -1,0 +1,41 @@
+// Marquee: user-named text on one line, ellipsised; on hover or focus it slides across to
+// show the rest, rests, and slides back (design system: names "ellipsise in tight spots
+// and show in full on hover or focus"). Reduced motion: no slide, a tooltip instead.
+.Marquee {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  &--running {
+    text-overflow: clip;
+  }
+
+  &__text {
+    display: inline;
+  }
+
+  &--running &__text {
+    display: inline-block;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: marquee-slide calc(2 * var(--marquee-duration)) ease-in-out infinite;
+    }
+  }
+}
+
+// There, rest, back, rest: the pause is part of each half.
+@keyframes marquee-slide {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  50%,
+  65% {
+    transform: translateX(var(--marquee-shift));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
