@@ -23,6 +23,16 @@ import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import Switch from "@/components/Switch";
 import NoteInput from "./NoteInput";
+import RepeatEntryModal from "./RepeatEntryModal";
+import {
+  describeRepeat,
+  EntryRepeat,
+  MAX_SCHEDULES_PER_CATEGORY,
+  NO_REPEAT,
+  repeatOnDate,
+  ScheduleRepeat,
+} from "@/utils/schedules";
+import { isFixedCategory } from "@/utils/ledgerCategories";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
@@ -31,12 +41,30 @@ import type { LedgerTourTarget } from "@/features/ledger/tour/tourRules";
 
 export type { EntryFormValues } from "@/utils/ledgerEntries";
 
+/** What Add does besides logging the entry (set in the add form's repeat window). */
+export type EntryExtras = {
+  /** Set up a scheduled payment for the next ones. */
+  repeat?: ScheduleRepeat;
+  /** Make the entry's category a fixed cost first. */
+  makeFixed?: boolean;
+};
+
+/** The add form's [↻]: "repeat this entry", and what that needs to know. */
+export type EntryRepeatOptions = {
+  /** Today in the user's zone ("YYYY-MM-DD"). */
+  today: string;
+  /** Scheduled payments a category has; undefined until they've loaded. */
+  scheduleCount: (categoryId: string) => number | undefined;
+  /** The repeat window opened: the schedules are read from then on. */
+  onOpen: () => void;
+};
+
 type EntryFormProps = {
   mode: "add" | "edit";
   categories: ReadonlyArray<LedgerCategory>;
   initial: EntryFormValues;
   isSaving: boolean;
-  onSubmit: (input: LedgerEntryInput) => Promise<unknown>;
+  onSubmit: (input: LedgerEntryInput, extras?: EntryExtras) => Promise<unknown>;
   onCancel?: () => void;
   /** Adds "edit categories…" to the category picker, which calls this instead of picking. */
   onEditCategories?: () => void;
@@ -44,6 +72,8 @@ type EntryFormProps = {
   noteSuggestions?: Readonly<Record<string, NoteSuggestion>>;
   /** A past note was picked from that list. */
   onNoteSuggestionUsed?: () => void;
+  /** Add mode: offers [↻] beside [-], to repeat the entry or make its category fixed. */
+  repeatOptions?: EntryRepeatOptions;
 };
 
 /** The picker's "edit categories…" option: never a category id. */
@@ -111,6 +141,7 @@ const EntryFormFields = ({
   onEditCategories,
   noteSuggestions,
   onNoteSuggestionUsed,
+  repeatOptions,
   onFold,
   focusAmount,
 }: EntryFormProps & {
@@ -121,6 +152,8 @@ const EntryFormFields = ({
 }) => {
   const [values, setValues] = useState<EntryFormValues>(initial);
   const [failed, setFailed] = useState(false);
+  const [repeat, setRepeat] = useState<EntryRepeat>(NO_REPEAT);
+  const [repeatOpen, setRepeatOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const wideMouse = useMediaQuery(WIDE_MOUSE_QUERY);
   const tour = useLedgerTour();
@@ -164,22 +197,38 @@ const EntryFormFields = ({
 
   // Back to spending from income: income isn't a spending category, so take the first one.
   const firstCategory = () => entryCategories(categories)[0]?.id ?? "";
-  const setKind = (kind: EntryFormValues["kind"]) =>
+  const setKind = (kind: EntryFormValues["kind"]) => {
+    // Scheduled payments are spending: money in drops the repeat.
+    if (kind === "credit") setRepeat(NO_REPEAT);
     set(
       kind === "spend" && values.categoryId === INCOME_CATEGORY
         ? { kind, categoryId: firstCategory() }
         : { kind },
     );
+  };
 
   const input = toEntryInput(values);
   const errors = validateEntry(input, categories);
-  // Adds clear instantly, so let the next one go while the previous write is in flight;
-  // edits wait for their save.
-  const canSave = errors.length === 0 && (mode === "add" || !isSaving);
   const amountTouched = values.amount.trim() !== "";
 
   // Money in can be income, or a refund against one of the categories.
   const credit = values.kind === "credit";
+  const category = categories.find((c) => c.id === values.categoryId);
+  // In the open add form (not while the tour walks it), for spending.
+  const canRepeat = !!repeatOptions && !!onFold && !credit && !!category;
+  // A repeat falls on the entry's date until a day is picked for it.
+  const repeats =
+    repeat.repeat && !repeat.dayPicked && /^\d{4}-\d{2}-\d{2}$/.test(values.date)
+      ? repeatOnDate(repeat.repeat.every, values.date)
+      : repeat.repeat;
+  const repeatSet = canRepeat && (!!repeats || repeat.makeFixed);
+  // The sheet checked the cap for the category it was opened on: the entry may have moved
+  // to a full one since. Add waits until it's another category or the repeat is dropped.
+  const scheduleCount = repeatSet && repeats ? repeatOptions.scheduleCount(category.id) : undefined;
+  const repeatFull = scheduleCount !== undefined && scheduleCount >= MAX_SCHEDULES_PER_CATEGORY;
+  // Adds clear instantly, so let the next one go while the previous write is in flight;
+  // edits wait for their save.
+  const canSave = errors.length === 0 && !repeatFull && (mode === "add" || !isSaving);
   const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   const notePlaceholder = credit
     ? "Example: pay, refund, cashback"
@@ -219,7 +268,16 @@ const EntryFormFields = ({
     // In add mode, clear right away rather than after the server acknowledges the write
     // (the new row already shows from Firestore's local snapshot), and restore on failure.
     const submitted = values;
+    const submittedRepeat = repeat;
+    const extras: EntryExtras | undefined = repeatSet
+      ? {
+          ...(repeats ? { repeat: repeats } : {}),
+          ...(repeat.makeFixed ? { makeFixed: true } : {}),
+        }
+      : undefined;
     if (mode === "add") {
+      // A repeat is for this entry only, not the rest of a run.
+      setRepeat(NO_REPEAT);
       // Money in is the exception, so the next entry is spending again.
       setValues((v) => ({
         ...v,
@@ -231,13 +289,16 @@ const EntryFormFields = ({
       amountInput()?.focus();
     }
     try {
-      await onSubmit(input);
+      await (extras ? onSubmit(input, extras) : onSubmit(input));
     } catch (err) {
       reportError(err, {
         feature: "ledger_entry",
         action: mode === "add" ? "add_entry" : "edit_entry",
       });
-      if (mode === "add") setValues(submitted);
+      if (mode === "add") {
+        setValues(submitted);
+        setRepeat(submittedRepeat);
+      }
       setFailed(true);
     }
   };
@@ -252,7 +313,7 @@ const EntryFormFields = ({
       }}
       noValidate
     >
-      <div className="EntryForm__fields">
+      <div className={cx("EntryForm__fields", { "EntryForm__fields--repeat": repeatSet })}>
         {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
             leads the add form, with [-] across from it. */}
         <div className="EntryForm__cell EntryForm__cell--date">
@@ -265,15 +326,57 @@ const EntryFormFields = ({
           />
         </div>
         {onFold && (
-          <button
-            type="button"
-            className="EntryForm__fold"
-            aria-label="Close entry form"
-            aria-expanded
-            onClick={onFold}
-          >
-            [-]
-          </button>
+          <div className="EntryForm__tools">
+            {canRepeat && (
+              <button
+                type="button"
+                className="EntryForm__fold EntryForm__repeat"
+                aria-label="Repeat this entry"
+                title="Repeat this entry"
+                aria-haspopup="dialog"
+                aria-pressed={repeatSet}
+                onClick={() => {
+                  repeatOptions.onOpen();
+                  setRepeatOpen(true);
+                }}
+              >
+                [↻]
+              </button>
+            )}
+            <button
+              type="button"
+              className="EntryForm__fold"
+              aria-label="Close entry form"
+              aria-expanded
+              onClick={onFold}
+            >
+              [-]
+            </button>
+          </div>
+        )}
+        {repeatSet && (
+          // What Add will do besides logging it, in a dotted (waiting) frame.
+          <div className="EntryForm__repeatChip">
+            <button
+              type="button"
+              className="EntryForm__repeatChipText"
+              aria-haspopup="dialog"
+              onClick={() => {
+                repeatOptions.onOpen();
+                setRepeatOpen(true);
+              }}
+            >
+              {repeats ? `↻ ${describeRepeat(repeats)}` : "→ fixed cost"}
+            </button>
+            <button
+              type="button"
+              className="EntryForm__repeatChipClear"
+              aria-label={repeats ? "Don't repeat" : "Don't make it a fixed cost"}
+              onClick={() => setRepeat(NO_REPEAT)}
+            >
+              ×
+            </button>
+          </div>
         )}
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}
@@ -361,6 +464,26 @@ const EntryFormFields = ({
       </div>
       {/* Enter in any field submits via the form's implicit submission. */}
       <button type="submit" className="EntryForm__submit" tabIndex={-1} aria-hidden="true" />
+      {canRepeat && (
+        <RepeatEntryModal
+          isOpen={repeatOpen}
+          onClose={() => setRepeatOpen(false)}
+          value={{ ...repeat, repeat: repeats }}
+          onDone={setRepeat}
+          date={values.date}
+          today={repeatOptions.today}
+          categoryName={category.name}
+          fixed={isFixedCategory(category)}
+          scheduleCount={repeatOptions.scheduleCount(category.id)}
+        />
+      )}
+      {repeatFull && (
+        <p className="EntryForm__error">
+          <span className="keep-case">{category?.name}</span> already has{" "}
+          {MAX_SCHEDULES_PER_CATEGORY} scheduled payments. Pick another category, or drop the repeat
+          with its ×.
+        </p>
+      )}
       {failed && <p className="EntryForm__error">Couldn't save that entry. Please try again.</p>}
     </form>
   );

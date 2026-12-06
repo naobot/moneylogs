@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useCurrentUser } from "@/contexts";
 import { LoadingDots } from "@/components/LoadingDots";
 import { Link } from "react-router-dom";
@@ -13,7 +14,19 @@ import {
   todayInTz,
 } from "@/utils/ledger";
 import { defaultEntryDate } from "@/utils/ledgerEntries";
-import EntryForm from "./EntryForm";
+import EntryForm, { EntryExtras } from "./EntryForm";
+import { useLedgerScheduleQuery } from "@/hooks/useLedgerScheduleQuery";
+import { useLedgerSchedules } from "@/hooks/useLedgerSchedules";
+import { useLedgerCategoryQuery } from "@/hooks/useLedgerCategoryQuery";
+import { useToastContext } from "@/hooks/useToastContext";
+import { isFixedCategory } from "@/utils/ledgerCategories";
+import { reportError } from "@/utils/reportError";
+import {
+  describeRepeat,
+  formatDueDay,
+  scheduleLabelOf,
+  schedulesByCategory,
+} from "@/utils/schedules";
 import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
@@ -58,6 +71,13 @@ const LedgerEntries = ({
   const { addEntry, editEntry, deleteEntry } = useLedgerEntryQuery();
   const tour = useLedgerTour();
   const noteSuggestions = useNoteSuggestions(ledger.id, user?.userId);
+  const { repeatEntry } = useLedgerScheduleQuery();
+  const { saveCategoryOps } = useLedgerCategoryQuery();
+  const { showToast } = useToastContext();
+  // Read once the add form's repeat window has opened (for its per-category cap).
+  const [readSchedules, setReadSchedules] = useState(false);
+  const { schedules } = useLedgerSchedules(readSchedules ? ledger.id : undefined);
+  const scheduled = schedules ? schedulesByCategory(schedules) : undefined;
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
   const categories = ledger.categories ?? [];
@@ -85,7 +105,58 @@ const LedgerEntries = ({
       }
     : undefined;
 
-  const handleAdd = async (input: LedgerEntryInput) => {
+  /**
+   * After an entry added with "repeat" (or "fixed cost") set: make its category fixed,
+   * then schedule the next ones, starting after the entry's own day. The entry is saved
+   * whatever happens here.
+   */
+  const setUpRepeat = async (input: LedgerEntryInput, extras: EntryExtras) => {
+    if (!user) return;
+    const category = categories.find((c) => c.id === input.categoryId);
+    if (!category) return;
+    try {
+      // A repeat needs a fixed category, whichever one the entry ended up in.
+      if ((extras.makeFixed || extras.repeat) && !isFixedCategory(category)) {
+        await saveCategoryOps.mutate({
+          ledgerId: ledger.id,
+          ops: [{ type: "setFixed", id: category.id, fixed: true }],
+          month: monthKeyOf(today),
+        });
+      }
+      if (extras.repeat) {
+        const result = await repeatEntry.mutate({
+          ledgerId: ledger.id,
+          input: {
+            categoryId: category.id,
+            label: scheduleLabelOf(input.note, category.name),
+            amount: input.amount,
+            currency: input.currency,
+            repeat: extras.repeat,
+          },
+          owner: { uid: user.userId, userDocId: user.id },
+          date: input.date,
+          timezone: user.timezone,
+        });
+        track("schedule_payment", { action: "create", repeat: extras.repeat.every });
+        showToast(
+          result === "set"
+            ? `Repeats ${describeRepeat(extras.repeat)}. Find it under ${category.name} in Categories.`
+            : `Entry added. Its repeat waits, paused, so ${formatDueDay(input.date)} isn't logged twice: resume it under ${category.name} in Categories after that day.`,
+          "success",
+        );
+      }
+    } catch (err) {
+      reportError(err, { feature: "ledger", action: "repeat_entry" });
+      showToast(
+        extras.repeat
+          ? "Entry added, but its repeat couldn't be set up. Try again from Categories."
+          : "Entry added, but its category couldn't be made a fixed cost.",
+        "error",
+      );
+    }
+  };
+
+  const handleAdd = async (input: LedgerEntryInput, extras?: EntryExtras) => {
     if (!user) throw new Error("Not signed in");
     await addEntry.mutate({
       ledgerId: ledger.id,
@@ -101,7 +172,9 @@ const LedgerEntries = ({
           : input.categoryId === INCOME_CATEGORY
             ? "income"
             : "refund",
+      repeats: !!extras?.repeat,
     });
+    if (extras?.repeat || extras?.makeFixed) void setUpRepeat(input, extras);
     // A first entry means they've got the hang of it.
     if (tour.activeTarget) tour.complete();
     // Logged into another month (e.g. a late receipt): jump there so it's visible.
@@ -139,6 +212,11 @@ const LedgerEntries = ({
         onEditCategories={openCategories}
         noteSuggestions={noteSuggestions}
         onNoteSuggestionUsed={() => track("note_suggestion_used", { shared_log: isShared })}
+        repeatOptions={{
+          today,
+          scheduleCount: (id) => (scheduled ? (scheduled.get(id)?.length ?? 0) : undefined),
+          onOpen: () => setReadSchedules(true),
+        }}
       />
 
       {openableSublogs.length > 0 && (

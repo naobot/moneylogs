@@ -52,7 +52,13 @@ export type AnalyticsEvents = {
 
   // Financial logs (ledgers)
   /** kind: spending, or money in as a refund against a category or as income. */
-  add_entry: { shared_log: boolean; has_note: boolean; kind: "spend" | "refund" | "income" };
+  /** repeats: set to repeat from the add form (a scheduled payment set up with it). */
+  add_entry: {
+    shared_log: boolean;
+    has_note: boolean;
+    kind: "spend" | "refund" | "income";
+    repeats: boolean;
+  };
   /** Searched a financial log (once a visit to its search view). */
   log_search: { shared_log: boolean };
   /**

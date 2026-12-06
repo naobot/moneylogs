@@ -1,6 +1,7 @@
+import { FirebaseError } from "firebase/app";
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
-import { ScheduleInput } from "@/utils/schedules";
+import { repeatSetup, resumeSkips, ScheduleInput, schedulerToday } from "@/utils/schedules";
 import { useMutation } from "./useFirebase";
 
 export type ScheduleOwner = { uid: string; userDocId: string };
@@ -17,10 +18,16 @@ export const useLedgerScheduleQuery = () => {
     ledgerId,
     input,
     owner,
+    after,
+    paused,
   }: {
     ledgerId: string;
     input: ScheduleInput;
     owner: ScheduleOwner;
+    /** A day already logged by hand ("YYYY-MM-DD"): nothing is booked on or before it. */
+    after?: string;
+    /** Created paused: booked only once it's resumed. */
+    paused?: boolean;
   }): Promise<string> => {
     const res = await addDoc(collection(db, "ledgers", ledgerId, "schedules"), {
       categoryId: input.categoryId,
@@ -30,6 +37,8 @@ export const useLedgerScheduleQuery = () => {
       repeat: input.repeat,
       ownerUid: owner.uid,
       ownerDocId: owner.userDocId,
+      ...(after ? { after } : {}),
+      ...(paused ? { paused: true } : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -64,8 +73,52 @@ export const useLedgerScheduleQuery = () => {
     return true;
   };
 
+  /**
+   * A schedule repeating an entry the user just logged by hand on `date`: it must never
+   * log that day again, and it mustn't depend on rules and functions being deployed
+   * before the client. It always carries `after` where the rules take it; where a plain
+   * booking could still land on `date` (judged by the scheduler's today, see
+   * schedulerToday), it's also created paused and resumed, which every backend books
+   * after today. "paused" when it had to be left paused: the deployed rules don't know
+   * `after` yet, and a resume would still land on `date`.
+   */
+  const repeatEntryFn = async ({
+    ledgerId,
+    input,
+    owner,
+    date,
+    timezone,
+  }: {
+    ledgerId: string;
+    input: ScheduleInput;
+    owner: ScheduleOwner;
+    date: string;
+    /** The owner's saved timezone: the scheduler's, so the decision matches it. */
+    timezone?: string | null;
+  }): Promise<"set" | "paused"> => {
+    const today = schedulerToday(timezone);
+    const resume = repeatSetup(input.repeat, today, date) === "resume";
+    const create = (after?: string) =>
+      addScheduleFn({ ledgerId, input, owner, ...(after ? { after } : {}), paused: resume });
+    let scheduleId: string;
+    let knowsAfter = true;
+    try {
+      scheduleId = await create(date);
+    } catch (err) {
+      // Rules from before `after` refuse it: so would its functions, so go without.
+      if (!(err instanceof FirebaseError && err.code === "permission-denied")) throw err;
+      knowsAfter = false;
+      scheduleId = await create();
+    }
+    if (!resume) return "set";
+    if (!knowsAfter && !resumeSkips(input.repeat, today, date)) return "paused";
+    await updateScheduleFn({ ledgerId, scheduleId, changes: { paused: false } });
+    return "set";
+  };
+
   return {
     addSchedule: useMutation(addScheduleFn),
+    repeatEntry: useMutation(repeatEntryFn),
     updateSchedule: useMutation(updateScheduleFn),
     deleteSchedule: useMutation(deleteScheduleFn),
   };
