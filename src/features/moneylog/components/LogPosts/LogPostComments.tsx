@@ -24,6 +24,7 @@ import { useBlocks } from "@/features/moderation/useBlocks";
 import HiddenByBlock from "@/features/moderation/HiddenByBlock";
 import ReportModal from "@/features/moderation/ReportModal";
 import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
+import { fieldSpellCheck } from "@/platform";
 
 /** Comments are short: the box says so near the limit. */
 const COMMENT_MAX_LENGTH = 400;
@@ -181,6 +182,7 @@ const LogPostComments = ({
               value={newCommentContent}
               onChange={(e) => newCommentContentSet(e.target.value)}
               maxLength={COMMENT_MAX_LENGTH}
+              spellCheck={fieldSpellCheck()}
               counter="near-limit"
               markdown={!inPanel}
               minRows={inPanel ? 1 : undefined}

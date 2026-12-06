@@ -8,7 +8,7 @@ vi.mock("@capacitor/core", () => ({
   },
 }));
 
-import { isNative, nativePlatform } from "../native";
+import { fieldSpellCheck, isNative, nativePlatform } from "../native";
 import { publicHost, PUBLIC_HOST } from "../links";
 
 const runAs = (native: boolean, platform: string) => {
@@ -30,6 +30,19 @@ describe("native detection", () => {
     expect(nativePlatform()).toBe("ios");
     runAs(true, "android");
     expect(nativePlatform()).toBe("android");
+  });
+});
+
+describe("fieldSpellCheck", () => {
+  it("keeps spell-check on the web and in the iOS app", () => {
+    expect(fieldSpellCheck()).toBe(true);
+    runAs(true, "ios");
+    expect(fieldSpellCheck()).toBe(true);
+  });
+
+  it("turns it off in the Android app", () => {
+    runAs(true, "android");
+    expect(fieldSpellCheck()).toBe(false);
   });
 });
 

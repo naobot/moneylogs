@@ -11,3 +11,10 @@ export const nativePlatform = (): NativePlatform | null => {
   const platform = Capacitor.getPlatform();
   return platform === "ios" || platform === "android" ? platform : null;
 };
+
+/**
+ * Whether text boxes keep the web view's spell-check. Off in the Android app: tapping
+ * an underlined word opens Android's suggestions popup, and the next key press closes
+ * it and the keyboard with it instead of typing. The keyboard still autocorrects.
+ */
+export const fieldSpellCheck = (): boolean => nativePlatform() !== "android";
