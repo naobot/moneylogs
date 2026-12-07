@@ -94,6 +94,8 @@ export type AnalyticsEvents = {
   /** A sublog link ended, from the sublog's side or the parent's. */
   sublog_unlinked: { from: "sublog" | "parent" };
   /** The "what's a sublog?" slides closed: where they opened, and whether read to the end. */
+  /** The one-time "new: category emoji" pop-up closed: to pick emojis, or just closed. */
+  category_emoji_intro: { result: "pick" | "closed" };
   sublog_intro: {
     from: "home" | "wizard" | "link_form" | "visit" | "help" | "categories" | "sidebar";
     result: "finished" | "skipped";
@@ -161,7 +163,8 @@ export type CategoriesOpenedFrom =
   | "stats"
   | "budget"
   | "month_review"
-  | "total";
+  | "total"
+  | "emoji_intro";
 
 export type ShareCardResult = "shared" | "cancelled" | "downloaded";
 /** Which share card: a log's day or month, or one of the year in review's. */

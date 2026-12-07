@@ -34,6 +34,7 @@ import LogActionsModal from "@/features/logActions/LogActionsModal";
 import LedgerCurrencySection from "./LedgerCurrencySection";
 import SublogSection from "@/features/ledger/sublogs/SublogSection";
 import SublogIntro, { SublogIntroFrom } from "@/features/ledger/sublogs/SublogIntro";
+import CategoryEmojiIntro from "@/features/ledger/emojiIntro/CategoryEmojiIntro";
 import { isActiveSublog, shouldAutoOpenSublogIntro } from "@/utils/sublogs";
 import LedgerSidebar from "./LedgerSidebar";
 import useMediaQuery from "@/hooks/useMediaQuery";
@@ -348,6 +349,12 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           </div>
         </div>
       </div>
+      {/* Once per account, when no tour tip or sublog intro is opening here (nor just
+          was: two pop-ups back to back is one too many for a visit). */}
+      <CategoryEmojiIntro
+        ready={!!user && !activeTarget && !introAuto && !introClosed && introAsked === null}
+        onPick={() => openCategories("emoji_intro")}
+      />
       <SublogIntro
         isOpen={introAuto || introAsked !== null}
         from={introAsked ?? "visit"}

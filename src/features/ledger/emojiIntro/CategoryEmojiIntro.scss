@@ -1,0 +1,49 @@
+@use "@/constants.scss";
+
+// A few rows of a log with emoji, drawn like the entry list (hairline rules between).
+.CategoryEmojiIntro {
+  &__sample {
+    list-style: none;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    border-block: var(--border-hairline) solid var(--ink);
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+
+    & + & {
+      border-top: var(--border-hairline) dashed var(--ink-muted);
+    }
+  }
+
+  &__emoji {
+    line-height: 1;
+  }
+
+  &__note {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  &__amount {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__text {
+    margin: 0 0 var(--space-3);
+    text-align: left;
+
+    &--muted {
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
+    }
+  }
+}
