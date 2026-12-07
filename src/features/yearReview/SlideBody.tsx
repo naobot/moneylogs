@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import cx from "classnames";
 
 import Avatar from "@/components/Avatar";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import { BubbleSpeaker } from "@/components/Bubble";
 import TextButton from "@/components/TextButton";
 import KnickKnack from "@/features/ledger/buddy/knickknacks/KnickKnack";
@@ -386,7 +387,9 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
               const p = profiles.get(f.id);
               return (
                 <li key={f.id} className={cx({ "YearReview__friend--new": f.isNew })}>
-                  <Avatar avatar={p?.avatar} name={p?.displayName} size={30} />
+                  <ProfilePeek userDocId={f.id} name={p?.displayName}>
+                    <Avatar avatar={p?.avatar} name={p?.displayName} size={30} />
+                  </ProfilePeek>
                   {f.isNew && <span className="YearReview__tag">new</span>}
                 </li>
               );
@@ -426,7 +429,9 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
             const p = profiles.get(id);
             return (
               <li key={id}>
-                <Avatar avatar={p?.avatar} name={p?.displayName} size={30} />
+                <ProfilePeek userDocId={id} name={p?.displayName}>
+                  <Avatar avatar={p?.avatar} name={p?.displayName} size={30} />
+                </ProfilePeek>
               </li>
             );
           })}

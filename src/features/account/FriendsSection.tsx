@@ -12,6 +12,7 @@ import { profileName, ProfilesState, useProfiles } from "@/hooks/useProfiles";
 import Avatar from "@/components/Avatar";
 import RowButton from "@/components/RowButton";
 import ProfileLink from "@/features/profile/ProfileLink";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import { useFriendAction } from "@/features/profile/useFriendAction";
 import InviteLink from "@/features/invites/InviteLink";
 import { useBlocks } from "@/features/moderation/useBlocks";
@@ -33,7 +34,9 @@ const PersonRow = ({
   return (
     <li className="FriendsSection__row">
       <ProfileLink userDocId={profile ? id : null}>
-        <Avatar avatar={profile?.avatar} name={name} size={30} />
+        <ProfilePeek userDocId={profile ? id : null} name={name}>
+          <Avatar avatar={profile?.avatar} name={name} size={30} />
+        </ProfilePeek>
         <span className="ProfileLink__name keep-case">{name ?? <LoadingDots />}</span>
       </ProfileLink>
       {children && <span className="FriendsSection__actions">{children}</span>}
