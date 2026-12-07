@@ -114,6 +114,20 @@ const LINES: Record<BuddyMood, Line[]> = {
 };
 
 /**
+ * The month lines in a shared log, whatever its mood: the totals are everyone's, so it
+ * states them without judging (no "on track", no "too fast", no "vs last month"). Only
+ * the person's own no-spend streak gets a cheer.
+ */
+export const SHARED_LINES: Line[] = [
+  used,
+  streak,
+  favourite,
+  () => "a shared log! i'm just counting crumbs here, no judging~",
+  () => "everyone's receipts end up in my paws here. i keep them very tidy ♪",
+  noBudget,
+];
+
+/**
  * Lines about today rather than the month: today's spending against a usual day, yesterday,
  * the weekday, the time of day. Each one is in the pool only when it fits, so a day's
  * pool is its own handful.
@@ -330,7 +344,8 @@ export const dayLines = (facts: BuddyFacts): string[] => {
  * the other fills in. Lines whose facts are missing are skipped.
  */
 export const buddyComment = ({ mood, asleep, facts, seed }: BuddyState, nth = 0): string => {
-  const month = LINES[mood].map((line) => line(facts)).filter((line): line is string => !!line);
+  const lines = facts.shared && mood !== "idle" ? SHARED_LINES : LINES[mood];
+  const month = lines.map((line) => line(facts)).filter((line): line is string => !!line);
   const day = dayLines(facts);
   const pool = !day.length || (nth % 2 === 1 && month.length) ? month : day;
   const turn = day.length && month.length ? Math.floor(nth / 2) : nth;
