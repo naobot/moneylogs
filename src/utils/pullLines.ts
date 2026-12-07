@@ -1,6 +1,7 @@
 import { CurrencyAmounts, Ledger, LedgerEntry } from "@/types/ledger";
 import { Currency, LogPost } from "@/types/user";
 import { formatAmount, orderedCurrencies, sumByCurrency } from "@/utils/ledgerEntries";
+import { categoryEmoji } from "@/utils/ledgerCategories";
 
 /**
  * Pulling your own financial-log spending into a social post.
@@ -16,6 +17,8 @@ export type PullEntry = Pick<LedgerEntry, "amount" | "currency" | "note"> & {
   /** The entry's pull key (see `pullKey`), not its document id. */
   id: string;
   categoryName: string;
+  /** The category's emoji, when it has one. */
+  categoryEmoji?: string;
 };
 
 export type PullGroup = {
@@ -58,22 +61,30 @@ export const escapeMarkdown = (text: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** A ledger's entries on a day, with category names resolved, newest-added order kept. */
+/**
+ * A ledger's entries on a day, with category names (and emoji) resolved, newest-added
+ * order kept. The emoji is checked again here: another member's write could hold any text.
+ */
 export const toPullGroup = (
   ledger: Pick<Ledger, "id" | "title" | "categories">,
   entries: ReadonlyArray<Pick<LedgerEntry, "id" | "amount" | "currency" | "note" | "categoryId">>,
 ): PullGroup => {
-  const names = new Map(ledger.categories.map((c) => [c.id, c.name]));
+  const byId = new Map(ledger.categories.map((c) => [c.id, c]));
   return {
     ledgerId: ledger.id,
     title: ledger.title,
-    entries: entries.map(({ id, amount, currency, note, categoryId }) => ({
-      id: pullKey(ledger.id, id),
-      amount,
-      currency,
-      ...(note ? { note } : {}),
-      categoryName: names.get(categoryId) ?? UNCATEGORISED,
-    })),
+    entries: entries.map(({ id, amount, currency, note, categoryId }) => {
+      const category = byId.get(categoryId);
+      const emoji = category?.emoji && categoryEmoji(category.emoji);
+      return {
+        id: pullKey(ledger.id, id),
+        amount,
+        currency,
+        ...(note ? { note } : {}),
+        categoryName: category?.name ?? UNCATEGORISED,
+        ...(emoji ? { categoryEmoji: emoji } : {}),
+      };
+    }),
   };
 };
 
@@ -122,16 +133,20 @@ export const selectedIds = (
   selected: ReadonlySet<string>,
 ): string[] => chosen(groups, selected).flatMap((g) => g.entries.map((e) => e.id));
 
+/** "🍜 food", or "food" when the category has no emoji; as the log shows it. */
+export const categoryLabel = ({ categoryName, categoryEmoji }: PullEntry): string =>
+  categoryEmoji ? `${categoryEmoji} ${categoryName}` : categoryName;
+
 /**
- * "- ramen · food — 1,200 JPY", or "- food — 1,200 JPY" when there's no note. The em
- * dash marks the line as pulled: the calculator counts only the amount after it, so a
- * note like "paid $5" isn't counted again.
+ * "- ramen · 🍜 food — 1,200 JPY", or "- 🍜 food — 1,200 JPY" when there's no note (the
+ * emoji only when the category has one). The em dash marks the line as pulled: the
+ * calculator counts only the amount after it, so a note like "paid $5" isn't counted again.
  */
-export const entryLine = ({ note, categoryName, amount, currency }: PullEntry): string =>
-  `- ${[note, categoryName]
+export const entryLine = (entry: PullEntry): string =>
+  `- ${[entry.note, categoryLabel(entry)]
     .filter(Boolean)
     .map((t) => escapeMarkdown(t!))
-    .join(" · ")} — ${formatAmount(amount, currency)}`;
+    .join(" · ")} — ${formatAmount(entry.amount, entry.currency)}`;
 
 /**
  * The markdown inserted into the post: a bold line per log, then a list line per
