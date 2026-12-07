@@ -26,7 +26,7 @@ import { formatAmount } from "@/utils/ledgerEntries";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/utils/ledger";
 import { categoryNameError, isFixedCategory, MAX_CATEGORIES } from "@/utils/ledgerCategories";
 import { isActiveSublog } from "@/utils/sublogs";
-import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
+import { SublogName } from "@/features/ledger/sublogs/SublogName";
 import { fullMonthName, LastMonthSpent, shortMonthName } from "./lastMonthSpent";
 import "@/features/ledger/sublogs/sublogs.scss";
 
@@ -261,18 +261,17 @@ export const SelectButton = ({
     aria-current={selected || undefined}
     onClick={() => onSelect(category.id)}
   >
+    {category.emoji && (
+      <span className="CategoryManager__emoji" aria-hidden="true">
+        {category.emoji}
+      </span>
+    )}
     <span
       className={cx("CategoryManager__nameText keep-case", {
         "CategoryManager__nameText--archived": category.archived,
       })}
     >
-      {isActiveSublog(category) ? (
-        <>
-          <SublogMark /> <SublogName name={category.name} />
-        </>
-      ) : (
-        category.name
-      )}
+      {isActiveSublog(category) ? <SublogName name={category.name} /> : category.name}
       {tag && <> {tag}</>}
     </span>
     <span className="CategoryManager__cols">

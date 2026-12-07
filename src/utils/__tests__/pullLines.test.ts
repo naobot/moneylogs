@@ -51,6 +51,23 @@ describe("toPullGroup", () => {
     ]);
   });
 
+  it("carries a category's emoji, and drops one that isn't an emoji", () => {
+    const ledger = {
+      id: "l1",
+      title: "trip",
+      categories: [
+        { id: "food", name: "food", order: 0, emoji: "🍜" },
+        { id: "odd", name: "odd", order: 1, emoji: "![x](y)" },
+      ],
+    } as unknown as Ledger;
+    const [food, odd] = toPullGroup(ledger, [
+      { id: "a", amount: 1, currency: "JPY", categoryId: "food" },
+      { id: "b", amount: 2, currency: "JPY", categoryId: "odd" },
+    ]).entries;
+    expect(food.categoryEmoji).toBe("🍜");
+    expect(odd).not.toHaveProperty("categoryEmoji");
+  });
+
   it("keeps the same imported entry in two logs apart", () => {
     const entry = { id: "import-row-7", amount: 500, currency: "JPY", categoryId: "x" } as const;
     const personal = toPullGroup({ id: "l1", title: "personal", categories: [] }, [entry]);
@@ -105,6 +122,12 @@ describe("markdown", () => {
   it("writes note · category, or just the category", () => {
     expect(entryLine(trip.entries[0])).toBe("- ramen · food — 1,200 JPY");
     expect(entryLine(trip.entries[1])).toBe("- transit — 300 JPY");
+  });
+
+  it("puts the category's emoji right before its name, as the log does", () => {
+    const [ramen, bus] = trip.entries;
+    expect(entryLine({ ...ramen, categoryEmoji: "🍜" })).toBe("- ramen · 🍜 food — 1,200 JPY");
+    expect(entryLine({ ...bus, categoryEmoji: "🚌" })).toBe("- 🚌 transit — 300 JPY");
   });
 
   it("writes ledger text as text, not markdown", () => {

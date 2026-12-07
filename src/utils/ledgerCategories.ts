@@ -16,19 +16,42 @@ export { DEFAULT_FIXED_IDS, isFixedCategory };
 /** Matches the `categories.size() <= 50` cap in firestore.rules. */
 export const MAX_CATEGORIES = 50;
 
+/** Longest emoji stored (a family or a subdivision flag runs to about 14 UTF-16 units). */
+const MAX_EMOJI_LENGTH = 32;
+const EMOJI_GRAPHEME = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+
+const graphemes = (text: string): string[] =>
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(
+        (s) => s.segment,
+      )
+    : [...text];
+
+/**
+ * The one emoji to keep from what was typed or picked: the last emoji in it (so picking a
+ * second one replaces the first), or null when it has none.
+ */
+export const categoryEmoji = (raw: string): string | null => {
+  const found = graphemes(raw.trim()).filter((g) => EMOJI_GRAPHEME.test(g));
+  const last = found.at(-1);
+  return last && last.length <= MAX_EMOJI_LENGTH ? last : null;
+};
+
 /**
  * Category edits are recorded as operations and replayed onto the latest server copy
  * inside a transaction, so two members editing a shared log's categories at the same
  * time don't overwrite each other.
  */
 export type CategoryOp =
-  | { type: "add"; id: string; name: string; fixed?: boolean }
+  | { type: "add"; id: string; name: string; fixed?: boolean; emoji?: string }
   | { type: "rename"; id: string; name: string }
   | { type: "move"; id: string; toIndex: number } // index within the active list
   | { type: "archive"; id: string }
   | { type: "unarchive"; id: string }
   | { type: "delete"; id: string }
   | { type: "setFixed"; id: string; fixed: boolean }
+  // The category's emoji; null removes it.
+  | { type: "setEmoji"; id: string; emoji: string | null }
   // Monthly budget for one currency; null removes it.
   | { type: "setBudget"; id: string; currency: Currency; amount: number | null };
 
@@ -238,6 +261,8 @@ export const applyCategoryOp = (
       };
       // Only stored when it differs from what the id would default to.
       if (op.fixed !== undefined && op.fixed !== isFixedCategory(added)) added.fixed = op.fixed;
+      const emoji = op.emoji && categoryEmoji(op.emoji);
+      if (emoji) added.emoji = emoji;
       return normaliseOrder([...list, added]);
     }
     case "rename": {
@@ -285,6 +310,16 @@ export const applyCategoryOp = (
       if (index === -1) return list;
       // Stored explicitly, so turning a default fixed category (housing) off sticks.
       return list.map((c) => (c.id === op.id ? { ...c, fixed: op.fixed } : c));
+    }
+    case "setEmoji": {
+      if (index === -1) return list;
+      const emoji = op.emoji === null ? null : categoryEmoji(op.emoji);
+      if (op.emoji !== null && !emoji) return list;
+      return list.map((c) => {
+        if (c.id !== op.id) return c;
+        const { emoji: _old, ...rest } = c;
+        return emoji ? { ...rest, emoji } : rest;
+      });
     }
     case "setBudget": {
       if (index === -1 || !isCurrency(op.currency)) return list;

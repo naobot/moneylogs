@@ -2,6 +2,8 @@ import cx from "classnames";
 import { LoadingDots } from "@/components/LoadingDots";
 import { EmojiPicker } from "frimousse";
 
+import "./EmojiPickerPanel.scss";
+
 type EmojiPickerPanelProps = {
   onSelect: (emoji: string) => void;
 };
@@ -12,7 +14,8 @@ const hasHover = () =>
 
 /**
  * The full emoji picker (frimousse: headless, so every part is styled from our tokens in
- * PostReactions.scss). Loaded lazily by PostReactions so it stays out of the main bundle.
+ * EmojiPickerPanel.scss), for reactions and category emoji. Load it lazily (React.lazy)
+ * so it stays out of the main bundle.
  * Emoji data is fetched from the emojibase CDN on first open and cached by the browser.
  */
 const EmojiPickerPanel = ({ onSelect }: EmojiPickerPanelProps) => (

@@ -10,6 +10,19 @@ import { choose, optionsOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// The palette is lazy-loaded third-party UI: a stub with two emoji to pick.
+vi.mock("@/components/EmojiPickerPanel", () => ({
+  default: ({ onSelect }: { onSelect: (emoji: string) => void }) => (
+    <div className="EmojiPickerStub">
+      {["🍙", "🍜"].map((e) => (
+        <button key={e} type="button" onClick={() => onSelect(e)}>
+          {e}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
 const CATEGORIES: LedgerCategory[] = [
   { id: "food", name: "Food", order: 0, budget: { JPY: 30000 } },
   { id: "transport", name: "Transport", order: 1 },
@@ -200,6 +213,49 @@ describe("CategoryManager", () => {
       [{ type: "setFixed", id: "food", fixed: true }],
     ]);
     expect(document.body.textContent).not.toContain("saving automatically...");
+  });
+
+  it("picks an emoji from the palette beside the name, and removes it", async () => {
+    open("Food");
+    const choice = () =>
+      document.querySelector<HTMLButtonElement>('[aria-label^="Emoji for Food"]')!;
+    // No emoji yet: the smiley, left of the name field.
+    expect(choice().getAttribute("aria-label")).toBe("Emoji for Food: none");
+    expect(choice().nextElementSibling?.classList.contains("CategoryDetail__nameField")).toBe(true);
+    act(() => choice().click());
+    expect(choice().getAttribute("aria-expanded")).toBe("true");
+    expect(button("remove")).toBeUndefined();
+    await act(async () => {}); // the lazy palette
+    act(() => button("🍙").click());
+    await settle();
+    expect(document.querySelector(".EmojiPickerStub")).toBeNull();
+    expect(choice().getAttribute("aria-label")).toBe("Emoji for Food: 🍙");
+    back();
+    expect(document.querySelector(".CategoryManager__emoji")?.textContent).toContain("🍙");
+    open("Food");
+    act(() => choice().click());
+    await act(async () => {});
+    act(() => button("remove").click());
+    await settle();
+    expect(saved()).toEqual([
+      [{ type: "setEmoji", id: "food", emoji: "🍙" }],
+      [{ type: "setEmoji", id: "food", emoji: null }],
+    ]);
+  });
+
+  it("closes the palette on Escape, leaving the window open", async () => {
+    open("Food");
+    const choice = document.querySelector<HTMLButtonElement>('[aria-label^="Emoji for Food"]')!;
+    act(() => choice.click());
+    await act(async () => {});
+    act(() => {
+      document
+        .querySelector(".EmojiPickerStub button")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(document.querySelector(".EmojiPickerStub")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(byLabel("Rename Food")).not.toBeNull();
   });
 
   it("explains and blocks duplicate names", () => {

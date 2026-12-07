@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useState } from "react";
 
 import Button from "@/components/Button";
+import EmojiChoice from "@/components/EmojiChoice";
 import Field from "@/components/Field";
 import SectionLabel from "@/components/SectionLabel";
 import Switch from "@/components/Switch";
@@ -89,22 +90,30 @@ export const CategoryDetail = ({
             commitRename();
           }}
         >
-          <Field
-            label="name"
-            className="CategoryDetail__nameField"
-            aria-label={`Rename ${name}`}
-            value={renaming ?? name}
-            maxLength={MAX_CATEGORY_NAME_LENGTH + 5}
-            onChange={(e) => setRenaming(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && renaming !== null) {
-                // Revert the typing without also closing the modal.
-                e.stopPropagation();
-                setRenaming(null);
-              }
-            }}
-          />
+          {/* The emoji, left of the name it goes beside in the log. */}
+          <div className="CategoryDetail__nameRow">
+            <EmojiChoice
+              value={category.emoji}
+              label={`Emoji for ${name}`}
+              onChange={(emoji) => save({ type: "setEmoji", id, emoji })}
+            />
+            <Field
+              label="name"
+              className="CategoryDetail__nameField"
+              aria-label={`Rename ${name}`}
+              value={renaming ?? name}
+              maxLength={MAX_CATEGORY_NAME_LENGTH + 5}
+              onChange={(e) => setRenaming(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && renaming !== null) {
+                  // Revert the typing without also closing the modal.
+                  e.stopPropagation();
+                  setRenaming(null);
+                }
+              }}
+            />
+          </div>
           {renameError && <small className="CategoryManager__error">{renameError}</small>}
         </form>
       </Section>

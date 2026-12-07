@@ -233,6 +233,19 @@ const RENT_ENTRIES = [
   entry("e10", "housing", 95000, "2026-11-01", "november rent"),
 ] as unknown as LedgerEntry[];
 
+// The same log with an emoji on most categories (the sublog's too; not on transit).
+const EMOJI_LEDGER = {
+  ...LEDGER,
+  categories: LEDGER.categories.map((c) =>
+    c.id === "transit"
+      ? c
+      : {
+          ...c,
+          emoji: { groceries: "🥬", dining: "🍜", trips: "🏔️", home: "🧽", coffee: "☕" }[c.id],
+        },
+  ),
+} as unknown as LedgerType;
+
 // The same month with money in: a refund against dining, and pay as income.
 const CREDITS_LEDGER = { ...LEDGER, id: "credits" } as unknown as LedgerType;
 const CREDIT_ENTRIES = [
@@ -807,6 +820,42 @@ describe("financial log screen (visual)", () => {
     expect(long.classList.contains("Marquee--running")).toBe(true);
     longRow.dispatchEvent(new MouseEvent("mouseleave"));
     await v.settled();
+  });
+
+  it("category emoji: beside the name on a phone, in the handle's room when wide", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", EMOJI_LEDGER));
+    await v.settled();
+    let c = v.container;
+    const groceries = () =>
+      [...c.querySelectorAll(".EntryList__category")].find((el) =>
+        el.textContent?.endsWith("groceries"),
+      )!;
+    // Phones: just before the name, on its line.
+    const emoji = groceries().querySelector(".EntryList__emoji")!.getBoundingClientRect();
+    const name = groceries().querySelector(".Marquee")!.getBoundingClientRect();
+    expect(emoji.right).toBeLessThanOrEqual(name.left);
+    expect(Math.abs(emoji.top + emoji.height / 2 - (name.top + name.height / 2))).toBeLessThan(4);
+    // The sublog's emoji takes the square's place.
+    expect(c.querySelector(".SublogRow .SublogMark")).toBeNull();
+    expect(c.querySelector(".SublogRow__name .EntryList__emoji")!.textContent).toBe("☕");
+    await v.sizes("financial log phone · category emoji");
+
+    await v.viewport(WIDE);
+    v.render(screen("entries", EMOJI_LEDGER));
+    await v.settled();
+    c = v.container;
+    // Wide, with a mouse: in the handle's room left of the column, so the names (with an
+    // emoji or without) still line up.
+    const row = groceries().closest(".EntryList__row")!.getBoundingClientRect();
+    const wideEmoji = groceries().querySelector(".EntryList__emoji")!.getBoundingClientRect();
+    expect(wideEmoji.left).toBe(row.left);
+    expect(wideEmoji.right).toBeLessThanOrEqual(groceries().getBoundingClientRect().left + 1);
+    const lefts = [...c.querySelectorAll(".EntryList__row .EntryList__category .Marquee")].map(
+      (m) => m.getBoundingClientRect().left,
+    );
+    expect(new Set(lefts).size).toBe(1);
+    await v.snapshot("financial log wide · category emoji");
   });
 
   it("on a phone with money in: +amounts, a net total, income on its own line", async () => {

@@ -1,0 +1,54 @@
+@use "@/states" as *;
+
+// A chosen value, so a solid box (Field: dashed means you type), the size of a field's.
+.EmojiChoice {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  padding: 0;
+  color: var(--ink);
+  background: var(--sheet);
+  border: var(--border-hairline) solid var(--ink);
+  border-radius: var(--radius-none);
+  cursor: pointer;
+
+  &--empty {
+    color: var(--ink-muted);
+  }
+
+  @include hover("&:focus-visible", "&:hover") {
+    color: var(--ink);
+    outline: var(--border-hairline) dashed currentColor;
+    outline-offset: calc(-3 * var(--border-hairline));
+  }
+
+  &__emoji {
+    font-size: 1.3em;
+    line-height: 1;
+  }
+
+  // The palette: the reactions' picker, with "remove" over it when there's one set.
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 340px;
+    padding: var(--space-3);
+  }
+
+  &__body {
+    display: contents;
+  }
+
+  &__current {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-hairline) dotted var(--ink);
+  }
+}

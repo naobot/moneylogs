@@ -155,6 +155,21 @@ describe("resetToDefaultsOps", () => {
     expect(active.map((c) => c.name)).toEqual(defaultNames);
   });
 
+  it("gives defaults their emoji, without replacing one the log chose", () => {
+    const categories = defaults()
+      .filter((c) => c.id !== "travel")
+      .map((c) => {
+        if (c.id === "food") return { ...c, emoji: "🍙" };
+        const { emoji: _none, ...rest } = c;
+        return rest;
+      });
+    const { after } = resetResult(categories);
+    const emojiOf = (id: string) => after.find((c) => c.id === id)?.emoji;
+    expect(emojiOf("travel")).toBe("✈️"); // added back
+    expect(emojiOf("groceries")).toBe("🛒"); // kept, had none
+    expect(emojiOf("food")).toBe("🍙"); // kept its own
+  });
+
   it("flags when restoring the defaults would pass the category cap", () => {
     const many: LedgerCategory[] = Array.from({ length: 48 }, (_, i) => ({
       id: `c${i}`,

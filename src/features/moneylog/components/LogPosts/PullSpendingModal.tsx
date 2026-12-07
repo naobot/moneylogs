@@ -11,6 +11,7 @@ import { formatDate } from "@/utils/dateFormat";
 import { formatAmount, formatTotals } from "@/utils/ledgerEntries";
 import {
   buildPulledMarkdown,
+  categoryLabel,
   initialSelection,
   logSelection,
   LogSelection,
@@ -149,8 +150,8 @@ const PullSpendingModal = ({
                     const on = selected.has(entry.id);
                     const isPulled = marked.has(entry.id);
                     const name = entry.note
-                      ? `${entry.note} · ${entry.categoryName}`
-                      : entry.categoryName;
+                      ? `${entry.note} · ${categoryLabel(entry)}`
+                      : categoryLabel(entry);
                     return (
                       <li
                         key={entry.id}
