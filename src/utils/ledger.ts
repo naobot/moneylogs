@@ -26,7 +26,7 @@ const DEFAULT_CATEGORY_SPECS: ReadonlyArray<[name: string, emoji: string]> = [
   ["Utilities", "💡"],
   ["Shopping", "🛍️"],
   ["Entertainment", "🎬"],
-  ["Health", "🩺"],
+  ["Health", "🏥"],
   ["Travel", "✈️"],
   ["Other", "📦"],
 ];
