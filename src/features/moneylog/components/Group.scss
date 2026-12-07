@@ -542,24 +542,30 @@
     border-width: var(--border-rule);
     padding: 3px 3px 3px 11px;
 
-    // Phones: lifted between the comments panel's scrim and the panel, so the post you're
-    // reading the comments of isn't dimmed with the rest of the feed. It fits in the
-    // space above the panel (the header has slid away); a long one scrolls its text
-    // inside the card, its author and amount staying in view.
+    // Lifted above the comments' scrim, so the post you're reading the comments of isn't
+    // dimmed with the rest of the page.
+    z-index: var(--z-selected);
+    box-sizing: border-box;
+
+    .Post__body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    // Medium and wide: the feed holds still, so a long post fits its column and scrolls
+    // its text inside the card, its author and amount staying in view.
+    @media (min-width: constants.$breakpoint-md) {
+      max-height: var(--feed-room, none);
+    }
+
+    // Phones: it fits in the space above the panel (the header has slid away), the same way.
     @media (max-width: constants.$breakpoint-md) {
-      z-index: var(--z-selected);
-      box-sizing: border-box;
       max-height: calc(
         var(--viewport-height) - var(--keyboard-inset) - var(--safe-top) -
           var(--comments-sheet-height) - var(--gap-between)
       );
-
-      .Post__body {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-      }
     }
   }
 
@@ -717,10 +723,28 @@
   }
 }
 
-// Medium and wide: the open post's thread fills the right-hand column, no heading.
+// Medium and wide: the open post's thread fills the right-hand column, no heading. The
+// column is lifted above the scrim with the open post, so both stay lit.
 .CommentsPane {
   display: flex;
   flex-direction: column;
+}
+
+.Group__aside:has(> .CommentsPane) {
+  position: relative;
+  z-index: var(--z-selected);
+  background: var(--paper);
+}
+
+// While a post's comments are open, everything but that post and its comments is dimmed;
+// a tap or click on it closes them.
+.CommentsScrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: var(--scrim);
+  // Taps close; drags don't scroll the feed under it.
+  touch-action: none;
 }
 
 // Phones, while a post's comments are open: the page (Layout's .Container) moves up by the
@@ -735,7 +759,8 @@
   }
 }
 
-// …and the feed holds still: only the open post's text scrolls (scrollTo still moves it).
+// While comments are open (any width) the feed holds still: only the open post's text
+// scrolls (scrollTo still moves it).
 .Group__main--held {
   overflow-y: hidden;
 }
@@ -777,15 +802,6 @@
   &:has(.LogPostComments__thread:empty) {
     height: auto;
     min-height: min(160px, 30dvh);
-  }
-
-  &__scrim {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-overlay);
-    background: var(--scrim);
-    // Taps close; drags don't scroll the feed under it.
-    touch-action: none;
   }
 
   &__header {
