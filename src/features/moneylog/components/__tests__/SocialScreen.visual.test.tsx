@@ -788,17 +788,22 @@ describe("social log screen (visual)", () => {
       .getBoundingClientRect().top;
     expect(Math.abs(postTop - threadTop)).toBeLessThan(2);
     await v.snapshot("social log wide");
-    // Only the open post and its thread are lit: the sidebar, the header and the other
-    // posts are under the scrim, and the feed holds still.
+    // Only the open post, its comments and the reply box are lit: the sidebar, the
+    // header, the other posts and the comments column's own background are under the
+    // scrim, and the feed holds still.
     const at = (el: Element, dy = 10) => {
       const r = el.getBoundingClientRect();
       return document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + dy);
     };
     const open = c.querySelector(".Post--selected")!;
     expect(at(open, 20)?.closest(".Post--selected")).toBe(open);
-    expect(
-      at(c.querySelector(".Group__aside .LogPostComments__item")!)?.closest(".Group__aside"),
-    ).not.toBeNull();
+    const aside = c.querySelector(".Group__aside")!;
+    for (const lit of [".LogPostComments__speaker", ".LogPostComments__bubble", ".Field__box"])
+      expect(at(aside.querySelector(lit)!)?.closest(lit), lit).not.toBeNull();
+    const column = aside.getBoundingClientRect();
+    expect(document.elementFromPoint(column.left + 20, column.bottom - 20)?.className).toBe(
+      "CommentsScrim",
+    );
     expect(at(c.querySelector(".GroupSidebar__item")!)?.className).toBe("CommentsScrim");
     expect(at(c.querySelector(".TitleBar")!)?.className).toBe("CommentsScrim");
     const feed = c.querySelector<HTMLElement>(".Group__main")!;

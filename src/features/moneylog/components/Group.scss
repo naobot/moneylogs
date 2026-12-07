@@ -724,16 +724,21 @@
 }
 
 // Medium and wide: the open post's thread fills the right-hand column, no heading. The
-// column is lifted above the scrim with the open post, so both stay lit.
+// column itself is dimmed with the rest of the page (a click on its empty part closes the
+// comments); only the comments (avatar and bubble) and the reply box are lifted above the
+// scrim with the open post, so they stay lit.
 .CommentsPane {
   display: flex;
   flex-direction: column;
-}
 
-.Group__aside:has(> .CommentsPane) {
-  position: relative;
-  z-index: var(--z-selected);
-  background: var(--paper);
+  .LogPostComments__speaker,
+  .LogPostComments__bubble,
+  .LogPostComments__field,
+  .LogPostComments__send,
+  .LogPostComments__notice {
+    position: relative;
+    z-index: var(--z-selected);
+  }
 }
 
 // While a post's comments are open, everything but that post and its comments is dimmed;
