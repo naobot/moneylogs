@@ -1272,13 +1272,19 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 
   // The name: label over a full-width dashed box.
-  &__nameField {
+  // The emoji button, then the name: the button lines up with the name's box, under
+  // the label.
+  &__nameRow {
+    display: flex;
     flex: 1 1 100%;
+    align-items: flex-end;
+    gap: ui(0.5em);
+    min-width: 0;
   }
 
-  // One emoji: a short box, the emoji at a size you can make out.
-  &__emojiField .Field__box {
-    max-width: 6em;
+  &__nameField {
+    flex: 1;
+    min-width: 0;
   }
 
   // What a sublog line is, in body copy (it's the first thing the section says).

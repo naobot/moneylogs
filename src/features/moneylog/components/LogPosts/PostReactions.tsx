@@ -26,7 +26,7 @@ import { useMemberNames } from "./memberNames";
 import "./PostReactions.scss";
 import { reportError } from "@/utils/reportError";
 
-const EmojiPickerPanel = lazy(() => import("./EmojiPickerPanel"));
+const EmojiPickerPanel = lazy(() => import("@/components/EmojiPickerPanel"));
 
 type Panel = "quick" | "picker" | "details" | null;
 

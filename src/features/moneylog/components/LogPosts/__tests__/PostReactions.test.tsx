@@ -15,7 +15,7 @@ vi.mock("@/hooks/useToastContext", () => ({
   useToastContext: () => ({ showToast }),
 }));
 // The full palette is lazy-loaded third-party UI; these tests cover our own parts.
-vi.mock("@/features/moneylog/components/LogPosts/EmojiPickerPanel", () => ({
+vi.mock("@/components/EmojiPickerPanel", () => ({
   default: () => <div className="EmojiPickerStub" />,
 }));
 
