@@ -20,7 +20,11 @@ vi.mock("@/contexts", () => ({
       userId: "u1",
       displayName: "Momo",
       timezone: "UTC",
-      tutorials: { ledgerTours: { l1: true, l2: true, credits: true }, sublogIntro: true },
+      tutorials: {
+        ledgerTours: { l1: true, l2: true, credits: true },
+        sublogIntro: true,
+        categoryEmojiIntro: true,
+      },
     },
   }),
 }));

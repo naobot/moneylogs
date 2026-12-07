@@ -36,6 +36,11 @@ export type UserTutorials = {
   sublogIntro?: Timestamp;
   /** When the social-log "first post" tips were shown (or the first post saved). */
   firstPost?: Timestamp;
+  /**
+   * When the one-time "new: category emoji" pop-up opened. Set at sign-up for accounts
+   * made since (their logs start with emoji), so they never see it.
+   */
+  categoryEmojiIntro?: Timestamp;
 };
 
 export type UserData = {

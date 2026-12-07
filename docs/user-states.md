@@ -148,6 +148,11 @@ As: `lapsed@test.com`.
 
 - Home and the personal log open on the current, empty month without errors or misleading "over budget" leftovers.
 - Old months, stats and the buddy still make sense; no tour or nudge reappears.
+- Opening a financial log shows the "new: category emoji" pop-up once (an account from
+  before category emoji: `users.tutorials.categoryEmojiIntro` unset). It's recorded when it
+  opens, so a reload or another device never shows it again; "Pick emojis" opens the
+  categories window. Accounts made since start with the flag set, so `fresh` and `empty`
+  never see it; neither does anyone while a log's tour or the sublog intro is opening.
 - On the 1st–3rd after an empty month the buddy doesn't offer a month review; it only asks when last month had entries.
 - Nothing that counts "since your last visit" overflows or reads oddly after months.
 - With push on, the evening reminder stops once their last check-in is over a week old, and resumes after their next visit.
