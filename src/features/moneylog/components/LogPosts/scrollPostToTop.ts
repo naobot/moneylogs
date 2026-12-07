@@ -21,9 +21,9 @@ export const scrollPostToTop = (post: HTMLElement | null) => {
     if (!column) return;
     const top =
       column.scrollTop + post.getBoundingClientRect().top - column.getBoundingClientRect().top;
-    // A held column (comments open on a phone) is set straight, not smooth-scrolled:
-    // the header sliding away is the motion there.
-    if (column.classList.contains("Group__main--held")) column.scrollTop = top;
+    // On a phone (the page lifted for the comments panel) it's set straight, not
+    // smooth-scrolled: the header sliding away is the motion there.
+    if (column.closest(".Container--lifted")) column.scrollTop = top;
     else column.scrollTo({ top, behavior: "smooth" });
   }, 100);
 };
