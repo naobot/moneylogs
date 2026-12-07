@@ -23,7 +23,9 @@ const localHourIn = (now: dayjs.Dayjs, timezone?: string | null): number => {
  * cards). `isSuccess` is false until the month docs and no-spend days are in, so the face
  * doesn't flash from idle.
  */
-export const useBuddyMood = (ledger: Pick<Ledger, "id" | "categories" | "monthlyBudget">) => {
+export const useBuddyMood = (
+  ledger: Pick<Ledger, "id" | "categories" | "monthlyBudget" | "memberUids">,
+) => {
   const { user } = useCurrentUser();
   const now = useNow();
   const today = todayInTz(user?.timezone, now.valueOf());
@@ -61,6 +63,8 @@ export const useBuddyMood = (ledger: Pick<Ledger, "id" | "categories" | "monthly
     confirmedNoSpend: noSpend.days,
     hemisphere,
     local,
+    // Others' spending never moves the buddy (BuddyFacts.shared).
+    shared: (ledger.memberUids?.length ?? 0) > 1,
   });
 
   return { state, today, month, previousMonth, localHour, byMonth, noSpend, isSuccess };

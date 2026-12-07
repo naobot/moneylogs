@@ -30,9 +30,12 @@ export const partOfDay = (localHour: number): PartOfDay =>
 
 /** Today, for the lines about the day rather than the month. */
 export type DayFacts = {
-  /** Today's spending so far against a typical spending day. */
-  spending: DaySpending;
-  yesterday: DaySpending;
+  /**
+   * Today's spending so far against a typical spending day. Absent in shared logs: the
+   * log's spending is everyone's, and nobody is judged on someone else's.
+   */
+  spending?: DaySpending;
+  yesterday?: DaySpending;
   /** Today was confirmed as a no-spend day. */
   noSpend: boolean;
   /** 0 = Sunday. */
@@ -63,6 +66,12 @@ export type BuddyFacts = {
   topCategory?: string;
   /** Absent: only the month lines. */
   day?: DayFacts;
+  /**
+   * A log with other members. Its totals are everyone's, so the buddy doesn't judge
+   * them: no pace or trend moods, no light or heavy days, only its neutral lines
+   * (buddyComments SHARED_LINES). The person's own no-spend days still count.
+   */
+  shared?: boolean;
 };
 
 export type BuddyState = {
@@ -139,6 +148,10 @@ const largest = (totals: CurrencyAmounts): Currency | undefined =>
  * - a few confirmed no-spend days in a row cheer it up a step;
  * - it only gets properly delighted once the month is a few days in.
  * Over budget is always alarming, though.
+ *
+ * In a shared log (`shared`) none of that applies: the totals are everyone's, and nobody
+ * is punished or rewarded for someone else's habits. It stays content (idle with nothing
+ * logged), and only the person's own confirmed no-spend days cheer it up.
  */
 export const buddyMood = ({
   ledgerId,
@@ -151,6 +164,7 @@ export const buddyMood = ({
   confirmedNoSpend,
   hemisphere,
   local,
+  shared = false,
 }: {
   ledgerId: string;
   categories: ReadonlyArray<LedgerCategory>;
@@ -167,6 +181,8 @@ export const buddyMood = ({
   hemisphere?: Hemisphere | null;
   /** Weather and holidays in their city (useBuddyLocal). */
   local?: BuddyLocal | null;
+  /** The log has other members (see BuddyFacts.shared). */
+  shared?: boolean;
 }): BuddyState => {
   const month = today.slice(0, 7);
   const seed = daySeed(ledgerId, today);
@@ -205,14 +221,19 @@ export const buddyMood = ({
     hasBudget: budgeted.length > 0,
     daysLeft,
     noSpendDays: confirmedNoSpend ? confirmedNoSpendStreak(confirmedNoSpend, today) : 0,
-    change: insights?.vsLastMonth?.change ?? null,
+    change: shared ? null : (insights?.vsLastMonth?.change ?? null),
     topCategory: focus ? topFlexibleCategory(agg, focus, categories)?.name : undefined,
+    ...(shared ? { shared } : {}),
     day: {
-      spending: daySpending(today, { current, previous }),
-      yesterday: daySpending(dayjs(today).subtract(1, "day").format("YYYY-MM-DD"), {
-        current,
-        previous,
-      }),
+      ...(shared
+        ? {}
+        : {
+            spending: daySpending(today, { current, previous }),
+            yesterday: daySpending(dayjs(today).subtract(1, "day").format("YYYY-MM-DD"), {
+              current,
+              previous,
+            }),
+          }),
       noSpend: !!confirmedNoSpend?.has(today),
       weekday: dayjs(today).day(),
       dayOfMonth: Number(today.slice(8, 10)),
@@ -236,19 +257,24 @@ export const buddyMood = ({
       spent: summary.spent,
       projected: summary.projected,
     });
-    if (summary.over) {
+    if (shared) {
+      mood = "content";
+    } else if (summary.over) {
       return { mood: "alarmed", asleep, facts, seed };
+    } else {
+      // Only fixed costs budgeted: nothing to judge the pace by.
+      mood = pace === null ? "content" : moodForPace(pace, jitter);
+      // Too early in the month to be sure it's going that well.
+      if (mood === "delighted" && elapsed < 3) mood = "happy";
     }
-    // Only fixed costs budgeted: nothing to judge the pace by.
-    mood = pace === null ? "content" : moodForPace(pace, jitter);
-    // Too early in the month to be sure it's going that well.
-    if (mood === "delighted" && elapsed < 3) mood = "happy";
   } else {
     facts.spent = focus ? (totals[focus] ?? 0) : 0;
+    // In a shared log facts.change is null, so it stays content.
     mood = typeof facts.change === "number" ? moodForChange(facts.change, jitter) : "content";
   }
 
-  // A few days in a row without spending puts it in a better mood.
+  // A few days in a row without spending puts it in a better mood. These are the person's
+  // own confirmed days, so they count in shared logs too.
   if (facts.noSpendDays >= 3) mood = step(mood, 1);
 
   return { mood, asleep, facts, seed };

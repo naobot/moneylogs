@@ -5,6 +5,7 @@ import { useFriendships } from "@/hooks/useFriendships";
 import { profileName, useProfiles } from "@/hooks/useProfiles";
 import cx from "classnames";
 import Avatar from "@/components/Avatar";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import "@/components/Check.scss";
 
 import { pickableFriends, toggleFriend } from "./friendPicking";
@@ -79,7 +80,9 @@ export const FriendPicker = ({
                 aria-label={`invite ${name}`}
               />
               <span className="FriendPicker__face" aria-hidden="true">
-                <Avatar avatar={profile?.avatar} name={name} size={30} />
+                <ProfilePeek userDocId={id} name={name}>
+                  <Avatar avatar={profile?.avatar} name={name} size={30} />
+                </ProfilePeek>
               </span>
               <span className="FriendPicker__who">
                 <span className="keep-case">{name}</span>

@@ -45,8 +45,8 @@ const spentIn = (amounts: CurrencyAmounts): Currency[] =>
   (Object.keys(amounts) as Currency[]).filter((c) => (amounts[c] ?? 0) > 0);
 
 /**
- * How `date` compares with the 14 days before it. Spending is the whole log's, matching the
- * buddy's "we". Only the current and previous month docs are read, so for a date early in
+ * How `date` compares with the 14 days before it. Spending is the whole log's, so this is
+ * only used in logs with one member (buddyMood leaves it out of shared logs). Only the current and previous month docs are read, so for a date early in
  * the month the window may reach past them (those days count as unlogged).
  */
 export const daySpending = (date: string, docs: MonthDocs): DaySpending => {
@@ -91,12 +91,19 @@ export const eveningCheckIn = ({
   localHour,
   current,
   previous,
+  shared = false,
 }: MonthDocs & {
   /** "YYYY-MM-DD" in the viewer's timezone. */
   today: string;
   localHour: number;
+  /**
+   * The log has other members: no check-in. Its spending is everyone's, so a light day
+   * isn't the person's to be praised for, and an empty one doesn't mean they spent
+   * nothing (their own log asks about no-spend days).
+   */
+  shared?: boolean;
 }): CheckIn | null => {
-  if (localHour < CHECK_IN_FROM_HOUR) return null;
+  if (shared || localHour < CHECK_IN_FROM_HOUR) return null;
   const spending = daySpending(today, { current, previous });
   if (spending === "none") return "quiet";
   return spending === "light" ? "light" : null;

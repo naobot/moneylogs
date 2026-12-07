@@ -25,6 +25,7 @@ vi.mock("@/hooks/useProfiles", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/utils/reportError", () => ({ reportError: vi.fn() }));
+vi.mock("@/contexts", () => ({ useCurrentUser: () => ({ user: { id: "me" } }) }));
 
 import InviteSheet from "../InviteSheet";
 

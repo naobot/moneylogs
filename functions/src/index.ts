@@ -619,6 +619,7 @@ export {
 } from "./moderation";
 export { friendsByActivity } from "./friendsByActivity";
 export { getInviteCode, acceptInvite } from "./invites";
+export { getFriendCode, lookupFriendCode } from "./friendCodes";
 export { inviteFriendsToLog } from "./logInvites";
 export { getLogInviteCode, previewLogInvite, joinLog } from "./logInviteLinks";
 export { joinLedger } from "./ledgerJoin";

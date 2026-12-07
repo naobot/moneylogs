@@ -103,6 +103,8 @@ export type AnalyticsEvents = {
   update_profile: Record<string, never>;
   send_friend_request: Record<string, never>;
   accept_friend: Record<string, never>;
+  /** A friend code typed in and looked up: someone's, your own, or no one's. */
+  find_by_friend_code: { result: "found" | "self" | "not_found" };
   /** Where the gift was given from: the dashboard drawer, or the modal on a friend's profile. */
   gift_knickknack: { from: "drawer" | "profile" };
   /** The "a gift is waiting" pop-up on the dashboard answered: unwrapped, or closed (×). */
@@ -150,7 +152,7 @@ export type AnalyticsEvents = {
 export type AnalyticsEvent = keyof AnalyticsEvents;
 /** Where a display setting was changed: the /me drawer or the nav menu's quick panel. */
 export type DisplayFrom = "me" | "nav";
-export type ShareContent = "log_invite" | "friend_invite" | "profile";
+export type ShareContent = "log_invite" | "friend_invite" | "friend_code" | "profile";
 /** How a share card left the app: the share sheet, dismissed, or saved as a download. */
 /** Where the Categories window (also the budget editor) was opened from. */
 export type CategoriesOpenedFrom =

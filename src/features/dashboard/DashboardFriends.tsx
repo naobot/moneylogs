@@ -3,6 +3,7 @@ import { LoadingDots } from "@/components/LoadingDots";
 import { Link } from "react-router-dom";
 
 import Avatar from "@/components/Avatar";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import SectionLabel from "@/components/SectionLabel";
 import Popover from "@/components/Popover";
 import { useProfiles } from "@/hooks/useProfiles";
@@ -12,6 +13,7 @@ import {
   useMemberProfile,
 } from "@/features/moneylog/components/LogPosts/memberNames";
 import NudgeActions from "@/features/nudges/NudgeActions";
+import AddFriendSheet from "@/features/friendCodes/AddFriendSheet";
 import NudgeBubble from "@/features/nudges/NudgeBubble";
 import { Nudge, nudgedFirst } from "@/features/nudges/nudges";
 import { useNudges } from "@/features/nudges/useNudges";
@@ -53,16 +55,23 @@ export const DashboardFriends = () => {
     [profiles],
   );
 
-  // The row ends on a dashed "add" tile (dashed: you add here), into /me's friends, where
-  // the invite link and the full list are.
+  const [adding, setAdding] = useState(false);
+  // The row ends on a dashed "add" tile (dashed: you add here), opening the add-a-friend
+  // sheet: someone's friend code, or yours to give (and a way to the invite link).
   const addTile = (
     <li>
-      <Link to="/me#friends" className="DashboardFriends__tile DashboardFriends__tile--add">
+      <button
+        type="button"
+        className="DashboardFriends__tile DashboardFriends__tile--add"
+        aria-haspopup="dialog"
+        onClick={() => setAdding(true)}
+      >
         <span className="DashboardFriends__face" aria-hidden="true">
           +
         </span>
         <span className="DashboardFriends__name">add</span>
-      </Link>
+        <span className="sr-only">a friend</span>
+      </button>
     </li>
   );
 
@@ -82,7 +91,7 @@ export const DashboardFriends = () => {
         <MemberProfilesContext.Provider value={memberProfiles}>
           {shown.length === 0 && (
             <p className="DashboardFriends__muted">
-              no friends yet. invite someone, or add people from your logs.
+              no friends yet. add someone by their friend code, or from your logs.
             </p>
           )}
           <ul className="DashboardFriends__list" aria-label="friends">
@@ -108,6 +117,7 @@ export const DashboardFriends = () => {
           </ul>
         </MemberProfilesContext.Provider>
       )}
+      <AddFriendSheet isOpen={adding} onClose={() => setAdding(false)} />
     </section>
   );
 };
@@ -142,7 +152,9 @@ const DashboardFriend = ({
         onClick={() => (opensNudge ? reader.toggle() : setOpen((o) => !o))}
       >
         <span className="DashboardFriends__face">
-          <Avatar avatar={profile?.avatar} name={name} size={30} />
+          <ProfilePeek userDocId={userDocId} name={name}>
+            <Avatar avatar={profile?.avatar} name={name} size={30} />
+          </ProfilePeek>
         </span>
         <span className="DashboardFriends__name keep-case">{name}</span>
       </button>

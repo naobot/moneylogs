@@ -68,7 +68,7 @@ export const BudgetBuddy = ({
   onStartReview,
   bubbleBounds,
 }: {
-  ledger: Pick<Ledger, "id" | "categories" | "monthlyBudget">;
+  ledger: Pick<Ledger, "id" | "categories" | "monthlyBudget" | "memberUids">;
   /** Opens the stats for the month being reviewed. Without it the buddy doesn't ask. */
   onStartReview?: (month: string) => void;
   /** The column the speech bubble keeps inside (and to its width), if any. */
@@ -88,6 +88,7 @@ export const BudgetBuddy = ({
     localHour,
     current: byMonth[month],
     previous: byMonth[previousMonth],
+    shared: state.facts.shared,
   });
   // The "quiet" check-in asks whether today was a no-spend day; once it's confirmed, the
   // cheer below says so instead.

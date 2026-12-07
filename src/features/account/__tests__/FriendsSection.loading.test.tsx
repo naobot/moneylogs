@@ -32,6 +32,8 @@ vi.mock("@/features/profile/useFriendAction", () => ({
   useFriendAction: () => ({ run: vi.fn(), pending: null }),
 }));
 vi.mock("@/features/invites/InviteLink", () => ({ default: () => null }));
+vi.mock("@/features/friendCodes/AddByCode", () => ({ default: () => null }));
+vi.mock("@/features/friendCodes/FriendCode", () => ({ default: () => null }));
 vi.mock("@/features/profile/ProfileLink", () => ({
   default: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));

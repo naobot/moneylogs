@@ -12,8 +12,12 @@ import { profileName, ProfilesState, useProfiles } from "@/hooks/useProfiles";
 import Avatar from "@/components/Avatar";
 import RowButton from "@/components/RowButton";
 import ProfileLink from "@/features/profile/ProfileLink";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import { useFriendAction } from "@/features/profile/useFriendAction";
 import InviteLink from "@/features/invites/InviteLink";
+import AddByCode from "@/features/friendCodes/AddByCode";
+import FriendCode from "@/features/friendCodes/FriendCode";
+import "@/features/friendCodes/friendCodes.scss";
 import { useBlocks } from "@/features/moderation/useBlocks";
 import { useUnblock } from "@/features/moderation/useUnblock";
 import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
@@ -33,7 +37,9 @@ const PersonRow = ({
   return (
     <li className="FriendsSection__row">
       <ProfileLink userDocId={profile ? id : null}>
-        <Avatar avatar={profile?.avatar} name={name} size={30} />
+        <ProfilePeek userDocId={profile ? id : null} name={name}>
+          <Avatar avatar={profile?.avatar} name={name} size={30} />
+        </ProfilePeek>
         <span className="ProfileLink__name keep-case">{name ?? <LoadingDots />}</span>
       </ProfileLink>
       {children && <span className="FriendsSection__actions">{children}</span>}
@@ -107,9 +113,9 @@ const BlockedPeople = () => {
 };
 
 /**
- * Friends and friend requests on /me, with your invite link. Adding happens from someone's
- * profile (linked from shared logs, or a profile link they sent you) or through your invite
- * link, which makes whoever opens it your friend; answering requests happens here too.
+ * Friends and friend requests on /me. Adding someone already on moneylogs is by friend
+ * code (a request they answer) or from their profile; someone new gets your invite link,
+ * which makes whoever opens it your friend straight away. Answering requests happens here.
  */
 export const FriendsSection = () => {
   const { friends, incoming, outgoing, entries, isLoading } = useFriendships();
@@ -121,6 +127,19 @@ export const FriendsSection = () => {
 
   return (
     <div className="FriendsSection">
+      <div>
+        <SectionLabel as="h3">add by friend code</SectionLabel>
+        <AddByCode />
+      </div>
+
+      <div>
+        <SectionLabel as="h3">your friend code</SectionLabel>
+        <p className="FriendsSection__note">
+          For people already on moneylogs: they type it in to send you a friend request.
+        </p>
+        <FriendCode />
+      </div>
+
       <InviteLink />
 
       {incoming.length > 0 && (
@@ -162,8 +181,8 @@ export const FriendsSection = () => {
           </ul>
         ) : (
           <p className="FriendsSection__empty">
-            no friends yet. Send someone your invite link above, or open someone's profile from a
-            log you share (tap their avatar).
+            no friends yet. Add someone by their friend code, send someone new your invite link, or
+            open someone's profile from a log you share (tap their avatar).
           </p>
         )}
       </div>

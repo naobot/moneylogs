@@ -349,6 +349,10 @@ service cloud.firestore {
     match /invites/{code} {
       allow read, write: if false;
     }
+    // Friend codes: code → user (friendCodes.ts). Only the friend code callables touch these.
+    match /friend_codes/{code} {
+      allow read, write: if false;
+    }
     // A social log's invite link: code → log (logInviteLinks.ts). Server only.
     match /log_invites/{code} {
       allow read, write: if false;
