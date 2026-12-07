@@ -17,21 +17,22 @@ export const MAX_LEDGER_TITLE_LENGTH = 20;
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-const DEFAULT_CATEGORY_NAMES = [
-  "Food",
-  "Groceries",
-  "Transport",
-  "Housing",
-  "Utilities",
-  "Shopping",
-  "Entertainment",
-  "Health",
-  "Travel",
-  "Other",
+// A new log's categories, each with an emoji to start from (members can change it).
+const DEFAULT_CATEGORY_SPECS: ReadonlyArray<[name: string, emoji: string]> = [
+  ["Food", "🍜"],
+  ["Groceries", "🛒"],
+  ["Transport", "🚌"],
+  ["Housing", "🏠"],
+  ["Utilities", "💡"],
+  ["Shopping", "🛍️"],
+  ["Entertainment", "🎬"],
+  ["Health", "🩺"],
+  ["Travel", "✈️"],
+  ["Other", "📦"],
 ];
 
-export const DEFAULT_CATEGORIES: ReadonlyArray<LedgerCategory> = DEFAULT_CATEGORY_NAMES.map(
-  (name, order) => ({ id: name.toLowerCase(), name, order }),
+export const DEFAULT_CATEGORIES: ReadonlyArray<LedgerCategory> = DEFAULT_CATEGORY_SPECS.map(
+  ([name, emoji], order) => ({ id: name.toLowerCase(), name, order, emoji }),
 );
 
 export const isValidDateKey = (date: string): boolean =>

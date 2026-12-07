@@ -43,7 +43,7 @@ export const categoryEmoji = (raw: string): string | null => {
  * time don't overwrite each other.
  */
 export type CategoryOp =
-  | { type: "add"; id: string; name: string; fixed?: boolean }
+  | { type: "add"; id: string; name: string; fixed?: boolean; emoji?: string }
   | { type: "rename"; id: string; name: string }
   | { type: "move"; id: string; toIndex: number } // index within the active list
   | { type: "archive"; id: string }
@@ -261,6 +261,8 @@ export const applyCategoryOp = (
       };
       // Only stored when it differs from what the id would default to.
       if (op.fixed !== undefined && op.fixed !== isFixedCategory(added)) added.fixed = op.fixed;
+      const emoji = op.emoji && categoryEmoji(op.emoji);
+      if (emoji) added.emoji = emoji;
       return normaliseOrder([...list, added]);
     }
     case "rename": {

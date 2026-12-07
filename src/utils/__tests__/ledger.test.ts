@@ -16,6 +16,7 @@ import {
   trailingMonths,
   validateEntry,
 } from "@/utils/ledger";
+import { categoryEmoji } from "@/utils/ledgerCategories";
 import { isCurrency } from "@/utils/currency";
 import { LedgerCategory } from "@/types/ledger";
 
@@ -76,6 +77,12 @@ describe("categories", () => {
     const ids = DEFAULT_CATEGORIES.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(DEFAULT_CATEGORIES.map((c) => c.order)).toEqual(ids.map((_, i) => i));
+  });
+
+  it("gives every default a distinct emoji that a setEmoji would keep", () => {
+    const emoji = DEFAULT_CATEGORIES.map((c) => c.emoji);
+    expect(emoji.every((e) => !!e && categoryEmoji(e) === e)).toBe(true);
+    expect(new Set(emoji).size).toBe(emoji.length);
   });
 
   it("normalises whitespace in names", () => {

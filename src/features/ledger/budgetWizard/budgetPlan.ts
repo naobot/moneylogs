@@ -282,7 +282,7 @@ export const resetToDefaultsOps = (categories: ReadonlyArray<LedgerCategory>): D
       categories.find((c) => !claimed.has(c.id) && sameName(c.name, def.name));
     if (!match) {
       idFor[def.id] = def.id;
-      restoring.push({ type: "add", id: def.id, name: def.name });
+      restoring.push({ type: "add", id: def.id, name: def.name, emoji: def.emoji });
       summary.added.push(def.name);
       continue;
     }
@@ -295,6 +295,10 @@ export const resetToDefaultsOps = (categories: ReadonlyArray<LedgerCategory>): D
     if (match.name !== def.name) {
       renaming.push({ type: "rename", id: match.id, name: def.name });
       summary.renamed.push(`${match.name} → ${def.name}`);
+    }
+    // The default's emoji, unless the log already gave it one.
+    if (!match.emoji && def.emoji) {
+      renaming.push({ type: "setEmoji", id: match.id, emoji: def.emoji });
     }
   }
 

@@ -411,6 +411,13 @@ describe("category emoji", () => {
     expect(removed.find((c) => c.id === "food")).not.toHaveProperty("emoji");
   });
 
+  it("adds a category with an emoji, dropping one that isn't", () => {
+    const withEmoji = applyCategoryOp(cats(), { type: "add", id: "fun", name: "Fun", emoji: "🎳" });
+    expect(withEmoji.find((c) => c.id === "fun")?.emoji).toBe("🎳");
+    const withText = applyCategoryOp(cats(), { type: "add", id: "fun", name: "Fun", emoji: "yo" });
+    expect(withText.find((c) => c.id === "fun")).not.toHaveProperty("emoji");
+  });
+
   it("skips text that isn't an emoji and unknown ids", () => {
     const list = applyCategoryOp(cats(), { type: "setEmoji", id: "food", emoji: "🍙" });
     expect(applyCategoryOp(list, { type: "setEmoji", id: "food", emoji: "yum" })).toEqual(list);
