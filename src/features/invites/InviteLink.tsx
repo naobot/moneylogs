@@ -1,83 +1,39 @@
-import { useEffect, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import CopyTextArea from "@/features/layout/components/CopyTextArea";
 import RowButton from "@/components/RowButton";
-import { useToastContext } from "@/hooks/useToastContext";
-import { reportError } from "@/utils/reportError";
+import SectionLabel from "@/components/SectionLabel";
 import { shareUrl } from "@/utils/shareUrl";
 import { invitePath } from "@/utils/invites";
-import { useConfirmEmail } from "@/features/account/confirmEmail/confirmEmailContext";
 import { auth } from "@/config/firebase-config";
 import { isGuest } from "@/features/auth/guest";
-import { isEmailUnconfirmedError } from "@/utils/confirmedEmail";
 import { getInviteCode } from "./invites";
+import { useOwnCode } from "./useOwnCode";
+
+const OPTIONS = {
+  get: getInviteCode,
+  actions: { get: "get_invite_code", reset: "reset_invite_code" },
+  resetQuestion: "Reset your invite link? The old one will stop working.",
+  resetDone: "New invite link ready",
+};
 
 /**
- * Your personal invite link, made on first view. Whoever opens it becomes your friend,
- * so it can be reset if it's gone further than you meant. Needs a confirmed email: until
- * then there's no link, just the way to confirm.
+ * Your personal invite link, for someone who isn't on moneylogs yet: whoever opens it
+ * becomes your friend straight away, so it can be reset if it's gone further than you
+ * meant. People already on the app add each other by friend code instead (FriendCode).
  */
 export const InviteLink = () => {
-  const { showToast } = useToastContext();
-  const { confirmed, ensureConfirmed } = useConfirmEmail();
   const guest = isGuest(auth.currentUser);
-  const [code, setCode] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  // The server said "confirm first" though the app thought they had (e.g. a stale
-  // account): ask, and try again once they have.
-  const [serverUnconfirmed, setServerUnconfirmed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [resetting, setResetting] = useState(false);
-
-  useEffect(() => {
-    if (!confirmed) return;
-    let live = true;
-    getInviteCode()
-      .then((c) => live && setCode(c))
-      .catch((error) => {
-        if (isEmailUnconfirmedError(error)) {
-          if (live) setServerUnconfirmed(true);
-          return;
-        }
-        reportError(error, { feature: "friends", action: "get_invite_code" });
-        if (live) setFailed(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [confirmed, attempt]);
-
-  const confirmThenRetry = async () => {
-    // After a server rejection the cached "confirmed" can't be trusted: check again.
-    if (!(await ensureConfirmed({ recheck: serverUnconfirmed }))) return;
-    setServerUnconfirmed(false);
-    setAttempt((n) => n + 1);
-  };
-
-  const reset = async () => {
-    if (!window.confirm("Reset your invite link? The old one will stop working.")) return;
-    setResetting(true);
-    try {
-      setCode(await getInviteCode(true));
-      showToast("New invite link ready", "success");
-    } catch (error) {
-      if (isEmailUnconfirmedError(error)) {
-        setServerUnconfirmed(true);
-        return;
-      }
-      reportError(error, { feature: "friends", action: "reset_invite_code" });
-      showToast("That didn't work. Please try again.");
-    } finally {
-      setResetting(false);
-    }
-  };
+  const { code, failed, needsConfirm, confirmThenRetry, reset, resetting } = useOwnCode(OPTIONS);
 
   return (
     <div className="InviteLink">
-      <h4>invite a friend</h4>
-      <p>Send this link to someone you'd like to invite. When they open it, you'll be friends.</p>
-      {!confirmed || serverUnconfirmed ? (
+      <SectionLabel as="h3">invite someone new</SectionLabel>
+      <p className="FriendsSection__note">
+        For someone who isn't on moneylogs yet. Send them this link: when they open it, you'll be
+        friends straight away.
+      </p>
+      {needsConfirm ? (
         <>
           <p>
             {guest

@@ -30,6 +30,10 @@ vi.mock("@/hooks/useProfiles", () => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/features/friendCodes/AddFriendSheet", () => ({
+  default: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role="dialog">add a friend</div> : null,
+}));
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({ user: { id: "me", userId: "meUid" } }),
 }));
@@ -110,18 +114,21 @@ describe("DashboardFriends", () => {
     expect(container.textContent).toContain("and 3 more");
   });
 
-  it("ends the row on a dashed add, into /me's friends", () => {
+  it("ends the row on a dashed add, opening the add-a-friend sheet", () => {
     state.friends = ["a"];
     render();
-    const add = container.querySelector<HTMLAnchorElement>(".DashboardFriends__tile--add")!;
-    expect(add.getAttribute("href")).toBe("/me#friends");
+    const add = container.querySelector<HTMLButtonElement>(".DashboardFriends__tile--add")!;
     expect(add.textContent).toContain("add");
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    act(() => add.click());
+    expect(container.querySelector('[role="dialog"]')?.textContent).toBe("add a friend");
   });
 
-  it("invites someone when there are no friends yet", () => {
+  it("points to friend codes when there are no friends yet", () => {
     render();
     expect(container.textContent).toContain("no friends yet");
-    expect(container.querySelector('a[href="/me#friends"]')).not.toBeNull();
+    expect(container.textContent).toContain("friend code");
+    expect(container.querySelector(".DashboardFriends__tile--add")).not.toBeNull();
   });
 
   it("holds back until the order is in, so the list doesn't jump", () => {

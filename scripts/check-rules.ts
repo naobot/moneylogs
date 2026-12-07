@@ -765,6 +765,13 @@ async function main() {
     setDoc(doc(db, "log_invites", "zzzzzzzzzz"), { logId: settingLog.id }),
   );
 
+  console.log("\nfriend codes");
+  await ownerWrite("friend_codes/K7QM3XPD", { userDocId: bob.ref.id });
+  await denied("reading a friend code", () => getDoc(doc(db, "friend_codes", "K7QM3XPD")));
+  await denied("a client making a friend code", () =>
+    setDoc(doc(db, "friend_codes", "ZZZZ0000"), { userDocId: alice.ref.id }),
+  );
+
   // The buddy's weather and holiday caches are server-only (functions/src/buddyLocal.ts).
   await denied("reading the weather cache", () => getDoc(doc(db, "weather_cache", "35.0_135.8")));
   await denied("writing the weather cache", () =>
