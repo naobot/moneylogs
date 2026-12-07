@@ -37,7 +37,7 @@ import SectionLabel from "@/components/SectionLabel";
 import EntryForm from "./EntryForm";
 import { reportError } from "@/utils/reportError";
 import { SublogDayRow, SublogPaths, withSublogDays } from "@/utils/sublogs";
-import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
+import { SublogName } from "@/features/ledger/sublogs/SublogName";
 
 type EntryListProps = {
   entries: ReadonlyArray<LedgerEntry>;
@@ -180,7 +180,8 @@ export const EntryList = ({
           const reordering = reorderable && reorderingDay === day.date;
           const rows = day.entries.map((entry) => {
             const mine = isMine(entry);
-            const category = resolveCategory(entry.categoryId, categories).name;
+            const resolved = resolveCategory(entry.categoryId, categories);
+            const category = resolved.name;
             if (editingId === entry.id) {
               return (
                 <li
@@ -220,6 +221,7 @@ export const EntryList = ({
               >
                 <span className="EntryList__what">
                   <strong className="EntryList__category keep-case">
+                    {resolved.emoji && <CategoryEmoji emoji={resolved.emoji} />}
                     <Marquee host=".EntryList__row">{category}</Marquee>
                   </strong>
                   {hasNote && (
@@ -355,6 +357,7 @@ export const EntryList = ({
                   key={row.categoryId}
                   row={row}
                   to={sublogs?.get(row.categoryId) ?? undefined}
+                  emoji={resolveCategory(row.categoryId, categories).emoji}
                 />
               ))}
             </section>
@@ -435,6 +438,7 @@ const SortableEntryRow = ({
     <li
       ref={setNodeRef}
       className={cx("EntryList__row", "EntryList__row--sortable", {
+        "EntryList__row--draggable": draggable,
         "EntryList__row--dragging": isDragging,
       })}
       style={style}
@@ -458,14 +462,25 @@ const SortableEntryRow = ({
 };
 
 /**
+ * A category's emoji before its name. Decoration: the name beside it says the same. On
+ * wider screens it sits in the drag handle's room at the row's left, and makes way for
+ * the handle while your own row is hovered (Ledger.scss).
+ */
+const CategoryEmoji = ({ emoji }: { emoji: string }) => (
+  <span className="EntryList__emoji" aria-hidden="true">
+    {emoji}
+  </span>
+);
+
+/**
  * A sublog's spending on one day: its total and how many entries made it, opening the
  * sublog. Read-only here; the entries themselves live in the sublog.
  */
-const SublogRow = ({ row, to }: { row: SublogDayRow; to?: string }) => {
+const SublogRow = ({ row, to, emoji }: { row: SublogDayRow; to?: string; emoji?: string }) => {
   const content = (
     <>
       <span className="SublogRow__name">
-        <SublogMark />
+        {emoji && <CategoryEmoji emoji={emoji} />}
         <SublogName name={row.name} marqueeHost=".SublogRow" />
       </span>
       <span className="SublogRow__count">

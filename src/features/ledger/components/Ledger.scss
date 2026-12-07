@@ -689,7 +689,43 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   // (Marquee). Wider, the column is narrow (10ch, 14ch on big screens) so the note gets
   // the room; sized in ch so it holds as many letters at every text size.
   &__category {
+    display: flex;
+    align-items: center;
+    gap: ui(0.35em);
     min-width: 0;
+  }
+
+  // The category's emoji, before its name. Wider screens with a mouse, in a list with
+  // drag handles: in the handle's room at the row's left instead, giving way to the
+  // handle while your own row is hovered or focused. (A touch screen always shows the
+  // handles, so there it stays beside the name.)
+  &__emoji {
+    flex-shrink: 0;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  @media (min-width: calc(constants.$breakpoint-sm + 1px)) and (hover: hover) {
+    &--reorderable &__row:not(.EntryList__row--editing) {
+      position: relative; // holds the emoji
+    }
+
+    &--reorderable &__row &__emoji {
+      position: absolute;
+      inset-block: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      pointer-events: none;
+    }
+
+    &--reorderable &__row--draggable:hover &__emoji,
+    &--reorderable &__row--draggable:focus-within &__emoji,
+    &--reorderable &__row--dragging &__emoji {
+      opacity: 0;
+    }
   }
 
   // The note follows Display → entries (size and alignment), like post text.
@@ -1018,6 +1054,12 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
+  // The category's emoji, before its name (and outside it, so the hover underline skips it).
+  &__emoji {
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
   // Words stay whole (so the columns wrap first); one too long for the row still breaks.
   &__nameText {
     flex: 1 1 6em;
@@ -1232,6 +1274,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   // The name: label over a full-width dashed box.
   &__nameField {
     flex: 1 1 100%;
+  }
+
+  // One emoji: a short box, the emoji at a size you can make out.
+  &__emojiField .Field__box {
+    max-width: 6em;
   }
 
   // What a sublog line is, in body copy (it's the first thing the section says).

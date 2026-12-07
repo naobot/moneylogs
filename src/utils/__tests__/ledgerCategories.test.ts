@@ -6,6 +6,7 @@ import {
   budgetDraftOps,
   budgetFieldError,
   budgetFieldValue,
+  categoryEmoji,
   categoryNameError,
   guessFixed,
   hasAnyBudget,
@@ -241,6 +242,7 @@ describe("which category edits change the budgets", () => {
     expect(changes([{ type: "rename", id: "food", name: "Groceries" }])).toBe(false);
     expect(changes([{ type: "move", id: "food", toIndex: 1 }])).toBe(false);
     expect(changes([{ type: "setFixed", id: "transport", fixed: true }])).toBe(false);
+    expect(changes([{ type: "setEmoji", id: "food", emoji: "🍙" }])).toBe(false);
     expect(changes([{ type: "archive", id: "transport" }])).toBe(false);
     expect(changes([])).toBe(false);
   });
@@ -382,5 +384,36 @@ describe("applyCategoryOp on a linked category (sublog)", () => {
     const ended = linked();
     ended[1].sublog = { linkId: "L1", unlinkedAt: {} as never };
     expect(applyCategoryOp(ended, { type: "delete", id: "sublog-biz" })).toHaveLength(2);
+  });
+});
+
+describe("category emoji", () => {
+  it("keeps the last emoji typed or picked, whole", () => {
+    expect(categoryEmoji("🍙")).toBe("🍙");
+    expect(categoryEmoji("🍙🚌")).toBe("🚌");
+    expect(categoryEmoji(" 👩‍👩‍👧 ")).toBe("👩‍👩‍👧");
+    expect(categoryEmoji("🇯🇵")).toBe("🇯🇵");
+    expect(categoryEmoji("food 🍜")).toBe("🍜");
+  });
+
+  it("finds none in plain text", () => {
+    expect(categoryEmoji("food")).toBeNull();
+    expect(categoryEmoji("")).toBeNull();
+    expect(categoryEmoji("12")).toBeNull();
+  });
+
+  it("sets, replaces and removes a category's emoji", () => {
+    const set = applyCategoryOp(cats(), { type: "setEmoji", id: "food", emoji: "🍙" });
+    expect(set.find((c) => c.id === "food")?.emoji).toBe("🍙");
+    const replaced = applyCategoryOp(set, { type: "setEmoji", id: "food", emoji: "🍜" });
+    expect(replaced.find((c) => c.id === "food")?.emoji).toBe("🍜");
+    const removed = applyCategoryOp(replaced, { type: "setEmoji", id: "food", emoji: null });
+    expect(removed.find((c) => c.id === "food")).not.toHaveProperty("emoji");
+  });
+
+  it("skips text that isn't an emoji and unknown ids", () => {
+    const list = applyCategoryOp(cats(), { type: "setEmoji", id: "food", emoji: "🍙" });
+    expect(applyCategoryOp(list, { type: "setEmoji", id: "food", emoji: "yum" })).toEqual(list);
+    expect(applyCategoryOp(list, { type: "setEmoji", id: "nope", emoji: "🍜" })).toEqual(list);
   });
 });

@@ -202,6 +202,25 @@ describe("CategoryManager", () => {
     expect(document.body.textContent).not.toContain("saving automatically...");
   });
 
+  it("saves an emoji as soon as one is picked, and clears it when emptied", async () => {
+    open("Food");
+    const field = () => byLabel("Emoji for Food") as HTMLInputElement;
+    type(field(), "yum");
+    expect(document.body.textContent).toContain("Just one emoji.");
+    type(field(), "yum🍙");
+    await settle();
+    expect(field().value).toBe("🍙");
+    back();
+    expect(document.querySelector(".CategoryManager__emoji")?.textContent).toContain("🍙");
+    open("Food");
+    type(field(), "");
+    await settle();
+    expect(saved()).toEqual([
+      [{ type: "setEmoji", id: "food", emoji: "🍙" }],
+      [{ type: "setEmoji", id: "food", emoji: null }],
+    ]);
+  });
+
   it("explains and blocks duplicate names", () => {
     type(byLabel("New category name") as HTMLInputElement, "food");
     expect(document.body.textContent).toContain('"Food" already exists');

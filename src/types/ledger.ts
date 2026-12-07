@@ -19,6 +19,8 @@ export type LedgerCategory = {
   archived?: boolean; // soft delete so historical entries still resolve
   /** A fixed cost (rent, bills); unset falls back to the defaults. See isFixedCategory. */
   fixed?: boolean;
+  /** One emoji the members picked, shown beside the name in the log. See categoryEmoji. */
+  emoji?: string;
   budget?: CurrencyAmounts; // reserved for budgets (monthly, per currency)
   /**
    * This category is another ledger (a sublog) rolled up: its amounts come from

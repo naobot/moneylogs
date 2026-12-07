@@ -9,6 +9,7 @@ import { Currency } from "@/types/user";
 import { MAX_CATEGORY_NAME_LENGTH } from "@/utils/ledger";
 import {
   BudgetDrafts,
+  categoryEmoji,
   categoryNameError,
   CategoryOp,
   isFixedCategory,
@@ -107,6 +108,7 @@ export const CategoryDetail = ({
           />
           {renameError && <small className="CategoryManager__error">{renameError}</small>}
         </form>
+        <EmojiField category={category} save={save} />
       </Section>
 
       {/* A sublog says so first, with the way into its log (PR #298 review). */}
@@ -203,6 +205,52 @@ export const CategoryDetail = ({
         </Section>
       )}
     </div>
+  );
+};
+
+/**
+ * The category's emoji, saved as soon as one is typed or picked (a second one replaces
+ * the first); emptying the field removes it. Anything that isn't an emoji stays in the
+ * field with a note, unsaved, until the field is left.
+ */
+const EmojiField = ({
+  category,
+  save,
+}: {
+  category: LedgerCategory;
+  save: (op: CategoryOp) => void;
+}) => {
+  const { id, name, emoji } = category;
+  const [typed, setTyped] = useState<string | null>(null);
+  const set = (next: string | null) => {
+    if (next !== (emoji ?? null)) save({ type: "setEmoji", id, emoji: next });
+  };
+  return (
+    <Field
+      label="emoji"
+      className="CategoryDetail__emojiField"
+      aria-label={`Emoji for ${name}`}
+      value={typed ?? emoji ?? ""}
+      hint="Shown beside the name in the log. On a computer, Ctrl+Cmd+Space (Mac) or Win+. (Windows) opens the emoji picker."
+      error={typed !== null ? "Just one emoji." : undefined}
+      autoComplete="off"
+      onChange={(e) => {
+        const raw = e.target.value;
+        // Backspace (or cut) that shortens the field clears it, so deleting part of a
+        // joined emoji (👩‍👩‍👧) doesn't leave a different one behind.
+        if (!raw.trim() || (emoji && raw.length < emoji.length && emoji.startsWith(raw))) {
+          setTyped(null);
+          set(null);
+          return;
+        }
+        const picked = categoryEmoji(raw);
+        if (picked) {
+          setTyped(null);
+          set(picked);
+        } else setTyped(raw);
+      }}
+      onBlur={() => setTyped(null)}
+    />
   );
 };
 

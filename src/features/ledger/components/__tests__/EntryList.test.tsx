@@ -256,6 +256,31 @@ describe("EntryList reordering", () => {
     expect(handles()[0]!.getAttribute("aria-label")).toBe("Move Food, lunch");
   });
 
+  it("puts the category's emoji before its name, and marks the rows you can drag", () => {
+    act(() =>
+      root.render(
+        <EntryList
+          entries={DAY}
+          categories={[{ ...CATEGORIES[0]!, emoji: "🍙" }]}
+          currentUid="u1"
+          today="2026-11-03"
+          showAuthors
+          isSavingEdit={false}
+          isDeleting={false}
+          onEdit={async () => {}}
+          onDelete={async () => {}}
+          onMove={async () => {}}
+        />,
+      ),
+    );
+    const names = [...container.querySelectorAll(".EntryList__category")].map(
+      (el) => el.textContent,
+    );
+    expect(names).toEqual(["🍙Food", "🍙Food"]);
+    expect(container.querySelector(".EntryList__emoji")?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelectorAll(".EntryList__row--draggable")).toHaveLength(1);
+  });
+
   it("puts a phone's day in reorder mode from ⋯, until done", () => {
     render(DAY, async () => {});
     expect(day().classList.contains("EntryList__day--reordering")).toBe(false);
