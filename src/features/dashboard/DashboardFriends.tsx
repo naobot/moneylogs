@@ -3,6 +3,7 @@ import { LoadingDots } from "@/components/LoadingDots";
 import { Link } from "react-router-dom";
 
 import Avatar from "@/components/Avatar";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import SectionLabel from "@/components/SectionLabel";
 import Popover from "@/components/Popover";
 import { useProfiles } from "@/hooks/useProfiles";
@@ -151,7 +152,9 @@ const DashboardFriend = ({
         onClick={() => (opensNudge ? reader.toggle() : setOpen((o) => !o))}
       >
         <span className="DashboardFriends__face">
-          <Avatar avatar={profile?.avatar} name={name} size={30} />
+          <ProfilePeek userDocId={userDocId} name={name}>
+            <Avatar avatar={profile?.avatar} name={name} size={30} />
+          </ProfilePeek>
         </span>
         <span className="DashboardFriends__name keep-case">{name}</span>
       </button>

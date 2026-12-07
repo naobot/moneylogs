@@ -26,6 +26,7 @@ import { memberHasUnreadPosts, postHasUnreadComments } from "@/utils/unread";
 import { shouldShowCommentBadge, shouldShowPostBell } from "./navBadges";
 import useDragReorderEnabled from "@/hooks/useDragReorderEnabled";
 import Avatar from "@/components/Avatar";
+import ProfilePeek from "@/features/profile/ProfilePeek";
 import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
 
@@ -344,7 +345,9 @@ const LogsMenuMember = ({
         </span>
       )}
       <span className="LogsMenu__face">
-        <Avatar avatar={member?.avatar ?? null} name={member?.displayName} />
+        <ProfilePeek userDocId={member?.id} name={member?.displayName}>
+          <Avatar avatar={member?.avatar ?? null} name={member?.displayName} />
+        </ProfilePeek>
       </span>
       <span className="LogsMenu__item__name">
         <span className="LogsMenu__item__title keep-case">{member?.displayName}</span>
