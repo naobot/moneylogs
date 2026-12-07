@@ -1167,6 +1167,8 @@ async function personaliseAlice(
  * (and in docs/user-states.md). Like getInviteCode: invites/{code} plus the user doc.
  */
 const ALICE_INVITE_CODE = "alice-0001";
+/** Fixed friend codes (shown dashed: A11C-E000, ER1K-0000). */
+const FRIEND_CODES: Partial<Record<UserKey, string>> = { alice: "A11CE000", erik: "ER1K0000" };
 
 async function createInvites(groupIds: Record<string, string>) {
   await ownerWrite(`invites/${ALICE_INVITE_CODE}`, {
@@ -1179,6 +1181,17 @@ async function createInvites(groupIds: Record<string, string>) {
     { merge: true },
   );
   console.log(`✅ Alice's invite link (${ALICE_INVITE_CODE})`);
+
+  // Friend codes, fixed like the invite link: Alice's, and Erik's (not her friend yet) to
+  // type into "add by code". Like getFriendCode: friend_codes/{code} plus the user doc.
+  for (const [key, code] of Object.entries(FRIEND_CODES) as [UserKey, string][]) {
+    await ownerWrite(`friend_codes/${code}`, {
+      userDocId: users[key].docId,
+      createdAt: new Date(NOW - 20 * DAY),
+    });
+    await ownerWrite(`users/${users[key].docId}`, { friendCode: code }, { merge: true });
+  }
+  console.log("✅ Friend codes (Alice A11C-E000, Erik ER1K-0000)");
 
   // The roommates log's invite link, like getLogInviteCode makes.
   await ownerWrite(`log_invites/${ROOMMATES_INVITE_CODE}`, {
@@ -1458,6 +1471,9 @@ async function seedEmulator() {
     console.log("\n🐣 New users (same password): fresh@, empty@, lapsed@test.com. Invite links to");
     console.log("   sign up or join through (docs/user-states.md has the flows to walk):");
     console.log(`   - friend: ${APP_URL}/invite/${ALICE_INVITE_CODE}`);
+    console.log(
+      "   Friend codes to add by (a request, not an invite): Alice A11C-E000, Erik ER1K-0000",
+    );
     console.log(
       `   - social log: ${APP_URL}/g/${groupIds.roommates}/join/${ROOMMATES_INVITE_CODE}`,
     );

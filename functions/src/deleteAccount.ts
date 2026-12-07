@@ -262,11 +262,15 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
         bulk.delete(nudge.ref).catch(failures.record(`delete nudge ${nudge.id}`));
       }
     }
-    // Their invite links stop working.
+    // Their invite links stop working, and their friend code.
     for (const me of userDocIds) {
       const invites = await db.collection("invites").where("inviterId", "==", me).get();
       for (const invite of invites.docs) {
         bulk.delete(invite.ref).catch(failures.record(`delete invite ${invite.id}`));
+      }
+      const codes = await db.collection("friend_codes").where("userDocId", "==", me).get();
+      for (const code of codes.docs) {
+        bulk.delete(code.ref).catch(failures.record(`delete friend code ${code.id}`));
       }
     }
     // Moderation's restorable copies of their removed posts and comments (removedContent.ts).

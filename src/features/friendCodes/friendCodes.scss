@@ -1,0 +1,91 @@
+// Friend codes (2026-11 audit tokens): your code as a copy field, and "add by code" as a
+// typed field with find beside it, then who it found on one row (name left, action right).
+.FriendCode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inside);
+  margin: 0;
+
+  p {
+    margin: 0;
+  }
+
+  // Short enough never to need truncating.
+  &__code .CopyField__input {
+    text-overflow: clip;
+  }
+
+  // As tall as a tap, so "new code"'s grown hit area keeps clear of copy above it.
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: var(--tap-target);
+  }
+}
+
+.AddByCode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+
+  &__row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-between);
+  }
+
+  &__field {
+    flex: 1;
+
+    .Field__input {
+      text-transform: uppercase;
+    }
+  }
+
+  // A label-high spacer, then the button as tall as the box.
+  &__find {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+
+    .Button {
+      min-height: var(--tap-target);
+    }
+  }
+
+  &__found {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    border-top: var(--border-hairline) dashed var(--ink-faint);
+    padding-top: var(--gap-inside);
+  }
+
+  &__status {
+    color: var(--ink-muted);
+    font-size: var(--phone-caption);
+  }
+}
+
+.AddFriendSheet {
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    text-align: left;
+
+    & + & {
+      margin-top: var(--space-4);
+    }
+  }
+
+  &__invite {
+    margin: var(--space-4) 0 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    text-align: left;
+  }
+}
