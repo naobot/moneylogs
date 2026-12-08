@@ -887,11 +887,29 @@
     box-sizing: border-box;
   }
 
+  // A long comment is cut off at the bubble's foot, with a caret to say there's more:
+  // it pops open (LogPostComments' PoppedComment) rather than scrolling in place.
   .LogPostComments__item__body {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
   }
+}
+
+// A cut-off comment popped open to its full height, over its own scrim: above the
+// comments panel and the open post, so everything but the comment dims.
+.CommentPop__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-selected) + 2);
+  background: var(--scrim);
+  touch-action: none;
+}
+
+.CommentPop {
+  position: fixed;
+  z-index: calc(var(--z-selected) + 3);
+  text-align: left;
 }
 
 // A post's comments: speech bubbles in one column, each spoken by its commenter's avatar
@@ -997,6 +1015,58 @@
 
   &__time {
     color: var(--ink-muted);
+  }
+
+  // Cut off: a tap anywhere opens it.
+  &__item--clipped &__bubble {
+    cursor: pointer;
+  }
+
+  // While its popped-open copy is up, it keeps its place in the thread, unseen.
+  &__item--behind {
+    visibility: hidden;
+  }
+
+  // Popped open: as tall as its text, up to the screen's height less a margin each side
+  // (POP_MARGIN); past that the text scrolls.
+  &__item--popped &__bubble {
+    max-height: calc(var(--viewport-height) - 24px);
+  }
+
+  // Off the panel's paper, over whatever was under it: the avatar brings its own.
+  &__item--popped &__speaker > * {
+    background: var(--paper);
+  }
+
+  &__item--popped &__item__body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  // The caret at a cut-off comment's foot ("there's more"), turned up once it's open
+  // ("show less"). The whole bubble is its tap area on touch; this is the keyboard's.
+  &__expand {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    height: 16px;
+    margin: 0 0 -6px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--border-rule) solid var(--focus-ring);
+      outline-offset: 0;
+    }
+
+    &--less .Icon {
+      transform: rotate(180deg);
+    }
   }
 
   &__item__body {

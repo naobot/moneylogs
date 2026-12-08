@@ -98,7 +98,7 @@ vi.mock("@/hooks/useGetGroupUsers", () => ({
 }));
 vi.mock("@/hooks/useGetLogPostComments", () => ({
   useGetComments: ({ logPostId }: { logPostId: string | null }) => ({
-    data: logPostId === "p-mika" ? COMMENTS : [],
+    data: logPostId === "p-mika" ? [...COMMENTS, ...extraComments] : [],
     isLoading: false,
     isSuccess: !!logPostId,
     refreshComments: async () => {},
@@ -239,6 +239,23 @@ const COMMENTS = [
     createdAt: at("2026-11-26T20:05:00+09:00"),
   },
 ];
+
+// Added to the thread by a test, after the two above.
+let extraComments: typeof COMMENTS = [];
+
+// Near the 400-character limit: more than a bubble in the phone panel holds.
+const LONG_COMMENT = {
+  id: "c3",
+  authorId: { id: "ken" },
+  authorName: "ken",
+  content:
+    "ok in my defence the sauce was right there and nobody said it was a one-dip " +
+    "situation. also mika you had three of the gyoza when we agreed on two each, so " +
+    "i think we're even. next time we order a second plate of the beef one and a " +
+    "separate sauce for everyone, and i'll pay for the extra rice. deal? also who " +
+    "took the last of the pickles because that was definitely not me this time.",
+  createdAt: at("2026-11-26T20:11:00+09:00"),
+};
 
 // Running: day 3 of 6, ends sun 29 nov.
 const RUNNING = {
@@ -719,6 +736,80 @@ describe("social log screen (visual)", () => {
     click(sheet.querySelector(".CommentsSheet__close"));
     expect(page.classList).not.toContain("Container--lifted");
     expect(getComputedStyle(feed).overflowY).toBe("auto");
+  });
+
+  it("on a phone, a long comment is cut off with a caret and pops open over a dimmed screen", async () => {
+    extraComments = [LONG_COMMENT];
+    try {
+      await v.viewport(PHONE);
+      v.render(
+        <div className="Container" style={{ height: PHONE.height - 40, padding: 0 }}>
+          {screen()}
+        </div>,
+      );
+      click(v.container.querySelector(".LogsMenu__item--all"));
+      click(v.container.querySelector(".Post__comments"));
+      await v.settled();
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const sheet = document.querySelector<HTMLElement>(".CommentsSheet")!;
+      const items = [...sheet.querySelectorAll<HTMLElement>(".LogPostComments__item")];
+      const [short, , long] = items;
+      // The short comment fits: no caret. The long one is cut off with a caret at its foot,
+      // and doesn't scroll in place.
+      expect(short.classList).not.toContain("LogPostComments__item--clipped");
+      expect(short.querySelector(".LogPostComments__expand")).toBeNull();
+      expect(long.classList).toContain("LogPostComments__item--clipped");
+      const longBody = long.querySelector<HTMLElement>(".LogPostComments__item__body")!;
+      expect(getComputedStyle(longBody).overflowY).toBe("hidden");
+      const longBubble = long.querySelector<HTMLElement>(".LogPostComments__bubble")!;
+      const caret = long.querySelector<HTMLElement>(".LogPostComments__expand")!;
+      expect(caret.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        longBubble.getBoundingClientRect().bottom,
+      );
+      // Every bubble keeps the panel's height (and its width).
+      for (const item of items) expect(item.offsetHeight).toBe(items[0].offsetHeight);
+      await v.snapshot("social log phone · long comment cut off");
+
+      // Opened: its full text, taller than in the panel, on screen, over a scrim that dims
+      // the post and the panel too.
+      click(caret);
+      await v.settled();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const popped = document.querySelector<HTMLElement>(
+        ".CommentPop .LogPostComments__item--popped",
+      )!;
+      expect(popped).not.toBeNull();
+      expect(long.classList).toContain("LogPostComments__item--behind");
+      const body = popped.querySelector<HTMLElement>(".LogPostComments__item__body")!;
+      expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1);
+      const box = popped.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(long.offsetHeight);
+      expect(box.width).toBe(long.getBoundingClientRect().width);
+      expect(box.top).toBeGreaterThanOrEqual(12);
+      expect(box.bottom).toBeLessThanOrEqual(PHONE.height - 12 + 0.5);
+      const post = v.container.querySelector(".Post--selected")!.getBoundingClientRect();
+      expect(document.elementFromPoint(post.left + 20, post.top + 10)!.className).toBe(
+        "CommentPop__scrim",
+      );
+      // Focus went into it (opened from the caret without a pointer).
+      expect(document.activeElement).toBe(popped.querySelector(".LogPostComments__expand"));
+      await v.snapshot("social log phone · long comment popped open");
+
+      // Tapping the dimmed part puts it back; the comments stay open.
+      click(document.querySelector(".CommentPop__scrim"));
+      expect(document.querySelector(".CommentPop")).toBeNull();
+      expect(long.classList).not.toContain("LogPostComments__item--behind");
+      // Escape closes only the popped comment, not the comments under it.
+      act(() => longBubble.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+      expect(document.querySelector(".CommentPop")).not.toBeNull();
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(document.querySelector(".CommentPop")).toBeNull();
+      expect(document.querySelector(".CommentsSheet")).not.toBeNull();
+    } finally {
+      extraComments = [];
+    }
   });
 
   it("at medium width: sidebar, feed, and the comments column", async () => {

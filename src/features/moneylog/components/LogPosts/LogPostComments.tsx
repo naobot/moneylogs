@@ -1,6 +1,7 @@
 import cx from "classnames";
 import { LoadingDots } from "@/components/LoadingDots";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Markdown from "@/components/Markdown";
 
 import { useCurrentUser } from "@/contexts";
@@ -25,6 +26,8 @@ import HiddenByBlock from "@/features/moderation/HiddenByBlock";
 import ReportModal from "@/features/moderation/ReportModal";
 import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
 import { fieldSpellCheck } from "@/platform";
+import Icon from "@/components/Icon";
+import { growFrom, popTop, useOverflows } from "./commentPop";
 
 /** Comments are short: the box says so near the limit. */
 const COMMENT_MAX_LENGTH = 400;
@@ -210,9 +213,17 @@ type CommentBubbleProps = {
   elRef?: (el: HTMLElement | null) => void;
 };
 
+/** How long a mouse rests on a clipped comment before it pops open. */
+const HOVER_POP_DELAY = 150;
+
 /**
  * One comment: the commenter's avatar speaking a bubble with their name and time, and a
  * ⋯ to report it or block them when it's someone else's.
+ *
+ * In the phone panel every bubble is the panel's height, so a long comment is cut off:
+ * it shows a caret at its foot instead of scrolling. Resting the mouse on it, or tapping
+ * it (or the caret), pops it open to its full height over a dimmed screen, from where it
+ * sits; moving off it, tapping the dimmed part, the caret again or Escape puts it back.
  */
 const CommentBubble = ({ postId, comment, isAuthors, colorMode, elRef }: CommentBubbleProps) => {
   const { user } = useCurrentUser();
@@ -228,16 +239,67 @@ const CommentBubble = ({ postId, comment, isAuthors, colorMode, elRef }: Comment
     ? formatTime(inZone(comment.createdAt.seconds * 1000, user?.timezone))
     : null;
 
-  const bubble = (
+  const itemRef = useRef<HTMLElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const clipped = useOverflows(bodyRef);
+  // Where the comment sat when it popped open, and whether it was opened from the keyboard
+  // (focus goes into it, and back to the caret when it closes).
+  const [popped, poppedSet] = useState<{ rect: DOMRect; keyboard: boolean } | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+  const setItemRef = (el: HTMLElement | null) => {
+    itemRef.current = el;
+    elRef?.(el);
+  };
+  const pop = (keyboard = false) => {
+    const el = itemRef.current;
+    if (el) poppedSet({ rect: el.getBoundingClientRect(), keyboard });
+  };
+  const unpop = () => {
+    if (popped?.keyboard) expandRef.current?.focus({ preventScroll: true });
+    poppedSet(null);
+  };
+
+  const item = (inPlace: boolean) => (
     <article
-      ref={elRef}
-      className={cx("LogPostComments__item", { "LogPostComments__item--highlight": isAuthors })}
+      ref={inPlace ? setItemRef : undefined}
+      className={cx("LogPostComments__item", {
+        "LogPostComments__item--highlight": isAuthors,
+        "LogPostComments__item--clipped": inPlace && clipped,
+        "LogPostComments__item--popped": !inPlace,
+        // The popped-open copy stands in for it meanwhile.
+        "LogPostComments__item--behind": inPlace && !!popped,
+      })}
       aria-label={name ? `${name}'s comment` : "comment"}
+      onPointerEnter={
+        inPlace && clipped
+          ? (e) => {
+              if (e.pointerType !== "mouse") return;
+              clearTimeout(hoverTimer.current);
+              hoverTimer.current = setTimeout(() => pop(), HOVER_POP_DELAY);
+            }
+          : undefined
+      }
+      onPointerLeave={inPlace ? () => clearTimeout(hoverTimer.current) : undefined}
     >
       <div className="LogPostComments__speaker">
         <MemberAvatarLink userDocId={comment.authorId?.id} name={comment.authorName} />
       </div>
-      <div className="LogPostComments__bubble">
+      <div
+        className="LogPostComments__bubble"
+        onClick={
+          inPlace && clipped
+            ? (e) => {
+                // A tap anywhere on a cut-off comment opens it; its links and buttons
+                // keep their own taps.
+                if ((e.target as Element).closest("a, button")) return;
+                pop();
+              }
+            : undefined
+        }
+      >
         <div className="LogPostComments__meta">
           <span>
             <strong className="keep-case">{name}</strong>
@@ -268,10 +330,47 @@ const CommentBubble = ({ postId, comment, isAuthors, colorMode, elRef }: Comment
             </Menu>
           )}
         </div>
-        <div className="LogPostComments__item__body" data-color-mode={colorMode}>
+        <div
+          className="LogPostComments__item__body"
+          data-color-mode={colorMode}
+          ref={inPlace ? bodyRef : undefined}
+        >
           <Markdown source={comment.content} />
         </div>
+        {(!inPlace || clipped) && (
+          <button
+            type="button"
+            ref={inPlace ? expandRef : undefined}
+            className={cx("LogPostComments__expand", {
+              "LogPostComments__expand--less": !inPlace,
+            })}
+            aria-label={inPlace ? "show the whole comment" : "show less"}
+            title={inPlace ? "show the whole comment" : "show less"}
+            aria-expanded={!inPlace}
+            // Opened from the keyboard (a click with no pointer), focus follows it.
+            onClick={inPlace ? (e) => pop(e.detail === 0) : unpop}
+          >
+            <Icon type="caret" size={20} fill={isAuthors ? "white" : undefined} />
+          </button>
+        )}
       </div>
+    </article>
+  );
+
+  const bubble = item(true);
+
+  return (
+    <>
+      {authorBlocked && canModerate ? (
+        <HiddenByBlock what="comment">{bubble}</HiddenByBlock>
+      ) : (
+        bubble
+      )}
+      {popped && (
+        <PoppedComment from={popped.rect} focus={popped.keyboard} onClose={unpop}>
+          {item(false)}
+        </PoppedComment>
+      )}
       {moderating === "report" && (
         <ReportModal
           target={{ targetType: "comment", targetId: postId, commentId: comment.id }}
@@ -286,13 +385,75 @@ const CommentBubble = ({ postId, comment, isAuthors, colorMode, elRef }: Comment
           onClose={() => setModerating(null)}
         />
       )}
-    </article>
+    </>
   );
+};
 
-  return authorBlocked && canModerate ? (
-    <HiddenByBlock what="comment">{bubble}</HiddenByBlock>
-  ) : (
-    bubble
+/**
+ * A cut-off comment popped open: the same comment at its full height, over a scrim that
+ * dims everything else (the post and the panel too). It opens out of where it sat, moved
+ * up only as far as it must to fit on screen. The mouse moving onto the scrim, a tap on
+ * it, or Escape closes it (Escape closes only this, not the comments under it).
+ */
+const PoppedComment = ({
+  from,
+  focus,
+  onClose,
+  children,
+}: {
+  from: DOMRect;
+  focus: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) => {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const height = frame.offsetHeight;
+    const top = popTop(from.top, height, window.innerHeight);
+    frame.style.top = `${top}px`;
+    if (focus) frame.querySelector<HTMLElement>(".LogPostComments__expand")?.focus();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    frame.animate?.(
+      [{ clipPath: growFrom(from.top - top, from.height, height) }, { clipPath: "inset(0)" }],
+      { duration: 160, easing: "ease-out" },
+    );
+  }, [from, focus]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  return createPortal(
+    <>
+      <div
+        className="CommentPop__scrim"
+        aria-hidden="true"
+        onClick={onClose}
+        // Hovering away: the mouse has left the comment for the dimmed part.
+        onPointerMove={(e) => e.pointerType === "mouse" && onClose()}
+      />
+      <div
+        ref={frameRef}
+        className="CommentPop"
+        style={{ top: from.top, left: from.left, width: from.width }}
+      >
+        {children}
+      </div>
+    </>,
+    document.body,
   );
 };
 
