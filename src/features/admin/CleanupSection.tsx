@@ -14,6 +14,7 @@ import {
   CleanupList,
   isExpectedAdminError,
 } from "./adminApi";
+import { ConfirmModal } from "./ConfirmModal";
 
 const REASONS = {
   idle_guest: "idle guest",
@@ -27,13 +28,26 @@ const day = (iso: string | null) => (iso ? dayjs(iso).format("YYYY-MM-DD") : "�
  * deleted automatically: each account goes only when an admin deletes it here, and the
  * server checks it again first. "look up" opens the account above to check it.
  */
-export const CleanupSection = ({ onLookUp }: { onLookUp: (uid: string) => void }) => {
+export const CleanupSection = ({
+  onLookUp,
+  onSummary,
+}: {
+  onLookUp: (uid: string) => void;
+  /** The nav's hint: "12 listed". */
+  onSummary?: (summary: string) => void;
+}) => {
   const { showToast } = useToastContext();
   const [list, setList] = useState<CleanupList | null>(null);
   // Loading the stored list on mount.
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<CleanupCandidate | null>(null);
+
+  const total = list?.total;
+  useEffect(() => {
+    if (total !== undefined) onSummary?.(total ? `${total} listed` : "none listed");
+  }, [total, onSummary]);
 
   const failed = (err: unknown) => {
     reportError(err, { feature: "admin", action: "cleanup_list", toast: false });
@@ -77,10 +91,6 @@ export const CleanupSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
 
   const remove = async (c: CleanupCandidate) => {
     const who = c.email ?? `guest ${c.uid}`;
-    const question = c.unfinished
-      ? `Finish deleting ${who}? It stopped partway, so some of their logs may already be gone.`
-      : `Delete ${who} and everything they logged? This can't be undone.`;
-    if (!window.confirm(question)) return;
     setDeleting(c.uid);
     try {
       const { data } = await adminCleanupDelete({ uid: c.uid });
@@ -96,13 +106,13 @@ export const CleanupSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
       showToast(adminErrorMessage(err));
     } finally {
       setDeleting(null);
+      setConfirming(null);
     }
   };
 
   return (
-    <section className="Admin__section" aria-label="account cleanup">
-      <h3>account cleanup</h3>
-      <p>
+    <div className="Admin__pane">
+      <p className="Admin__intro">
         Every day, accounts idle for 30+ days are listed here if they're guests, or if their email
         was never confirmed and they have no friends, requests or shared logs. Nothing is deleted
         until you delete it.
@@ -145,7 +155,7 @@ export const CleanupSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
                   <RowButton
                     aria-label={`Delete ${c.email ?? c.uid}`}
                     disabled={deleting !== null}
-                    onClick={() => void remove(c)}
+                    onClick={() => setConfirming(c)}
                   >
                     {deleting === c.uid ? "deleting…" : c.unfinished ? "finish deleting" : "delete"}
                   </RowButton>
@@ -155,7 +165,26 @@ export const CleanupSection = ({ onLookUp }: { onLookUp: (uid: string) => void }
           )}
         </>
       )}
-    </section>
+      {confirming && (
+        <ConfirmModal
+          title={confirming.unfinished ? "Finish deleting" : "Delete account"}
+          confirmText={deleting ? "Deleting" : "Delete"}
+          danger
+          busy={deleting !== null}
+          onConfirm={() => void remove(confirming)}
+          onClose={() => setConfirming(null)}
+        >
+          <p>
+            {confirming.unfinished ? "Finish deleting " : "Delete "}
+            <strong className="keep-case">{confirming.email ?? `guest ${confirming.uid}`}</strong>
+            {confirming.unfinished
+              ? "? It stopped partway, so some of their logs may already be gone."
+              : " and everything they logged? The server checks again first. "}
+            {!confirming.unfinished && <strong>This can’t be undone.</strong>}
+          </p>
+        </ConfirmModal>
+      )}
+    </div>
   );
 };
 

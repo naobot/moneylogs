@@ -108,7 +108,16 @@ export type AdminReport = {
   targetUserDocId: string;
   targetUid: string | null;
   targetName: string | null;
+  /** Who reported it (null name: their account is gone). */
+  reporterUserDocId: string | null;
+  reporterUid: string | null;
+  reporterName: string | null;
   logId: string | null;
+  logTitle: string | null;
+  /** The post's date (a post), or that of the post a comment is on. */
+  postDate: string | null;
+  /** A comment's post: who wrote it and how it starts. */
+  onPost: { authorName: string | null; excerpt: string } | null;
   reason: "spam" | "harassment" | "sexual_violent" | "other";
   note: string | null;
   /** The content now. */
@@ -120,6 +129,9 @@ export type AdminReport = {
   gone: boolean;
   createdAt: string | null;
 };
+
+/** How much of the text a report keeps (functions/src/moderationPlan.ts). */
+export const REPORT_SNAPSHOT_MAX = 4000;
 
 /** One report in full: text and image links as reported and as they are now. */
 export type AdminReportDetail = {

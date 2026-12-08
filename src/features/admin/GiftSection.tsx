@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import Button from "@/components/Button";
+import SectionLabel from "@/components/SectionLabel";
 import { useMutation } from "@/hooks/useFirebase";
 import { useToastContext } from "@/hooks/useToastContext";
 import KnickKnack from "@/features/ledger/buddy/knickknacks/KnickKnack";
@@ -57,7 +58,7 @@ export const GiftSection = ({ userDocId, inventory, onChanged }: GiftSectionProp
 
   return (
     <section className="Admin__section" aria-label="knick-knacks">
-      <h3>knick-knacks</h3>
+      <SectionLabel as="h3">knick-knacks</SectionLabel>
       {rows.length ? (
         <ul className="Admin__inventory">
           {rows.map((row) => (
