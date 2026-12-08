@@ -1,0 +1,180 @@
+@use "/src/constants.scss";
+@use "@/states" as *;
+
+// Shared by /me and /admin (SettingsLayout.tsx).
+// Section nav on the left, the chosen section on the right. Phones get one column: the
+// list at /me, or a single section (with a way back) at /me#section.
+.SettingsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: constants.$breakpoint-md) {
+    grid-template-columns: minmax(12rem, 260px) minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  &__nav {
+    ul {
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-top: var(--border-hairline) solid var(--ink);
+      border-bottom: var(--border-hairline) solid var(--ink);
+
+      // Wider: one 2px stack.
+      @media (min-width: constants.$breakpoint-md) {
+        border: var(--border-rule) solid var(--ink);
+      }
+    }
+
+    li + li {
+      border-top: var(--border-hairline) solid var(--ink);
+    }
+
+    // Stays in view while a long section scrolls.
+    @media (min-width: constants.$breakpoint-md) {
+      position: sticky;
+      top: 0;
+      align-self: start;
+    }
+  }
+
+  // A section: title over a 12px hint, › at the end on phones.
+  &__navItem {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 58px;
+    padding: var(--gap-inside) 4px;
+    color: var(--ink);
+    font-weight: 400;
+    text-decoration: none;
+
+    @include hover("&:focus-visible, &:active") {
+      background-color: var(--inverse-surface);
+      color: var(--inverse-ink);
+      outline: none;
+    }
+
+    @media (min-width: constants.$breakpoint-md) {
+      min-height: 54px;
+      padding: var(--gap-inside) 12px;
+
+      // The open section: inverted (state, so allowed).
+      &--active {
+        background-color: var(--inverse-surface);
+        color: var(--inverse-ink);
+      }
+    }
+  }
+
+  &__navText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.35;
+  }
+
+  &__navTitle {
+    font-weight: 700;
+  }
+
+  &__navHint {
+    min-width: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .SettingsLayout__navItem:active &,
+    .SettingsLayout__navItem:focus-visible & {
+      color: inherit;
+    }
+
+    @media (min-width: constants.$breakpoint-md) {
+      .SettingsLayout__navItem--active & {
+        color: inherit;
+      }
+    }
+
+    @media (hover: hover) {
+      .SettingsLayout__navItem:hover & {
+        color: inherit;
+      }
+    }
+  }
+
+  &__navMore {
+    @media (min-width: constants.$breakpoint-md) {
+      display: none;
+    }
+  }
+
+  &__navFooter {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-target);
+    font-size: var(--phone-caption);
+  }
+
+  &__paneHead {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gap-inside);
+    // scrollIntoView lands the heading a little below the scroller's edge.
+    scroll-margin-top: var(--space-5);
+  }
+
+  // Phones: back to the list.
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    font-size: var(--phone-small);
+    font-weight: 400;
+    color: var(--ink);
+
+    @media (min-width: constants.$breakpoint-md) {
+      display: none;
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--phone-heading);
+
+    @media (min-width: constants.$breakpoint-md) {
+      font-size: 1.25rem;
+    }
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+    padding: var(--gap-group) 0 var(--gap-section);
+
+    &[hidden] {
+      display: none;
+    }
+
+    h3,
+    h4 {
+      margin: 0;
+    }
+  }
+
+  // Phones: either the list or one section.
+  @media (max-width: calc(constants.$breakpoint-md - 1px)) {
+    &:not(&--section) &__pane,
+    &--section &__nav {
+      display: none;
+    }
+  }
+}

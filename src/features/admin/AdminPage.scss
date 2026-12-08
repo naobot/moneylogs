@@ -1,42 +1,299 @@
 @use "@/constants.scss";
 @use "@/ui-size" as *;
+@use "@/speech" as speech;
 
-// /admin: a plain tool page. Sections are dashed-ruled like LogActions; the account
-// deletion carries the 3px warning frame.
+// /admin: the striped title bar, then the section nav and one area at a time (the /me
+// layout, SettingsLayout.scss). A direct child of the bounded .Content, like
+// .UserSettings: it scrolls inside so the bottom is reachable.
 .Admin {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  text-align: left;
-  // A direct child of the bounded .Content (like .UserSettings): scroll inside the
-  // Window so its border stays put and the bottom is reachable.
+  gap: var(--gap-group);
+  width: 100%;
   min-height: 0;
   overflow-y: auto;
+  text-align: left;
 
-  // Flex children would otherwise shrink to fit instead of overflowing into the scroll.
   > * {
     flex-shrink: 0;
   }
 
-  h3,
-  h4 {
-    margin: 0 0 var(--space-3);
-  }
-
-  h4 {
-    font-size: type-floor(0.9em);
-    margin-top: var(--space-4);
-  }
-
-  ul {
+  // Bulleted lists inside the account's blocks (the nav's list is SettingsLayout's).
+  &__section ul {
     margin: 0;
     padding-left: ui(1.2em);
   }
 
+  h4 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--phone-small);
+  }
+
+  &__pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+    min-width: 0;
+  }
+
+  &__intro {
+    margin: 0;
+  }
+
   &__muted {
     color: var(--ink-muted);
-    font-size: type-floor(0.9em);
+    font-size: var(--phone-small);
   }
+
+  // A small muted label over a block: "as reported", "reported by".
+  &__label {
+    display: block;
+    margin-bottom: var(--gap-inside);
+    font-size: var(--phone-caption);
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  // The count and Refresh, on one line above the queue.
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+  }
+
+  &__legend {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: 0 0 var(--space-3);
+    font-size: var(--phone-small);
+
+    dt {
+      font-weight: 700;
+    }
+
+    dd {
+      margin: 0;
+    }
+
+    @media (max-width: constants.$breakpoint-sm) {
+      grid-template-columns: 1fr;
+      row-gap: 0;
+
+      dd + dt {
+        margin-top: var(--space-2);
+      }
+    }
+  }
+
+  // ---- cards: one reported (or removed) thing each ----
+
+  &__cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-group);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // The card tier: sheet + hairline. Past its 24 hours: the heavy rule (danger).
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+    overflow-wrap: anywhere;
+
+    &--overdue {
+      border-width: var(--border-heavy);
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  // What it is · why · how long ago, on one line (wrapping on a phone).
+  &__cardHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--gap-inside) var(--gap-between);
+  }
+
+  // The kind: a small inverted tag (it's "this one" in the queue).
+  &__tag {
+    padding: 1px 6px;
+    font-size: var(--phone-caption);
+    font-weight: 700;
+    color: var(--inverse-ink);
+    background: var(--inverse-surface);
+  }
+
+  &__reasons {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__deadline {
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+
+    &--overdue {
+      color: var(--ink);
+      font-weight: 700;
+    }
+  }
+
+  &__where {
+    font-size: var(--phone-small);
+  }
+
+  // A comment's post: a dotted, muted quote above the bubble.
+  &__onPost {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--phone-small);
+    border: var(--border-hairline) dotted var(--ink);
+
+    q {
+      color: var(--ink-muted);
+    }
+  }
+
+  // As reported | now, side by side where there's room.
+  &__compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+
+    @media (min-width: constants.$breakpoint-sm) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  // ---- the content, drawn like the app draws it ----
+
+  // A post: author and date, then its text and photos, in a card on paper.
+  &__post {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--paper);
+    border: var(--border-hairline) solid var(--ink);
+  }
+
+  &__postHead {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+  }
+
+  &__text {
+    font-size: var(--phone-body);
+
+    .wmde-markdown {
+      font-size: inherit;
+      background: none;
+      color: inherit;
+
+      p {
+        margin: 0;
+      }
+
+      p + p {
+        margin-top: var(--gap-inside);
+      }
+    }
+  }
+
+  // A comment: the author's avatar speaking a bubble, as in the thread.
+  &__comment {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+
+  &__bubble {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+    padding: 8px 10px;
+    font-size: var(--phone-caption);
+    background: var(--paper);
+    border: var(--border-hairline) solid var(--ink);
+    border-radius: var(--radius-bubble); // sanctioned: speech balloon
+
+    @include speech.tail-square-left(12px, var(--ink), var(--paper));
+  }
+
+  &__profile {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
+  }
+
+  &__images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-between);
+
+    a {
+      display: block;
+    }
+
+    img {
+      display: block;
+      width: 7rem;
+      height: 7rem;
+      object-fit: cover;
+      border: var(--border-hairline) solid var(--ink);
+    }
+  }
+
+  &__quote {
+    margin: 0;
+    padding-left: var(--space-3);
+    font-size: var(--phone-small);
+    border-left: var(--border-hairline) solid var(--ink);
+  }
+
+  &__reporters {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--phone-small);
+  }
+
+  // Delete (danger) and Dismiss on the left, the author's account at the right.
+  &__cardActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-between);
+    padding-top: var(--space-3);
+    border-top: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  &__lookUp {
+    margin-left: auto;
+  }
+
+  // ---- accounts ----
 
   &__lookup {
     display: flex;
@@ -54,31 +311,48 @@
     }
   }
 
-  &__section {
-    padding-top: var(--space-5);
-    border-top: var(--border-hairline) dashed var(--ink);
+  &__accountHead {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-between);
 
-    p {
-      margin: 0 0 var(--space-3);
+    h3 {
+      margin: 0;
+      font-size: var(--phone-heading);
     }
   }
 
-  &__card dl {
+  &__facts {
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: var(--space-1) var(--space-4);
     margin: 0;
-    font-size: type-floor(0.9em);
+    font-size: var(--phone-small);
 
     dt {
       color: var(--ink-muted);
     }
 
     dd {
-      margin: 0;
-      overflow-wrap: anywhere;
       display: flex;
       flex-direction: column;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // The account's blocks (knick-knacks, logs, delete), each under a section label.
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+
+    & + & {
+      margin-top: var(--space-4);
+    }
+
+    p {
+      margin: 0;
     }
   }
 
@@ -88,8 +362,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-5);
-    margin-bottom: var(--space-4) !important;
-    font-size: type-floor(0.9em);
+    font-size: var(--phone-small);
 
     li {
       display: flex;
@@ -102,7 +375,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-5);
-    margin-bottom: var(--space-3);
   }
 
   &__giftFields {
@@ -128,6 +400,7 @@
     gap: var(--space-3);
   }
 
+  // Rows: a log, a cleanup candidate.
   &__logs {
     list-style: none;
     padding: 0 !important;
@@ -138,7 +411,7 @@
       justify-content: space-between;
       gap: var(--space-4);
       padding: var(--space-2) 0;
-      border-bottom: var(--border-hairline) dotted var(--ink);
+      border-bottom: var(--border-hairline) dashed var(--ink-faint);
     }
   }
 
@@ -151,116 +424,15 @@
     }
   }
 
-  // What each report action does, under the section's intro.
-  &__legend {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--space-1) var(--space-4);
-    margin: 0 0 var(--space-4);
-    font-size: type-floor(0.9em);
-
-    dt {
-      font-weight: 700;
-    }
-
-    dd {
-      margin: 0;
-    }
-
-    @media (max-width: constants.$breakpoint-sm) {
-      grid-template-columns: 1fr;
-      row-gap: 0;
-
-      dd + dt {
-        margin-top: var(--space-2);
-      }
-    }
-  }
-
-  // A report card: what and where, the words quoted, who reported it and why, actions.
-  &__reports > li {
-    align-items: flex-start;
-    padding: var(--space-4) 0;
-  }
-
-  &__report {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-
-  &__excerpt {
-    font-size: type-floor(0.9em);
-  }
-
-  blockquote#{&}__excerpt {
-    margin: 0;
-    padding-left: var(--space-3);
-    border-left: var(--border-hairline) solid var(--ink);
-  }
-
-  // A report's actions wrap on a phone: draw them at full tap height, so one row's grown
-  // hit areas don't reach into the next.
-  @media (max-width: constants.$breakpoint-sm) {
-    &__report &__actions .RowButton {
-      min-height: var(--tap-target);
-    }
-  }
-
-  &__reporters {
-    font-size: type-floor(0.9em);
-
-    li {
-      display: list-item;
-      padding: 0;
-      border: 0;
-    }
-
-    small {
-      color: var(--ink-muted);
-    }
-  }
-
-  // A report in full (ReportReview): the text as reported, its images, and what it
-  // says now if edited since.
-  &__review {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-2) 0;
-    border-top: var(--border-hairline) dotted var(--ink);
-  }
-
-  &__reviewText {
-    margin: 0;
-    white-space: pre-wrap;
-    font-size: type-floor(0.9em);
-  }
-
-  &__reviewImages {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-
-    img {
-      display: block;
-      max-width: 10rem;
-      max-height: 10rem;
-      border: var(--border-hairline) solid var(--ink);
-    }
-  }
-
   &__confirm {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     margin: var(--space-4) 0;
-    font-size: type-floor(0.9em);
+    font-size: var(--phone-small);
   }
 
+  // Deleting the account: the 3px danger frame.
   &__danger {
     border: var(--border-heavy) solid var(--ink);
     padding: var(--space-5);
@@ -280,6 +452,6 @@
     flex-direction: column;
     gap: var(--space-2);
     margin-top: var(--space-4);
-    font-size: type-floor(0.9em);
+    font-size: var(--phone-small);
   }
 }

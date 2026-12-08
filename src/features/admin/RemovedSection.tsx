@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import Button from "@/components/Button";
-import RowButton from "@/components/RowButton";
 import { useToastContext } from "@/hooks/useToastContext";
 import dayjs from "@/utils/configuredDayjs";
 import { reportError } from "@/utils/reportError";
@@ -14,13 +13,21 @@ import {
   adminRestoreRemoved,
   isExpectedAdminError,
 } from "./adminApi";
+import { ConfirmModal } from "./ConfirmModal";
 
 /**
  * Posts and comments deleted from the reports queue, kept 30 days (functions/src/
  * removedContent.ts) so a mistaken delete can be put back with its comments.
  * `refreshKey` changes when the queue deletes something, to show it here.
  */
-export const RemovedSection = ({ refreshKey }: { refreshKey: number }) => {
+export const RemovedSection = ({
+  refreshKey,
+  onSummary,
+}: {
+  refreshKey: number;
+  /** The nav's hint: "2 restorable". */
+  onSummary?: (summary: string) => void;
+}) => {
   const { showToast } = useToastContext();
   const [removed, setRemoved] = useState<AdminRemoved[] | null>(null);
   // The refreshKey last loaded: loading until it matches the current one.
@@ -28,6 +35,12 @@ export const RemovedSection = ({ refreshKey }: { refreshKey: number }) => {
   const loading = loadedKey !== refreshKey;
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<AdminRemoved | null>(null);
+
+  const count = removed?.length;
+  useEffect(() => {
+    if (count !== undefined) onSummary?.(count ? `${count} restorable` : "nothing removed");
+  }, [count, onSummary]);
 
   useEffect(() => {
     let live = true;
@@ -49,7 +62,6 @@ export const RemovedSection = ({ refreshKey }: { refreshKey: number }) => {
   }, [refreshKey]);
 
   const restore = async (r: AdminRemoved) => {
-    if (!window.confirm(`Put this ${r.targetType} back as it was?`)) return;
     setWorking(r.id);
     try {
       await adminRestoreRemoved({ removedId: r.id });
@@ -61,13 +73,13 @@ export const RemovedSection = ({ refreshKey }: { refreshKey: number }) => {
       showToast(adminErrorMessage(err));
     } finally {
       setWorking(null);
+      setConfirming(null);
     }
   };
 
   return (
-    <section className="Admin__section" id="removed" aria-label="removed">
-      <h3>removed</h3>
-      <p>
+    <div className="Admin__pane">
+      <p className="Admin__intro">
         Posts and comments deleted from reports, kept for 30 days in case one was deleted by
         mistake. Restoring puts it back with its comments and sends no notifications.
       </p>
@@ -77,39 +89,63 @@ export const RemovedSection = ({ refreshKey }: { refreshKey: number }) => {
         <p className="Admin__muted">nothing removed in the last 30 days.</p>
       )}
       {removed && removed.length > 0 && (
-        <ul className="Admin__logs Admin__reports">
+        <ul className="Admin__cards">
           {removed.map((r) => (
-            <li key={r.id}>
-              <span className="Admin__logTitle">
-                <strong>{r.targetType}</strong>{" "}
-                <small>
-                  by <span className="keep-case">{r.authorName ?? "deleted user"}</span>
-                  {r.removedAt && <> · removed {dayjs(r.removedAt).format("YYYY-MM-DD HH:mm")}</>}
-                  {r.expireAt && <> · kept until {dayjs(r.expireAt).format("YYYY-MM-DD")}</>}
-                  {r.logId && (
-                    <>
-                      {" · "}
-                      <Link to={`/g/${r.logId}`}>open log</Link>
-                    </>
-                  )}
-                </small>
-                <q className="Admin__excerpt keep-case">{r.excerpt || "(no text)"}</q>
-                {r.under > 0 && (
-                  <span className="Admin__muted">
-                    with {r.under} comment{r.under === 1 ? "" : "s"}
+            <li key={r.id} className="Admin__card">
+              <div className="Admin__cardHead">
+                <span className="Admin__tag">{r.targetType}</span>
+                <strong className="keep-case">{r.authorName ?? "deleted user"}</strong>
+                {r.expireAt && (
+                  <span className="Admin__deadline">
+                    kept until {dayjs(r.expireAt).format("D MMM")}
                   </span>
                 )}
-              </span>
-              <span className="Admin__actions">
-                <RowButton disabled={working !== null} onClick={() => void restore(r)}>
-                  {working === r.id ? "working…" : "restore"}
-                </RowButton>
-              </span>
+              </div>
+              <p className="Admin__where">
+                {r.removedAt && <>removed {dayjs(r.removedAt).format("D MMM YYYY HH:mm")}</>}
+                {r.under > 0 && (
+                  <>
+                    {" "}
+                    with {r.under} comment{r.under === 1 ? "" : "s"}
+                  </>
+                )}
+                {r.logId && (
+                  <>
+                    {" · "}
+                    <Link to={`/g/${r.logId}`}>view log ›</Link>
+                  </>
+                )}
+              </p>
+              <blockquote className="Admin__quote keep-case">{r.excerpt || "(no text)"}</blockquote>
+              <div className="Admin__cardActions">
+                <Button
+                  text="Restore"
+                  size="sm"
+                  variant="secondary"
+                  disabled={working !== null}
+                  onClick={() => setConfirming(r)}
+                />
+              </div>
             </li>
           ))}
         </ul>
       )}
-    </section>
+      {confirming && (
+        <ConfirmModal
+          title={`Restore this ${confirming.targetType}`}
+          confirmText={working ? "Restoring" : "Restore"}
+          busy={working !== null}
+          onConfirm={() => void restore(confirming)}
+          onClose={() => setConfirming(null)}
+        >
+          <p>
+            Puts this {confirming.targetType} by{" "}
+            <strong className="keep-case">{confirming.authorName ?? "deleted user"}</strong> back as
+            it was{confirming.under > 0 && ", with its comments"}. Nobody is notified.
+          </p>
+        </ConfirmModal>
+      )}
+    </div>
   );
 };
 

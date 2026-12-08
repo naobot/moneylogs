@@ -130,6 +130,9 @@ export type AdminReport = {
   createdAt: string | null;
 };
 
+/** How much of the text a report keeps (functions/src/moderationPlan.ts). */
+export const REPORT_SNAPSHOT_MAX = 4000;
+
 /** One report in full: text and image links as reported and as they are now. */
 export type AdminReportDetail = {
   /** As reported (cut at 4,000 characters), and now in full (null once deleted). */
