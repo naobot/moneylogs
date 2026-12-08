@@ -211,6 +211,12 @@ describe("admin page (visual)", () => {
     expect(
       v.container.querySelector<HTMLElement>(".SettingsLayout__pane")!.offsetParent,
     ).toBeNull();
+    // The list is all a phone shows at /admin: open reports stand out in it.
+    await vi.waitFor(() =>
+      expect(v.container.querySelector(".SettingsLayout__navHint strong")?.textContent).toBe(
+        "3 open · 1 overdue",
+      ),
+    );
     await v.snapshot("admin phone · sections");
     act(() => v.container.querySelector<HTMLElement>(".SettingsLayout__navItem")!.click());
     await loaded();

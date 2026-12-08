@@ -185,7 +185,7 @@ export const UserSettings = () => {
 
       {isAdmin && (
         <p className="UserSettings__admin">
-          <Link to="/admin">admin tools →</Link>
+          <Link to="/admin#reports">admin tools →</Link>
         </p>
       )}
     </div>

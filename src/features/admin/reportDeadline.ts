@@ -32,9 +32,12 @@ export const reportDeadline = (createdAt: string | null, now: number): ReportDea
 export const hoursShort = (hours: number): string =>
   hours < 1 ? "<1h" : hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 
+/** The reports nav hint with an empty queue. */
+export const NONE_OPEN = "none open";
+
 /** The reports nav hint, from each reported thing's first report time: "none open", "3 open · oldest 5h", "3 open · 1 overdue". */
 export const reportsSummary = (oldestPerItem: (string | null)[], now: number): string => {
-  if (oldestPerItem.length === 0) return "none open";
+  if (oldestPerItem.length === 0) return NONE_OPEN;
   const deadlines = oldestPerItem.map((at) => reportDeadline(at, now));
   const overdue = deadlines.filter((d) => d?.overdue).length;
   const open = `${oldestPerItem.length} open`;

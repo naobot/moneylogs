@@ -13,6 +13,7 @@ import { AccountsSection } from "./AccountsSection";
 import { CleanupSection } from "./CleanupSection";
 import { ReportsSection } from "./ReportsSection";
 import { RemovedSection } from "./RemovedSection";
+import { NONE_OPEN } from "./reportDeadline";
 
 import "./AdminPage.scss";
 
@@ -89,7 +90,13 @@ export const AdminPage = () => {
     {
       id: "reports",
       title: "reports",
-      summary: hint(reportsHint),
+      // Open reports stand out in the list, which is all a phone shows at /admin.
+      summary:
+        reportsHint && reportsHint !== NONE_OPEN ? (
+          <strong>{reportsHint}</strong>
+        ) : (
+          hint(reportsHint)
+        ),
       content: (
         <ReportsSection
           onLookUp={lookUpFromList}
