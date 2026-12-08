@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { RefObject, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import cx from "classnames";
 
@@ -20,6 +20,7 @@ import {
   adminReportsList,
   adminResolveReport,
   isExpectedAdminError,
+  REPORT_SNAPSHOT_MAX,
 } from "./adminApi";
 import { ConfirmModal } from "./ConfirmModal";
 import { hoursShort, reportDeadline, reportsSummary } from "./reportDeadline";
@@ -187,6 +188,28 @@ const Content = ({
   );
 };
 
+/**
+ * Whether an element has come within a screen of the viewport (and stays true after).
+ * Without IntersectionObserver it's true at once.
+ */
+const useNearScreen = (ref: RefObject<HTMLElement | null>): boolean => {
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (near || !el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setNear(true);
+      },
+      // A screen ahead, so it has usually loaded by the time it's scrolled to.
+      { rootMargin: "100% 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, near]);
+  return near;
+};
+
 /** "reported 5h ago · act within 19h", or "overdue 3h" once past 24 hours. */
 const Deadline = ({ createdAt, now }: { createdAt: string | null; now: number }) => {
   const d = reportDeadline(createdAt, now);
@@ -205,8 +228,13 @@ const Deadline = ({ createdAt, now }: { createdAt: string | null; now: number })
 /**
  * One reported thing: what it is, why and how long ago, where it lives, the content
  * itself (as reported, and now if edited since), who reported it, and what to do. The
- * full text and images load as it shows (adminReportDetail: links work even for a
+ * full text and images load once the card comes near the screen, so a long queue
+ * doesn't fetch every card at once (adminReportDetail: links work even for a
  * members-only log the admin isn't in); until then it shows the list's excerpt.
+ *
+ * The copy kept when it was reported is cut at REPORT_SNAPSHOT_MAX characters. Unedited,
+ * the card shows the content as it is now, which is the same thing in full; edited or
+ * deleted, the kept copy is all there is, and the card says when it was cut.
  */
 const ReportCard = ({
   group,
@@ -227,8 +255,11 @@ const ReportCard = ({
   const first = firstOf(group);
   const [detail, setDetail] = useState<AdminReportDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const cardRef = useRef<HTMLLIElement>(null);
+  const near = useNearScreen(cardRef);
 
   useEffect(() => {
+    if (!near) return;
     let live = true;
     adminReportDetail({ reportId: first.id })
       .then(({ data }) => live && setDetail(data))
@@ -240,7 +271,7 @@ const ReportCard = ({
     return () => {
       live = false;
     };
-  }, [first.id]);
+  }, [first.id, near]);
 
   const overdue = reportDeadline(first.createdAt, now)?.overdue ?? false;
   const link = linkFor(r);
@@ -250,9 +281,24 @@ const ReportCard = ({
   const asReported = detail
     ? { text: detail.reportedContent, images: detail.reportedImages }
     : { text: r.reported ?? r.excerpt, images: r.images };
+  // Unedited and still up: the live copy is what was reported, in full.
+  const shown =
+    detail && !edited && !gone
+      ? { text: detail.currentContent ?? "", images: detail.currentImages }
+      : asReported;
+  const cut = (detail?.reportedContent.length ?? 0) >= REPORT_SNAPSHOT_MAX && (edited || gone);
+  const cutNote = cut && (
+    <p className="Admin__muted">
+      Only its first {REPORT_SNAPSHOT_MAX.toLocaleString()} characters were kept when it was
+      reported.
+    </p>
+  );
 
   return (
-    <li className={cx("Admin__card Admin__reportCard", { "Admin__card--overdue": overdue })}>
+    <li
+      ref={cardRef}
+      className={cx("Admin__card Admin__reportCard", { "Admin__card--overdue": overdue })}
+    >
       <div className="Admin__cardHead">
         <span className="Admin__tag">{r.targetType}</span>
         <strong className="Admin__reasons">{reasonsLine(reports)}</strong>
@@ -283,6 +329,7 @@ const ReportCard = ({
           <div>
             <span className="Admin__label">as reported</span>
             <Content r={r} {...asReported} />
+            {cutNote}
           </div>
           <div>
             <span className="Admin__label">now</span>
@@ -300,7 +347,8 @@ const ReportCard = ({
               as reported · already deleted (by its author or another admin)
             </span>
           )}
-          <Content r={r} {...asReported} />
+          <Content r={r} {...shown} />
+          {cutNote}
         </div>
       )}
       {detailError && <p className="error-message">{detailError}</p>}

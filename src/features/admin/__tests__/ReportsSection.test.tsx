@@ -22,6 +22,7 @@ vi.mock("../adminApi", () => ({
   adminResolveReport: state.resolve,
   adminErrorMessage: () => "failed",
   isExpectedAdminError: () => false,
+  REPORT_SNAPSHOT_MAX: 4000,
 }));
 
 import { ReportsSection } from "../ReportsSection";
@@ -148,7 +149,9 @@ describe("ReportsSection", () => {
       loaded(
         detail({
           reportedContent: "mean words, and more of them ![x](https://img/inline.png)",
+          currentContent: "mean words, and more of them ![x](https://img/inline.png)",
           reportedImages: ["https://img/1.png", "https://img/inline.png"],
+          currentImages: ["https://img/1.png", "https://img/inline.png"],
         }),
       ),
     );
@@ -179,6 +182,47 @@ describe("ReportsSection", () => {
     // Nothing left to delete: only closing it.
     expect(buttonText("Delete post")).toBeUndefined();
     expect(buttonText("Close")).toBeDefined();
+  });
+
+  it("shows a long unedited post in full, not the kept copy cut at 4,000 characters", async () => {
+    const long = "a".repeat(4500);
+    state.detail.mockResolvedValue(
+      detail({ reportedContent: long.slice(0, 4000), currentContent: long }),
+    );
+    await render();
+    expect(container.querySelector(".md")!.textContent).toHaveLength(4500);
+    expect(text()).not.toContain("characters were kept");
+  });
+
+  it("says when the copy kept of an edited or deleted post was cut", async () => {
+    state.detail.mockResolvedValue(
+      detail({ reportedContent: "a".repeat(4000), currentContent: "short now", changed: true }),
+    );
+    await render();
+    expect(text()).toContain("Only its first 4,000 characters were kept when it was reported.");
+  });
+
+  it("loads a card's full copy only once it comes near the screen", async () => {
+    let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof seen) {
+          seen = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      await render();
+      expect(state.detail).not.toHaveBeenCalled();
+      expect(container.querySelector(".md")!.textContent).toBe("mean words");
+      await act(async () => seen([{ isIntersecting: true }]));
+      expect(state.detail).toHaveBeenCalledWith({ reportId: "r1" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("deletes only after the confirmation, and closes the card", async () => {

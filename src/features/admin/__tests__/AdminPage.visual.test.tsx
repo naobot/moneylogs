@@ -77,7 +77,9 @@ const DETAILS: Record<string, unknown> = {
     reportedContent:
       "Cheap flights to anywhere, click the link in my profile!!\n\nLimited time only. " +
       "Message me for the code.",
-    currentContent: "Cheap flights to anywhere, click the link in my profile!!",
+    currentContent:
+      "Cheap flights to anywhere, click the link in my profile!!\n\nLimited time only. " +
+      "Message me for the code.",
     changed: false,
     reportedImages: ["/icons/moneylogs-gift.svg", "/icons/moneylogs-wallet.svg"],
     currentImages: ["/icons/moneylogs-gift.svg", "/icons/moneylogs-wallet.svg"],
@@ -132,6 +134,7 @@ vi.mock("../adminApi", () => ({
     }),
   adminErrorMessage: () => "failed",
   isExpectedAdminError: () => false,
+  REPORT_SNAPSHOT_MAX: 4000,
 }));
 
 import { AdminPage } from "../AdminPage";
@@ -157,6 +160,8 @@ describe("admin page (visual)", () => {
       </MemoryRouter>,
     );
   const cards = () => [...v.container.querySelectorAll<HTMLElement>(".Admin__reports > li")];
+  const listed = () => vi.waitFor(() => expect(cards()).toHaveLength(3));
+  // Each card fetches its full copy once it's near the screen.
   const loaded = () =>
     vi.waitFor(() => {
       expect(cards()).toHaveLength(3);
@@ -202,12 +207,13 @@ describe("admin page (visual)", () => {
   it("phone: the section list, then the reports queue at every text and UI size", async () => {
     await v.viewport(PHONE);
     page("/admin");
-    await loaded();
+    await listed();
     expect(
       v.container.querySelector<HTMLElement>(".SettingsLayout__pane")!.offsetParent,
     ).toBeNull();
     await v.snapshot("admin phone · sections");
     act(() => v.container.querySelector<HTMLElement>(".SettingsLayout__navItem")!.click());
+    await loaded();
     await v.settled();
     expect(v.container.querySelector(".SettingsLayout__back")!.textContent).toBe("‹ admin");
     await v.sizes("admin reports");
