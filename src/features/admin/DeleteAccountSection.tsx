@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 
 import Button from "@/components/Button";
+import SectionLabel from "@/components/SectionLabel";
 import { useMutation } from "@/hooks/useFirebase";
 import { useToastContext } from "@/hooks/useToastContext";
 import { reportError } from "@/utils/reportError";
@@ -48,7 +49,7 @@ export const DeleteAccountSection = ({
 
   return (
     <section className="Admin__section Admin__danger" aria-label="delete account">
-      <h3>delete account</h3>
+      <SectionLabel as="h3">delete account</SectionLabel>
       <p>Same as deleting it from /me. It can't be undone.</p>
       <h4>will be deleted</h4>
       {purge.length ? (

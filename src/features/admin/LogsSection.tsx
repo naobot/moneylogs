@@ -3,6 +3,7 @@ import { LoadingDots } from "@/components/LoadingDots";
 import { Link } from "react-router-dom";
 
 import Button from "@/components/Button";
+import SectionLabel from "@/components/SectionLabel";
 import Modal from "@/components/Modal";
 import RowButton from "@/components/RowButton";
 import { useMutation } from "@/hooks/useFirebase";
@@ -116,7 +117,7 @@ export const LogsSection = ({ logs, onDeleted }: { logs: AdminLog[]; onDeleted: 
 
   return (
     <section className="Admin__section" aria-label="logs">
-      <h3>logs</h3>
+      <SectionLabel as="h3">logs</SectionLabel>
       {logs.length ? (
         <ul className="Admin__logs">
           {logs.map((log) => (

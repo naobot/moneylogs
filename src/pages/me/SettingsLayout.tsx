@@ -4,6 +4,7 @@ import cx from "classnames";
 
 import { track } from "@/utils/analytics";
 import { resolveSection } from "./sections";
+import "./SettingsLayout.scss";
 
 export type SettingsSection = {
   /** Stable id, and the `#hash` that opens it. */
@@ -29,10 +30,22 @@ export type SettingsSection = {
 export const SettingsLayout = ({
   sections,
   navFooter,
+  navLabel = "settings sections",
+  backLabel = "‹ settings",
+  idPrefix = "me",
+  onOpenSection = (id) => track("open_me_section", { section: id }),
 }: {
   sections: SettingsSection[];
   /** Under the section list (sign out). */
   navFooter?: ReactNode;
+  /** The nav's aria-label. */
+  navLabel?: string;
+  /** Phones: the link from a section back to the list. */
+  backLabel?: string;
+  /** Prefixes the sections' element ids (`me-logs`). */
+  idPrefix?: string;
+  /** A section was opened from the nav (/me counts it; pass a no-op to count nothing). */
+  onOpenSection?: (id: string) => void;
 }) => {
   const { hash, key, pathname } = useLocation();
   const ids = sections.map((s) => s.id);
@@ -50,7 +63,7 @@ export const SettingsLayout = ({
 
   return (
     <div className={cx("SettingsLayout", { "SettingsLayout--section": explicit })}>
-      <nav className="SettingsLayout__nav" aria-label="settings sections">
+      <nav className="SettingsLayout__nav" aria-label={navLabel}>
         <ul>
           {sections.map((s) => {
             const isActive = s.id === activeId;
@@ -63,7 +76,7 @@ export const SettingsLayout = ({
                   })}
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => {
-                    if (!isActive) track("open_me_section", { section: s.id });
+                    if (!isActive) onOpenSection(s.id);
                   }}
                 >
                   <span className="SettingsLayout__navText">
@@ -86,10 +99,10 @@ export const SettingsLayout = ({
       <div className="SettingsLayout__pane">
         <div className="SettingsLayout__paneHead" ref={headRef}>
           <Link to={{ pathname }} className="SettingsLayout__back">
-            ‹ settings
+            {backLabel}
           </Link>
           {active && (
-            <h2 id={`me-${active.id}-title`} className="SettingsLayout__title">
+            <h2 id={`${idPrefix}-${active.id}-title`} className="SettingsLayout__title">
               {active.title}
             </h2>
           )}
@@ -97,9 +110,9 @@ export const SettingsLayout = ({
         {sections.map((s) => (
           <section
             key={s.id}
-            id={`me-${s.id}`}
+            id={`${idPrefix}-${s.id}`}
             className="SettingsLayout__body"
-            aria-labelledby={`me-${s.id}-title`}
+            aria-labelledby={`${idPrefix}-${s.id}-title`}
             hidden={s.id !== activeId}
           >
             {s.content}

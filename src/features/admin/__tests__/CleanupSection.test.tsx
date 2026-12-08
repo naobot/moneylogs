@@ -57,6 +57,12 @@ describe("CleanupSection", () => {
   };
   const button = (label: string) =>
     container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  /** The confirmation (a Modal, portalled out of the container). */
+  const modal = () => document.querySelector<HTMLElement>(".Admin__modal");
+  const inModal = (text: string) =>
+    [...modal()!.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim().toLowerCase() === text.toLowerCase(),
+    )!;
 
   it("shows the stored daily list without rebuilding or deleting anything", async () => {
     await render();
@@ -67,18 +73,19 @@ describe("CleanupSection", () => {
   });
 
   it("deletes nothing when the confirmation is cancelled", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     await render();
     await act(async () => button("Delete fake@example.com").click());
+    await act(async () => inModal("cancel").click());
+    expect(modal()).toBeNull();
     expect(state.remove).not.toHaveBeenCalled();
     expect(container.textContent).toContain("fake@example.com");
   });
 
   it("deletes one account on confirmation and takes it off the list", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     state.remove.mockResolvedValue({ data: { deleted: true, reason: "idle_unconfirmed" } });
     await render();
     await act(async () => button("Delete fake@example.com").click());
+    await act(async () => inModal("delete").click());
     expect(state.remove).toHaveBeenCalledWith({ uid: "u1" });
     expect(container.textContent).not.toContain("fake@example.com");
     expect(container.textContent).toContain("(guest)");
@@ -86,10 +93,10 @@ describe("CleanupSection", () => {
   });
 
   it("says so when the server kept someone who came back", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     state.remove.mockResolvedValue({ data: { deleted: false, reason: "kept" } });
     await render();
     await act(async () => button("Delete fake@example.com").click());
+    await act(async () => inModal("delete").click());
     expect(state.showToast).toHaveBeenCalledWith(expect.stringContaining("Kept fake@example.com"));
     expect(container.textContent).not.toContain("fake@example.com");
   });
@@ -103,13 +110,13 @@ describe("CleanupSection", () => {
         listedAt: "2026-11-25T12:00:00.000Z",
       },
     });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     state.remove.mockResolvedValue({ data: { deleted: true, reason: "idle_unconfirmed" } });
     await render();
     expect(container.textContent).toContain("deletion stopped partway");
     expect(button("Delete half@example.com").textContent).toBe("finish deleting");
     await act(async () => button("Delete half@example.com").click());
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Finish deleting"));
+    expect(modal()!.textContent).toContain("Finish deleting");
+    await act(async () => inModal("delete").click());
     expect(state.remove).toHaveBeenCalledWith({ uid: "u3" });
   });
 });
