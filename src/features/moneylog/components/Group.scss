@@ -1031,6 +1031,19 @@
   // (POP_MARGIN); past that the text scrolls.
   &__item--popped &__bubble {
     max-height: calc(var(--viewport-height) - 24px);
+
+    // Grown upward by --pop-shift: the tail moves down the bubble by as much, so it
+    // stays at the avatar.
+    @include speech.tail-square-left(
+      calc(12px + var(--pop-shift, 0px)),
+      var(--comment-line),
+      var(--comment-fill)
+    );
+  }
+
+  // The avatar stays where it was in the panel, however far the bubble grew up.
+  &__item--popped &__speaker {
+    padding-top: calc(1px + var(--pop-shift, 0px));
   }
 
   // Off the panel's paper, over whatever was under it: the avatar brings its own.

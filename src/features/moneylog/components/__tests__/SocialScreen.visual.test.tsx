@@ -791,6 +791,18 @@ describe("social log screen (visual)", () => {
       expect(document.elementFromPoint(post.left + 20, post.top + 10)!.className).toBe(
         "CommentPop__scrim",
       );
+      // It grew upward, but the avatar and the bubble's tail stayed where they were.
+      expect(box.top).toBeLessThan(long.getBoundingClientRect().top);
+      const avatarTop = (item: Element) =>
+        item.querySelector(".LogPostComments__speaker > *")!.getBoundingClientRect().top;
+      expect(Math.abs(avatarTop(popped) - avatarTop(long))).toBeLessThan(1);
+      const tailTop = (item: Element) => {
+        const bubble = item.querySelector(".LogPostComments__bubble")!;
+        return (
+          bubble.getBoundingClientRect().top + parseFloat(getComputedStyle(bubble, "::before").top)
+        );
+      };
+      expect(Math.abs(tailTop(popped) - tailTop(long))).toBeLessThan(1);
       // Focus went into it (opened from the caret without a pointer).
       expect(document.activeElement).toBe(popped.querySelector(".LogPostComments__expand"));
       await v.snapshot("social log phone · long comment popped open");

@@ -391,8 +391,9 @@ const CommentBubble = ({ postId, comment, isAuthors, colorMode, elRef }: Comment
 
 /**
  * A cut-off comment popped open: the same comment at its full height, over a scrim that
- * dims everything else (the post and the panel too). It opens out of where it sat, moved
- * up only as far as it must to fit on screen. The mouse moving onto the scrim, a tap on
+ * dims everything else (the post and the panel too). It opens out of where it sat, its
+ * bubble growing up only as far as it must to fit on screen, while the avatar and the
+ * bubble's tail stay where they were. The mouse moving onto the scrim, a tap on
  * it, or Escape closes it (Escape closes only this, not the comments under it).
  */
 const PoppedComment = ({
@@ -418,6 +419,8 @@ const PoppedComment = ({
     const height = frame.offsetHeight;
     const top = popTop(from.top, height, window.innerHeight);
     frame.style.top = `${top}px`;
+    // The bubble grows up from where it was; the avatar and the tail stay put.
+    frame.style.setProperty("--pop-shift", `${from.top - top}px`);
     if (focus) frame.querySelector<HTMLElement>(".LogPostComments__expand")?.focus();
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     frame.animate?.(
