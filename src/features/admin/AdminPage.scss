@@ -1,3 +1,4 @@
+@use "@/constants.scss";
 @use "@/ui-size" as *;
 
 // /admin: a plain tool page. Sections are dashed-ruled like LogActions; the account
@@ -150,19 +151,77 @@
     }
   }
 
-  // A report: what, why and who, then the reported words, quoted.
-  &__reports li {
-    align-items: flex-start;
+  // What each report action does, under the section's intro.
+  &__legend {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: 0 0 var(--space-4);
+    font-size: type-floor(0.9em);
+
+    dt {
+      font-weight: 700;
+    }
+
+    dd {
+      margin: 0;
+    }
+
+    @media (max-width: constants.$breakpoint-sm) {
+      grid-template-columns: 1fr;
+      row-gap: 0;
+
+      dd + dt {
+        margin-top: var(--space-2);
+      }
+    }
   }
 
-  &__reports &__logTitle {
+  // A report card: what and where, the words quoted, who reported it and why, actions.
+  &__reports > li {
+    align-items: flex-start;
+    padding: var(--space-4) 0;
+  }
+
+  &__report {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
   }
 
   &__excerpt {
     font-size: type-floor(0.9em);
+  }
+
+  blockquote#{&}__excerpt {
+    margin: 0;
+    padding-left: var(--space-3);
+    border-left: var(--border-hairline) solid var(--ink);
+  }
+
+  // A report's actions wrap on a phone: draw them at full tap height, so one row's grown
+  // hit areas don't reach into the next.
+  @media (max-width: constants.$breakpoint-sm) {
+    &__report &__actions .RowButton {
+      min-height: var(--tap-target);
+    }
+  }
+
+  &__reporters {
+    font-size: type-floor(0.9em);
+
+    li {
+      display: list-item;
+      padding: 0;
+      border: 0;
+    }
+
+    small {
+      color: var(--ink-muted);
+    }
   }
 
   // A report in full (ReportReview): the text as reported, its images, and what it

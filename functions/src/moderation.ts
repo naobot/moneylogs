@@ -227,7 +227,16 @@ export type AdminReport = {
   /** The author's auth uid, for the admin look-up. */
   targetUid: string | null;
   targetName: string | null;
+  /** Who reported it (null name: their account is gone). */
+  reporterUserDocId: string | null;
+  reporterUid: string | null;
+  reporterName: string | null;
   logId: string | null;
+  logTitle: string | null;
+  /** The post's date (a post), or the post a comment is on, for finding it in the log. */
+  postDate: string | null;
+  /** A comment's post: who wrote it and how it starts. */
+  onPost: { authorName: string | null; excerpt: string } | null;
   reason: ReportReason;
   note: string | null;
   /** The content now. */
@@ -256,17 +265,38 @@ export const adminReportsList = onCall(
     const db = getFirestore();
     // No orderBy: status + createdAt would need a composite index for a short list.
     const snap = await db.collection("reports").where("status", "==", "open").limit(200).get();
+    // Reports often share a log, a post or a reporter: read each document once.
+    const cache = new Map<string, Promise<DocumentSnapshot>>();
+    const read = (path: string) => {
+      if (!cache.has(path)) cache.set(path, db.doc(path).get());
+      return cache.get(path)!;
+    };
+    const iso = (v: unknown) =>
+      (v as { toDate?: () => Date } | undefined)?.toDate?.().toISOString() ?? null;
     const reports = await Promise.all(
       snap.docs.map(async (d): Promise<AdminReport> => {
         const r = d.data();
-        const [target, author] = await Promise.all([
-          db.doc(r.targetPath as string).get(),
-          db
-            .collection("users")
-            .doc(r.targetUserDocId as string)
-            .get(),
-        ]);
         const targetType = r.targetType as ReportTarget;
+        const targetPath = r.targetPath as string;
+        const postPath =
+          targetType === "post"
+            ? targetPath
+            : targetType === "comment"
+              ? db.doc(targetPath).parent.parent!.path
+              : null;
+        const reporterId = typeof r.reporterUserDocId === "string" ? r.reporterUserDocId : null;
+        const [target, author, reporter, log, post] = await Promise.all([
+          read(targetPath),
+          read(`users/${r.targetUserDocId as string}`),
+          reporterId ? read(`users/${reporterId}`) : null,
+          r.logId ? read(`log_groups/${r.logId as string}`) : null,
+          postPath ? read(postPath) : null,
+        ]);
+        const postAuthorId = (post?.get("author") as { id?: unknown } | undefined)?.id;
+        const postAuthor =
+          targetType === "comment" && typeof postAuthorId === "string"
+            ? await read(`users/${postAuthorId}`)
+            : null;
         const text = reportedText(targetType, target.exists ? target.data() : undefined);
         const images = target.get("images");
         const snapshot = r.snapshot as Partial<ReportSnapshot> | undefined;
@@ -277,14 +307,26 @@ export const adminReportsList = onCall(
           targetUserDocId: r.targetUserDocId,
           targetUid: (author.get("userId") as string | undefined) ?? null,
           targetName: (author.get("displayName") as string | undefined) ?? null,
+          reporterUserDocId: reporterId,
+          reporterUid: (r.reporterUid as string | undefined) ?? null,
+          reporterName: (reporter?.get("displayName") as string | undefined) ?? null,
           logId: r.logId ?? null,
+          logTitle: (log?.get("title") as string | undefined) ?? null,
+          postDate: iso(post?.get("postDate")),
+          onPost:
+            targetType === "comment" && post?.exists
+              ? {
+                  authorName: (postAuthor?.get("displayName") as string | undefined) ?? null,
+                  excerpt: excerpt(post.get("content")),
+                }
+              : null,
           reason: r.reason,
           note: r.note ?? null,
           excerpt: excerpt(text),
           images: Array.isArray(images) ? images.length : 0,
           reported: editedSince(targetType, target, snapshot) ? excerpt(snapshot?.content) : null,
           gone: !target.exists,
-          createdAt: r.createdAt?.toDate?.().toISOString() ?? null,
+          createdAt: iso(r.createdAt),
         };
       }),
     );

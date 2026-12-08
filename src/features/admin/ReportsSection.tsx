@@ -28,6 +28,63 @@ const REASONS: Record<AdminReport["reason"], string> = {
 const linkFor = (r: AdminReport): string | null =>
   r.targetType === "profile" ? `/u/${r.targetUserDocId}` : r.logId ? `/g/${r.logId}` : null;
 
+const when = (iso: string | null, format = "D MMM HH:mm") => (iso ? dayjs(iso).format(format) : "");
+
+const nameOf = (name: string | null) => name ?? "deleted user";
+
+/**
+ * Every open report on one post, comment or profile, newest first. Resolving any of them
+ * closes them all (adminResolveReport), so the queue shows one card per thing reported.
+ */
+type ReportGroup = { target: AdminReport; reports: AdminReport[] };
+
+const groupReports = (reports: AdminReport[]): ReportGroup[] => {
+  const groups = new Map<string, ReportGroup>();
+  for (const r of reports) {
+    const group = groups.get(r.targetPath);
+    if (group) group.reports.push(r);
+    else groups.set(r.targetPath, { target: r, reports: [r] });
+  }
+  return [...groups.values()];
+};
+
+/** "comment by Bo on Ana's post “Day 3…” (2 Dec), in Tokyo trip": where it lives. */
+const Context = ({ r }: { r: AdminReport }) => {
+  const author = <strong className="keep-case">{nameOf(r.targetName)}</strong>;
+  const log = r.logTitle ? (
+    <>
+      {" "}
+      in the log <span className="keep-case">“{r.logTitle}”</span>
+    </>
+  ) : r.logId ? (
+    <> in a log that no longer exists</>
+  ) : null;
+  const day = r.postDate ? ` (${when(r.postDate, "D MMM YYYY")})` : "";
+  if (r.targetType === "profile") return <>{author}’s profile (their name and place)</>;
+  if (r.targetType === "post")
+    return (
+      <>
+        a post by {author}
+        {day}
+        {log}
+      </>
+    );
+  return (
+    <>
+      a comment by {author} on{" "}
+      {r.onPost ? (
+        <>
+          <span className="keep-case">{nameOf(r.onPost.authorName)}</span>’s post{day}{" "}
+          <q className="keep-case">{r.onPost.excerpt || "(no text)"}</q>
+        </>
+      ) : (
+        "a post that no longer exists"
+      )}
+      {log}
+    </>
+  );
+};
+
 /** Text and images, as a moderator reviews them. */
 const ReviewBlock = ({
   label,
@@ -95,9 +152,10 @@ const ReportReview = ({ reportId }: { reportId: string }) => {
 };
 
 /**
- * Open reports (functions/src/moderation.ts), newest first. Each new one is also emailed
- * to MODERATION_EMAIL. Act within 24 hours (App Store guideline 1.2): dismiss it, delete
- * the post or comment, or look up the author to delete their account.
+ * Open reports (functions/src/moderation.ts), newest first, one card per thing reported:
+ * who wrote it and where, what it says, and who reported it and why. Each new report is
+ * also emailed to MODERATION_EMAIL. Act within 24 hours (App Store guideline 1.2): dismiss,
+ * delete the post or comment, or open the author's account to delete it.
  */
 export const ReportsSection = ({
   onLookUp,
@@ -174,13 +232,25 @@ export const ReportsSection = ({
     }
   };
 
+  const groups = reports ? groupReports(reports) : null;
+
   return (
     <section className="Admin__section" id="reports" aria-label="reports">
       <h3>reports</h3>
       <p>
-        Posts, comments and profiles people reported. Review each within 24 hours: dismiss it,
-        delete what was reported, or look up the author to delete their account.
+        Posts, comments and profiles people reported, one card per thing reported. Act on each
+        within 24 hours (App Store rules). Either action closes every report on it.
       </p>
+      <dl className="Admin__legend">
+        <dt>show full</dt>
+        <dd>the whole text and its images, as reported and as it is now.</dd>
+        <dt>delete</dt>
+        <dd>takes the post or comment down. A copy stays under “removed” for 30 days.</dd>
+        <dt>dismiss</dt>
+        <dd>nothing wrong: leaves it up.</dd>
+        <dt>author’s account</dt>
+        <dd>opens the author’s account at the top of this page, to see their logs or delete it.</dd>
+      </dl>
       <Button
         text={loading ? "Checking…" : "Refresh"}
         size="sm"
@@ -189,63 +259,88 @@ export const ReportsSection = ({
         onClick={() => void load()}
       />
       {error && <p className="error-message">{error}</p>}
-      {reports && reports.length === 0 && <p className="Admin__muted">no open reports.</p>}
-      {reports && reports.length > 0 && (
+      {groups && groups.length === 0 && <p className="Admin__muted">no open reports.</p>}
+      {groups && groups.length > 0 && (
         <ul className="Admin__logs Admin__reports">
-          {reports.map((r) => {
+          {groups.map(({ target: r, reports: group }) => {
             const link = linkFor(r);
+            // The earliest report's copy: what it said before any edit.
+            const first = group[group.length - 1];
+            const open = reviewing === r.targetPath;
             return (
-              <li key={r.id}>
-                <span className="Admin__logTitle">
+              <li key={r.targetPath}>
+                <div className="Admin__report">
                   <strong>
-                    {r.targetType} · {REASONS[r.reason]}
-                  </strong>{" "}
-                  <small>
-                    by <span className="keep-case">{r.targetName ?? "deleted user"}</span>
-                    {r.createdAt && <> · {dayjs(r.createdAt).format("YYYY-MM-DD HH:mm")}</>}
+                    {r.targetType} reported
+                    {group.length > 1 && ` ${group.length} times`}
+                  </strong>
+                  <span>
+                    <Context r={r} />
                     {link && (
                       <>
                         {" · "}
-                        <Link to={link}>open</Link>
+                        <Link to={link}>
+                          {r.targetType === "profile" ? "view profile" : "view log"}
+                        </Link>
                       </>
                     )}
-                  </small>
+                  </span>
                   {r.gone ? (
-                    <span className="Admin__muted"> already deleted</span>
+                    <span className="Admin__muted">
+                      already deleted (by its author or another admin)
+                    </span>
                   ) : (
-                    <q className="Admin__excerpt keep-case">
+                    <blockquote className="Admin__excerpt keep-case">
                       {r.excerpt || "(no text)"}
                       {r.images > 0 && ` [${r.images} image${r.images === 1 ? "" : "s"}]`}
-                    </q>
+                    </blockquote>
                   )}
                   {r.reported !== null && (
                     <span className="Admin__muted">
-                      edited since; as reported:{" "}
+                      edited since it was reported. It said:{" "}
                       <q className="Admin__excerpt keep-case">{r.reported || "(no text)"}</q>
                     </span>
                   )}
-                  {r.note && <span className="Admin__muted keep-case">reporter: “{r.note}”</span>}
-                  {reviewing === r.id && <ReportReview key={loadCount} reportId={r.id} />}
-                </span>
-                <span className="Admin__actions">
-                  <RowButton onClick={() => setReviewing(reviewing === r.id ? null : r.id)}>
-                    {reviewing === r.id ? "hide" : "review"}
-                  </RowButton>
-                  {r.targetUid && (
-                    <RowButton onClick={() => onLookUp(r.targetUid!)}>look up</RowButton>
-                  )}
-                  {r.targetType !== "profile" && !r.gone && (
+                  <ul className="Admin__reporters" aria-label="reported by">
+                    {group.map((x) => (
+                      <li key={x.id}>
+                        <span className="keep-case">{nameOf(x.reporterName)}</span> said{" "}
+                        <em>{REASONS[x.reason]}</em>
+                        {x.note && (
+                          <>
+                            : <q className="keep-case">{x.note}</q>
+                          </>
+                        )}
+                        {x.createdAt && <small> · {when(x.createdAt)}</small>}
+                      </li>
+                    ))}
+                  </ul>
+                  {open && <ReportReview key={loadCount} reportId={first.id} />}
+                  <span className="Admin__actions">
+                    {!r.gone && (
+                      <RowButton onClick={() => setReviewing(open ? null : r.targetPath)}>
+                        {open ? "hide full" : "show full"}
+                      </RowButton>
+                    )}
+                    {r.targetType !== "profile" && !r.gone && (
+                      <RowButton
+                        disabled={working !== null}
+                        onClick={() => void resolve(r, "delete_content")}
+                      >
+                        {working === r.id ? "working…" : `delete ${r.targetType}`}
+                      </RowButton>
+                    )}
                     <RowButton
                       disabled={working !== null}
-                      onClick={() => void resolve(r, "delete_content")}
+                      onClick={() => void resolve(r, "dismiss")}
                     >
-                      {working === r.id ? "working…" : "delete"}
+                      {r.gone ? "close" : "dismiss"}
                     </RowButton>
-                  )}
-                  <RowButton disabled={working !== null} onClick={() => void resolve(r, "dismiss")}>
-                    {r.gone ? "close" : "dismiss"}
-                  </RowButton>
-                </span>
+                    {r.targetUid && (
+                      <RowButton onClick={() => onLookUp(r.targetUid!)}>author’s account</RowButton>
+                    )}
+                  </span>
+                </div>
               </li>
             );
           })}
