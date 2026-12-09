@@ -45,8 +45,17 @@ const renameGroup = vi.fn<(args: { groupId: string; title: string }) => Promise<
 vi.mock("@/hooks/useLedgerQuery", () => ({
   useLedgerQuery: () => ({ updateLedgerTitle: { mutate: renameLedger, isLoading: false } }),
 }));
+const setVisibility = vi.fn(async () => true);
 vi.mock("@/hooks/useLogGroupQuery", () => ({
-  useLogGroupQuery: () => ({ updateLogGroupTitle: { mutate: renameGroup, isLoading: false } }),
+  useLogGroupQuery: () => ({
+    updateLogGroupTitle: { mutate: renameGroup, isLoading: false },
+    updateLogGroupVisibility: { mutate: setVisibility, isLoading: false },
+  }),
+}));
+const { copyText } = vi.hoisted(() => ({ copyText: vi.fn(async (_text: string) => true) }));
+vi.mock("@/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/platform")>()),
+  copyText,
 }));
 
 import LogActionsModal from "@/features/logActions/LogActionsModal";
@@ -88,13 +97,36 @@ describe("LogActionsModal", () => {
     );
   const button = (text: string) =>
     Array.from(document.querySelectorAll("button")).find((b) => b.textContent === text);
+  /** One of Manage's leave / delete rows, by its first word. */
+  const exit = (verb: "leave" | "delete") =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>(".LogActions__exit")).find((b) =>
+      b.textContent!.startsWith(verb),
+    );
+  const archiveSwitch = () =>
+    document.querySelector<HTMLButtonElement>(".LogActions__archive [role=switch]")!;
 
-  it("names the log in the header, in its own case", () => {
+  it("names the log at the top, in its own case, with what it is and where you stand", () => {
     archivedLogs = {};
-    render();
-    const title = document.querySelector(".Modal__title")!;
-    expect(title.textContent).toBe("manage Tokyo");
-    expect(title.querySelector(".keep-case")!.textContent).toBe("Tokyo");
+    act(() =>
+      root.render(
+        <LogActionsModal
+          isOpen
+          onClose={onClose}
+          logId="g1"
+          logTitle="Tokyo"
+          kind="social"
+          creatorUid="uid-1"
+          memberIds={["doc-1", "doc-2", "doc-3"]}
+        />,
+      ),
+    );
+    expect(document.querySelector(".Modal__title")!.textContent).toBe("manage log group");
+    const name = document.querySelector(".LogActions__name")!;
+    expect(name.textContent).toBe("Tokyo");
+    expect(name.classList.contains("keep-case")).toBe(true);
+    expect(document.querySelector(".LogActions__meta")!.textContent).toBe(
+      "log group · 3 members · you started it",
+    );
   });
 
   it("shows log-specific settings when given", () => {
@@ -117,18 +149,20 @@ describe("LogActionsModal", () => {
   it("archives for the current user only", async () => {
     archivedLogs = {};
     render();
-    expect(document.body.textContent).toContain("Only you are affected");
-    await act(async () => button("archive")!.click());
+    expect(document.body.textContent).toContain("Archives it for you only");
+    expect(archiveSwitch().getAttribute("aria-checked")).toBe("false");
+    await act(async () => archiveSwitch().click());
     expect(archive).toHaveBeenCalledWith({ userId: "doc-1", logId: "g1" });
     expect(unarchive).not.toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalled();
+    // A switch saves in place: Manage stays open.
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("offers unarchive when already archived", async () => {
     archivedLogs = { g1: null };
     render();
-    expect(button("archive")).toBeUndefined();
-    await act(async () => button("unarchive")!.click());
+    expect(archiveSwitch().getAttribute("aria-checked")).toBe("true");
+    await act(async () => archiveSwitch().click());
     expect(unarchive).toHaveBeenCalledWith({ userId: "doc-1", logId: "g1" });
   });
 
@@ -136,9 +170,119 @@ describe("LogActionsModal", () => {
     archivedLogs = {};
     archive.mockRejectedValueOnce(new Error("offline"));
     render();
-    await act(async () => button("archive")!.click());
+    await act(async () => archiveSwitch().click());
     expect(document.body.textContent).toContain("Couldn't update that");
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe("invite people", () => {
+    const onInvite = vi.fn();
+    const renderLedger = (invite?: () => void) =>
+      act(() =>
+        root.render(
+          <LogActionsModal
+            isOpen
+            onClose={onClose}
+            logId="l1"
+            logTitle="Trip"
+            kind="financial"
+            creatorUid="uid-1"
+            memberIds={["doc-1", "doc-2"]}
+            onInvite={invite}
+          />,
+        ),
+      );
+
+    beforeEach(() => {
+      archivedLogs = {};
+      onInvite.mockClear();
+    });
+
+    it("sits under a financial log's name and opens the invite sheet", () => {
+      renderLedger(onInvite);
+      const invite = button("invite people")!;
+      expect(invite.closest(".LogActions__identity")).not.toBeNull();
+      act(() => invite.click());
+      expect(onInvite).toHaveBeenCalled();
+    });
+
+    it("isn't offered when the log has no room (no onInvite)", () => {
+      renderLedger(undefined);
+      expect(button("invite people")).toBeUndefined();
+    });
+  });
+
+  describe("who can read it", () => {
+    const onInvite = vi.fn();
+    const renderSocial = (visibility: "link" | "signed_in" | "members", creatorUid = "uid-1") =>
+      act(() =>
+        root.render(
+          <LogActionsModal
+            isOpen
+            onClose={onClose}
+            logId="g1"
+            logTitle="Tokyo"
+            kind="social"
+            creatorUid={creatorUid}
+            visibility={visibility}
+            onInvite={onInvite}
+          />,
+        ),
+      );
+    const marks = () =>
+      Array.from(document.querySelectorAll(".LogActions__audience .LogActions__mark")).map(
+        (m) => m.textContent,
+      );
+
+    beforeEach(() => {
+      archivedLogs = {};
+      setVisibility.mockClear();
+      copyText.mockClear();
+      onInvite.mockClear();
+    });
+
+    it("ticks each audience the setting lets in, narrowest first", () => {
+      renderSocial("members");
+      expect(marks()).toEqual(["✓", "×", "×"]);
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderSocial("signed_in");
+      expect(marks()).toEqual(["✓", "✓", "×"]);
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderSocial("link");
+      expect(marks()).toEqual(["✓", "✓", "✓"]);
+    });
+
+    it("lets the creator pick, and saves at once", async () => {
+      renderSocial("members");
+      await act(async () => button("anyone")!.click());
+      expect(setVisibility).toHaveBeenCalledWith({ groupId: "g1", visibility: "link" });
+    });
+
+    it("shows other members the setting without the pick", () => {
+      renderSocial("signed_in", "someone-else");
+      expect(button("anyone")).toBeUndefined();
+      expect(document.body.textContent).toContain("Only the log's creator can change this.");
+    });
+
+    it("offers no join link: invites go through the invite sheet", () => {
+      renderSocial("link");
+      expect(document.body.textContent).not.toContain("/join/");
+      act(() => button("invite people")!.click());
+      expect(onInvite).toHaveBeenCalled();
+    });
+
+    it("copies the log's own address, but not when only members can read it", async () => {
+      renderSocial("signed_in");
+      await act(async () => button("copy its address")!.click());
+      expect(copyText.mock.calls[0][0]).toMatch(/\/g\/g1$/);
+      expect(showToast).toHaveBeenCalledWith("Address copied", "success");
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderSocial("members");
+      expect(button("copy its address")).toBeUndefined();
+    });
   });
 
   describe("rename", () => {
@@ -159,17 +303,31 @@ describe("LogActionsModal", () => {
       showToast.mockClear();
     });
 
+    const startRename = () => act(() => button("rename")!.click());
+
     it("is offered only to the log's creator", () => {
       render("someone-else");
-      expect(nameInput()).toBeNull();
+      expect(button("rename")).toBeUndefined();
       act(() => root.unmount());
       root = createRoot(container);
       render(undefined);
+      expect(button("rename")).toBeUndefined();
+    });
+
+    it("turns the name into a field in place, and back without saving", () => {
+      render("uid-1");
       expect(nameInput()).toBeNull();
+      startRename();
+      type("Kyoto");
+      act(() => button("keep the name")!.click());
+      expect(nameInput()).toBeNull();
+      expect(document.querySelector(".LogActions__name")!.textContent).toBe("Tokyo");
+      expect(renameGroup).not.toHaveBeenCalled();
     });
 
     it("starts with the current name and saves only a changed, valid one", () => {
       render("uid-1");
+      startRename();
       expect(nameInput()!.value).toBe("Tokyo");
       expect(button("save")!.disabled).toBe(true);
       type("   ");
@@ -183,6 +341,7 @@ describe("LogActionsModal", () => {
 
     it("renames a social log through the group mutation, trimmed", async () => {
       render("uid-1");
+      startRename();
       type("  Kyoto ");
       await act(async () => button("save")!.click());
       expect(renameGroup).toHaveBeenCalledWith({ groupId: "g1", title: "Kyoto" });
@@ -203,6 +362,7 @@ describe("LogActionsModal", () => {
           />,
         ),
       );
+      startRename();
       type("Groceries");
       await act(async () => button("save")!.click());
       expect(renameLedger).toHaveBeenCalledWith({ ledgerId: "l1", title: "Groceries" });
@@ -212,6 +372,7 @@ describe("LogActionsModal", () => {
     it("keeps the typed name with an error if the write fails", async () => {
       renameGroup.mockRejectedValueOnce(new Error("offline"));
       render("uid-1");
+      startRename();
       type("Kyoto");
       await act(async () => button("save")!.click());
       expect(document.body.textContent).toContain("Couldn't rename the log");
@@ -222,8 +383,8 @@ describe("LogActionsModal", () => {
   describe("delete", () => {
     const confirmInput = () =>
       document.querySelector(".LogActions__confirm input") as HTMLInputElement;
-    // Manage's "delete…", then the confirmation's "delete log group".
-    const deleteButton = () => (button("delete…") ?? button("delete log group"))!;
+    // Manage's "delete this log group" row, then the confirmation's "delete log group".
+    const deleteButton = () => (exit("delete") ?? button("delete log group"))!;
     const type = (value: string) => {
       const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
       act(() => {
@@ -249,19 +410,34 @@ describe("LogActionsModal", () => {
       expect(document.body.textContent).not.toContain("delete this log group");
     });
 
-    it("warns that it affects everyone, with the button ready and no field to type in yet", () => {
+    it("says in one line that it affects everyone, with no field to type in yet", () => {
       render("uid-1");
-      expect(document.body.textContent).toContain("can't be undone");
-      expect(document.body.textContent).toContain("achievements");
+      expect(deleteButton().textContent).toContain("Gone for everyone in it");
+      expect(deleteButton().textContent).toContain("Can't be undone");
       expect(deleteButton().disabled).toBe(false);
       expect(confirmInput()).toBeNull();
+    });
+
+    it("names the whole blast radius on the confirmation", () => {
+      render("uid-1");
+      startDelete();
+      expect(document.body.textContent).toContain("every post, comment and uploaded image");
+      expect(document.body.textContent).toContain("achievements");
+    });
+
+    it("goes back to Manage from the header's ‹ too", () => {
+      render("uid-1");
+      startDelete();
+      act(() => document.querySelector<HTMLButtonElement>(".Modal__back")!.click());
+      expect(document.body.textContent).toContain("hide from my lists");
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it("asks for the title in a second modal, which replaces Manage", () => {
       render("uid-1");
       startDelete();
       expect(document.body.textContent).toContain("Delete Tokyo? This can't be undone.");
-      expect(document.body.textContent).not.toContain("Hide this log group");
+      expect(document.body.textContent).not.toContain("hide from my lists");
       expect(deleteButton().disabled).toBe(true);
       type("Toky");
       expect(deleteButton().disabled).toBe(true);
@@ -275,7 +451,7 @@ describe("LogActionsModal", () => {
       startDelete();
       type("Tokyo");
       act(() => button("back")!.click());
-      expect(document.body.textContent).toContain("Hide this log group");
+      expect(document.body.textContent).toContain("hide from my lists");
       expect(onClose).not.toHaveBeenCalled();
       startDelete();
       expect(confirmInput().value).toBe("");
@@ -307,7 +483,7 @@ describe("LogActionsModal", () => {
         ),
       );
       render("uid-1");
-      expect(document.body.textContent).toContain("Hide this log group");
+      expect(document.body.textContent).toContain("hide from my lists");
       expect(confirmInput()).toBeNull();
     });
 
@@ -379,7 +555,7 @@ describe("LogActionsModal", () => {
           />,
         ),
       );
-    const startLeave = () => act(() => button("leave…")!.click());
+    const startLeave = () => act(() => exit("leave")!.click());
     const confirmLeave = () =>
       act(async () => button("leave log group")!.click() as unknown as Promise<void>);
 
@@ -397,9 +573,9 @@ describe("LogActionsModal", () => {
 
     it("isn't offered to the last member, nor without member ids", () => {
       renderLeave({ creatorUid: "uid-1", memberIds: ["doc-1"] });
-      expect(button("leave…")).toBeUndefined();
+      expect(exit("leave")).toBeUndefined();
       renderLeave({ creatorUid: "uid-1" });
-      expect(button("leave…")).toBeUndefined();
+      expect(exit("leave")).toBeUndefined();
     });
 
     it("isn't offered on the personal ledger, even when shared", () => {
@@ -407,7 +583,7 @@ describe("LogActionsModal", () => {
         { creatorUid: "uid-1", memberIds: ["doc-1", "doc-2"], logId: "personal-uid-1" },
         "financial",
       );
-      expect(button("leave…")).toBeUndefined();
+      expect(exit("leave")).toBeUndefined();
     });
 
     it("names who takes over when the creator of a social log leaves", () => {
@@ -430,7 +606,7 @@ describe("LogActionsModal", () => {
       renderLeave({ memberIds: ["doc-2", "doc-1"] });
       startLeave();
       act(() => button("back")!.click());
-      expect(document.body.textContent).toContain("Hide this log group");
+      expect(document.body.textContent).toContain("hide from my lists");
       expect(leaveCall).not.toHaveBeenCalled();
     });
 

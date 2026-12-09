@@ -1,11 +1,14 @@
 import { useState } from "react";
 
-import { RadioRows } from "@/components/Check";
+import Segmented from "@/components/Segmented";
+import TextButton from "@/components/TextButton";
 import { useLogGroupQuery } from "@/hooks/useLogGroupQuery";
 import { useToastContext } from "@/hooks/useToastContext";
+import { copyText } from "@/platform";
 import { track } from "@/utils/analytics";
-import { LOG_VISIBILITIES, LogVisibility, VISIBILITY_COPY } from "@/utils/logVisibility";
+import { LogVisibility, VISIBILITY_COPY } from "@/utils/logVisibility";
 import { reportError } from "@/utils/reportError";
+import { shareUrl } from "@/utils/shareUrl";
 
 type LogVisibilitySectionProps = {
   logId: string;
@@ -14,10 +17,30 @@ type LogVisibilitySectionProps = {
   canEdit: boolean;
 };
 
+/** The setting's short names, widest audience last, for the three-way control. */
+const SHORT_LABEL: Record<LogVisibility, string> = {
+  members: "members",
+  signed_in: "signed in",
+  link: "anyone",
+};
+const ORDER: readonly LogVisibility[] = ["members", "signed_in", "link"];
+
 /**
- * Who can see a social log, in its Manage modal: anyone with the link, people signed in,
- * or members only (utils/logVisibility). Members always see it; the invite link is what
- * lets someone new in. Saves as soon as a row is picked, like a Switch.
+ * Who reads at each setting, narrowest first: each setting lets in its own row and every
+ * row above it. Shown as ✓ / × lines, so the choice explains itself.
+ */
+const AUDIENCE: ReadonlyArray<{ from: LogVisibility; who: string }> = [
+  { from: "members", who: "Its members" },
+  { from: "signed_in", who: "People signed in to moneylogs who have its address" },
+  { from: "link", who: "Anyone with its address, no account needed" },
+];
+
+/**
+ * Who can read a social log, in Manage (utils/logVisibility): members, people signed in,
+ * or anyone with its address. The creator picks one of three; everyone sees the same
+ * ✓ / × list of who that lets in. Reading isn't joining: only an invite makes someone a
+ * member, so there's no join link here (that's the invite sheet's, from "invite people").
+ * Saves as soon as a setting is picked, like a Switch.
  */
 export const LogVisibilitySection = ({ logId, visibility, canEdit }: LogVisibilitySectionProps) => {
   const { showToast } = useToastContext();
@@ -26,6 +49,7 @@ export const LogVisibilitySection = ({ logId, visibility, canEdit }: LogVisibili
   // Shows the pick straight away; the live log catches up a moment later.
   const [picked, setPicked] = useState<LogVisibility | null>(null);
   const shown = updateLogGroupVisibility.isLoading && picked ? picked : visibility;
+  const reach = ORDER.indexOf(shown);
 
   const change = async (next: LogVisibility) => {
     if (next === visibility || updateLogGroupVisibility.isLoading) return;
@@ -41,29 +65,57 @@ export const LogVisibilitySection = ({ logId, visibility, canEdit }: LogVisibili
     }
   };
 
+  const copyAddress = async () => {
+    const copied = await copyText(shareUrl(`/g/${logId}`));
+    if (copied) track("share", { method: "copy", content_type: "log" });
+    showToast(
+      copied ? "Address copied" : "Couldn't copy the address",
+      copied ? "success" : "error",
+    );
+  };
+
   return (
     <section className="LogActions__section LogActions__visibility">
-      <h4>who can see it</h4>
-      {canEdit ? (
-        <RadioRows
-          name={`visibility-${logId}`}
-          aria-label="Who can see this log"
-          className="LogActions__visibilityRows"
+      <h4>who can read it</h4>
+      {canEdit && (
+        <Segmented
+          weight="sub"
+          aria-label="Who can read this log"
+          className="LogActions__visibilityPick"
           value={shown}
           onChange={(next) => void change(next)}
-          options={LOG_VISIBILITIES.map((id) => ({
+          options={ORDER.map((id) => ({
             id,
-            label: VISIBILITY_COPY[id].label,
-            description: VISIBILITY_COPY[id].description,
+            label: SHORT_LABEL[id],
+            ariaLabel: VISIBILITY_COPY[id].label,
           }))}
         />
-      ) : (
-        <p>
-          <strong>{VISIBILITY_COPY[visibility].label}.</strong>{" "}
-          {VISIBILITY_COPY[visibility].description} Only the log's creator can change this.
-        </p>
       )}
-      <p>Members can always see it. Anyone with the invite link can join.</p>
+      <ul className="LogActions__audience" aria-label="Who can read it now">
+        {AUDIENCE.map(({ from, who }) => {
+          const can = ORDER.indexOf(from) <= reach;
+          return (
+            <li key={from} className={can ? "LogActions__can" : "LogActions__cannot"}>
+              <span aria-hidden="true" className="LogActions__mark">
+                {can ? "✓" : "×"}
+              </span>
+              <span>
+                <span className="sr-only">{can ? "Can read: " : "Can't read: "}</span>
+                {who}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {!canEdit && <p className="LogActions__note">Only the log's creator can change this.</p>}
+      <p className="LogActions__note">
+        Only members can post. Joining takes an invite, never just the address.
+      </p>
+      {shown !== "members" && (
+        <TextButton className="LogActions__copyAddress" onClick={() => void copyAddress()}>
+          copy its address
+        </TextButton>
+      )}
       {failed && <p className="error-message">Couldn't change that. Please try again.</p>}
     </section>
   );

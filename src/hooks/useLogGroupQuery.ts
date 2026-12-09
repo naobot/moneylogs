@@ -89,7 +89,7 @@ export const useLogGroupQuery = () => {
     return true;
   };
 
-  // Only the creator is offered this (LogTitleSection), and the rules allow only them.
+  // Only the creator is offered this (LogIdentity), and the rules allow only them.
   const updateLogGroupTitleFn = async ({
     groupId,
     title,

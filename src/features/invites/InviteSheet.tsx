@@ -33,6 +33,11 @@ type InviteSheetProps = {
   resettingLink?: boolean;
   /** What the link is for and who should get it, under "or share a link". */
   linkNotes: ReactNode;
+  /**
+   * Opened from another window (the log's Manage): a "‹" before the title and "back" in
+   * the footer return there, while the × still leaves altogether.
+   */
+  back?: { label: string; onClick: () => void };
 };
 
 /**
@@ -53,6 +58,7 @@ export const InviteSheet = ({
   onResetLink,
   resettingLink = false,
   linkNotes,
+  back,
 }: InviteSheetProps) => {
   const { showToast } = useToastContext();
   const { ensureConfirmed, showConfirmEmail } = useConfirmEmail();
@@ -90,6 +96,7 @@ export const InviteSheet = ({
             invite to <span className="keep-case">{logTitle}</span>
           </>
         }
+        back={back}
       />
       <Modal.Body>
         {isOpen && (
@@ -129,7 +136,11 @@ export const InviteSheet = ({
         </section>
       </Modal.Body>
       <Modal.Actions>
-        <Modal.CancelButton text="close" />
+        {back ? (
+          <Modal.CancelButton text="back" onClick={back.onClick} closeOnClick={false} />
+        ) : (
+          <Modal.CancelButton text="close" />
+        )}
         <Button
           text={sending ? "sending" : selected.length ? `invite ${selected.length}` : "invite"}
           variant="primary"
