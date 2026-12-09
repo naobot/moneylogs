@@ -296,11 +296,11 @@ const LogPostEditor = forwardRef(
     // The post's day where it's filed: its own zone, else the profile's, else this device's.
     const pickerDay = dayjs(newEntryDate).tz(newTimezone).format("YYYY-MM-DD");
 
-    // Every currency at once: each row gets its total from the text, and a currency the
-    // text names unmistakably gets a row of its own.
+    // Every currency at once: each row gets its total from the text, and one of your
+    // currencies the text names unmistakably gets a row of its own.
     const handleClickCalculator = () => {
       if (!newEntryContent) return;
-      const next = sumAllAmountsIn(newEntryContent, rows);
+      const next = sumAllAmountsIn(newEntryContent, rows, userCurrencies(user));
       if (!sameRows(next, rows)) setRowsFromOutside(next);
     };
 

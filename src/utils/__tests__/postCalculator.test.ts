@@ -119,3 +119,52 @@ describe("sumAllAmountsIn", () => {
     ]);
   });
 });
+
+describe("your currencies (#267)", () => {
+  it("reads a code that's also a word as a word, unless you use that currency", () => {
+    expect(sumAmountsIn("snacks $5 ALL", "CAD")).toBe(5);
+    expect(sumAmountsIn("snacks $5 ALL", "CAD", ["CAD"], ["CAD", "ALL"])).toBeUndefined();
+    expect(sumAmountsIn("TOP $3 then $2 TRY", "CAD")).toBe(5);
+  });
+
+  it("still keeps another real currency's amount out, used or not", () => {
+    expect(sumAmountsIn("ferry $30 HKD, bus $3", "CAD", ["CAD"], ["CAD"])).toBe(3);
+    expect(sumAmountsIn("snack $2 TWD", "CAD")).toBeUndefined();
+  });
+
+  it("reads TWD as NTD", () => {
+    expect(sumAmountsIn("bubble tea 60 TWD", "NTD")).toBe(60);
+  });
+
+  it("gives a bare $ to your only dollar currency", () => {
+    const rows = [{ currency: "JPY", amount: 0 }];
+    expect(sumAllAmountsIn("ramen ¥900, taxi $12", rows, ["JPY", "CAD"])).toEqual([
+      { currency: "JPY", amount: 900 },
+      { currency: "CAD", amount: 12 },
+    ]);
+    // Two dollars of your own (or one you use beside the post's): no guessing.
+    expect(sumAllAmountsIn("taxi $12", rows, ["JPY", "CAD", "USD"])).toEqual([
+      { currency: "JPY", amount: 0 },
+    ]);
+    expect(sumAllAmountsIn("taxi $12", rows, ["JPY", "CAD", "HKD"])).toEqual([
+      { currency: "JPY", amount: 0 },
+    ]);
+  });
+
+  it("lets the post's own row take a bare $ even if you use other dollars", () => {
+    const rows = [{ currency: "CAD", amount: 0 }];
+    expect(sumAllAmountsIn("taxi $12", rows, ["CAD", "USD"])).toEqual([
+      { currency: "CAD", amount: 12 },
+    ]);
+  });
+
+  it("adds rows only for your currencies, any of them", () => {
+    const rows = [{ currency: "JPY", amount: 0 }];
+    expect(
+      sumAllAmountsIn("ramen 900 JPY, souvenirs 5 EUR, massage 300 THB", rows, ["JPY", "THB"]),
+    ).toEqual([
+      { currency: "JPY", amount: 900 },
+      { currency: "THB", amount: 300 },
+    ]);
+  });
+});
