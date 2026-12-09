@@ -173,7 +173,7 @@ Menus, popovers and toasts float above the page without blocking it, so they get
 - **(2026-11) Tap targets:** `tap-target` 44px for anything tappable on a phone, at every UI size. The drawn control can be smaller; its hit area can't.
 - Content column caps at `main-width` (800px), the log menu at `sidebar-width` (420px), modals at `modal-width` (450px). **(2026-11)** One exception: the share card box is 640px on wide screens, so the preview and its options sit side by side.
 - Breakpoints `bp-sm` 600px, `bp-md` 1000px, `bp-xl` 1300px. (`bp-md` was 768px; the three columns were too squeezed below about 1000px, so those screens get the smaller layouts.)
-- Each page scrolls its own body; the nav and footer stay put.
+- Each page scrolls its own body; the nav stays put. **(2026-12)** The footer folds away after 3s idle and comes back on a scroll, swipe or key.
 
 ## Controls (2026-11)
 
