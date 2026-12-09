@@ -13,6 +13,7 @@ vi.mock("@/hooks/useUserQuery", () => ({
   useUserQuery: () => ({
     archiveLog: { mutate: async () => {}, isLoading: false },
     unarchiveLog: { mutate: async () => {}, isLoading: false },
+    setLogTracked: { mutate: async () => {}, isLoading: false },
   }),
 }));
 vi.mock("@/hooks/useLedgerQuery", () => ({

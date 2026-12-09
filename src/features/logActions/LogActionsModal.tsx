@@ -1,3 +1,4 @@
+import { trackingChoice } from "@/utils/trackedLogs";
 import { ReactNode, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useNavigate } from "react-router-dom";
@@ -22,6 +23,7 @@ import { personalLedgerId } from "@/utils/personalLedger";
 
 import LogIdentity from "./LogIdentity";
 import LogVisibilitySection from "./LogVisibilitySection";
+import LogTrackedSwitch from "./LogTrackedSwitch";
 import type { LogVisibility } from "@/utils/logVisibility";
 
 import { canLeaveLog, leaveSuccessorId } from "./leaveLog";
@@ -213,7 +215,12 @@ export const LogActionsModal = ({
         track("archive_log", { log_kind: logKindParam(kind), archived: false });
         showToast(`Unarchived ${logTitle}`, "success");
       } else {
-        await archiveLog.mutate({ userId: user.id, logId });
+        // Archiving untracks a financial log (utils/trackedLogs), even one chosen on.
+        await archiveLog.mutate({
+          userId: user.id,
+          logId,
+          clearTracked: trackingChoice(user, logId) === true,
+        });
         track("archive_log", { log_kind: logKindParam(kind), archived: true });
         showToast(`Archived ${logTitle}`, "success");
       }
@@ -420,13 +427,23 @@ export const LogActionsModal = ({
             hint={
               archived
                 ? 'Archived. Find it under "my logs" on your profile.'
-                : "Archives it for you only. You can still open it."
+                : kind === "financial"
+                  ? "Archives it for you only, and untracks it. You can still open it."
+                  : "Archives it for you only. You can still open it."
             }
             checked={archived}
             disabled={!user || pending}
             onChange={() => void toggleArchive()}
           />
           {failed && <p className="error-message">Couldn't update that. Please try again.</p>}
+          {kind === "financial" && (
+            <LogTrackedSwitch
+              className="LogActions__tracked"
+              logId={logId}
+              logTitle={logTitle}
+              from="manage"
+            />
+          )}
         </section>
 
         {(canLeave || isCreator) && (

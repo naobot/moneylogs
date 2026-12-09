@@ -1,3 +1,4 @@
+import { isTracked } from "@/utils/trackedLogs";
 import { ReactNode, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
@@ -177,18 +178,22 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   // Budget edits from a finished month's page say they apply from this month on.
   const budgetNote = period.kind === "month" ? budgetChangeNote(month, currentMonth) : null;
 
-  // Always about this month, whichever period is being browsed.
+  // Always about this month, whichever period is being browsed. A log this person
+  // untracked (utils/trackedLogs) has no buddy: it isn't watching.
+  const tracked = isTracked(user, ledger.id);
   const buddy = (
     <div className="Ledger__buddy">
-      {tip("buddy")}
-      <BudgetBuddy
-        ledger={ledger}
-        // In the column its bubble stays in the column; on phones it may use the screen.
-        bubbleBounds={wide ? aside : null}
-        onStartReview={(m) =>
-          navigate(ledgerPeriodPath(ledger.id, "stats", { kind: "month", key: m }, currentMonth))
-        }
-      />
+      {tracked && tip("buddy")}
+      {tracked && (
+        <BudgetBuddy
+          ledger={ledger}
+          // In the column its bubble stays in the column; on phones it may use the screen.
+          bubbleBounds={wide ? aside : null}
+          onStartReview={(m) =>
+            navigate(ledgerPeriodPath(ledger.id, "stats", { kind: "month", key: m }, currentMonth))
+          }
+        />
+      )}
       <RowButton className="Ledger__share" onClick={() => setShowShareToday(true)}>
         share {shareDayOf(today, hourInTz(user?.timezone)).word}
       </RowButton>

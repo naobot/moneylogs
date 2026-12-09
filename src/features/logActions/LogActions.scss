@@ -145,7 +145,8 @@
   }
 
   // "hide from my lists" runs the sheet's width, its switch at the right edge.
-  &__archive {
+  &__archive,
+  &__tracked {
     align-self: stretch;
   }
 

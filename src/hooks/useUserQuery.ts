@@ -1,3 +1,4 @@
+import { trackingToStore } from "@/utils/trackedLogs";
 import {
   deleteField,
   doc,
@@ -144,15 +145,50 @@ export const useUserQuery = () => {
     });
   };
 
-  /** Hide a log (social group or ledger) from this user's own lists. */
-  const archiveLogFn = async ({ userId, logId }: { userId: string; logId: string }) => {
+  /**
+   * Hide a log (social group or ledger) from this user's own lists. Archiving also untracks
+   * a financial log (utils/trackedLogs): pass `clearTracked` when they'd chosen to track
+   * it, so that choice goes and the archived default (untracked) applies.
+   */
+  const archiveLogFn = async ({
+    userId,
+    logId,
+    clearTracked = false,
+  }: {
+    userId: string;
+    logId: string;
+    clearTracked?: boolean;
+  }) => {
     await updateDoc(doc(db, "users", userId), {
       [`archivedLogs.${logId}`]: serverTimestamp(),
+      ...(clearTracked ? { [`logTracking.${logId}`]: deleteField() } : {}),
     });
   };
 
   const unarchiveLogFn = async ({ userId, logId }: { userId: string; logId: string }) => {
     await updateDoc(doc(db, "users", userId), { [`archivedLogs.${logId}`]: deleteField() });
+  };
+
+  /**
+   * Whether a financial log counts toward this user's buddy and year review (see
+   * utils/trackedLogs). A choice that matches the default (tracked while active, not once
+   * archived) is cleared rather than stored, so archiving and unarchiving keep working.
+   */
+  const setLogTrackedFn = async ({
+    userId,
+    logId,
+    tracked,
+    archived,
+  }: {
+    userId: string;
+    logId: string;
+    tracked: boolean;
+    archived: boolean;
+  }) => {
+    const store = trackingToStore(archived, tracked);
+    await updateDoc(doc(db, "users", userId), {
+      [`logTracking.${logId}`]: store === null ? deleteField() : store,
+    });
   };
 
   /** Remember when this user last looked at a log (see utils/logActivity). */
@@ -168,6 +204,7 @@ export const useUserQuery = () => {
   const updatePinnedPostMutation = useMutation(updatePinnedPostFn);
   const archiveLogMutation = useMutation(archiveLogFn);
   const unarchiveLogMutation = useMutation(unarchiveLogFn);
+  const setLogTrackedMutation = useMutation(setLogTrackedFn);
 
   return {
     updateViewTracking: updateViewTrackingMutation,
@@ -179,6 +216,7 @@ export const useUserQuery = () => {
     updatePinnedPostFn,
     archiveLog: archiveLogMutation,
     unarchiveLog: unarchiveLogMutation,
+    setLogTracked: setLogTrackedMutation,
     stampLogVisitFn,
   };
 };

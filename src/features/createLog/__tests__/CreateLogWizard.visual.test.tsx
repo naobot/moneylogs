@@ -106,12 +106,13 @@ describe("create log wizard (visual)", () => {
   const pickType = (n: 1 | 2) =>
     click(v.container.querySelector(`[aria-label="Log type"] [role="radio"]:nth-child(${n})`)!);
 
-  it("phone: the type step, financial picked, six steps", async () => {
+  // A financial log starts just for you (1 member), so there's no friends step.
+  it("phone: the type step, financial picked, five steps", async () => {
     await page.viewport(PHONE.width, PHONE.height);
     v.render(<div style={{ height: PHONE.height }}>{wizard()}</div>);
     pickType(2);
     await v.settled();
-    expect(v.container.querySelectorAll(".Steps__step")).toHaveLength(6);
+    expect(v.container.querySelectorAll(".Steps__step")).toHaveLength(5);
     expect(v.container.querySelector(".ChoiceCard--chosen")?.textContent).toContain(
       "(•) financial",
     );

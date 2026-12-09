@@ -1,3 +1,4 @@
+import { isTracked } from "@/utils/trackedLogs";
 import { useState } from "react";
 import { useCurrentUser } from "@/contexts";
 import { LoadingDots } from "@/components/LoadingDots";
@@ -87,7 +88,8 @@ const LedgerEntries = ({
   const openableSublogs = categories.filter((c) => sublogs.get(c.id));
 
   // This month's no-spend checks, each under its day's header: those days get their place
-  // in the list even with nothing logged.
+  // in the list even with nothing logged. Not in a log this person untracked: no-spend
+  // days are the buddy's, and it isn't watching here.
   const noSpend = useNoSpendMonth({
     ledgerId: ledger.id,
     today,
@@ -95,7 +97,7 @@ const LedgerEntries = ({
       ? todayInTz(user?.timezone, ledger.createdAt.toDate().valueOf())
       : undefined,
     loggedDays: new Set(entries.filter((e) => e.authorUid === user?.userId).map((e) => e.date)),
-    enabled: month === monthKeyOf(today) && !isLoading,
+    enabled: month === monthKeyOf(today) && !isLoading && isTracked(user, ledger.id),
   });
   const shown = noSpend.filter((o) => o.status !== "hidden");
   const dayNotes = shown.length

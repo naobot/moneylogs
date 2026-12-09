@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { batches, localHour, needsNotice } from "./yearReviewNoticePlan";
+import {
+  batches,
+  localHour,
+  needsNotice,
+  NOTICE_FIELD,
+  NOTICE_USER_FIELDS,
+} from "./yearReviewNoticePlan";
 
 // 24 Dec 2026, 18:00 UTC: 10:00 in Vancouver, 03:00 on the 25th in Tokyo.
 const now = Date.UTC(2026, 11, 24, 18);
@@ -30,5 +36,14 @@ describe("batches", () => {
   it("splits into runs of a size", () => {
     expect(batches([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(batches([], 2)).toEqual([]);
+  });
+});
+
+describe("NOTICE_USER_FIELDS", () => {
+  // The run reads user docs through a projection: a field left out reads as missing.
+  it("includes what decides tracking, so the count skips untracked logs", () => {
+    expect(NOTICE_USER_FIELDS).toContain("logTracking");
+    expect(NOTICE_USER_FIELDS).toContain("archivedLogs");
+    expect(NOTICE_USER_FIELDS).toContain(NOTICE_FIELD);
   });
 });

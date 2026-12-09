@@ -13,9 +13,14 @@ vi.mock("@/config/firebase-config", () => ({
   functions: {},
   analytics: null,
 }));
+// Which logs this person untracked (utils/trackedLogs); reset after each test.
+const tracking = vi.hoisted(() => ({
+  logTracking: undefined as Record<string, boolean> | undefined,
+}));
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
     user: {
+      logTracking: tracking.logTracking,
       id: "doc-u1",
       userId: "u1",
       displayName: "Momo",
@@ -296,6 +301,17 @@ describe("financial log screen (visual)", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    tracking.logTracking = undefined;
+  });
+
+  it("on a phone, a log this person untracked: no buddy, the share row stays", async () => {
+    tracking.logTracking = { l1: false };
+    await v.viewport(PHONE);
+    v.render(screen());
+    const c = v.container;
+    expect(c.querySelector(".BudgetBuddy")).toBeNull();
+    expect(c.querySelector(".Ledger__share")).not.toBeNull();
+    await v.snapshot("ledger untracked phone");
   });
 
   it("on a phone: title bar on the toggle, total, folded form, today's black bar", async () => {

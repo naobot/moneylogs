@@ -574,9 +574,20 @@ export const isCacheFresh = ({
   final,
   computedAtMs,
   now,
+  untrackedKey = "",
+  cachedUntrackedKey = "",
 }: {
   final: boolean;
   computedAtMs: number | null;
   now: number;
+  /** The logs the person untracks now (untrackedKey()); a change means it's out of date. */
+  untrackedKey?: string;
+  /** The same, as it was when the cached review was worked out. */
+  cachedUntrackedKey?: string;
 }): boolean =>
-  computedAtMs != null && now - computedAtMs < (final ? FINAL_REVIEW_CACHE_MS : REVIEW_CACHE_MS);
+  untrackedKey === cachedUntrackedKey &&
+  computedAtMs != null &&
+  now - computedAtMs < (final ? FINAL_REVIEW_CACHE_MS : REVIEW_CACHE_MS);
+
+/** The set of untracked log ids, as one comparable string (sorted, so order never matters). */
+export const untrackedKey = (ids: Iterable<string>): string => [...ids].sort().join(",");

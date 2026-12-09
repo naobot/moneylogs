@@ -945,6 +945,55 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   &__month {
     font-variant-numeric: tabular-nums;
   }
+
+  // On /me: three columns, the log (name over this month's total) | tracked | manage,
+  // with one "tracked ?" header over the switches. Rows share the list's columns
+  // (subgrid), so every switch sits under the header whatever the names' lengths.
+  &--tracked {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: ui(1em);
+
+    li {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: center;
+    }
+  }
+
+  &__head {
+    padding-bottom: ui(0.2em) !important;
+
+    // Over the switches' column, centred on them.
+    .LedgerList__headName {
+      grid-column: 2;
+      justify-self: center;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: var(--phone-caption);
+      font-weight: 700;
+    }
+  }
+
+  &__log {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  // The row's own height, not the Switch's 44px, sets the rhythm (the track keeps its
+  // hit area); with the label read out only, the switch is just its track.
+  &__tracked {
+    justify-self: center;
+    min-height: 0;
+
+    .Switch__text {
+      display: none;
+    }
+  }
 }
 
 .CategoryManager {

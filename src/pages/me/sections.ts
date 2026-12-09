@@ -4,6 +4,7 @@ export type MeSectionId =
   | "friends"
   | "display"
   | "notifications"
+  | "tracking"
   | "account"
   | "achievements"
   | "logs";

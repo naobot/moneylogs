@@ -1,3 +1,4 @@
+import { untrackedLogIds } from "./trackedLogs";
 import {
   DocumentSnapshot,
   FieldPath,
@@ -15,6 +16,7 @@ import {
   isCacheFresh,
   isReviewFinal,
   isReviewOpen,
+  untrackedKey,
   ReviewEntry,
   ReviewLedger,
   YearReview,
@@ -32,7 +34,12 @@ import {
  * collection-group query on giftedBy.
  */
 
-export type StoredYearReview = YearReview & { computedAt: Timestamp; final: boolean };
+export type StoredYearReview = YearReview & {
+  computedAt: Timestamp;
+  final: boolean;
+  /** The logs left out as untracked (yearReviewPlan untrackedKey), so a change recomputes. */
+  untrackedKey?: string;
+};
 
 const ms = (v: unknown): number | null => (v instanceof Timestamp ? v.toMillis() : null);
 
@@ -109,6 +116,10 @@ export const yearReviewFor = async ({
     throw new HttpsError("failed-precondition", "This year's review isn't ready yet.");
   }
 
+  // Logs the person untracked (trackedLogs.ts) stay out of the review altogether.
+  const untracked = untrackedLogIds(user.data());
+  const currentUntrackedKey = untrackedKey(untracked);
+
   const cacheRef = userRef.collection("yearReviews").doc(String(year));
   const cached = await cacheRef.get();
   if (
@@ -117,6 +128,8 @@ export const yearReviewFor = async ({
       final: cached.get("final") === true,
       computedAtMs: ms(cached.get("computedAt")),
       now,
+      untrackedKey: currentUntrackedKey,
+      cachedUntrackedKey: (cached.get("untrackedKey") as string | undefined) ?? "",
     })
   ) {
     return cached.data() as StoredYearReview;
@@ -127,7 +140,7 @@ export const yearReviewFor = async ({
 
   const ledgerSnaps = (
     await db.collection("ledgers").where("memberUids", "array-contains", uid).get()
-  ).docs.filter((l) => l.get("deleting") !== true);
+  ).docs.filter((l) => l.get("deleting") !== true && !untracked.has(l.id));
 
   const [entrySnaps, noSpend, finds, given, achievements, friendships, posts] = await Promise.all([
     Promise.all(
@@ -228,6 +241,7 @@ export const yearReviewFor = async ({
     ...review,
     computedAt: Timestamp.fromMillis(now),
     final: isReviewFinal(year, today),
+    untrackedKey: currentUntrackedKey,
   };
   await cacheRef.set(stored);
   return stored;

@@ -8,13 +8,15 @@ import { rollUpMonth } from "./sublogs";
 import { takeDailyChance } from "./knickknackFind";
 import { recordCheckIn } from "./checkIn";
 import { voidNoSpendDay } from "./noSpend";
+import { userTracksLog } from "./trackedLogs";
 import { reportError, withSentry } from "./sentry";
 
 /**
  * What logging spending earns its author: today's check-in (and the copper coin for a first
  * entry), then the day's entry roll for a knick-knack. Both count once per day, so
- * calling this once for a whole import earns the same as logging by hand. Best-effort:
- * failures are reported, never thrown.
+ * calling this once for a whole import earns the same as logging by hand. A log its
+ * author untracked (trackedLogs.ts) earns the check-in only: the buddy isn't watching it.
+ * Best-effort: failures are reported, never thrown.
  */
 export const rewardLoggedEntry = async ({
   db,
@@ -36,6 +38,7 @@ export const rewardLoggedEntry = async ({
     reportError(error, { action: "check_in", level: "warning" });
   }
   try {
+    if (!(await userTracksLog(db, authorRef.id, ledgerRef.id))) return;
     await takeDailyChance({
       db,
       userRef: db.collection("users").doc(authorRef.id),
@@ -116,11 +119,13 @@ export const recomputeLedgerMonth = onDocumentWritten(
 
     // An entry on a day its author confirmed as no-spend (new, or moved onto that day):
     // the day no longer counts. Imports returned above, so history never undoes a day.
+    // Nor does a log its author untracked (trackedLogs.ts): the buddy isn't watching it.
     const day = (after as { date?: unknown } | undefined)?.date;
     const dayChanged = !before || (before as { date?: unknown }).date !== day;
     if (dayChanged && typeof day === "string" && authorRef && typeof authorRef.id === "string") {
       try {
-        await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });
+        if (await userTracksLog(db, authorRef.id, ledgerId))
+          await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });
       } catch (error) {
         reportError(error, { action: "void_no_spend_day", level: "warning" });
       }

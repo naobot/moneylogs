@@ -3,6 +3,8 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { auth, db } from "@/config/firebase-config";
 import { useGetMyLedgers } from "./useGetMyLedgers";
+import { useCurrentUser } from "@/contexts";
+import { isTracked } from "@/utils/trackedLogs";
 import { reportError } from "@/utils/reportError";
 
 /**
@@ -11,6 +13,8 @@ import { reportError } from "@/utils/reportError";
  * day is the person's, not the log's: the server refuses one if any of their logs has an
  * entry by them that day, so a log with nothing in it that day shouldn't offer "nothing
  * spent" when another log has something.
+ *
+ * Logs the person untracked (utils/trackedLogs) don't count, here or on the server.
  *
  * A one-time read per other log, a range on `date` only (the automatic single-field index)
  * with other members' entries dropped here. Entries added elsewhere after it loads are
@@ -28,11 +32,12 @@ export const useLoggedDaysElsewhere = ({
   enabled?: boolean;
 }): { days: ReadonlyMap<string, string>; isLoading: boolean } => {
   const [firebaseUser] = useAuthState(auth);
+  const { user } = useCurrentUser();
   const uid = enabled ? firebaseUser?.uid : undefined;
   const { ledgers, isLoading: ledgersLoading } = useGetMyLedgers({ enabled: !!uid });
   const others = useMemo(
-    () => (ledgers ?? []).filter((l) => l.id !== ledgerId && !l.deleting),
-    [ledgers, ledgerId],
+    () => (ledgers ?? []).filter((l) => l.id !== ledgerId && !l.deleting && isTracked(user, l.id)),
+    [ledgers, ledgerId, user],
   );
   const request = `${uid}|${from}|${to}|${others.map((l) => l.id).join(",")}`;
   const [result, setResult] = useState<{

@@ -1,3 +1,4 @@
+import { untrackedLogIds } from "./trackedLogs";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
   FieldPath,
@@ -8,7 +9,13 @@ import {
 } from "firebase-admin/firestore";
 import { reportError, withSentry } from "./sentry";
 import { noticeId, noticeRunYear, PROMPT_MIN_ENTRIES } from "./yearReviewPlan";
-import { batches, NOTICE_FIELD, NoticeOutcome, needsNotice } from "./yearReviewNoticePlan";
+import {
+  batches,
+  NOTICE_FIELD,
+  NOTICE_USER_FIELDS,
+  NoticeOutcome,
+  needsNotice,
+} from "./yearReviewNoticePlan";
 
 /** Users looked at side by side. */
 const BATCH_SIZE = 10;
@@ -17,14 +24,20 @@ const RUN_BUDGET_MS = 420_000;
 
 /**
  * Whether `uid` wrote at least PROMPT_MIN_ENTRIES entries of their own in `year`, across
- * the financial logs they're in. Count queries (one read per thousand entries), stopping
+ * the financial logs they're in and track. Count queries (one read per thousand entries), stopping
  * at the first logs that add up to enough.
  */
-export const hasEnoughEntries = async (db: Firestore, uid: string, year: number) => {
+export const hasEnoughEntries = async (
+  db: Firestore,
+  uid: string,
+  year: number,
+  /** Logs the person untracked (trackedLogs.ts): left out of the count. */
+  untracked: ReadonlySet<string> = new Set(),
+) => {
   const ledgers = await db.collection("ledgers").where("memberUids", "array-contains", uid).get();
   let total = 0;
   for (const ledger of ledgers.docs) {
-    if (ledger.get("deleting")) continue;
+    if (ledger.get("deleting") || untracked.has(ledger.id)) continue;
     const counted = await ledger.ref
       .collection("entries")
       .where("authorUid", "==", uid)
@@ -47,7 +60,10 @@ const noticeOne = async (
   const ref = user.ref.collection("notifications").doc(noticeId(year));
   // Sent by a run that stopped before marking it.
   let outcome: NoticeOutcome = (await ref.get()).exists ? "sent" : "below";
-  if (outcome === "below" && (await hasEnoughEntries(db, user.get("userId") as string, year))) {
+  if (
+    outcome === "below" &&
+    (await hasEnoughEntries(db, user.get("userId") as string, year, untrackedLogIds(user.data())))
+  ) {
     try {
       await ref.create({
         type: "year_review_ready",
@@ -84,7 +100,10 @@ export const notifyYearReview = onSchedule(
     const year = noticeRunYear(started);
     if (year == null) return;
     const db = getFirestore();
-    const users = await db.collection("users").select("timezone", "userId", NOTICE_FIELD).get();
+    const users = await db
+      .collection("users")
+      .select(...NOTICE_USER_FIELDS)
+      .get();
     const pending = users.docs.filter((u) =>
       needsNotice({
         year,

@@ -17,6 +17,8 @@ import { myLogsHint } from "@/features/account/myLogsHint";
 import { NotificationsSection } from "@/features/account/NotificationsSection";
 import { notificationsSummary } from "@/features/account/notificationSettings";
 import { FriendsSection } from "@/features/account/FriendsSection";
+import { TrackingSection } from "@/features/account/TrackingSection";
+import { trackingSummary } from "@/utils/trackedLogs";
 import { friendsHint } from "@/features/account/friendsHint";
 import { useFriendships } from "@/hooks/useFriendships";
 import { partitionArchived } from "@/utils/archivedLogs";
@@ -129,6 +131,23 @@ export const UserSettings = () => {
                   {pushAvailable() && <PushSection />}
                   <NotificationsSection />
                 </>
+              ),
+            },
+            {
+              id: "tracking",
+              title: "tracking",
+              summary: logsLoading ? (
+                <LoadingDots />
+              ) : (
+                trackingSummary(
+                  user,
+                  allLedgers.map((l) => l.id),
+                )
+              ),
+              content: logsLoading ? (
+                loadingNote
+              ) : (
+                <TrackingSection ledgers={ledgers} archivedLedgers={archivedLedgers} />
               ),
             },
             {

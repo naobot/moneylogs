@@ -49,7 +49,7 @@ export const MyLogsSection = ({
       <div>
         <h4>Financial logs</h4>
         {ledgers.length > 0 ? (
-          <LedgerList ledgers={ledgers} onManage={setManaging} />
+          <LedgerList ledgers={ledgers} onManage={setManaging} showTracked />
         ) : (
           <p className="GroupArchive__empty">You have no financial logs.</p>
         )}

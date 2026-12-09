@@ -3,6 +3,7 @@ import {
   buildYearReview,
   calendarOf,
   isCacheFresh,
+  untrackedKey,
   isReviewFinal,
   FINAL_REVIEW_CACHE_MS,
   isNoticeDue,
@@ -436,5 +437,33 @@ describe("prompt and push windows", () => {
     expect(isNoticeDue({ year: 2026, today: "2026-12-24", hour: 10 })).toBe(true);
     expect(isNoticeDue({ year: 2026, today: "2026-12-26", hour: 3 })).toBe(true);
     expect(noticeId(2026)).toBe("year_review_2026");
+  });
+});
+
+describe("isCacheFresh with untracked logs", () => {
+  const now = Date.UTC(2026, 11, 26);
+  it("is stale once the untracked logs change, even when final", () => {
+    expect(
+      isCacheFresh({
+        final: true,
+        computedAtMs: now - 1000,
+        now,
+        untrackedKey: "a",
+        cachedUntrackedKey: "",
+      }),
+    ).toBe(false);
+    expect(
+      isCacheFresh({
+        final: true,
+        computedAtMs: now - 1000,
+        now,
+        untrackedKey: "a",
+        cachedUntrackedKey: "a",
+      }),
+    ).toBe(true);
+  });
+
+  it("compares the set, not its order", () => {
+    expect(untrackedKey(["b", "a"])).toBe(untrackedKey(new Set(["a", "b"])));
   });
 });

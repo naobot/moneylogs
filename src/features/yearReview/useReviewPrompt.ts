@@ -1,3 +1,4 @@
+import { trackedOnly } from "@/utils/trackedLogs";
 import { useEffect, useState } from "react";
 import { collection, getCountFromServer, query, where } from "firebase/firestore";
 
@@ -44,7 +45,9 @@ export const useReviewPrompt = (ledgerIds: ReadonlyArray<string>): number | null
   const wanted =
     !!user && year != null && !hasBeenPrompted(user, year) && !hasOpenedReview(user, year);
   const uid = user?.userId;
-  const key = ledgerIds.join(",");
+  // Logs the person untracked (utils/trackedLogs) are left out of the review, so of the
+  // count that decides whether to offer it too.
+  const key = trackedOnly(user, ledgerIds).join(",");
   const [eligible, setEligible] = useState<{ key: string; yes: boolean } | null>(null);
   const [clear, setClear] = useState(false);
 
