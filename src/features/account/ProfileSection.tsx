@@ -169,24 +169,26 @@ export const ProfileSection = () => {
 
   return (
     <>
-      <div className="UserSettings__avatar">
-        <Avatar avatar={user?.avatar} name={user?.displayName} size={60} />
-        <Button
-          text={user?.avatar ? "Edit avatar" : "Draw avatar"}
-          size="sm"
-          variant="secondary"
-          onClick={() => setEditingAvatar(true)}
-        />
-      </div>
-      {user?.id && (
-        <div className="UserSettings__profileLink">
-          <p>
-            Your profile link. Send it to people you'd like to add as friends, or{" "}
-            <Link to={`/u/${user.id}`}>see your profile</Link>.
-          </p>
-          <CopyTextArea value={shareUrl(`/u/${user.id}`)} shareContent="profile" />
+      <div className="UserSettings__identity">
+        <div className="UserSettings__avatar">
+          <Avatar avatar={user?.avatar} name={user?.displayName} size={60} />
+          <Button
+            text={user?.avatar ? "Edit avatar" : "Draw avatar"}
+            size="sm"
+            variant="secondary"
+            onClick={() => setEditingAvatar(true)}
+          />
         </div>
-      )}
+        {user?.id && (
+          <div className="UserSettings__profileLink">
+            <p>
+              Your profile link. Send it to people you'd like to add as friends, or{" "}
+              <Link to={`/u/${user.id}`}>see your profile</Link>.
+            </p>
+            <CopyTextArea value={shareUrl(`/u/${user.id}`)} shareContent="profile" />
+          </div>
+        )}
+      </div>
       {editingAvatar && <AvatarEditorModal isOpen onClose={() => setEditingAvatar(false)} />}
 
       <div className="UserSettings__form">

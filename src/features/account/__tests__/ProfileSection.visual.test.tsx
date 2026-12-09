@@ -65,6 +65,12 @@ import "@/pages/me/me.scss";
 
 const DESKTOP = { width: 1440, height: 900 };
 
+/** The avatar and the profile link's box. */
+const identity = (root: HTMLElement) => ({
+  avatar: root.querySelector(".UserSettings__avatar")!.getBoundingClientRect(),
+  link: root.querySelector(".UserSettings__profileLink")!.getBoundingClientRect(),
+});
+
 /** How far the page body scrolls sideways (it shouldn't). */
 const sideways = (root: HTMLElement) => {
   const content = root.querySelector<HTMLElement>(".Content")!;
@@ -92,7 +98,7 @@ describe("ProfileSection (visual)", () => {
       </div>,
     );
 
-  it("wide: the default and the other currencies side by side", async () => {
+  it("wide: the profile link beside the avatar, the currencies side by side", async () => {
     await v.viewport(DESKTOP);
     render();
     await v.settled();
@@ -102,6 +108,9 @@ describe("ProfileSection (visual)", () => {
       .getBoundingClientRect();
     expect(list.left).toBeGreaterThan(select.right);
     expect(Math.abs(list.top - select.top)).toBeLessThan(2);
+    const { avatar, link } = identity(v.container);
+    expect(link.left).toBeGreaterThan(avatar.right);
+    expect(Math.abs(link.top - avatar.top)).toBeLessThan(2);
     expect(sideways(v.container)).toBe(0);
     await v.snapshot("profile currencies wide");
   });
@@ -114,6 +123,9 @@ describe("ProfileSection (visual)", () => {
       .querySelector(".ProfileCurrencies .CurrencyList")!
       .getBoundingClientRect();
     expect(list.top - select.bottom).toBeGreaterThanOrEqual(16);
+    // No room for the link beside the avatar: it wraps under it.
+    const { avatar, link } = identity(v.container);
+    expect(link.top).toBeGreaterThan(avatar.bottom);
     // The rows' × used to hang 12px past the row, past the page's padding.
     expect(sideways(v.container)).toBe(0);
     await v.sizes("profile currencies");
