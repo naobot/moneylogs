@@ -2,7 +2,7 @@ import { FocusEvent, useRef, useState } from "react";
 
 import SectionLabel from "@/components/SectionLabel";
 import { InlineSelect } from "@/components/Select";
-import { useMaybeCurrentUser } from "@/contexts/CurrentUserContext";
+import { useMaybeCurrentUser } from "@/contexts/currentUserContextObject";
 import { useCurrencyPicker } from "@/hooks/useCurrencyPicker";
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";

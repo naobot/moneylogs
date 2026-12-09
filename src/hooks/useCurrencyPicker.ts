@@ -1,6 +1,5 @@
 import type { SelectOption, SelectSearch } from "@/components/SelectButton";
-import { useMaybeCurrentUser } from "@/contexts/CurrentUserContext";
-import { updateUserFields } from "@/hooks/useUserQuery";
+import { useMaybeCurrentUser } from "@/contexts/currentUserContextObject";
 import { Currency } from "@/types/user";
 import { track } from "@/utils/analytics";
 import { isCurrency } from "@/utils/currency";
@@ -60,10 +59,13 @@ export const useCurrencyPicker = ({
     const added = withCurrency(user, code);
     if (user && added) {
       track("add_currency");
-      updateUserFields(user.id, { currencies: added }).catch((error: unknown) =>
-        // The pick itself still stands; it's only not remembered for next time.
-        reportError(error, { feature: "currencies", action: "add_currency", toast: false }),
-      );
+      // Loaded on use, so the pickers (shared components) don't load Firebase when imported.
+      import("@/hooks/useUserQuery")
+        .then(({ updateUserFields }) => updateUserFields(user.id, { currencies: added }))
+        .catch((error: unknown) =>
+          // The pick itself still stands; it's only not remembered for next time.
+          reportError(error, { feature: "currencies", action: "add_currency", toast: false }),
+        );
     }
     onChange(code);
   };

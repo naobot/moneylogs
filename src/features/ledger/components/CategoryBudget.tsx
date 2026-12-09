@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { useMaybeCurrentUser } from "@/contexts/CurrentUserContext";
+import { useMaybeCurrentUser } from "@/contexts/currentUserContextObject";
 import { orderCurrencies } from "@/utils/currency";
 import { userCurrencies } from "@/utils/currencySearch";
 import { BudgetDrafts, budgetDraftKey, newBudgetCurrency } from "@/utils/ledgerCategories";

@@ -6,7 +6,7 @@ import { getByRole } from "@testing-library/dom";
 const me = vi.hoisted(() => ({
   user: null as null | { id: string; defaultCurrency?: string; currencies?: string[] },
 }));
-vi.mock("@/contexts/CurrentUserContext", () => ({
+vi.mock("@/contexts/currentUserContextObject", () => ({
   useMaybeCurrentUser: () => ({ user: me.user }),
 }));
 const updateUserFields = vi.hoisted(() => vi.fn(async () => {}));
@@ -54,14 +54,16 @@ describe("CurrencySelect", () => {
     ]);
   });
 
-  it("adds a currency found by search to your own", () => {
+  it("adds a currency found by search to your own", async () => {
     const onChange = vi.fn();
     act(() =>
       root.render(<CurrencySelect id="c" label="currency" value="CAD" onChange={onChange} />),
     );
     searchAndChoose(getByRole(container, "combobox", { name: "currency" }), "baht", "THB");
     expect(onChange).toHaveBeenCalledWith("THB");
-    expect(updateUserFields).toHaveBeenCalledWith("u1", { currencies: ["CAD", "JPY", "THB"] });
+    await vi.waitFor(() =>
+      expect(updateUserFields).toHaveBeenCalledWith("u1", { currencies: ["CAD", "JPY", "THB"] }),
+    );
     expect(track).toHaveBeenCalledWith("add_currency");
   });
 
