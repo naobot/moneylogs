@@ -27,6 +27,13 @@
     }
   }
 
+  // To a friend picked on their profile: their avatar beside their name.
+  & &__to {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   // Under the select: what you'll have left.
   & &__note {
     font-size: var(--phone-caption);

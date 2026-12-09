@@ -185,7 +185,15 @@ describe("knick-knack sheets (visual)", () => {
       "mika",
     );
     expect(document.querySelector(".GiftModal__note")!.textContent).toBe("you'll keep 2.");
+    // The chosen friend's avatar sits before their name, in the box and in the list.
+    expect(document.querySelector(".GiftModal .SelectButton__icon .Avatar")).not.toBeNull();
     await v.sizes("gift sheet");
+    act(() => document.querySelector<HTMLButtonElement>(".GiftModal [role=combobox]")!.click());
+    await v.settled();
+    const option = document.querySelector('[role=option][data-value="mika"]')!;
+    expect(option.querySelector(".SelectList__icon .Avatar")).not.toBeNull();
+    expect(option.textContent).toContain("mika");
+    await v.sizes("gift sheet friends");
   });
 
   it("gift on wide screens", async () => {
@@ -218,6 +226,7 @@ describe("knick-knack sheets (visual)", () => {
     // To mika, not a dropdown; ‹ back to the rest.
     expect(document.querySelector(".GiftModal [role=combobox]")).toBeNull();
     expect(document.querySelector(".GiftModal__words")!.textContent).toContain("to mika");
+    expect(document.querySelector(".GiftModal__to .Avatar")).not.toBeNull();
     expect(document.querySelector(".Modal__back")).not.toBeNull();
     await v.sizes("gift picker picked");
   });

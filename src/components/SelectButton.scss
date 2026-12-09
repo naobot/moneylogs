@@ -25,6 +25,13 @@
     white-space: nowrap;
   }
 
+  // Before the chosen label (a friend's avatar): its own size, a gap after it.
+  &__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-right: 8px;
+  }
+
   &--empty &__value {
     color: var(--ink-muted);
   }
@@ -93,4 +100,10 @@
     color: var(--ink-muted);
     cursor: default;
   }
+}
+
+.SelectList__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-right: 8px;
 }

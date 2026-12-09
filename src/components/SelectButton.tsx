@@ -13,7 +13,13 @@ import {
 import Popover from "./Popover";
 import "./SelectButton.scss";
 
-export type SelectOption = { value: string; label: string; disabled?: boolean };
+export type SelectOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  /** Drawn before the label, in the list and in the closed control (a friend's avatar). */
+  icon?: ReactNode;
+};
 
 export type SelectButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -212,6 +218,7 @@ const SelectButton = ({
   };
 
   const shown = chosen >= 0 ? options[chosen].label : placeholder;
+  const shownIcon = chosen >= 0 ? options[chosen].icon : undefined;
 
   return (
     <>
@@ -237,6 +244,11 @@ const SelectButton = ({
         onKeyDown={handleKeyDown}
         {...button}
       >
+        {shownIcon && (
+          <span className="SelectButton__icon" aria-hidden="true">
+            {shownIcon}
+          </span>
+        )}
         <span className="SelectButton__value">{shown}</span>
         {after}
       </button>
@@ -277,6 +289,11 @@ const SelectButton = ({
               onPointerEnter={() => !o.disabled && setActive(i)}
               onClick={() => pick(i)}
             >
+              {o.icon && (
+                <span className="SelectList__icon" aria-hidden="true">
+                  {o.icon}
+                </span>
+              )}
               {o.label}
             </div>
           ))}
