@@ -361,6 +361,39 @@ html {
   }
 }
 
+// The footer's fold (useIdleHidden): a one-row grid going 1fr → 0fr, so it closes to
+// nothing and the page takes the room; once closed it's hidden (out of the tab order
+// until a key brings it back). Shown again, it opens at once to visible.
+.FooterShell {
+  display: grid;
+  grid-template-rows: 1fr;
+  width: 100%;
+  transition:
+    grid-template-rows 0.3s ease-in-out,
+    visibility 0s;
+
+  // Unpadded, so it can close to 0 (the footer's padding and rule would hold it open).
+  &__fold {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &--hidden {
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.3s ease-in-out,
+      visibility 0s 0.3s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &--hidden {
+      transition: none;
+    }
+  }
+}
+
 .Footer {
   display: flex;
   justify-content: center;
