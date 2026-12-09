@@ -154,7 +154,7 @@ export type AnalyticsEvents = {
 export type AnalyticsEvent = keyof AnalyticsEvents;
 /** Where a display setting was changed: the /me drawer or the nav menu's quick panel. */
 export type DisplayFrom = "me" | "nav";
-export type ShareContent = "log_invite" | "friend_invite" | "friend_code" | "profile";
+export type ShareContent = "log_invite" | "friend_invite" | "friend_code" | "profile" | "log";
 /** How a share card left the app: the share sheet, dismissed, or saved as a download. */
 /** Where the Categories window (also the budget editor) was opened from. */
 export type CategoriesOpenedFrom =

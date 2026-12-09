@@ -592,6 +592,14 @@ export const Group = ({
             creatorUid={creatorUid(group, "social")}
             visibility={logVisibility(group)}
             memberIds={(group.members ?? []).map((ref) => ref.id)}
+            onInvite={
+              !canInvite
+                ? undefined
+                : () => {
+                    setShowManageModal(false);
+                    setShowInviteModal(true);
+                  }
+            }
           />
         )}
         {groupId && showInviteModal && (
@@ -610,7 +618,7 @@ export const Group = ({
             linkNotes={
               <>
                 <p>Anyone with this link can join this log group and post in it.</p>
-                <p>Only share it with people you'd like posting. You can reset it from Manage.</p>
+                <p>Only share it with people you'd like posting.</p>
               </>
             }
           />
