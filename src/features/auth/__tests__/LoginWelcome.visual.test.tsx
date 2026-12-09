@@ -62,7 +62,7 @@ vi.mock("@/hooks/usePlaceIndex", async () => {
 import { Auth } from "@/pages/auth";
 import { WelcomeWizard } from "@/features/onboarding/WelcomeWizard";
 import { PHONE, useVisualHarness } from "@/test/visual";
-import { choose, searchAndChoose } from "@/test/select";
+import { searchAndChoose } from "@/test/select";
 
 const WIDE = { width: 1440, height: 900 };
 
@@ -161,7 +161,7 @@ describe("login + welcome (visual)", () => {
       )!;
       return v.container.querySelector<HTMLElement>(`[id="${label.htmlFor}"]`)!;
     };
-    choose(add(), "CAD");
+    searchAndChoose(add(), "cad", "CAD");
     searchAndChoose(add(), "baht", "THB");
     // At rest: picking leaves focus on the control.
     act(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -177,5 +177,20 @@ describe("login + welcome (visual)", () => {
     expect(row.right - remove.right).toBeLessThan(1);
     expect(remove.height).toBeGreaterThanOrEqual(44);
     await v.sizes("welcome currency");
+  });
+
+  it("phone: welcome, adding a currency opens to a blank search line", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("/welcome?step=3", <WelcomeWizard />, PHONE.height));
+    const label = [...v.container.querySelectorAll("label")].find(
+      (l) => l.textContent === "add a currency",
+    )!;
+    const add = v.container.querySelector<HTMLElement>(`[id="${label.htmlFor}"]`)!;
+    act(() => add.click());
+    await v.settled();
+    // No list of common ones: just the search line, ready to type in.
+    expect(document.querySelectorAll('.SelectList [role="option"]')).toHaveLength(0);
+    expect(document.activeElement).toBe(document.querySelector(".SelectList__search input"));
+    await v.sizes("welcome add currency");
   });
 });

@@ -17,6 +17,8 @@ type CurrencySelectProps = {
   extra?: ReadonlyArray<Currency>;
   /** Add a currency picked from the search to the person's own (see useCurrencyPicker). */
   remember?: boolean;
+  /** List the person's own currencies (see useCurrencyPicker). */
+  listMine?: boolean;
 };
 
 /**
@@ -34,8 +36,9 @@ export const CurrencySelect = ({
   exclude,
   extra,
   remember,
+  listMine,
 }: CurrencySelectProps) => {
-  const picker = useCurrencyPicker({ value, onChange, exclude, extra, remember });
+  const picker = useCurrencyPicker({ value, onChange, exclude, extra, remember, listMine });
   return (
     <Select
       id={id}

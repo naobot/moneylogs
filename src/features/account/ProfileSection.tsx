@@ -25,6 +25,7 @@ import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
 
 import AvatarEditorModal from "./avatar/AvatarEditorModal";
+import "./ProfileSection.scss";
 
 /** Avatar, display name, location and timezone. */
 export const ProfileSection = () => {
@@ -168,24 +169,25 @@ export const ProfileSection = () => {
 
   return (
     <>
-      <div className="UserSettings__avatar">
-        <Avatar avatar={user?.avatar} name={user?.displayName} size={60} />
-        <Button
-          text={user?.avatar ? "Edit avatar" : "Draw avatar"}
-          size="sm"
-          variant="secondary"
-          onClick={() => setEditingAvatar(true)}
-        />
-      </div>
-      {user?.id && (
-        <div className="UserSettings__profileLink">
-          <p>
-            Your profile link. Send it to people you'd like to add as friends, or{" "}
-            <Link to={`/u/${user.id}`}>see your profile</Link>.
-          </p>
-          <CopyTextArea value={shareUrl(`/u/${user.id}`)} shareContent="profile" />
+      <div className="UserSettings__identity">
+        <div className="UserSettings__avatar">
+          <Avatar avatar={user?.avatar} name={user?.displayName} size={60} />
+          <Button
+            text={user?.avatar ? "Edit avatar" : "Draw avatar"}
+            size="sm"
+            variant="secondary"
+            onClick={() => setEditingAvatar(true)}
+          />
         </div>
-      )}
+        {user?.id && (
+          <div className="UserSettings__profileLink">
+            <p className="UserSettings__profileLinkHint">
+              Share your link to add friends, or <Link to={`/u/${user.id}`}>see your profile</Link>.
+            </p>
+            <CopyTextArea value={shareUrl(`/u/${user.id}`)} shareContent="profile" />
+          </div>
+        )}
+      </div>
       {editingAvatar && <AvatarEditorModal isOpen onClose={() => setEditingAvatar(false)} />}
 
       <div className="UserSettings__form">
@@ -229,20 +231,22 @@ export const ProfileSection = () => {
           </p>
         )}
 
-        <CurrencySelect
-          id="profile-default-currency"
-          label="default currency"
-          value={newDefaultCurrency}
-          onChange={changeDefaultCurrency}
-          remember={false}
-        />
-        <CurrencyList
-          label="other currencies"
-          value={newOtherCurrencies}
-          exclude={[newDefaultCurrency]}
-          onChange={setNewOtherCurrencies}
-          hint="Currency pickers offer these after your default. Any other can still be found by searching, and is added here once you use it."
-        />
+        <div className="ProfileCurrencies">
+          <CurrencySelect
+            id="profile-default-currency"
+            label="default currency"
+            value={newDefaultCurrency}
+            onChange={changeDefaultCurrency}
+            remember={false}
+          />
+          <CurrencyList
+            label="my other currencies"
+            value={newOtherCurrencies}
+            exclude={[newDefaultCurrency]}
+            onChange={setNewOtherCurrencies}
+            hint="Currency pickers offer these after your default. Any other can still be found by searching, and is added here once you use it."
+          />
+        </div>
       </div>
 
       <div className="ButtonRow">

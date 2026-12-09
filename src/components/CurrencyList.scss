@@ -44,7 +44,9 @@
   text-transform: lowercase;
 }
 
-// A bare ×, 44px to tap (as the budgets' RemoveButton).
+// A bare ×, 44px to tap (as the budgets' RemoveButton). Flush with the row's end, not
+// hung past it: a negative margin there pushed it past the page's padding on phones (a
+// sideways scroll on /me). Its glyph lines up with the ▾ cell of the picker below.
 .CurrencyList__remove {
   display: inline-flex;
   align-items: center;
@@ -52,7 +54,6 @@
   flex-shrink: 0;
   width: var(--tap-target);
   min-height: var(--tap-target);
-  margin-right: -12px;
   padding: 0;
   font: inherit;
   font-size: 1.15em;

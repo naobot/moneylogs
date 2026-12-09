@@ -1,0 +1,15 @@
+// /me → profile: the default currency and the list of your others, as one group. Side by
+// side wherever the pane has room for two columns (tablets, desktop), stacked on phones
+// with a group's gap, so "my other currencies" doesn't sit on the select's frame. Capped,
+// so the rows don't stretch across a wide pane.
+.ProfileCurrencies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: var(--gap-group) var(--gap-section);
+  max-width: 46rem;
+
+  .CurrencyList {
+    max-width: none;
+  }
+}

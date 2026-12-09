@@ -265,6 +265,10 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
             value={state.defaultCurrency}
             onChange={(defaultCurrency) => update({ defaultCurrency })}
             remember={false}
+            // Not the common fallback list (it reads as "all there is"): this one, the
+            // others added below, and search for any.
+            listMine={false}
+            extra={state.otherCurrencies}
           />
           <p className="Wizard__hint">
             Your personal log starts in it, and so do new posts until you pick another currency on

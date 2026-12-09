@@ -88,7 +88,9 @@ As: a new email from `/login`, then `fresh@test.com` (opening any page should la
 - Location: city search sets the timezone; skipping the city still lets them continue.
 - After the last step they land on Home (`/dashboard`), not on `/welcome` again, and no "set your default currency" prompt appears.
 - The personal log exists, in the currency they picked.
-- Currency step: "other currencies" starts empty (optional). Skipping it saves only the default, so every currency picker offers just that one, plus search. What's added is saved with the default first (`users.currencies`) and offered by every picker.
+- Currency step: no list of common currencies anywhere, so nothing suggests they're the only ones. The default
+  picker offers just its guess and whatever's added below, plus search; "add a currency" lists nothing and opens
+  straight to its search line. "other currencies" starts empty (optional). Skipping it saves only the default, so every currency picker offers just that one, plus search. What's added is saved with the default first (`users.currencies`) and offered by every picker.
 - Nothing on Home assumes they have logs, friends or finds: look at every empty drawer and section.
 
 ### F1b. Trying it as a guest, then saving the account

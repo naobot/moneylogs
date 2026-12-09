@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { Currency } from "@/types/user";
-import { CURRENCIES, currencyName } from "@/utils/currency";
+import { currencyName } from "@/utils/currency";
 import { findCurrencies } from "@/utils/currencySearch";
 import SectionLabel from "./SectionLabel";
 import Select from "./Select";
@@ -22,8 +22,9 @@ type CurrencyListProps = {
 
 /**
  * The currencies someone uses besides their default (#267): a row per currency, code
- * and name on the left, × on the right, then a picker to add another (the common ones
- * listed, any other by search). A draft: the form around it saves the list.
+ * and name on the left, × on the right, then a picker to add another. The picker lists
+ * nothing until you type: a list of common ones would read as "these are all there is".
+ * A draft: the form around it saves the list.
  */
 export const CurrencyList = ({
   label,
@@ -65,12 +66,8 @@ export const CurrencyList = ({
         label="add a currency"
         className="CurrencyList__add"
         value=""
-        placeholder="pick or search…"
-        options={CURRENCIES.filter((c) => !taken.includes(c)).map((c) => ({
-          value: c,
-          label: c,
-          detail: currencyName(c),
-        }))}
+        placeholder="type a code or name…"
+        options={[]}
         search={{
           label: "find a currency",
           placeholder: "code or name",
