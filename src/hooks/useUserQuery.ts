@@ -1,3 +1,4 @@
+import { trackingToStore } from "@/utils/trackedLogs";
 import {
   deleteField,
   doc,
@@ -144,10 +145,23 @@ export const useUserQuery = () => {
     });
   };
 
-  /** Hide a log (social group or ledger) from this user's own lists. */
-  const archiveLogFn = async ({ userId, logId }: { userId: string; logId: string }) => {
+  /**
+   * Hide a log (social group or ledger) from this user's own lists. Archiving also untracks
+   * a financial log (utils/trackedLogs): pass `clearTracked` when they'd chosen to track
+   * it, so that choice goes and the archived default (untracked) applies.
+   */
+  const archiveLogFn = async ({
+    userId,
+    logId,
+    clearTracked = false,
+  }: {
+    userId: string;
+    logId: string;
+    clearTracked?: boolean;
+  }) => {
     await updateDoc(doc(db, "users", userId), {
       [`archivedLogs.${logId}`]: serverTimestamp(),
+      ...(clearTracked ? { [`logTracking.${logId}`]: deleteField() } : {}),
     });
   };
 
@@ -157,19 +171,23 @@ export const useUserQuery = () => {
 
   /**
    * Whether a financial log counts toward this user's buddy and year review (see
-   * utils/trackedLogs): untracking stamps it in `untrackedLogs`, tracking clears it.
+   * utils/trackedLogs). A choice that matches the default (tracked while active, not once
+   * archived) is cleared rather than stored, so archiving and unarchiving keep working.
    */
   const setLogTrackedFn = async ({
     userId,
     logId,
     tracked,
+    archived,
   }: {
     userId: string;
     logId: string;
     tracked: boolean;
+    archived: boolean;
   }) => {
+    const store = trackingToStore(archived, tracked);
     await updateDoc(doc(db, "users", userId), {
-      [`untrackedLogs.${logId}`]: tracked ? deleteField() : serverTimestamp(),
+      [`logTracking.${logId}`]: store === null ? deleteField() : store,
     });
   };
 

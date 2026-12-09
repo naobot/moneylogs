@@ -5,7 +5,12 @@ import type { Ledger } from "@/types/ledger";
 
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
-    user: { id: "doc-1", userId: "uid-1", untrackedLogs: { work: null } },
+    user: {
+      id: "doc-1",
+      userId: "uid-1",
+      logTracking: { work: false },
+      archivedLogs: { old: null },
+    },
   }),
 }));
 vi.mock("@/hooks/useUserQuery", () => ({
@@ -33,7 +38,11 @@ describe("TrackingSection (visual)", () => {
     );
     await v.settled();
     const switches = [...v.container.querySelectorAll("[role=switch]")];
-    expect(switches.map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "false", "true"]);
+    // Paris 2025 is archived, so untracked by default.
+    expect(switches.map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    expect(v.container.textContent).toContain(
+      "Archived logs are untracked unless you turn them on.",
+    );
     expect(v.container.textContent).toContain("Only financial logs have this setting.");
     await v.sizes("tracking section");
   });

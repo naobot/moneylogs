@@ -41,8 +41,9 @@ describe("batches", () => {
 
 describe("NOTICE_USER_FIELDS", () => {
   // The run reads user docs through a projection: a field left out reads as missing.
-  it("includes the untracked logs, so the count skips them", () => {
-    expect(NOTICE_USER_FIELDS).toContain("untrackedLogs");
+  it("includes what decides tracking, so the count skips untracked logs", () => {
+    expect(NOTICE_USER_FIELDS).toContain("logTracking");
+    expect(NOTICE_USER_FIELDS).toContain("archivedLogs");
     expect(NOTICE_USER_FIELDS).toContain(NOTICE_FIELD);
   });
 });

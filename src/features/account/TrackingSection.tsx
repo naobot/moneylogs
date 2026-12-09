@@ -12,8 +12,9 @@ type TrackingSectionProps = {
 
 /**
  * /me#tracking: which financial logs count toward the person's "algorithm" (see
- * utils/trackedLogs), one switch per log. Every log starts tracked. The same switch is in
- * each log's Manage and on its row under "my logs".
+ * utils/trackedLogs), one switch per log. Active logs are tracked and archived ones aren't,
+ * until the person says otherwise. The same switch is in each log's Manage and on its row
+ * under "my logs".
  */
 export const TrackingSection = ({ ledgers, archivedLedgers }: TrackingSectionProps) => (
   <div className="TrackingSection">
@@ -23,24 +24,37 @@ export const TrackingSection = ({ ledgers, archivedLedgers }: TrackingSectionPro
     </p>
     <p className="TrackingSection__hint">
       Untrack a log that isn't really your own spending, like a work card or one you keep for
-      someone else. Only you are affected; other members see no change. Only financial logs have
-      this setting.
+      someone else. Archiving a log untracks it too, unless you turn it back on here. Only you are
+      affected; other members see no change. Only financial logs have this setting.
     </p>
     {ledgers.length + archivedLedgers.length === 0 ? (
       <p className="TrackingSection__hint">You have no financial logs yet.</p>
     ) : (
       <>
         <LogRows title="financial logs" ledgers={ledgers} />
-        <LogRows title="archived" ledgers={archivedLedgers} />
+        <LogRows
+          title="archived"
+          note="Archived logs are untracked unless you turn them on."
+          ledgers={archivedLedgers}
+        />
       </>
     )}
   </div>
 );
 
-const LogRows = ({ title, ledgers }: { title: string; ledgers: ReadonlyArray<Ledger> }) =>
+const LogRows = ({
+  title,
+  note,
+  ledgers,
+}: {
+  title: string;
+  note?: string;
+  ledgers: ReadonlyArray<Ledger>;
+}) =>
   ledgers.length === 0 ? null : (
     <section className="TrackingSection__group">
       <SectionLabel as="h3">{title}</SectionLabel>
+      {note && <p className="TrackingSection__hint">{note}</p>}
       <div className="TrackingSection__rows">
         {ledgers.map((ledger) => (
           <LogTrackedSwitch

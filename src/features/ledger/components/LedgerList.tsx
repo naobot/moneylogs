@@ -42,8 +42,8 @@ export const LedgerList = ({ ledgers, onManage, showTracked = false }: LedgerLis
             tracked
             <HelpTip label="What does tracked mean?">
               Tracked logs count toward your algorithm: your budget buddy follows them, and they're
-              in your year in review. Untrack one that isn't really your own spending. Only you are
-              affected.
+              in your year in review. Untrack one that isn't really your own spending. Archiving a
+              log untracks it too. Only you are affected.
             </HelpTip>
           </span>
         </li>

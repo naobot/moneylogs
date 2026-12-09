@@ -1,4 +1,4 @@
-import type { UntrackedLogsMap } from "@/utils/trackedLogs";
+import type { LogTrackingMap } from "@/utils/trackedLogs";
 import { useState, useEffect, useRef } from "react";
 import {
   collection,
@@ -88,8 +88,8 @@ export type UserData = {
     };
   } /** Logs this user has archived for themselves (see utils/archivedLogs). */;
   archivedLogs?: ArchivedLogsMap;
-  /** Financial logs this user keeps off their buddy and year review (see utils/trackedLogs). */
-  untrackedLogs?: UntrackedLogsMap;
+  /** This user's tracked / untracked choices for their financial logs (see utils/trackedLogs). */
+  logTracking?: LogTrackingMap;
   /** When this user last opened each log (see utils/logActivity). */
   logLastViewedAt?: LogLastViewedAtMap;
   /** Per-type notification switches; unset keys use the defaults in utils/notificationTypes. */
@@ -143,7 +143,7 @@ export interface CacheableUserData {
     };
   };
   archivedLogs?: ArchivedLogsMap;
-  untrackedLogs?: UntrackedLogsMap;
+  logTracking?: LogTrackingMap;
   logLastViewedAt?: LogLastViewedAtMap;
   personalLedgerId?: string;
   defaultCurrency?: Currency;

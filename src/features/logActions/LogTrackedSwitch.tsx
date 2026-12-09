@@ -6,7 +6,8 @@ import { useToastContext } from "@/hooks/useToastContext";
 import { useUserQuery } from "@/hooks/useUserQuery";
 import { track } from "@/utils/analytics";
 import { reportError } from "@/utils/reportError";
-import { isTracked } from "@/utils/trackedLogs";
+import { isArchived } from "@/utils/archivedLogs";
+import { isTracked, trackingChoice } from "@/utils/trackedLogs";
 
 type LogTrackedSwitchProps = {
   logId: string;
@@ -23,7 +24,17 @@ type LogTrackedSwitchProps = {
 };
 
 const TRACKED_HINT = "Your budget buddy follows it, and it counts in your year in review.";
+const TRACKED_ARCHIVED_HINT =
+  "Archived, but your buddy still follows it and it counts in your year in review.";
 const UNTRACKED_HINT = "Your buddy leaves it be, and your year in review skips it.";
+const ARCHIVED_DEFAULT_HINT =
+  "Archived logs are untracked: your buddy leaves it be, and your year in review skips it. Turn it on to keep counting it.";
+
+/** What the switch's state means for this log, archived or not, chosen or by default. */
+const hintFor = (tracked: boolean, archived: boolean, chosen: boolean): string => {
+  if (tracked) return archived ? TRACKED_ARCHIVED_HINT : TRACKED_HINT;
+  return archived && !chosen ? ARCHIVED_DEFAULT_HINT : UNTRACKED_HINT;
+};
 
 /**
  * Whether a financial log counts toward this user's buddy and year in review (see
@@ -43,6 +54,7 @@ export const LogTrackedSwitch = ({
   // Shows the flip straight away; the user doc catches up a moment later.
   const [picked, setPicked] = useState<boolean | null>(null);
   const live = isTracked(user, logId);
+  const archived = isArchived(user, logId);
   const tracked = setLogTracked.isLoading && picked !== null ? picked : live;
 
   const change = async (next: boolean) => {
@@ -50,7 +62,7 @@ export const LogTrackedSwitch = ({
     setPicked(next);
     setFailed(false);
     try {
-      await setLogTracked.mutate({ userId: user.id, logId, tracked: next });
+      await setLogTracked.mutate({ userId: user.id, logId, tracked: next, archived });
       track("set_log_tracked", { tracked: next, from });
       showToast(next ? `Tracking ${logTitle} again` : `Untracked ${logTitle}`, "success");
     } catch (err) {
@@ -59,7 +71,7 @@ export const LogTrackedSwitch = ({
     }
   };
 
-  const hint = tracked ? TRACKED_HINT : UNTRACKED_HINT;
+  const hint = hintFor(tracked, archived, trackingChoice(user, logId) !== undefined);
   return (
     <>
       <Switch

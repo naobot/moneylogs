@@ -40,7 +40,7 @@ export const userFieldsToDelete = (logId: string, postIds: ReadonlyArray<string>
   `viewTracking.${logId}`,
   `lastUpdated.${logId}`,
   `archivedLogs.${logId}`,
-  `untrackedLogs.${logId}`,
+  `logTracking.${logId}`,
   `logLastViewedAt.${logId}`,
   ...postIds.map((postId) => `commentSubscriptions.${postId}`),
 ];

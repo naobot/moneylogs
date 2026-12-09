@@ -7,7 +7,7 @@ import type { Ledger } from "@/types/ledger";
 
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
-    user: { id: "doc-1", userId: "uid-1", timezone: "UTC", untrackedLogs: { work: null } },
+    user: { id: "doc-1", userId: "uid-1", timezone: "UTC", logTracking: { work: false } },
   }),
 }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({

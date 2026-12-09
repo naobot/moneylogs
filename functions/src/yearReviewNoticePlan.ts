@@ -14,9 +14,15 @@ export const NOTICE_FIELD = "yearReviewNotice";
 /**
  * The user-doc fields a run reads (a projection, to keep the read small). Everything
  * noticeOne looks at must be here: a field left out reads as missing, so leaving out
- * `untrackedLogs` would count logs the person untracked (trackedLogs.ts).
+ * `logTracking` or `archivedLogs` would count logs the person doesn't track (trackedLogs.ts).
  */
-export const NOTICE_USER_FIELDS = ["timezone", "userId", NOTICE_FIELD, "untrackedLogs"] as const;
+export const NOTICE_USER_FIELDS = [
+  "timezone",
+  "userId",
+  NOTICE_FIELD,
+  "logTracking",
+  "archivedLogs",
+] as const;
 export type NoticeOutcome = "sent" | "below";
 
 /** The local hour, falling back to UTC for a missing or unknown zone (as dayIn does). */
