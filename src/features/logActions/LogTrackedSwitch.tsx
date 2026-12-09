@@ -15,7 +15,8 @@ type LogTrackedSwitchProps = {
   from: "manage" | "tracking" | "my_logs";
   /**
    * `setting`: label and a line on what it means (Manage). `named`: the log's name as the
-   * label (the tracking list). `row`: a small "tracked" beside the switch, for a list row.
+   * label (the tracking list). `row`: the switch alone, under a "tracked" column header;
+   * its name (the log's, then "tracked") is for screen readers only.
    */
   layout?: "setting" | "named" | "row";
   className?: string;
@@ -67,10 +68,9 @@ export const LogTrackedSwitch = ({
           layout === "named" ? (
             <span className="keep-case">{logTitle}</span>
           ) : layout === "row" ? (
-            // A row already shows the log's name; the switch still says it to a reader.
-            <>
-              <span className="sr-only keep-case">{logTitle} </span>tracked
-            </>
+            <span className="sr-only">
+              <span className="keep-case">{logTitle}</span> tracked
+            </span>
           ) : (
             "tracked"
           )
