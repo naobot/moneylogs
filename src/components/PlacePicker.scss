@@ -25,7 +25,10 @@
     min-width: 0;
     max-width: 600px;
 
+    // Border-box: at 100% a content-box input's padding and border hung ~5px past the
+    // combo, and /me's settings pane scrolled sideways wherever the 600px cap didn't bite.
     input {
+      box-sizing: border-box;
       width: 100%;
       min-width: 0;
     }

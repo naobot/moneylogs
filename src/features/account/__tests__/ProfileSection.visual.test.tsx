@@ -130,4 +130,14 @@ describe("ProfileSection (visual)", () => {
     expect(sideways(v.container)).toBe(0);
     await v.sizes("profile currencies");
   });
+
+  it("tablet: the place input stays inside its box (it hung 5px past and /me scrolled sideways)", async () => {
+    await v.viewport({ width: 1024, height: 768 });
+    render();
+    await v.settled();
+    const combo = v.container.querySelector(".PlacePicker__combo")!.getBoundingClientRect();
+    const input = v.container.querySelector(".PlacePicker__combo input")!.getBoundingClientRect();
+    expect(input.right).toBeLessThanOrEqual(combo.right + 0.5);
+    expect(sideways(v.container)).toBe(0);
+  });
 });
