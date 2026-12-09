@@ -290,6 +290,12 @@ describe("budget drafts", () => {
     ).toEqual([{ type: "setBudget", id: "transport", currency: "JPY", amount: 8000.56 }]);
   });
 
+  it("saves budgets in less common currencies too", () => {
+    expect(budgetDraftOps(budgeted(), { [budgetDraftKey("food", "THB")]: "4000" })).toEqual([
+      { type: "setBudget", id: "food", currency: "THB", amount: 4000 },
+    ]);
+  });
+
   it("clearing a saved budget removes it", () => {
     expect(budgetDraftOps(budgeted(), { [budgetDraftKey("food", "JPY")]: " " })).toEqual([
       { type: "setBudget", id: "food", currency: "JPY", amount: null },

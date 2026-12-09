@@ -1,7 +1,7 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, LedgerCategory, LedgerMonth } from "@/types/ledger";
-import { CURRENCIES } from "@/utils/currency";
+import { currenciesByCount, orderCurrencies } from "@/utils/currency";
 import {
   budgetSummary,
   buildInsights,
@@ -137,9 +137,7 @@ export const confirmedNoSpendStreak = (days: ReadonlySet<string>, today: string)
 };
 
 const largest = (totals: CurrencyAmounts): Currency | undefined =>
-  CURRENCIES.filter((c) => (totals[c] ?? 0) > 0).sort(
-    (a, b) => (totals[b] ?? 0) - (totals[a] ?? 0),
-  )[0];
+  currenciesByCount(new Map(Object.entries(totals).map(([c, n]) => [c, n ?? 0])))[0];
 
 /**
  * The buddy's mood for the current month. Deliberately not a straight read-out of the
@@ -196,20 +194,26 @@ export const buddyMood = ({
 
   // Every budgeted currency, worst pace first. Pace is everyday spending only: fixed
   // costs paid in a lump (rent on the 1st) aren't a sign of going too fast.
-  const budgeted = CURRENCIES.flatMap((currency) => {
-    const summary = budgetSummary({
-      month,
-      today,
-      currency,
-      agg,
-      categories,
-      totals: monthlyBudget,
-    });
-    if (!summary) return [];
-    return [{ currency, summary, pace: summary.pace }];
-  }).sort(
-    (a, b) => Number(b.summary.over) - Number(a.summary.over) || (b.pace ?? 0) - (a.pace ?? 0),
-  );
+  const budgetedIn = orderCurrencies([
+    ...Object.keys(monthlyBudget ?? {}),
+    ...categories.flatMap((c) => Object.keys(c.budget ?? {})),
+  ]);
+  const budgeted = budgetedIn
+    .flatMap((currency) => {
+      const summary = budgetSummary({
+        month,
+        today,
+        currency,
+        agg,
+        categories,
+        totals: monthlyBudget,
+      });
+      if (!summary) return [];
+      return [{ currency, summary, pace: summary.pace }];
+    })
+    .sort(
+      (a, b) => Number(b.summary.over) - Number(a.summary.over) || (b.pace ?? 0) - (a.pace ?? 0),
+    );
 
   const focus = budgeted[0]?.currency ?? largest(totals);
   const insights = focus

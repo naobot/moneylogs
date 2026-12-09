@@ -55,7 +55,7 @@ export const daySpending = (date: string, docs: MonthDocs): DaySpending => {
   if (!spentToday.length) return "none";
 
   const sums: CurrencyAmounts = {};
-  const spendDays: Partial<Record<Currency, number>> = {};
+  const spendDays: Record<Currency, number> = {};
   let loggedDays = 0;
   for (let back = 1; back <= CHECK_IN_WINDOW_DAYS; back++) {
     const amounts = dayAmounts(dayjs(date).subtract(back, "day").format("YYYY-MM-DD"), docs);

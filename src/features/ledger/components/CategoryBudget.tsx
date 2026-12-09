@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES } from "@/utils/currency";
+import { CURRENCIES, orderCurrencies } from "@/utils/currency";
 import { BudgetDrafts, budgetDraftKey } from "@/utils/ledgerCategories";
 import BudgetField from "./BudgetField";
 import RemoveButton from "./RemoveButton";
@@ -41,7 +41,9 @@ export const CategoryBudget = ({
   const [pickedCurrency, setPickedCurrency] = useState<Currency | null>(null);
   const mixedId = useId();
 
-  const budgeted = CURRENCIES.filter((c) => category.budget?.[c] !== undefined);
+  const budgeted = orderCurrencies(
+    Object.keys(category.budget ?? {}).filter((c) => category.budget?.[c] !== undefined),
+  );
   const unbudgeted = CURRENCIES.filter((c) => !budgeted.includes(c));
   // Text typed for a currency without a budget. Its field is never hidden (the drawer
   // stays open on that currency, even after going back to the list and returning), so

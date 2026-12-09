@@ -15,7 +15,7 @@ import { CURRENCIES } from "@/utils/currency";
  * amount after the em dash counts.
  */
 
-const SYMBOL_PATTERNS: Partial<Record<Currency, { symbol: string; re: RegExp }>> = {
+const SYMBOL_PATTERNS: Record<Currency, { symbol: string; re: RegExp }> = {
   JPY: { symbol: "¥", re: /-?([¥￥])-?(\d+,)*\d+万?/g },
   CNY: { symbol: "¥", re: /-?([¥￥])-?(\d+,)*\d+万?/g },
   USD: { symbol: "$", re: /-?(\$)-?(\d+,)*\d+(\.\d\d)?/g },

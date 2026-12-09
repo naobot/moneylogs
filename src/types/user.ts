@@ -5,18 +5,11 @@ export type Datetime = {
   nanoseconds: number;
 };
 
-export type Currency =
-  | "USD"
-  | "JPY"
-  | "CAD"
-  | "MYR"
-  | "KRW"
-  | "CNY"
-  | "SGD"
-  | "GBP"
-  | "AUD"
-  | "NTD"
-  | "EUR";
+/**
+ * A currency code: ISO 4217 (except NTD, stored for TWD). Any code in CURRENCY_LIST
+ * (src/utils/currencyList.ts) can be picked; check unknown values with isCurrency.
+ */
+export type Currency = string;
 
 export type AuthUser = {
   userId: string;
@@ -117,7 +110,7 @@ export type LogPost = {
   amount: number;
   currency: Currency;
   /** Spending per currency for multi-currency posts; absent on older posts. */
-  amounts?: Partial<Record<Currency, number>>;
+  amounts?: Record<Currency, number>;
   /**
    * Pull keys (hashed ledger + entry ids, see `pullKey`) of the financial-log entries
    * the author pulled into this post, only to mark them as already pulled. Never raw

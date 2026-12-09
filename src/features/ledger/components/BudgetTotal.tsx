@@ -4,7 +4,7 @@ import SectionLabel from "@/components/SectionLabel";
 import { InlineSelect } from "@/components/Select";
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES } from "@/utils/currency";
+import { CURRENCIES, orderCurrencies } from "@/utils/currency";
 import { budgetFieldError, roundBudget } from "@/utils/ledgerCategories";
 import { parseAmount } from "@/utils/ledgerEntries";
 import { allocationLine, allocationOf } from "@/utils/monthlyBudget";
@@ -15,7 +15,7 @@ type BudgetTotalProps = {
   /** Saved totals with unsaved changes on top (useCategoryEdits' draftTotals). */
   totals: CurrencyAmounts;
   /** Fields being typed into, by currency. */
-  drafts: Partial<Record<Currency, string>>;
+  drafts: Record<Currency, string>;
   /** The categories with their budgets, for how much of the total they claim. */
   categories: ReadonlyArray<LedgerCategory>;
   /** What a first total starts in. */
@@ -59,7 +59,7 @@ export const BudgetTotal = ({
   );
   const [anotherOpen, setAnotherOpen] = useState(focusIsNew);
 
-  const set = CURRENCIES.filter((c) => totals[c] !== undefined);
+  const set = orderCurrencies(Object.keys(totals).filter((c) => totals[c] !== undefined));
   const unset = CURRENCIES.filter((c) => !set.includes(c));
   // Text typed for a currency with no total yet. Its field is never hidden (the drawer
   // stays open, on that currency), so Done can always take you to it; collapsing the

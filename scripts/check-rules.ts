@@ -591,6 +591,34 @@ async function main() {
   await allowed("the owner deleting a scheduled entry", () => deleteDoc(scheduledEntry));
   await allowed("the owner deleting their schedule", () => deleteDoc(scheduleRef));
 
+  console.log("\nany ISO currency (not only the common ones)");
+  await allowed("a schedule in THB", () =>
+    addDoc(schedules, scheduleData(alice, { currency: "THB" })),
+  );
+  await denied("a schedule in a lowercase code", () =>
+    addDoc(schedules, scheduleData(alice, { currency: "thb" })),
+  );
+  await allowed("an entry in THB", () => addDoc(entries, entryData({ currency: "THB" })));
+  await denied("an entry in a 4-letter code", () =>
+    addDoc(entries, entryData({ currency: "BAHT" })),
+  );
+  await allowed("monthly totals in THB and JPY", () =>
+    updateDoc(ledgerRef, { monthlyBudget: { THB: 5000, JPY: 30000 } }),
+  );
+  await denied("a monthly total of 0 in a less common currency", () =>
+    updateDoc(ledgerRef, { monthlyBudget: { JPY: 30000, THB: 0 } }),
+  );
+  await denied("a monthly total keyed by a word", () =>
+    updateDoc(ledgerRef, { monthlyBudget: { baht: 5000 } }),
+  );
+  const thirteen = Object.fromEntries(
+    "AED ARS BRL CHF CZK DKK HKD HUF IDR INR MXN NZD PHP".split(" ").map((c) => [c, 1]),
+  );
+  await denied("monthly totals in 13 currencies", () =>
+    updateDoc(ledgerRef, { monthlyBudget: thirteen }),
+  );
+  await allowed("clearing the monthly totals", () => updateDoc(ledgerRef, { monthlyBudget: {} }));
+
   console.log("\nledger credits (refunds + income)");
   await allowed("a refund against a category", () =>
     addDoc(entries, entryData({ kind: "credit", note: "returned shoes" })),

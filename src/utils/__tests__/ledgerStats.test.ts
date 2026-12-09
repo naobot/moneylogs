@@ -46,6 +46,16 @@ describe("currenciesByUse", () => {
       currenciesByUse([e(1, "CAD", "food", "2026-11-01"), e(1, "JPY", "food", "2026-11-01")]),
     ).toEqual(["JPY", "CAD"]);
   });
+
+  it("includes currencies beyond the common ones", () => {
+    expect(
+      currenciesByUse([
+        e(1, "THB", "food", "2026-11-01"),
+        e(1, "THB", "food", "2026-11-02"),
+        e(1, "JPY", "food", "2026-11-01"),
+      ]),
+    ).toEqual(["THB", "JPY"]);
+  });
 });
 
 describe("shares", () => {

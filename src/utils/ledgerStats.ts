@@ -1,7 +1,7 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, LedgerCategory, LedgerEntry, LedgerMonth } from "@/types/ledger";
-import { CURRENCIES } from "@/utils/currency";
+import { currenciesByCount } from "@/utils/currency";
 import { formatMonth, resolveCategory, shiftMonth } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
 // Single source of truth for monthly aggregation, shared with the Cloud Function.
@@ -25,9 +25,7 @@ export const currenciesByUse = (
 ): Currency[] => {
   const counts = new Map<Currency, number>();
   for (const { currency } of entries) counts.set(currency, (counts.get(currency) ?? 0) + 1);
-  return CURRENCIES.filter((c) => counts.has(c)).sort(
-    (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
-  );
+  return currenciesByCount(counts);
 };
 
 export type Share = { id: string; name: string; amount: number; share: number };
