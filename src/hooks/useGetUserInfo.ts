@@ -108,6 +108,11 @@ export type UserData = {
   personalLedgerId?: string;
   /** The currency the user chose as theirs (see utils/currency for how it's applied). */
   defaultCurrency?: Currency;
+  /**
+   * Every currency they use, in their order (pickers offer these; see
+   * utils/currencySearch). Unset until they first add one: the common ones stand in.
+   */
+  currencies?: Currency[];
   /** Set at registration until the welcome wizard is finished (see features/onboarding). */
   onboardingPending?: boolean;
   /** One-time guided tours and nudges this user has already seen. */
@@ -147,6 +152,7 @@ export interface CacheableUserData {
   logLastViewedAt?: LogLastViewedAtMap;
   personalLedgerId?: string;
   defaultCurrency?: Currency;
+  currencies?: Currency[];
   onboardingPending?: boolean;
   tutorials?: UserTutorials;
   yearReview?: YearReviewSeen;
@@ -283,6 +289,8 @@ export const useGetUserInfo = (userId: string) => {
             personalLedgerId: userData.personalLedgerId,
             // So the welcome gate and the currency prompt don't misfire before the listener lands.
             defaultCurrency: userData.defaultCurrency,
+            // So pickers offer your own currencies before the listener lands.
+            currencies: userData.currencies,
             onboardingPending: userData.onboardingPending,
             tutorials: userData.tutorials,
             // So the year-in-review pop-up doesn't flash before the listener lands.

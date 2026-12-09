@@ -1,6 +1,7 @@
 import cx from "classnames";
 import {
   ButtonHTMLAttributes,
+  FocusEvent,
   KeyboardEvent,
   ReactNode,
   useEffect,
@@ -19,6 +20,21 @@ export type SelectOption = {
   disabled?: boolean;
   /** Drawn before the label, in the list and in the closed control (a friend's avatar). */
   icon?: ReactNode;
+  /** A muted second part after the label, in the list only ("Thai Baht"). */
+  detail?: string;
+};
+
+/**
+ * A `>` search line on top of the open list (design-system Listbox): typing there
+ * swaps the options for what `find` returns. For long lists such as every currency.
+ */
+export type SelectSearch = {
+  find: (query: string) => ReadonlyArray<SelectOption>;
+  /** The search line's accessible name ("find a currency"). */
+  label: string;
+  placeholder?: string;
+  /** Shown when nothing matches what's typed. */
+  empty?: string;
 };
 
 export type SelectButtonProps = Omit<
@@ -35,6 +51,7 @@ export type SelectButtonProps = Omit<
   className?: string;
   /** Drawn after the chosen label inside the button (the boxed select's ▾ cell). */
   after?: ReactNode;
+  search?: SelectSearch;
 };
 
 const TYPE_AHEAD_MS = 700;
@@ -49,6 +66,12 @@ const enabledIndexes = (options: ReadonlyArray<SelectOption>) =>
  * combobox): arrows move through the options, Enter or Space picks, Escape closes,
  * letters jump to an option. Pressing an option doesn't take focus off the button, so
  * a caller's onBlur still means "left the control".
+ *
+ * With `search`, the open list has a `>` search line on top. Focus only moves into it
+ * when it's tapped or a letter is typed (so a phone's keyboard doesn't jump up on every
+ * open); picking or Escape there brings focus back to the button. Moving between the
+ * button and its search line isn't leaving the control, so `onBlur` skips it, and fires
+ * when focus leaves the search line for anywhere else.
  */
 const SelectButton = ({
   value,
@@ -58,9 +81,11 @@ const SelectButton = ({
   anchor,
   className,
   after,
+  search,
   disabled,
   onClick,
   onKeyDown,
+  onBlur,
   ...button
 }: SelectButtonProps) => {
   const listId = useId();
@@ -75,23 +100,46 @@ const SelectButton = ({
   const [keyed, setKeyed] = useState(false);
   const [minWidth, setMinWidth] = useState<number>();
   const typed = useRef({ text: "", at: 0 });
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const popId = `${listId}-pop`;
 
+  const searching = !!search && query.trim() !== "";
+  // What the list shows: the search's finds while something's typed, else the options.
+  const shownOptions = searching ? search.find(query) : options;
   const chosen = options.findIndex((o) => o.value === value);
+  const chosenShown = shownOptions.findIndex((o) => o.value === value);
   const anchorEl = anchor ?? buttonEl;
   const optionId = (i: number) => `${listId}-${i}`;
 
   const show = (byKey: boolean) => {
     setKeyed(byKey);
+    setQuery("");
     const usable = enabledIndexes(options);
     setActive(usable.includes(chosen) ? chosen : (usable[0] ?? -1));
     setOpen(true);
   };
 
-  const pick = (i: number) => {
-    const option = options[i];
-    if (!option || option.disabled) return;
+  const close = (refocus: boolean) => {
     setOpen(false);
+    setQuery("");
+    if (refocus && document.activeElement === searchRef.current) buttonEl?.focus();
+  };
+
+  const pick = (i: number) => {
+    const option = shownOptions[i];
+    if (!option || option.disabled) return;
+    close(true);
     if (option.value !== value) onChange(option.value);
+  };
+
+  /** What's typed in the search line: the first enabled find becomes active. */
+  const typeQuery = (text: string) => {
+    setQuery(text);
+    const finds = text.trim() && search ? search.find(text) : options;
+    const usable = enabledIndexes(finds);
+    const at = finds.findIndex((o) => o.value === value);
+    setActive(text.trim() ? (usable[0] ?? -1) : usable.includes(at) ? at : (usable[0] ?? -1));
   };
 
   // The list is as wide as the frame it opens under, following it (a phone turned round).
@@ -114,8 +162,9 @@ const SelectButton = ({
     if (!open) return;
     const outside = (e: Event) => {
       const target = e.target as Node;
-      if (buttonEl?.contains(target) || document.getElementById(listId)?.contains(target)) return;
+      if (buttonEl?.contains(target) || document.getElementById(popId)?.contains(target)) return;
       setOpen(false);
+      setQuery("");
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
@@ -123,7 +172,7 @@ const SelectButton = ({
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
     };
-  }, [open, buttonEl, listId]);
+  }, [open, buttonEl, popId]);
 
   // Keep the active option in view in a long list (thirty currencies).
   useEffect(() => {
@@ -148,15 +197,61 @@ const SelectButton = ({
     return -1;
   };
 
+  const inControl = (el: EventTarget | null) =>
+    el instanceof Node &&
+    (!!buttonEl?.contains(el) || !!document.getElementById(popId)?.contains(el));
+
+  const handleBlur = (e: FocusEvent<HTMLButtonElement>) => {
+    if (!inControl(e.relatedTarget)) onBlur?.(e);
+  };
+
+  const handleSearchBlur = (e: FocusEvent<HTMLInputElement>) => {
+    if (inControl(e.relatedTarget) || !buttonEl) return;
+    close(false);
+    // As if from the button: callers look at where it sits (its row).
+    onBlur?.({ ...e, target: buttonEl, currentTarget: buttonEl });
+  };
+
+  const step = (by: number) => {
+    const usable = enabledIndexes(shownOptions);
+    const at = usable.indexOf(active);
+    const next = at < 0 ? (by > 0 ? usable[0] : usable[usable.length - 1]) : usable[at + by];
+    if (next !== undefined) setActive(next);
+  };
+
+  // Keys in the search line: the list's arrows, Enter and Escape; the rest is typing.
+  const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    setKeyed(true);
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        step(1);
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        step(-1);
+        break;
+      case "Enter":
+        e.preventDefault();
+        pick(active);
+        break;
+      case "Escape":
+        e.preventDefault();
+        e.stopPropagation();
+        close(true);
+        break;
+      case "Tab":
+        // Back to the button, so Tab moves on from the control, not from inside the list.
+        e.preventDefault();
+        close(true);
+        break;
+    }
+  };
+
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented || disabled) return;
     const usable = enabledIndexes(options);
-    const step = (by: number) => {
-      const at = usable.indexOf(active);
-      const next = at < 0 ? (by > 0 ? usable[0] : usable[usable.length - 1]) : usable[at + by];
-      if (next !== undefined) setActive(next);
-    };
 
     if (!open) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
@@ -201,13 +296,20 @@ const SelectButton = ({
         // Only the list closes: not a sheet it was opened from.
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
+        close(false);
         break;
       case "Tab":
-        setOpen(false);
+        close(false);
         break;
       default:
         if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (search) {
+            // A letter while open starts a search with it.
+            e.preventDefault();
+            typeQuery(e.key);
+            searchRef.current?.focus();
+            return;
+          }
           const i = matchTyped(e.key, active);
           if (i >= 0) {
             e.preventDefault();
@@ -229,7 +331,9 @@ const SelectButton = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+        aria-activedescendant={
+          open && active >= 0 && active < shownOptions.length ? optionId(active) : undefined
+        }
         // The chosen value, read as on a native select (it's type="button": never sent).
         value={value}
         className={cx("SelectButton", className, { "SelectButton--empty": chosen < 0 })}
@@ -237,11 +341,12 @@ const SelectButton = ({
         onClick={(e) => {
           onClick?.(e);
           if (e.defaultPrevented) return;
-          if (open) setOpen(false);
+          if (open) close(false);
           // Enter and Space are handled on keydown, so a click here is a press.
           else show(false);
         }}
         onKeyDown={handleKeyDown}
+        onBlur={handleBlur}
         {...button}
       >
         {shownIcon && (
@@ -255,15 +360,13 @@ const SelectButton = ({
       <Popover
         anchor={anchorEl}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => close(false)}
         placement="bottom"
         align="start"
-        className="SelectList"
+        className={cx("SelectList", { "SelectList--search": !!search })}
       >
         <div
-          id={listId}
-          role="listbox"
-          aria-label={button["aria-label"]}
+          id={popId}
           // As wide as the frame it opens under, its own 2px frame included; never thinner
           // than 6em (a list of days under an inline `1 ▾`).
           style={{
@@ -272,31 +375,67 @@ const SelectButton = ({
                 ? "6em"
                 : `max(6em, calc(${minWidth}px - 2 * var(--border-rule)))`,
           }}
-          // Pressing an option mustn't take focus off the button.
-          onMouseDown={(e) => e.preventDefault()}
         >
-          {options.map((o, i) => (
-            <div
-              key={o.value}
-              id={optionId(i)}
-              role="option"
-              data-value={o.value}
-              aria-selected={i === chosen}
-              aria-disabled={o.disabled || undefined}
-              className={cx("SelectList__option", {
-                "SelectList__option--active": keyed && i === active,
-              })}
-              onPointerEnter={() => !o.disabled && setActive(i)}
-              onClick={() => pick(i)}
-            >
-              {o.icon && (
-                <span className="SelectList__icon" aria-hidden="true">
-                  {o.icon}
-                </span>
-              )}
-              {o.label}
-            </div>
-          ))}
+          {search && (
+            <label className="SelectList__search">
+              <span aria-hidden="true">&gt;</span>
+              <input
+                ref={searchRef}
+                type="text"
+                className="keep-case"
+                role="combobox"
+                aria-label={search.label}
+                aria-autocomplete="list"
+                aria-expanded={open}
+                aria-controls={listId}
+                aria-activedescendant={
+                  active >= 0 && active < shownOptions.length ? optionId(active) : undefined
+                }
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                placeholder={search.placeholder}
+                value={query}
+                onChange={(e) => typeQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                onBlur={handleSearchBlur}
+              />
+            </label>
+          )}
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={button["aria-label"]}
+            // Pressing an option mustn't take focus off the button (or the search line).
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {searching && shownOptions.length === 0 && (
+              <div className="SelectList__empty">{search.empty ?? "nothing matches"}</div>
+            )}
+            {shownOptions.map((o, i) => (
+              <div
+                key={o.value}
+                id={optionId(i)}
+                role="option"
+                data-value={o.value}
+                aria-selected={i === chosenShown}
+                aria-disabled={o.disabled || undefined}
+                className={cx("SelectList__option", {
+                  "SelectList__option--active": keyed && i === active,
+                })}
+                onPointerEnter={() => !o.disabled && setActive(i)}
+                onClick={() => pick(i)}
+              >
+                {o.icon && (
+                  <span className="SelectList__icon" aria-hidden="true">
+                    {o.icon}
+                  </span>
+                )}
+                {o.label}
+                {o.detail && <span className="SelectList__detail">{o.detail}</span>}
+              </div>
+            ))}
+          </div>
         </div>
       </Popover>
     </>

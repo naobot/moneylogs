@@ -1,7 +1,7 @@
 import { InlineSelect } from "@/components/Select";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES } from "@/utils/currency";
+import { useCurrencyPicker } from "@/hooks/useCurrencyPicker";
 import { BudgetDrafts, budgetFieldError, budgetFieldValue } from "@/utils/ledgerCategories";
 
 /**
@@ -16,20 +16,29 @@ export const BudgetField = ({
   onCurrencyChange,
   onBlur,
   label,
-  currencies = CURRENCIES,
+  exclude,
+  extra,
 }: {
   category: LedgerCategory;
   currency: Currency;
   drafts: BudgetDrafts;
   /** The amount field's accessible name; defaults to "Monthly budget for <name>". */
   label?: string;
-  /** What the currency picker offers (e.g. leaving out ones already budgeted). */
-  currencies?: ReadonlyArray<Currency>;
+  /** Codes the currency picker doesn't offer (ones already budgeted). */
+  exclude?: ReadonlyArray<Currency>;
+  /** Codes it offers besides the person's own (the log's currency). */
+  extra?: ReadonlyArray<Currency>;
   onChange: (raw: string) => void;
   /** When the amount field is left (e.g. to save it). */
   onBlur?: () => void;
   onCurrencyChange?: (currency: Currency) => void;
 }) => {
+  const picker = useCurrencyPicker({
+    value: currency,
+    onChange: (c) => onCurrencyChange?.(c),
+    exclude,
+    extra,
+  });
   const value = budgetFieldValue(drafts, category, currency);
   const error = budgetFieldError(value);
   return (
@@ -49,9 +58,7 @@ export const BudgetField = ({
         <InlineSelect
           className="BudgetField__currency"
           aria-label={`Budget currency for ${category.name}`}
-          value={currency}
-          onChange={(c) => onCurrencyChange(c as Currency)}
-          options={currencies.map((c) => ({ value: c, label: c }))}
+          {...picker}
         />
       ) : (
         <span className="BudgetField__unit keep-case">{currency}</span>

@@ -1,9 +1,7 @@
 import { Currency } from "@/types/user";
-import { CURRENCIES } from "@/utils/currency";
-import Select from "./Select";
+import { useCurrencyPicker } from "@/hooks/useCurrencyPicker";
+import Select, { InlineSelect } from "./Select";
 import "./CurrencySelect.scss";
-
-const OPTIONS = CURRENCIES.map((c) => ({ value: c, label: c }));
 
 type CurrencySelectProps = {
   /** Kept stable: tests and e2e find the select by it. */
@@ -13,11 +11,16 @@ type CurrencySelectProps = {
   onChange: (currency: Currency) => void;
   disabled?: boolean;
   hint?: string;
+  /** Codes not to offer. */
+  exclude?: ReadonlyArray<Currency>;
+  /** Codes to offer besides the person's own (the log's currency). */
+  extra?: ReadonlyArray<Currency>;
 };
 
 /**
- * A currency picker over the shared CURRENCIES list: the boxed Select (2026-11 audit),
- * label above, a 44px solid frame with the ▾ cell, the app's own list when open.
+ * A currency picker: the boxed Select (2026-11 audit), label above, a 44px solid frame
+ * with the ▾ cell. Its list is your own currencies with a search line for any other
+ * (useCurrencyPicker).
  */
 export const CurrencySelect = ({
   id,
@@ -26,16 +29,45 @@ export const CurrencySelect = ({
   onChange,
   disabled,
   hint,
-}: CurrencySelectProps) => (
-  <Select
-    id={id}
-    label={label}
-    value={value}
+  exclude,
+  extra,
+}: CurrencySelectProps) => {
+  const picker = useCurrencyPicker({ value, onChange, exclude, extra });
+  return (
+    <Select
+      id={id}
+      label={label}
+      disabled={disabled}
+      hint={hint}
+      className="CurrencySelect"
+      {...picker}
+    />
+  );
+};
+
+/** The inline form (`JPY ▾` in a row), over the same list and search. */
+export const CurrencyInlineSelect = ({
+  "aria-label": ariaLabel,
+  value,
+  onChange,
+  exclude,
+  extra,
+  className,
+  disabled,
+}: {
+  "aria-label": string;
+  value: Currency;
+  onChange: (currency: Currency) => void;
+  exclude?: ReadonlyArray<Currency>;
+  extra?: ReadonlyArray<Currency>;
+  className?: string;
+  disabled?: boolean;
+}) => (
+  <InlineSelect
+    aria-label={ariaLabel}
+    className={className}
     disabled={disabled}
-    hint={hint}
-    options={OPTIONS}
-    onChange={(c) => onChange(c as Currency)}
-    className="CurrencySelect"
+    {...useCurrencyPicker({ value, onChange, exclude, extra })}
   />
 );
 

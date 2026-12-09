@@ -3,8 +3,10 @@ import { useId, useState } from "react";
 
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES, orderCurrencies } from "@/utils/currency";
-import { BudgetDrafts, budgetDraftKey } from "@/utils/ledgerCategories";
+import { useMaybeCurrentUser } from "@/contexts/CurrentUserContext";
+import { orderCurrencies } from "@/utils/currency";
+import { userCurrencies } from "@/utils/currencySearch";
+import { BudgetDrafts, budgetDraftKey, newBudgetCurrency } from "@/utils/ledgerCategories";
 import BudgetField from "./BudgetField";
 import RemoveButton from "./RemoveButton";
 
@@ -40,36 +42,39 @@ export const CategoryBudget = ({
   const [mixedOpen, setMixedOpen] = useState(false);
   const [pickedCurrency, setPickedCurrency] = useState<Currency | null>(null);
   const mixedId = useId();
+  const user = useMaybeCurrentUser()?.user;
 
   const budgeted = orderCurrencies(
     Object.keys(category.budget ?? {}).filter((c) => category.budget?.[c] !== undefined),
   );
-  const unbudgeted = CURRENCIES.filter((c) => !budgeted.includes(c));
   // Text typed for a currency without a budget. Its field is never hidden (the drawer
   // stays open on that currency, even after going back to the list and returning), so
   // Done can always take you to it; collapsing the drawer discards it.
-  const typedNew = unbudgeted.find(
-    (c) => (budgetDrafts[budgetDraftKey(category.id, c)] ?? "").trim() !== "",
-  );
-  // The currency a new budget field starts in: one with text typed, the picked one, else
-  // the log's.
-  const newCurrency =
-    typedNew ??
-    (pickedCurrency && unbudgeted.includes(pickedCurrency)
-      ? pickedCurrency
-      : unbudgeted.includes(defaultCurrency)
-        ? defaultCurrency
-        : unbudgeted[0]);
+  const prefix = budgetDraftKey(category.id, "");
+  const typed = Object.keys(budgetDrafts)
+    .filter((key) => key.startsWith(prefix) && (budgetDrafts[key] ?? "").trim() !== "")
+    .map((key) => key.slice(prefix.length))
+    .filter((c) => !budgeted.includes(c));
+  const typedNew = typed[0];
+  // The currency a new budget field starts in.
+  const newCurrency = newBudgetCurrency({
+    budgeted,
+    typed,
+    picked: pickedCurrency,
+    defaultCurrency,
+    mine: userCurrencies(user),
+  });
   const drawerOpen = mixedOpen || (budgeted.length > 0 && !!typedNew);
 
   const newBudgetField = (label: string) => (
     <BudgetField
       category={category}
-      currency={newCurrency}
+      currency={newCurrency ?? defaultCurrency}
       drafts={budgetDrafts}
       label={label}
-      currencies={unbudgeted}
-      onChange={(raw) => onBudgetChange(newCurrency, raw)}
+      exclude={budgeted}
+      extra={[defaultCurrency]}
+      onChange={(raw) => newCurrency && onBudgetChange(newCurrency, raw)}
       onBlur={onBudgetCommit}
       onCurrencyChange={setPickedCurrency}
     />

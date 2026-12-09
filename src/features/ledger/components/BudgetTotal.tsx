@@ -2,12 +2,15 @@ import { FocusEvent, useRef, useState } from "react";
 
 import SectionLabel from "@/components/SectionLabel";
 import { InlineSelect } from "@/components/Select";
+import { useMaybeCurrentUser } from "@/contexts/CurrentUserContext";
+import { useCurrencyPicker } from "@/hooks/useCurrencyPicker";
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES, orderCurrencies } from "@/utils/currency";
-import { budgetFieldError, roundBudget } from "@/utils/ledgerCategories";
+import { orderCurrencies } from "@/utils/currency";
+import { userCurrencies } from "@/utils/currencySearch";
+import { budgetFieldError, newBudgetCurrency, roundBudget } from "@/utils/ledgerCategories";
 import { parseAmount } from "@/utils/ledgerEntries";
-import { allocationLine, allocationOf } from "@/utils/monthlyBudget";
+import { allocationLine, allocationOf, MAX_TOTAL_CURRENCIES } from "@/utils/monthlyBudget";
 import { fullMonthName, LastMonthSpent, spentText } from "./lastMonthSpent";
 import RemoveButton from "./RemoveButton";
 
@@ -59,20 +62,26 @@ export const BudgetTotal = ({
   );
   const [anotherOpen, setAnotherOpen] = useState(focusIsNew);
 
+  const user = useMaybeCurrentUser()?.user;
   const set = orderCurrencies(Object.keys(totals).filter((c) => totals[c] !== undefined));
-  const unset = CURRENCIES.filter((c) => !set.includes(c));
   // Text typed for a currency with no total yet. Its field is never hidden (the drawer
   // stays open, on that currency), so Done can always take you to it; collapsing the
   // drawer discards it.
-  const typedNew = unset.find((c) => (drafts[c] ?? "").trim() !== "");
+  const typed = Object.keys(drafts).filter(
+    (c) => !set.includes(c) && (drafts[c] ?? "").trim() !== "",
+  );
+  const typedNew = typed[0];
   // The currency a new total starts in: one with text typed, the picked one, else the log's.
-  const newCurrency =
-    typedNew ??
-    (pickedCurrency && unset.includes(pickedCurrency)
-      ? pickedCurrency
-      : unset.includes(defaultCurrency)
-        ? defaultCurrency
-        : unset[0]);
+  const room = set.length < MAX_TOTAL_CURRENCIES;
+  const newCurrency = room
+    ? newBudgetCurrency({
+        budgeted: set,
+        typed,
+        picked: pickedCurrency,
+        defaultCurrency,
+        mine: userCurrencies(user),
+      })
+    : undefined;
   const drawerOpen = anotherOpen || !!typedNew;
   // A field with nothing set yet: the only one when there's no total, else behind [+].
   const showNew = !!newCurrency && (set.length === 0 || drawerOpen);
@@ -98,13 +107,19 @@ export const BudgetTotal = ({
 
   const pick = (next: Currency) => {
     // Whatever was typed moves with the field to the new currency.
-    const typed = drafts[newCurrency];
-    if (typed !== undefined) {
+    const typedHere = newCurrency && drafts[newCurrency];
+    if (newCurrency && typedHere !== undefined) {
       onChange(newCurrency, "");
-      onChange(next, typed);
+      onChange(next, typedHere);
     }
     setPickedCurrency(next);
   };
+  const picker = useCurrencyPicker({
+    value: newCurrency ?? defaultCurrency,
+    onChange: pick,
+    exclude: set,
+    extra: [defaultCurrency],
+  });
 
   return (
     <section className="BudgetTotal" aria-label="monthly total">
@@ -141,14 +156,12 @@ export const BudgetTotal = ({
                     <InlineSelect
                       className="BudgetField__currency"
                       aria-label="monthly total currency"
-                      value={currency}
-                      onChange={(c) => pick(c as Currency)}
+                      {...picker}
                       onPointerDown={() => (pickerPressed.current = true)}
                       onBlur={(e) => {
                         pickerPressed.current = false;
                         commitNewOnLeave(e);
                       }}
-                      options={unset.map((c) => ({ value: c, label: c }))}
                     />
                   ) : (
                     <span className="BudgetField__unit keep-case">{currency}</span>
@@ -167,7 +180,7 @@ export const BudgetTotal = ({
             );
           })}
         </ul>
-        {set.length > 0 && unset.length > 0 && (
+        {set.length > 0 && room && (
           <button
             type="button"
             className="CategoryDetail__drawerToggle"

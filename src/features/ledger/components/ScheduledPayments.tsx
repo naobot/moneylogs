@@ -2,13 +2,13 @@ import { FormEvent, useState } from "react";
 
 import RowButton from "@/components/RowButton";
 import { InlineSelect } from "@/components/Select";
+import { CurrencyInlineSelect } from "@/components/CurrencySelect";
 import { useCurrentUser } from "@/contexts";
 import { useLedgerScheduleQuery } from "@/hooks/useLedgerScheduleQuery";
 import { profileName, useProfiles } from "@/hooks/useProfiles";
 import { LedgerCategory, LedgerSchedule } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { track } from "@/utils/analytics";
-import { CURRENCIES } from "@/utils/currency";
 import { todayInTz } from "@/utils/ledger";
 import { formatAmount } from "@/utils/ledgerEntries";
 import { reportError } from "@/utils/reportError";
@@ -31,8 +31,6 @@ import {
   withDay,
   withMonth,
 } from "@/utils/schedules";
-
-const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c, label: c }));
 
 export const SCHEDULE_HELP =
   "Scheduled payments are logged for you on the day, around 8am your time, and you'll get a notification so you can fix the amount if it changed. A day past a month's end falls on its last day.";
@@ -303,11 +301,10 @@ const ScheduleForm = ({ categoryId, initial, onSubmit, onCommit, onDone }: Sched
             onChange={(e) => set({ ...values, amount: e.target.value })}
             onBlur={commit}
           />
-          <InlineSelect
+          <CurrencyInlineSelect
             aria-label="Payment currency"
             value={values.currency}
-            onChange={(c) => set({ ...values, currency: c as Currency }, true)}
-            options={CURRENCY_OPTIONS}
+            onChange={(currency) => set({ ...values, currency }, true)}
           />
         </span>
       </span>

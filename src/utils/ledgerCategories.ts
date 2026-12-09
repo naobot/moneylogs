@@ -1,6 +1,6 @@
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { isCurrency, orderCurrencies } from "@/utils/currency";
+import { CURRENCIES, isCurrency, orderCurrencies } from "@/utils/currency";
 import { parseAmount } from "@/utils/ledgerEntries";
 import { MAX_CATEGORY_NAME_LENGTH, normaliseCategoryName } from "@/utils/ledger";
 // Shared with the Cloud Functions, so budget alerts and the buddy agree on what's fixed.
@@ -116,6 +116,34 @@ export const budgetDraftOps = (
     }
   }
   return ops;
+};
+
+/**
+ * The currency a new budget field (a category's, or the monthly total's) starts in: one
+ * with text typed, else the one picked, else the log's, else the first of your own (then
+ * the common ones) without a budget yet. Undefined only if every one is taken.
+ */
+export const newBudgetCurrency = ({
+  budgeted,
+  typed,
+  picked,
+  defaultCurrency,
+  mine,
+}: {
+  /** Currencies that already have a budget. */
+  budgeted: ReadonlyArray<Currency>;
+  /** Codes with text typed in a new field. */
+  typed: ReadonlyArray<Currency>;
+  picked: Currency | null;
+  defaultCurrency: Currency;
+  /** The person's own currencies (userCurrencies). */
+  mine: ReadonlyArray<Currency>;
+}): Currency | undefined => {
+  const free = (c: Currency) => !budgeted.includes(c);
+  return (
+    typed.find(free) ??
+    (picked && free(picked) ? picked : [defaultCurrency, ...mine, ...CURRENCIES].find(free))
+  );
 };
 
 /** The currency most active budgets are in, else the fallback (e.g. the log's default). */

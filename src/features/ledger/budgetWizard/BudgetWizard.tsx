@@ -3,11 +3,10 @@ import cx from "classnames";
 
 import Wizard from "@/components/Wizard/Wizard";
 import RowButton from "@/components/RowButton";
-import { InlineSelect } from "@/components/Select";
+import { CurrencyInlineSelect } from "@/components/CurrencySelect";
 import { RadioRows } from "@/components/Check";
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES } from "@/utils/currency";
 import { DEFAULT_CATEGORIES } from "@/utils/ledger";
 import { formatAmount, parseAmount } from "@/utils/ledgerEntries";
 import { CategoryOp, MAX_BUDGET } from "@/utils/ledgerCategories";
@@ -163,12 +162,7 @@ export const BudgetWizard = ({
                 aria-invalid={income.trim() !== "" && !incomeValid}
                 onChange={(e) => setIncome(e.target.value)}
               />
-              <InlineSelect
-                aria-label="Currency"
-                value={currency}
-                onChange={(c) => setCurrency(c as Currency)}
-                options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-              />
+              <CurrencyInlineSelect aria-label="Currency" value={currency} onChange={setCurrency} />
             </span>
           </label>
         </>
