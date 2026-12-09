@@ -181,9 +181,8 @@ export const ProfileSection = () => {
         </div>
         {user?.id && (
           <div className="UserSettings__profileLink">
-            <p>
-              Your profile link. Send it to people you'd like to add as friends, or{" "}
-              <Link to={`/u/${user.id}`}>see your profile</Link>.
+            <p className="UserSettings__profileLinkHint">
+              Share your link to add friends, or <Link to={`/u/${user.id}`}>see your profile</Link>.
             </p>
             <CopyTextArea value={shareUrl(`/u/${user.id}`)} shareContent="profile" />
           </div>

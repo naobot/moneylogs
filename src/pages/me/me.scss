@@ -16,7 +16,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--gap-group) var(--gap-section);
+  // Twice a section's gap across: the link reads as its own thing, not the button's label.
+  gap: var(--gap-group) calc(2 * var(--gap-section));
   margin-bottom: var(--space-4);
 }
 
@@ -29,10 +30,13 @@
 .UserSettings__profileLink {
   flex: 1 1 22rem;
   min-width: 0;
+}
 
-  p {
-    margin-top: 0;
-  }
+// Small and muted, as the page's other hints (Switch hints).
+.UserSettings__profileLinkHint {
+  margin: 0 0 var(--gap-between);
+  font-size: var(--phone-caption);
+  color: var(--ink-muted);
 }
 
 .InviteLink {
