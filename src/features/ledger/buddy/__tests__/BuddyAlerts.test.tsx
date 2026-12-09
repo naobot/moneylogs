@@ -94,10 +94,14 @@ describe("BuddyAlerts", () => {
     return null;
   };
 
-  const render = (scope: "home" | "log", ledgers = scope === "home" ? LOGS : [LOGS[0]]) =>
+  const render = (
+    scope: "home" | "log",
+    ledgers = scope === "home" ? LOGS : [LOGS[0]],
+    url = "/",
+  ) =>
     act(() =>
       root.render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[url]}>
           <Routes>
             <Route path="*" element={<BuddyAlerts ledgers={ledgers} scope={scope} />} />
           </Routes>
@@ -152,6 +156,22 @@ describe("BuddyAlerts", () => {
     expect(state.track).toHaveBeenCalledWith("buddy_alert", { kind: "find", from: "home" });
     act(() => reveal()!.querySelector<HTMLButtonElement>(".Modal__footer button")!.click());
     expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f2");
+  });
+
+  it("on home, a #buddy-news link (an achievement's knick-knack) brings it into view", () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render("home", LOGS, "/dashboard#buddy-news");
+    expect(banner().id).toBe("buddy-news");
+    // Finds that arrive after the link still bring it into view.
+    expect(scrolled).not.toHaveBeenCalled();
+    state.finds = [find("f1", "friendship_bracelet", null)];
+    render("home", LOGS, "/dashboard#buddy-news");
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(findRow()!.textContent).toContain("something to show you");
+    // A log's page has no anchor.
+    render("log", [LOGS[0]], "/l/l1#buddy-news");
+    expect(banner().id).toBe("");
   });
 
   it("on a log's page: only that log's finds", () => {

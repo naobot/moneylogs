@@ -233,7 +233,8 @@ export const NOTIFICATION_TYPES: Specs = {
         : "something new",
     ],
     detail: () => "your budget buddy has something for you",
-    href: () => "/dashboard#knickknacks",
+    // The buddy banner at the top of home, where waiting finds are revealed (BuddyAlerts).
+    href: () => "/dashboard#buddy-news",
   },
   achievement_earned: {
     label: "Other achievements",

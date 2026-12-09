@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import Button from "@/components/Button";
 import FreshNotice, { FreshCard } from "@/components/FreshNotice";
@@ -13,7 +13,7 @@ import { monthKeyOf, todayInTz } from "@/utils/ledger";
 import { ledgerPeriodPath } from "@/utils/ledgerPeriods";
 import { daySeed } from "./buddyMood";
 import { buddyReviewComment } from "./buddyComments";
-import { buddyAlertFinds, findAlertText, MAX_REVIEW_ALERTS } from "./alertFinds";
+import { BUDDY_ALERTS_ID, buddyAlertFinds, findAlertText, MAX_REVIEW_ALERTS } from "./alertFinds";
 import { FACES, pick } from "./faces";
 import KnickKnackReveal from "./knickknacks/KnickKnackReveal";
 import { KnickKnackFind, useUnseenFinds } from "./knickknacks/useUnseenFinds";
@@ -58,6 +58,16 @@ export const BuddyAlerts = ({
   // The reveal's queue, snapshotted on opening: finds leave `finds` as they're marked seen.
   const [reveal, setReveal] = useState<{ queue: KnickKnackFind[]; at: number } | null>(null);
   const reviewMonth = reviewedMonth(today);
+  // A link to #buddy-news (an achievement's knick-knack): bring the banner into view once
+  // the finds are in, which may be after arriving.
+  const { hash } = useLocation();
+  const linked = scope === "home" && hash === `#${BUDDY_ALERTS_ID}`;
+  const hasFinds = finds.length > 0;
+  useEffect(() => {
+    if (linked && hasFinds) {
+      document.getElementById(BUDDY_ALERTS_ID)?.scrollIntoView?.({ block: "start" });
+    }
+  }, [linked, hasFinds]);
   // The logs whose review is due, as each card finds out. Home shows the first few of
   // those, in the logs' order: capping before knowing would hide a due one behind logs
   // with nothing to ask.
@@ -80,7 +90,12 @@ export const BuddyAlerts = ({
 
   return (
     <>
-      <div className="BuddyAlerts" role="region" aria-label="Budget buddy">
+      <div
+        id={scope === "home" ? BUDDY_ALERTS_ID : undefined}
+        className="BuddyAlerts"
+        role="region"
+        aria-label="Budget buddy"
+      >
         {finds.length > 0 && (
           <FreshNotice
             className="BuddyAlerts__find keep-case"

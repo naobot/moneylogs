@@ -267,7 +267,8 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     section: "friends & finds",
     parts: ["achievement unlocked"],
     detail: "your budget buddy has something for you",
-    href: "/#knickknacks",
+    // The buddy banner at the top of home (src BuddyAlerts), where finds are revealed.
+    href: "/#buddy-news",
   }),
   year_review_ready: (n) => ({
     section: "friends & finds",

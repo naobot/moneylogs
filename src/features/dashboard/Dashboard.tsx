@@ -109,7 +109,8 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
           <TitleBar title="home" />
         </div>
         {/* What the budget buddies are waiting to tell you, right under the title bar. */}
-        <BuddyAlerts ledgers={trackedOnly(user, currentLedgers)} scope="home" />
+        {/* Every tracked log, archived ones the person turned back on included. */}
+        <BuddyAlerts ledgers={trackedOnly(user, ledgers)} scope="home" />
       </div>
       <section className="Dashboard__section Dashboard__now" aria-labelledby="dashboard-now">
         <SectionLabel

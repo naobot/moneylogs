@@ -1,6 +1,12 @@
 import { drawerContents } from "./knickknacks/drawer";
 import { KnickKnackFind, logFinds } from "./knickknacks/useUnseenFinds";
 
+/**
+ * The home banner's anchor: achievement notifications and the email digest link to
+ * `/dashboard#buddy-news` (functions/src/email/digest.ts spells it out too).
+ */
+export const BUDDY_ALERTS_ID = "buddy-news";
+
 /** Home shows at most this many month-review cards; the rest wait on their logs' pages. */
 export const MAX_REVIEW_ALERTS = 3;
 
