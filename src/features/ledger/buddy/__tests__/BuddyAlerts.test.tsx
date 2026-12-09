@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 const state = vi.hoisted(() => ({
   finds: [] as unknown[],
@@ -172,14 +172,38 @@ describe("BuddyAlerts", () => {
   it("on home, a #buddy-news link (an achievement's knick-knack) brings it into view", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
-    render("home", LOGS, "/dashboard#buddy-news");
+    const renderWithLink = () =>
+      act(() =>
+        root.render(
+          <MemoryRouter initialEntries={["/dashboard#buddy-news"]}>
+            <Routes>
+              <Route
+                path="*"
+                element={
+                  <>
+                    <BuddyAlerts ledgers={LOGS} scope="home" />
+                    <Link to="/dashboard#buddy-news" className="relink">
+                      again
+                    </Link>
+                  </>
+                }
+              />
+            </Routes>
+            <Where />
+          </MemoryRouter>,
+        ),
+      );
+    renderWithLink();
     expect(banner().id).toBe("buddy-news");
     // Finds that arrive after the link still bring it into view.
     expect(scrolled).not.toHaveBeenCalled();
     state.finds = [find("f1", "friendship_bracelet", null)];
-    render("home", LOGS, "/dashboard#buddy-news");
+    renderWithLink();
     expect(scrolled).toHaveBeenCalledTimes(1);
     expect(findRow()!.textContent).toContain("something to show you");
+    // Following the link again while already on /dashboard#buddy-news still brings it into view.
+    act(() => container.querySelector<HTMLAnchorElement>(".relink")!.click());
+    expect(scrolled).toHaveBeenCalledTimes(2);
     // A log's page has no anchor.
     render("log", [LOGS[0]], "/l/l1#buddy-news");
     expect(banner().id).toBe("");

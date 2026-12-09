@@ -59,15 +59,15 @@ export const BuddyAlerts = ({
   const [reveal, setReveal] = useState<{ queue: KnickKnackFind[]; at: number } | null>(null);
   const reviewMonth = reviewedMonth(today);
   // A link to #buddy-news (an achievement's knick-knack): bring the banner into view once
-  // the finds are in, which may be after arriving.
-  const { hash } = useLocation();
+  // the finds are in, which may be after arriving, and again if followed while already here.
+  const { hash, key } = useLocation();
   const linked = scope === "home" && hash === `#${BUDDY_ALERTS_ID}`;
   const hasFinds = finds.length > 0;
   useEffect(() => {
     if (linked && hasFinds) {
       document.getElementById(BUDDY_ALERTS_ID)?.scrollIntoView?.({ block: "start" });
     }
-  }, [linked, hasFinds]);
+  }, [linked, hasFinds, key]);
   // The logs whose review is due, as each card finds out. Home shows the first few of
   // those, in the logs' order: capping before knowing would hide a due one behind logs
   // with nothing to ask.
