@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import Button from "@/components/Button";
@@ -58,6 +58,25 @@ export const BuddyAlerts = ({
   // The reveal's queue, snapshotted on opening: finds leave `finds` as they're marked seen.
   const [reveal, setReveal] = useState<{ queue: KnickKnackFind[]; at: number } | null>(null);
   const reviewMonth = reviewedMonth(today);
+  // The logs whose review is due, as each card finds out. Home shows the first few of
+  // those, in the logs' order: capping before knowing would hide a due one behind logs
+  // with nothing to ask.
+  const [due, setDue] = useState<ReadonlySet<string>>(new Set());
+  const onDue = useCallback((id: string, isDue: boolean) => {
+    setDue((prev) => {
+      if (prev.has(id) === isDue) return prev;
+      const next = new Set(prev);
+      if (isDue) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const shown = new Set(
+    ledgers
+      .filter((l) => due.has(l.id))
+      .slice(0, MAX_REVIEW_ALERTS)
+      .map((l) => l.id),
+  );
 
   return (
     <>
@@ -74,17 +93,17 @@ export const BuddyAlerts = ({
           </FreshNotice>
         )}
         {reviewMonth &&
-          ledgers
-            .slice(0, MAX_REVIEW_ALERTS)
-            .map((ledger) => (
-              <ReviewAlert
-                key={ledger.id}
-                ledger={ledger}
-                today={today}
-                month={reviewMonth}
-                scope={scope}
-              />
-            ))}
+          ledgers.map((ledger) => (
+            <ReviewAlert
+              key={ledger.id}
+              ledger={ledger}
+              today={today}
+              month={reviewMonth}
+              scope={scope}
+              shown={shown.has(ledger.id)}
+              onDue={onDue}
+            />
+          ))}
       </div>
       {reveal && user?.id && (
         <KnickKnackReveal
@@ -109,11 +128,17 @@ const ReviewAlert = ({
   today,
   month,
   scope,
+  shown,
+  onDue,
 }: {
   ledger: AlertLedger;
   today: string;
   month: string;
   scope: "home" | "log";
+  /** Whether it's among the due reviews the banner has room for. */
+  shown: boolean;
+  /** Tells the banner whether this log's review is due. */
+  onDue: (ledgerId: string, due: boolean) => void;
 }) => {
   const named = scope === "home";
   const { user } = useCurrentUser();
@@ -125,7 +150,12 @@ const ReviewAlert = ({
     isSuccess &&
     (byMonth[month]?.entryCount ?? 0) > 0 &&
     shouldPrompt(review.state, today);
-  if (!due) return null;
+  useEffect(() => {
+    onDue(ledger.id, due);
+  }, [onDue, ledger.id, due]);
+  // Gone (unmounted, or the window closed): no longer due.
+  useEffect(() => () => onDue(ledger.id, false), [onDue, ledger.id]);
+  if (!due || !shown) return null;
 
   const seed = daySeed(ledger.id, today);
   const answer = (next: MonthReviewState, action: "start" | "snooze" | "dismiss") => {

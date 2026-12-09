@@ -178,6 +178,34 @@ describe("BuddyAlerts", () => {
     expect(reviews()).toHaveLength(0);
   });
 
+  it("on home: shows the first three due reviews, however many logs come before them", () => {
+    on("2026-12-02");
+    const logs = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id, title: `log ${id}` }));
+    // The first three have nothing to ask (empty month, answered, snoozed past today).
+    state.entries = { a: 0, b: 3, c: 3, d: 3, e: 3, f: 3 };
+    state.reviews = {
+      b: { status: "done" },
+      c: { status: "snoozed", snoozedUntil: "2026-12-03" },
+    };
+    render("home", logs);
+    expect(reviews().map((r) => r.querySelector(".BuddyAlerts__log")?.textContent)).toEqual([
+      "log d: ",
+      "log e: ",
+      "log f: ",
+    ]);
+
+    // Once one is answered, the next due one takes its place.
+    state.reviews = { ...state.reviews, e: { status: "dismissed" } };
+    render("home", [...logs, { id: "g", title: "log g" }]);
+    state.entries = { ...state.entries, g: 1 };
+    render("home", [...logs, { id: "g", title: "log g" }]);
+    expect(reviews().map((r) => r.querySelector(".BuddyAlerts__log")?.textContent)).toEqual([
+      "log d: ",
+      "log f: ",
+      "log g: ",
+    ]);
+  });
+
   it("doesn't ask after an empty month, and doesn't name the log on its own page", () => {
     on("2026-12-01");
     render("log");
