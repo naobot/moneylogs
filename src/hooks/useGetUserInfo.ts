@@ -42,6 +42,11 @@ export type UserTutorials = {
    * made since (their logs start with emoji), so they never see it.
    */
   categoryEmojiIntro?: Timestamp;
+  /**
+   * When the one-time "every currency" pop-up opened (#267). Set at sign-up for accounts
+   * made since (the welcome wizard asks for their currencies), so they never see it.
+   */
+  currenciesIntro?: Timestamp;
 };
 
 export type UserData = {

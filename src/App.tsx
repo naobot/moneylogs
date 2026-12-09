@@ -26,6 +26,7 @@ import NavigationHold from "@/components/NavigationHold";
 import UpdateRequired from "@/features/native/UpdateRequired";
 import { useRequiredUpdate } from "@/features/native/useRequiredUpdate";
 import { DefaultCurrencyPrompt } from "@/features/account/DefaultCurrencyPrompt";
+import { CurrenciesIntro } from "@/features/account/CurrenciesIntro";
 import YearReviewHost from "@/features/yearReview/YearReviewHost";
 
 import { Auth } from "@/pages/auth";
@@ -131,6 +132,7 @@ const App = () => {
       <PageViewTracker />
       <LastPageTracker />
       <DefaultCurrencyPrompt />
+      <CurrenciesIntro />
       <YearReviewHost />
       <Layout
         banner={
