@@ -17,6 +17,8 @@ import {
 import { monthKeyOf, todayInTz } from "@/utils/ledger";
 import { formatAmount, formatTotals } from "@/utils/ledgerEntries";
 import { formatNewCount } from "@/utils/logActivity";
+import { trackedOnly } from "@/utils/trackedLogs";
+import BuddyAlerts from "@/features/ledger/buddy/BuddyAlerts";
 
 import { DashboardFriends } from "./DashboardFriends";
 import { KnickKnackDrawer } from "./KnickKnackDrawer";
@@ -102,8 +104,12 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
 
   return (
     <div className="Dashboard Dashboard--home">
-      <div className="Dashboard__title">
-        <TitleBar title="home" />
+      <div className="Dashboard__top">
+        <div className="Dashboard__title">
+          <TitleBar title="home" />
+        </div>
+        {/* What the budget buddies are waiting to tell you, right under the title bar. */}
+        <BuddyAlerts ledgers={trackedOnly(user, currentLedgers)} scope="home" />
       </div>
       <section className="Dashboard__section Dashboard__now" aria-labelledby="dashboard-now">
         <SectionLabel

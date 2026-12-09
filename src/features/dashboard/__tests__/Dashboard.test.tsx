@@ -11,6 +11,7 @@ vi.mock("@/hooks/useLogActivity", () => ({
   useLogActivity: () => ({ activity, isLoading: false }),
 }));
 vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
+  useUnseenFinds: () => [],
   useKnickKnackFinds: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/features/dashboard/DashboardFriends", () => ({ DashboardFriends: () => null }));

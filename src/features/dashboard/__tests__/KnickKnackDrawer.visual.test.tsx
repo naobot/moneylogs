@@ -109,7 +109,8 @@ describe("knick-knack drawer + shelf (visual)", () => {
       v.container.querySelector<HTMLButtonElement>('[aria-label="About the drawer"]')!.click(),
     );
     await v.settled();
-    expect(v.container.querySelectorAll(".KnickKnackDrawer__alert")).toHaveLength(2);
+    // A gift; the find waits in the buddy banner on home (BuddyAlerts).
+    expect(v.container.querySelectorAll(".KnickKnackDrawer__alert")).toHaveLength(1);
     expect(v.container.querySelector(".KnickKnackDrawer__help")).not.toBeNull();
     await v.sizes("knick-knack drawer");
   });

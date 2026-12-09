@@ -32,7 +32,7 @@
       column-gap: 40px;
     }
 
-    .Dashboard__title {
+    .Dashboard__top {
       grid-area: title;
     }
 
@@ -63,14 +63,25 @@
     }
   }
 
-  // The striped "home" bar: wide screens only (phones have the nav's home icon lit).
+  // The striped "home" bar, then the buddy's banner (BuddyAlerts) right under it. Phones
+  // have no bar (the nav's home icon is lit), so the banner is the page's first thing.
+  &__top {
+    display: contents;
+
+    @media (min-width: constants.$breakpoint-md) {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap-group);
+      // Closer to what it titles than the sections are to each other.
+      margin-bottom: calc(var(--gap-group) - var(--gap-section));
+    }
+  }
+
   &__title {
     display: none;
 
     @media (min-width: constants.$breakpoint-md) {
       display: block;
-      // Closer to what it titles than the sections are to each other.
-      margin-bottom: calc(var(--gap-group) - var(--gap-section));
     }
   }
 
