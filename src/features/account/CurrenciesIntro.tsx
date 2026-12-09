@@ -24,6 +24,9 @@ import "./CurrenciesIntro.scss";
 // As the year-review pop-up: let Home settle, then wait for other sheets to close.
 const SETTLE_MS = 1500;
 const RECHECK_MS = 1000;
+// The newest logs it looks at for currencies in use: enough to find a trip or a
+// second home, and a bounded read for someone in dozens of shared logs.
+const MAX_LOGS = 6;
 
 /**
  * "Every currency" (#267): shown once to accounts from before pickers went by your own
@@ -37,24 +40,50 @@ export const CurrenciesIntro = () => {
   const { pathname } = useLocation();
   const wanted = shouldShowCurrenciesIntro(user, pathname);
 
+  // waiting → open → closed. Latched, so the seen-flag landing on the user doc doesn't
+  // take it away mid-read. The suggestion is frozen when it opens.
+  const [phase, setPhase] = useState<"waiting" | "open" | "closed">("waiting");
+  const [suggested, setSuggested] = useState<Currency[]>([]);
+  const looking = wanted && phase === "waiting";
+
   // What their logs use: each log's currency, and this month's and last month's spending.
-  const { ledgers, isLoading, isSuccess, isError } = useGetMyLedgers({ enabled: wanted });
-  const ids = (ledgers ?? []).map((l) => l.id);
+  // Bounded (PR #407 review): only while waiting to open, and only the newest few logs, so at most 2 × MAX_LOGS small reads, once per account.
+  const { ledgers, isLoading, isSuccess, isError } = useGetMyLedgers({ enabled: looking });
+  const recent = (ledgers ?? []).slice(0, MAX_LOGS);
+  const ids = looking ? recent.map((l) => l.id) : [];
   const month = dayjs().format("YYYY-MM");
-  const thisMonth = useLedgerMonthSummaries(wanted ? ids : [], month);
-  const lastMonth = useLedgerMonthSummaries(wanted ? ids : [], shiftMonth(month, -1));
+  const thisMonth = useLedgerMonthSummaries(ids, month);
+  const lastMonth = useLedgerMonthSummaries(ids, shiftMonth(month, -1));
   const loaded =
     !isLoading && (isSuccess || isError) && ids.every((id) => id in thisMonth && id in lastMonth);
 
-  // waiting → open → closed. Latched, so the seen-flag landing on the user doc doesn't
-  // take it away mid-read.
-  const [phase, setPhase] = useState<"waiting" | "open" | "closed">("waiting");
-  const ready = wanted && loaded && phase === "waiting";
+  // The timer below opens it with whatever was found by then.
+  const suggestion =
+    looking && loaded && user?.defaultCurrency
+      ? suggestedOtherCurrencies({
+          user,
+          defaultCurrency: user.defaultCurrency,
+          ledgerCurrencies: recent.map((l) => l.defaultCurrency),
+          monthTotals: ids.flatMap((id) =>
+            [thisMonth[id], lastMonth[id]].flatMap((s) => (s ? [s.totals] : [])),
+          ),
+          lastCurrency: readLastCurrency(),
+        })
+      : undefined;
+  const found = useRef<Currency[]>([]);
+  useEffect(() => {
+    if (suggestion) found.current = suggestion;
+  });
+
+  const ready = looking && loaded;
   useEffect(() => {
     if (!ready) return;
     let timer = window.setTimeout(function check() {
       if (anyModalOpen()) timer = window.setTimeout(check, RECHECK_MS);
-      else setPhase("open");
+      else {
+        setSuggested(found.current);
+        setPhase("open");
+      }
     }, SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [ready]);
@@ -79,15 +108,7 @@ export const CurrenciesIntro = () => {
     <CurrenciesIntroModal
       userDocId={user.id}
       defaultCurrency={user.defaultCurrency}
-      suggested={suggestedOtherCurrencies({
-        user,
-        defaultCurrency: user.defaultCurrency,
-        ledgerCurrencies: (ledgers ?? []).map((l) => l.defaultCurrency),
-        monthTotals: [...Object.values(thisMonth), ...Object.values(lastMonth)].flatMap((s) =>
-          s ? [s.totals] : [],
-        ),
-        lastCurrency: readLastCurrency(),
-      })}
+      suggested={suggested}
       onClose={() => setPhase("closed")}
     />
   );

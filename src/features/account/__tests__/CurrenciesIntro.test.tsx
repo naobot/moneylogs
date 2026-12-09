@@ -7,19 +7,22 @@ const me = vi.hoisted(() => ({
   user: null as null | Record<string, unknown>,
   ledgers: [] as { id: string; defaultCurrency: string }[],
   summaries: {} as Record<string, { totals: Record<string, number> } | null>,
+  // What each render asked for, to check the reads stay bounded.
+  ledgersEnabled: [] as boolean[],
+  summaryIds: [] as string[][],
 }));
 vi.mock("@/contexts", () => ({ useCurrentUser: () => ({ user: me.user }) }));
 vi.mock("@/hooks/useGetMyLedgers", () => ({
-  useGetMyLedgers: () => ({
-    ledgers: me.ledgers,
-    isLoading: false,
-    isSuccess: true,
-    isError: false,
-  }),
+  useGetMyLedgers: ({ enabled }: { enabled: boolean }) => {
+    me.ledgersEnabled.push(enabled);
+    return { ledgers: me.ledgers, isLoading: false, isSuccess: true, isError: false };
+  },
 }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
-  useLedgerMonthSummaries: (ids: string[]) =>
-    Object.fromEntries(ids.map((id) => [id, me.summaries[id] ?? { totals: {} }])),
+  useLedgerMonthSummaries: (ids: string[]) => {
+    me.summaryIds.push(ids);
+    return Object.fromEntries(ids.map((id) => [id, me.summaries[id] ?? { totals: {} }]));
+  },
 }));
 const updateUserFields = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}));
 vi.mock("@/hooks/useUserQuery", () => ({ updateUserFields }));
@@ -85,6 +88,8 @@ describe("CurrenciesIntro", () => {
     me.user = { id: "doc-1", defaultCurrency: "CAD", tutorials: {} };
     me.ledgers = [{ id: "l1", defaultCurrency: "CAD" }];
     me.summaries = { l1: { totals: { CAD: 20, JPY: 900 } } };
+    me.ledgersEnabled = [];
+    me.summaryIds = [];
     updateUserFields.mockClear();
     track.mockClear();
     root = createRoot(document.createElement("div"));
@@ -152,5 +157,17 @@ describe("CurrenciesIntro", () => {
     expect(isOpen()).toBe(false);
     expect(updateUserFields).toHaveBeenCalledTimes(1); // only the seen flag
     expect(track).toHaveBeenCalledWith("currencies_intro", { result: "closed" });
+  });
+
+  it("reads only the newest few logs, and stops once it opens (PR #407 review)", () => {
+    me.ledgers = Array.from({ length: 10 }, (_, i) => ({ id: `l${i}`, defaultCurrency: "CAD" }));
+    render();
+    expect(Math.max(...me.summaryIds.map((ids) => ids.length))).toBe(6);
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(isOpen()).toBe(true);
+    expect(me.ledgersEnabled.at(-1)).toBe(false);
+    expect(me.summaryIds.at(-1)).toEqual([]);
   });
 });
