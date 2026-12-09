@@ -69,7 +69,7 @@ const enabledIndexes = (options: ReadonlyArray<SelectOption>) =>
  *
  * With `search`, the open list has a `>` search line on top. Focus only moves into it
  * when it's tapped or a letter is typed (so a phone's keyboard doesn't jump up on every
- * open); picking or Escape there brings focus back to the button. Moving between the
+ * open), or when it opens with no options, where typing is all there is to do; picking or Escape there brings focus back to the button. Moving between the
  * button and its search line isn't leaving the control, so `onBlur` skips it, and fires
  * when focus leaves the search line for anywhere else.
  */
@@ -173,6 +173,15 @@ const SelectButton = ({
       document.removeEventListener("focusin", outside);
     };
   }, [open, buttonEl, popId]);
+
+  // Nothing listed until something's typed: the search line is the list.
+  const searchOnly = !!search && options.length === 0;
+  useEffect(() => {
+    if (!open || !searchOnly) return;
+    // A frame later: the list stays hidden (unfocusable) until Popover has placed it.
+    const frame = requestAnimationFrame(() => searchRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, searchOnly]);
 
   // Keep the active option in view in a long list (thirty currencies).
   useEffect(() => {
