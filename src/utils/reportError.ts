@@ -6,6 +6,7 @@ export type Feature =
   | "registration"
   | "onboarding"
   | "default_currency"
+  | "currencies"
   | "personal_ledger"
   | "ledger_tour"
   | "no_spend_day"

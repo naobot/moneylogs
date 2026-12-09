@@ -43,6 +43,7 @@ export type UserFieldsPatch = UpdateData<{
   placeCountry: string | FieldValue;
   placeKey: string | FieldValue;
   defaultCurrency: Currency;
+  currencies: Currency[];
   onboardingPending: boolean | FieldValue;
   avatar: string[] | null;
   "tutorials.ledgerNudge": FieldValue;

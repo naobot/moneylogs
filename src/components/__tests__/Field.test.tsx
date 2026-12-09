@@ -6,7 +6,7 @@ import Field from "@/components/Field";
 import TextArea from "@/components/TextArea";
 import Select, { InlineSelect } from "@/components/Select";
 import Amount from "@/components/Amount";
-import { choose, listOf, optionsOf, valueOf } from "@/test/select";
+import { choose, listOf, optionsOf, searchAndChoose, searchOf, valueOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -255,6 +255,115 @@ describe("Select", () => {
       />,
     );
     expect(getByRole(container, "combobox", { name: "Currency" })).toBeInTheDocument();
+  });
+});
+
+describe("Select with a search line", () => {
+  const OPTIONS = [
+    { value: "JPY", label: "JPY" },
+    { value: "CAD", label: "CAD" },
+  ];
+  const FINDS = [
+    { value: "THB", label: "THB", detail: "Thai Baht" },
+    { value: "TND", label: "TND", detail: "Tunisian Dinar" },
+  ];
+  const search = {
+    label: "find a currency",
+    empty: "no currency matches",
+    find: (q: string) => FINDS.filter((o) => o.label.toLowerCase().startsWith(q.toLowerCase())),
+  };
+  const key = (el: HTMLElement, k: string) =>
+    act(() => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    });
+  const optionTexts = (select: HTMLElement) =>
+    Array.from(listOf(select)!.querySelectorAll("[role=option]")).map((o) => o.textContent);
+
+  it("shows the options until something's typed, then what the search finds", () => {
+    const onChange = vi.fn();
+    render(
+      <Select label="currency" value="JPY" onChange={onChange} options={OPTIONS} search={search} />,
+    );
+    const select = getByRole(container, "combobox", { name: "currency" });
+    act(() => select.click());
+    expect(optionTexts(select)).toEqual(["JPY", "CAD"]);
+    expect(searchOf(select)).toHaveAccessibleName("find a currency");
+    // Opening doesn't move focus into the search (no phone keyboard on every open).
+    expect(document.activeElement).not.toBe(searchOf(select));
+    searchAndChoose(select, "th", "THB");
+    expect(onChange).toHaveBeenCalledWith("THB");
+    expect(listOf(select)).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
+  it("starts a search when a letter is typed with the list open, and picks with Enter", () => {
+    const onChange = vi.fn();
+    render(
+      <Select label="currency" value="JPY" onChange={onChange} options={OPTIONS} search={search} />,
+    );
+    const select = getByRole(container, "combobox", { name: "currency" });
+    act(() => select.focus());
+    key(select, "ArrowDown");
+    key(select, "t");
+    const input = searchOf(select)!;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("t");
+    expect(optionTexts(select)).toEqual(["THBThai Baht", "TNDTunisian Dinar"]);
+    key(input, "ArrowDown");
+    key(input, "Enter");
+    expect(onChange).toHaveBeenCalledWith("TND");
+    expect(document.activeElement).toBe(select);
+  });
+
+  it("says when nothing matches", () => {
+    render(
+      <Select label="currency" value="JPY" onChange={() => {}} options={OPTIONS} search={search} />,
+    );
+    const select = getByRole(container, "combobox", { name: "currency" });
+    act(() => select.click());
+    act(() => {
+      select.focus();
+      select.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    });
+    expect(queryByText(document.body, "no currency matches")).not.toBeNull();
+  });
+
+  it("doesn't count moving into its search as leaving the control", () => {
+    const onBlur = vi.fn();
+    render(
+      <>
+        <InlineSelect
+          aria-label="currency"
+          value="JPY"
+          onChange={() => {}}
+          options={OPTIONS}
+          search={search}
+          onBlur={onBlur}
+        />
+        <button type="button">elsewhere</button>
+      </>,
+    );
+    const select = getByRole(container, "combobox", { name: "currency" });
+    act(() => select.focus());
+    key(select, "ArrowDown");
+    key(select, "t");
+    expect(onBlur).not.toHaveBeenCalled();
+    act(() => getByRole(container, "button", { name: "elsewhere" }).focus());
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(onBlur.mock.calls[0][0].currentTarget).toBe(select);
+  });
+
+  it("Escape in the search closes the list and returns to the button", () => {
+    render(
+      <Select label="currency" value="JPY" onChange={() => {}} options={OPTIONS} search={search} />,
+    );
+    const select = getByRole(container, "combobox", { name: "currency" });
+    act(() => select.focus());
+    key(select, "ArrowDown");
+    key(select, "t");
+    key(searchOf(select)!, "Escape");
+    expect(listOf(select)).toBeNull();
+    expect(document.activeElement).toBe(select);
   });
 });
 

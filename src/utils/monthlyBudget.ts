@@ -12,6 +12,9 @@ import { budgetsFor } from "@/utils/ledgerStats";
  */
 
 /** Sets (or, with null, removes) the total in one currency. */
+/** How many currencies a log's monthly total can be in (firestore.rules validTotals). */
+export const MAX_TOTAL_CURRENCIES = 12;
+
 export type TotalOp = { currency: Currency; amount: number | null };
 
 export const applyTotalOps = (

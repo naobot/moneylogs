@@ -47,6 +47,10 @@ export const CurrentUserProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 };
 
+/** The current user, or undefined outside a CurrentUserProvider (shared components in tests). */
+export const useMaybeCurrentUser = (): CurrentUserContextType | undefined =>
+  useContext(CurrentUserContext);
+
 export const useCurrentUser = (): CurrentUserContextType => {
   const context = useContext(CurrentUserContext);
   if (context === undefined) {

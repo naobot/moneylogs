@@ -4,6 +4,7 @@ import {
   applyCategoryOps,
   budgetDraftKey,
   budgetDraftOps,
+  newBudgetCurrency,
   budgetFieldError,
   budgetFieldValue,
   categoryEmoji,
@@ -428,5 +429,47 @@ describe("category emoji", () => {
     const list = applyCategoryOp(cats(), { type: "setEmoji", id: "food", emoji: "🍙" });
     expect(applyCategoryOp(list, { type: "setEmoji", id: "food", emoji: "yum" })).toEqual(list);
     expect(applyCategoryOp(list, { type: "setEmoji", id: "nope", emoji: "🍜" })).toEqual(list);
+  });
+});
+
+describe("newBudgetCurrency", () => {
+  const base = {
+    budgeted: [],
+    typed: [],
+    picked: null,
+    defaultCurrency: "CAD",
+    mine: ["JPY", "THB"],
+  };
+
+  it("starts on the log's currency", () => {
+    expect(newBudgetCurrency(base)).toBe("CAD");
+  });
+
+  it("follows what was typed, then what was picked", () => {
+    expect(newBudgetCurrency({ ...base, typed: ["THB"], picked: "JPY" })).toBe("THB");
+    expect(newBudgetCurrency({ ...base, picked: "JPY" })).toBe("JPY");
+  });
+
+  it("skips currencies already budgeted, to your own next", () => {
+    expect(newBudgetCurrency({ ...base, budgeted: ["CAD", "JPY"], picked: "JPY" })).toBe("THB");
+  });
+
+  it("falls back to the common ones, and gives up when all are taken", () => {
+    expect(newBudgetCurrency({ ...base, budgeted: ["CAD", "JPY", "THB"] })).toBe("USD");
+    const all = [
+      "CAD",
+      "JPY",
+      "THB",
+      "USD",
+      "KRW",
+      "CNY",
+      "SGD",
+      "EUR",
+      "GBP",
+      "NTD",
+      "AUD",
+      "MYR",
+    ];
+    expect(newBudgetCurrency({ ...base, budgeted: all })).toBeUndefined();
   });
 });

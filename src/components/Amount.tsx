@@ -1,6 +1,6 @@
 import { InputHTMLAttributes, ReactNode, useState } from "react";
 import { Currency } from "@/types/user";
-import { CURRENCIES } from "@/utils/currency";
+import { useCurrencyPicker } from "@/hooks/useCurrencyPicker";
 import { FieldFrame } from "./Field";
 import SelectButton from "./SelectButton";
 
@@ -14,11 +14,32 @@ type AmountProps = Omit<
   currency: Currency;
   /** Lets the person pick the currency in the prefix cell; without it, the cell is fixed. */
   onCurrencyChange?: (currency: Currency) => void;
-  currencies?: ReadonlyArray<Currency>;
+  /** Codes the currency picker doesn't offer (ones already on the post). */
+  excludeCurrencies?: ReadonlyArray<Currency>;
+  /** Codes it offers besides the person's own (the log's currency). */
+  extraCurrencies?: ReadonlyArray<Currency>;
   hint?: ReactNode;
   error?: ReactNode;
   className?: string;
 };
+
+/** The prefix cell's picker: your currencies, with a search line for any other. */
+const CurrencyButton = ({
+  anchor,
+  disabled,
+  ...args
+}: Parameters<typeof useCurrencyPicker>[0] & {
+  anchor: HTMLElement | null;
+  disabled?: boolean;
+}) => (
+  <SelectButton
+    className="Amount__currencyButton"
+    aria-label="Currency"
+    anchor={anchor}
+    disabled={disabled}
+    {...useCurrencyPicker(args)}
+  />
+);
 
 /**
  * An amount (2026-11 audit): a text field (dashed: you type the number) with the
@@ -31,7 +52,8 @@ const Amount = ({
   onChange,
   currency,
   onCurrencyChange,
-  currencies = CURRENCIES,
+  excludeCurrencies,
+  extraCurrencies,
   hint,
   error,
   disabled,
@@ -45,14 +67,13 @@ const Amount = ({
         <span ref={setBox} className="Field__box Amount">
           {onCurrencyChange ? (
             <span className="Amount__currency Amount__currency--pick">
-              <SelectButton
-                className="Amount__currencyButton"
-                aria-label="Currency"
+              <CurrencyButton
                 anchor={box}
                 value={currency}
                 disabled={disabled}
-                onChange={(c) => onCurrencyChange(c as Currency)}
-                options={currencies.map((c) => ({ value: c, label: c }))}
+                onChange={onCurrencyChange}
+                exclude={excludeCurrencies}
+                extra={extraCurrencies}
               />
             </span>
           ) : (

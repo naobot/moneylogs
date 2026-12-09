@@ -51,11 +51,75 @@
   border: var(--border-rule) solid var(--ink);
   box-shadow: var(--shadow-float);
 
-  > [role="listbox"] {
+  [role="listbox"] {
     display: flex;
     flex-direction: column;
     max-width: min(420px, calc(100vw - 16px));
   }
+}
+
+// The searchable list (design-system Listbox): a `>` search line on top, kept in view
+// while the options scroll under it, split from them by a solid hairline.
+.SelectList__search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-between);
+  min-height: var(--tap-target);
+  box-sizing: border-box;
+  padding: 0 12px;
+  background: var(--paper);
+  border-bottom: var(--border-hairline) solid var(--ink);
+  cursor: text;
+
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 4em;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-body);
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+
+    &::placeholder {
+      color: var(--ink-muted);
+      opacity: 1;
+    }
+
+    // iOS zooms into inputs under 16px.
+    @supports (-webkit-touch-callout: none) {
+      font-size: max(16px, var(--phone-body));
+    }
+  }
+
+  &:focus-within {
+    outline: var(--border-rule) solid var(--focus-ring);
+    outline-offset: calc(-1 * var(--border-rule) - 2px);
+  }
+}
+
+.SelectList__empty {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0 12px;
+  font-size: var(--phone-body);
+  color: var(--ink-muted);
+}
+
+// A muted second part after the label ("Thai Baht"); it inverts with its option.
+.SelectList__detail {
+  margin-left: var(--gap-between);
+  font-size: var(--phone-small);
+  color: var(--ink-muted);
+  text-transform: lowercase;
 }
 
 .SelectList__option {
@@ -88,12 +152,20 @@
   &[aria-selected="true"] {
     background: var(--inverse-surface);
     color: var(--inverse-ink);
+
+    .SelectList__detail {
+      color: inherit;
+    }
   }
 
   // A box you can press: it inverts while pressed on touch, on hover with a mouse.
   @include hover("&:active:not([aria-disabled])", "&:hover:not([aria-disabled])") {
     background: var(--inverse-surface);
     color: var(--inverse-ink);
+
+    .SelectList__detail {
+      color: inherit;
+    }
   }
 
   &[aria-disabled] {

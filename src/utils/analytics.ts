@@ -107,6 +107,8 @@ export type AnalyticsEvents = {
 
   // Social / profile
   update_profile: Record<string, never>;
+  /** A currency added to your own by picking it from a picker's search. */
+  add_currency: Record<string, never>;
   send_friend_request: Record<string, never>;
   accept_friend: Record<string, never>;
   /** A friend code typed in and looked up: someone's, your own, or no one's. */
