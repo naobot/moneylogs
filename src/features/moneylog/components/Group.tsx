@@ -91,6 +91,8 @@ export const Group = ({
   );
   const [displaySummary, setDisplaySummary] = useState(() => absoluteEnd(group).isBefore(dayjs()));
   const [showInviteModal, setShowInviteModal] = useState(false);
+  // Opened from Manage's "invite people": the sheet offers a way back there.
+  const [inviteFromManage, setInviteFromManage] = useState(false);
   const inviteLink = useLogInviteLink(groupId, showInviteModal && !isSpectator);
   const [showManageModal, setShowManageModal] = useState(false);
   const [showEndWarningModal, setShowEndWarningModal] = useState(false);
@@ -381,7 +383,14 @@ export const Group = ({
     />
   );
   const invite = canInvite && (
-    <TitleBar.Action label="invite" icon="plus" onClick={() => setShowInviteModal(true)} />
+    <TitleBar.Action
+      label="invite"
+      icon="plus"
+      onClick={() => {
+        setInviteFromManage(false);
+        setShowInviteModal(true);
+      }}
+    />
   );
 
   const ready = logPostRes.isSuccess && !isLoadingMembers && !!groupId;
@@ -597,6 +606,7 @@ export const Group = ({
                 ? undefined
                 : () => {
                     setShowManageModal(false);
+                    setInviteFromManage(true);
                     setShowInviteModal(true);
                   }
             }
@@ -606,6 +616,17 @@ export const Group = ({
           <InviteSheet
             isOpen
             onClose={() => setShowInviteModal(false)}
+            back={
+              inviteFromManage
+                ? {
+                    label: "manage",
+                    onClick: () => {
+                      setShowInviteModal(false);
+                      setShowManageModal(true);
+                    },
+                  }
+                : undefined
+            }
             logId={groupId}
             logKind="social"
             logTitle={group.title}

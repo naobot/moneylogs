@@ -90,4 +90,37 @@ describe("InviteSheet", () => {
     expect(sora.disabled).toBe(true);
     expect(sora.closest("label")?.textContent).toContain("invited");
   });
+
+  it("closes from the footer when opened on its own", () => {
+    expect(button("close")).toBeDefined();
+    expect(document.querySelector(".Modal__back")).toBeNull();
+  });
+
+  it("goes back to the window it came from, from the header ‹ and the footer", () => {
+    const back = vi.fn();
+    const onClose = vi.fn();
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <InviteSheet
+            isOpen
+            onClose={onClose}
+            back={{ label: "manage", onClick: back }}
+            logId="g1"
+            logKind="social"
+            logTitle="trip to osaka"
+            memberIds={["ken"]}
+            spotsLeft={2}
+            url="https://moneylogs.app/g/g1/invite"
+            linkNotes={<p>send it</p>}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    expect(button("close")).toBeUndefined();
+    act(() => button("back")!.click());
+    act(() => document.querySelector<HTMLButtonElement>(".Modal__back")!.click());
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
