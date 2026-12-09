@@ -112,6 +112,8 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const wide = useMediaQuery(ASIDE_QUERY);
   const [aside, setAside] = useState<HTMLDivElement | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  // Opened from Manage's "invite people": the sheet offers a way back there.
+  const [inviteFromManage, setInviteFromManage] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
   // Opened to set the monthly total in this currency: its field starts focused.
   const [focusTotal, setFocusTotal] = useState<Currency | null>(null);
@@ -223,7 +225,10 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
       label="invite"
       icon="plus"
       className="Ledger__invite"
-      onClick={() => setShowInviteModal(true)}
+      onClick={() => {
+        setInviteFromManage(false);
+        setShowInviteModal(true);
+      }}
     />
   );
 
@@ -381,6 +386,15 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         kind="financial"
         creatorUid={creatorUid(ledger, "financial")}
         memberIds={(ledger.members ?? []).map((ref) => ref.id)}
+        onInvite={
+          spots > 0
+            ? () => {
+                setShowManageModal(false);
+                setInviteFromManage(true);
+                setShowInviteModal(true);
+              }
+            : undefined
+        }
         settings={
           <>
             <LedgerCurrencySection ledger={ledger} />
@@ -421,6 +435,17 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         <InviteSheet
           isOpen
           onClose={() => setShowInviteModal(false)}
+          back={
+            inviteFromManage
+              ? {
+                  label: "manage",
+                  onClick: () => {
+                    setShowInviteModal(false);
+                    setShowManageModal(true);
+                  },
+                }
+              : undefined
+          }
           logId={ledger.id}
           logKind="ledger"
           logTitle={ledger.title}

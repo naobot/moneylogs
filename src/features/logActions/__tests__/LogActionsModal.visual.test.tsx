@@ -135,6 +135,7 @@ describe("LogActionsModal (visual)", () => {
       kind="financial"
       creatorUid="uid-1"
       memberIds={["doc-1", "doc-2"]}
+      onInvite={() => {}}
     />
   );
 
@@ -142,6 +143,7 @@ describe("LogActionsModal (visual)", () => {
     await page.viewport(390, 844);
     v.render(shared);
     await v.settled();
+    expect(document.querySelector(".LogActions__identity .LogActions__invite")).not.toBeNull();
     const danger = document.querySelector(".LogActions__danger")!;
     expect(danger.querySelector("h4")?.textContent).toBe("! leave or delete");
     const rows = Array.from(danger.querySelectorAll(".LogActions__exit"));

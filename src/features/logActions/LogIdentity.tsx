@@ -29,15 +29,24 @@ type LogIdentityProps = {
   meta: string;
   /** Only the creator may rename (firestore.rules). */
   canRename: boolean;
+  /** Opens the log's invite sheet; given only while the log has room for more members. */
+  onInvite?: () => void;
 };
 
 /**
  * The top of Manage: the log's name in its own case, a line saying what it is and where
- * you stand in it, and (for its creator) "rename", which turns the name into a field in
- * place. The new name shows for everyone straight away; things already written under the
+ * you stand in it, "invite people" while there's room, and (for its creator) "rename",
+ * which turns the name into a field in place. The new name shows for everyone straight away; things already written under the
  * old name (notifications, a sublog's line in its parent) keep it.
  */
-export const LogIdentity = ({ logId, logTitle, kind, meta, canRename }: LogIdentityProps) => {
+export const LogIdentity = ({
+  logId,
+  logTitle,
+  kind,
+  meta,
+  canRename,
+  onInvite,
+}: LogIdentityProps) => {
   const { showToast } = useToastContext();
   const { updateLedgerTitle } = useLedgerQuery();
   const { updateLogGroupTitle } = useLogGroupQuery();
@@ -136,7 +145,14 @@ export const LogIdentity = ({ logId, logTitle, kind, meta, canRename }: LogIdent
           </TextButton>
         </>
       ) : (
-        <p className="LogActions__meta">{meta}</p>
+        <>
+          <p className="LogActions__meta">{meta}</p>
+          {onInvite && (
+            <TextButton className="LogActions__invite" onClick={onInvite}>
+              invite people
+            </TextButton>
+          )}
+        </>
       )}
     </section>
   );

@@ -56,7 +56,10 @@ type LogActionsModalProps = {
   memberIds?: ReadonlyArray<string>;
   /** Called after leaving. Defaults to going to the dashboard, like onDeleted. */
   onLeft?: () => void;
-  /** Opens the log's invite sheet (from inside the log); offered under "who can read it". */
+  /**
+   * Opens the log's invite sheet (from inside the log), as "invite people" under its name.
+   * Pass it only while the log has room for more members.
+   */
   onInvite?: () => void;
 };
 
@@ -400,15 +403,11 @@ export const LogActionsModal = ({
           kind={kind}
           meta={meta}
           canRename={isCreator}
+          onInvite={onInvite}
         />
 
         {kind === "social" && visibility && (
-          <LogVisibilitySection
-            logId={logId}
-            visibility={visibility}
-            canEdit={isCreator}
-            onInvite={onInvite}
-          />
+          <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
         )}
 
         {settings}

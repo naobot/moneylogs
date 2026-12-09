@@ -137,16 +137,11 @@
     color: var(--ink-muted);
   }
 
-  // Quiet ways on (invite, copy the address), side by side; the first one's text lines
-  // up with the body's edge.
-  &__links {
-    display: flex;
-    flex-wrap: wrap;
+  // Quiet ways on (invite people, copy its address): the text, not the button's
+  // padding, lines up with the body's edge.
+  &__invite,
+  &__copyAddress {
     margin-left: -10px;
-
-    &:empty {
-      display: none;
-    }
   }
 
   // "hide from my lists" runs the sheet's width, its switch at the right edge.

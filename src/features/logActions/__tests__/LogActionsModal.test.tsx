@@ -175,6 +175,43 @@ describe("LogActionsModal", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  describe("invite people", () => {
+    const onInvite = vi.fn();
+    const renderLedger = (invite?: () => void) =>
+      act(() =>
+        root.render(
+          <LogActionsModal
+            isOpen
+            onClose={onClose}
+            logId="l1"
+            logTitle="Trip"
+            kind="financial"
+            creatorUid="uid-1"
+            memberIds={["doc-1", "doc-2"]}
+            onInvite={invite}
+          />,
+        ),
+      );
+
+    beforeEach(() => {
+      archivedLogs = {};
+      onInvite.mockClear();
+    });
+
+    it("sits under a financial log's name and opens the invite sheet", () => {
+      renderLedger(onInvite);
+      const invite = button("invite people")!;
+      expect(invite.closest(".LogActions__identity")).not.toBeNull();
+      act(() => invite.click());
+      expect(onInvite).toHaveBeenCalled();
+    });
+
+    it("isn't offered when the log has no room (no onInvite)", () => {
+      renderLedger(undefined);
+      expect(button("invite people")).toBeUndefined();
+    });
+  });
+
   describe("who can read it", () => {
     const onInvite = vi.fn();
     const renderSocial = (visibility: "link" | "signed_in" | "members", creatorUid = "uid-1") =>

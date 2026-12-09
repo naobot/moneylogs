@@ -15,8 +15,6 @@ type LogVisibilitySectionProps = {
   visibility: LogVisibility;
   /** Only the creator may change it (firestore.rules); everyone else sees the setting. */
   canEdit: boolean;
-  /** Opens the log's invite sheet; without it, the note just points there in words. */
-  onInvite?: () => void;
 };
 
 /** The setting's short names, widest audience last, for the three-way control. */
@@ -41,15 +39,10 @@ const AUDIENCE: ReadonlyArray<{ from: LogVisibility; who: string }> = [
  * Who can read a social log, in Manage (utils/logVisibility): members, people signed in,
  * or anyone with its address. The creator picks one of three; everyone sees the same
  * ✓ / × list of who that lets in. Reading isn't joining: only an invite makes someone a
- * member, so this points to the invite sheet rather than offering a join link here.
+ * member, so there's no join link here (that's the invite sheet's, from "invite people").
  * Saves as soon as a setting is picked, like a Switch.
  */
-export const LogVisibilitySection = ({
-  logId,
-  visibility,
-  canEdit,
-  onInvite,
-}: LogVisibilitySectionProps) => {
+export const LogVisibilitySection = ({ logId, visibility, canEdit }: LogVisibilitySectionProps) => {
   const { showToast } = useToastContext();
   const { updateLogGroupVisibility } = useLogGroupQuery();
   const [failed, setFailed] = useState(false);
@@ -118,12 +111,11 @@ export const LogVisibilitySection = ({
       <p className="LogActions__note">
         Only members can post. Joining takes an invite, never just the address.
       </p>
-      <div className="LogActions__links">
-        {onInvite && <TextButton onClick={onInvite}>invite people</TextButton>}
-        {shown !== "members" && (
-          <TextButton onClick={() => void copyAddress()}>copy its address</TextButton>
-        )}
-      </div>
+      {shown !== "members" && (
+        <TextButton className="LogActions__copyAddress" onClick={() => void copyAddress()}>
+          copy its address
+        </TextButton>
+      )}
       {failed && <p className="error-message">Couldn't change that. Please try again.</p>}
     </section>
   );
