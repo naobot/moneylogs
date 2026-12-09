@@ -32,6 +32,8 @@ export type AnalyticsEvents = {
   create_log: { log_kind: LogKindParam; invited_friends: number };
   join_log: { log_kind: LogKindParam };
   archive_log: { log_kind: LogKindParam; archived: boolean };
+  /** A financial log turned on or off for the buddy and year review (utils/trackedLogs). */
+  set_log_tracked: { tracked: boolean; from: "manage" | "tracking" | "my_logs" };
   delete_log: { log_kind: LogKindParam };
   /** A member left a shared log (a creator hands it to the longest-standing member). */
   leave_log: { log_kind: LogKindParam };

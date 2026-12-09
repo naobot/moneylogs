@@ -22,6 +22,7 @@ import { personalLedgerId } from "@/utils/personalLedger";
 
 import LogIdentity from "./LogIdentity";
 import LogVisibilitySection from "./LogVisibilitySection";
+import LogTrackedSwitch from "./LogTrackedSwitch";
 import type { LogVisibility } from "@/utils/logVisibility";
 
 import { canLeaveLog, leaveSuccessorId } from "./leaveLog";
@@ -427,6 +428,14 @@ export const LogActionsModal = ({
             onChange={() => void toggleArchive()}
           />
           {failed && <p className="error-message">Couldn't update that. Please try again.</p>}
+          {kind === "financial" && (
+            <LogTrackedSwitch
+              className="LogActions__tracked"
+              logId={logId}
+              logTitle={logTitle}
+              from="manage"
+            />
+          )}
         </section>
 
         {(canLeave || isCreator) && (

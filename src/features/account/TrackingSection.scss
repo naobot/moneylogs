@@ -1,0 +1,35 @@
+// Tracking (/me#tracking): what it means, then one switch per financial log, rows split
+// by a faint dashed line like the notification rows.
+.TrackingSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+
+  p {
+    margin: 0;
+  }
+
+  &__hint {
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__row {
+    font-size: var(--phone-small);
+
+    & + & {
+      border-top: var(--border-hairline) dashed var(--ink-faint);
+    }
+  }
+}

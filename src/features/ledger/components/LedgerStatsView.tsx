@@ -1,3 +1,4 @@
+import { isTracked } from "@/utils/trackedLogs";
 import { useState } from "react";
 import { useGetLedgerEntries } from "@/hooks/useGetLedgerEntries";
 import { useLedgerRollups } from "@/hooks/useLedgerRollups";
@@ -89,16 +90,21 @@ const MonthStats = ({
         periodNav={periodNav}
         buddy={buddy}
         aside={aside}
-        review={(budget, currency) => (
-          <MonthReviewCard
-            ledger={ledger}
-            month={month}
-            today={today}
-            budget={budget}
-            currency={currency}
-            onEditBudget={openBudgetsForReview}
-          />
-        )}
+        // The month review is the buddy's: none in a log this person untracked.
+        review={
+          isTracked(user, ledger.id)
+            ? (budget, currency) => (
+                <MonthReviewCard
+                  ledger={ledger}
+                  month={month}
+                  today={today}
+                  budget={budget}
+                  currency={currency}
+                  onEditBudget={openBudgetsForReview}
+                />
+              )
+            : undefined
+        }
         ledger={ledger}
         month={month}
         today={today}

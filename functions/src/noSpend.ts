@@ -1,3 +1,4 @@
+import { untrackedLogIds } from "./trackedLogs";
 import {
   DocumentReference,
   FieldPath,
@@ -29,12 +30,18 @@ export const ALREADY_LOGGED = "You've logged something today already.";
 
 /**
  * The title of a financial log `uid` is in where they wrote an entry dated `day`, or null
- * if there's none (a log without a title gives "").
+ * if there's none (a log without a title gives ""). Logs they untracked (trackedLogs.ts)
+ * don't count: the buddy isn't watching them.
  */
-const loggedOn = async (db: Firestore, uid: string, day: string): Promise<string | null> => {
+const loggedOn = async (
+  db: Firestore,
+  uid: string,
+  day: string,
+  untracked: ReadonlySet<string>,
+): Promise<string | null> => {
   const ledgers = (
     await db.collection("ledgers").where("memberUids", "array-contains", uid).get()
-  ).docs.filter((l) => l.get("deleting") !== true);
+  ).docs.filter((l) => l.get("deleting") !== true && !untracked.has(l.id));
   const hits = await Promise.all(
     ledgers.map((l) =>
       l.ref
@@ -80,7 +87,7 @@ export const confirmNoSpendDayFor = async ({
   const which = noSpendDayToConfirm(today, requested);
   if ("refused" in which) throw new HttpsError("invalid-argument", which.refused);
   const { day, isToday } = which;
-  const loggedIn = await loggedOn(db, uid, day);
+  const loggedIn = await loggedOn(db, uid, day, untrackedLogIds(user.data()));
   if (loggedIn !== null) {
     // Which log, so a person confirming from a different log can see why.
     const message = isToday ? ALREADY_LOGGED : "You've logged something that day already.";

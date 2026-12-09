@@ -8,7 +8,7 @@ const showToast = vi.fn();
 let archivedLogs: Record<string, unknown> = {};
 
 vi.mock("@/contexts", () => ({
-  useCurrentUser: () => ({ user: { id: "doc-1", userId: "uid-1", archivedLogs } }),
+  useCurrentUser: () => ({ user: { id: "doc-1", userId: "uid-1", archivedLogs, untrackedLogs } }),
 }));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast }) }));
 // Hoisted: the modal creates its callable at import time.
@@ -29,10 +29,13 @@ vi.mock("@/hooks/useProfiles", () => ({
   }),
 }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
+const setTracked = vi.fn(async (_args: { userId: string; logId: string; tracked: boolean }) => {});
+let untrackedLogs: Record<string, unknown> | undefined;
 vi.mock("@/hooks/useUserQuery", () => ({
   useUserQuery: () => ({
     archiveLog: { mutate: archive, isLoading: false },
     unarchiveLog: { mutate: unarchive, isLoading: false },
+    setLogTracked: { mutate: setTracked, isLoading: false },
   }),
 }));
 
@@ -173,6 +176,51 @@ describe("LogActionsModal", () => {
     await act(async () => archiveSwitch().click());
     expect(document.body.textContent).toContain("Couldn't update that");
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe("tracked", () => {
+    const renderKind = (kind: "financial" | "social") =>
+      act(() =>
+        root.render(
+          <LogActionsModal isOpen onClose={onClose} logId="l1" logTitle="Trip" kind={kind} />,
+        ),
+      );
+    const trackedSwitch = () =>
+      document.querySelector<HTMLButtonElement>(".LogActions__tracked [role=switch]");
+
+    beforeEach(() => {
+      archivedLogs = {};
+      untrackedLogs = undefined;
+      setTracked.mockClear();
+      showToast.mockClear();
+    });
+
+    it("is offered for financial logs only, on until turned off", () => {
+      renderKind("social");
+      expect(trackedSwitch()).toBeNull();
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderKind("financial");
+      expect(trackedSwitch()!.getAttribute("aria-checked")).toBe("true");
+      expect(document.body.textContent).toContain("counts in your year in review");
+    });
+
+    it("untracks for this user only, and says what that means", async () => {
+      renderKind("financial");
+      await act(async () => trackedSwitch()!.click());
+      expect(setTracked).toHaveBeenCalledWith({ userId: "doc-1", logId: "l1", tracked: false });
+      expect(showToast).toHaveBeenCalledWith("Untracked Trip", "success");
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("tracks an untracked log again", async () => {
+      untrackedLogs = { l1: {} };
+      renderKind("financial");
+      expect(trackedSwitch()!.getAttribute("aria-checked")).toBe("false");
+      expect(document.body.textContent).toContain("your year in review skips it");
+      await act(async () => trackedSwitch()!.click());
+      expect(setTracked).toHaveBeenCalledWith({ userId: "doc-1", logId: "l1", tracked: true });
+    });
   });
 
   describe("invite people", () => {

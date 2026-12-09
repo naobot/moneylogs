@@ -155,6 +155,24 @@ export const useUserQuery = () => {
     await updateDoc(doc(db, "users", userId), { [`archivedLogs.${logId}`]: deleteField() });
   };
 
+  /**
+   * Whether a financial log counts toward this user's buddy and year review (see
+   * utils/trackedLogs): untracking stamps it in `untrackedLogs`, tracking clears it.
+   */
+  const setLogTrackedFn = async ({
+    userId,
+    logId,
+    tracked,
+  }: {
+    userId: string;
+    logId: string;
+    tracked: boolean;
+  }) => {
+    await updateDoc(doc(db, "users", userId), {
+      [`untrackedLogs.${logId}`]: tracked ? deleteField() : serverTimestamp(),
+    });
+  };
+
   /** Remember when this user last looked at a log (see utils/logActivity). */
   const stampLogVisitFn = async ({ userId, logId }: { userId: string; logId: string }) => {
     await updateDoc(doc(db, "users", userId), {
@@ -168,6 +186,7 @@ export const useUserQuery = () => {
   const updatePinnedPostMutation = useMutation(updatePinnedPostFn);
   const archiveLogMutation = useMutation(archiveLogFn);
   const unarchiveLogMutation = useMutation(unarchiveLogFn);
+  const setLogTrackedMutation = useMutation(setLogTrackedFn);
 
   return {
     updateViewTracking: updateViewTrackingMutation,
@@ -179,6 +198,7 @@ export const useUserQuery = () => {
     updatePinnedPostFn,
     archiveLog: archiveLogMutation,
     unarchiveLog: unarchiveLogMutation,
+    setLogTracked: setLogTrackedMutation,
     stampLogVisitFn,
   };
 };

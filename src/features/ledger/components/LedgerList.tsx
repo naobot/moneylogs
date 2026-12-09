@@ -7,6 +7,7 @@ import { Ledger } from "@/types/ledger";
 import { formatMonth, monthKeyOf, todayInTz } from "@/utils/ledger";
 import { formatTotals } from "@/utils/ledgerEntries";
 import { ManageLogButton } from "@/features/logActions/ManageLogButton";
+import LogTrackedSwitch from "@/features/logActions/LogTrackedSwitch";
 import { ManageTarget, manageTargetForLedger } from "@/features/logActions/manageTarget";
 
 import "./Ledger.scss";
@@ -15,9 +16,11 @@ type LedgerListProps = {
   ledgers: Array<Ledger>;
   /** When given, each row gets a "manage" button (archive / delete). */
   onManage?: (target: ManageTarget) => void;
+  /** Each row gets its tracked / untracked switch (utils/trackedLogs), as on /me. */
+  showTracked?: boolean;
 };
 
-export const LedgerList = ({ ledgers, onManage }: LedgerListProps) => {
+export const LedgerList = ({ ledgers, onManage, showTracked = false }: LedgerListProps) => {
   const { user } = useCurrentUser();
   const month = monthKeyOf(todayInTz(user?.timezone));
   const totals = useLedgerMonthTotals(
@@ -50,6 +53,15 @@ export const LedgerList = ({ ledgers, onManage }: LedgerListProps) => {
                   `${formatMonth(month)}: ${spent || "nothing yet"}`
                 )}
               </small>
+              {showTracked && (
+                <LogTrackedSwitch
+                  className="LedgerList__tracked"
+                  logId={ledger.id}
+                  logTitle={ledger.title}
+                  from="my_logs"
+                  layout="row"
+                />
+              )}
               {onManage && (
                 <ManageLogButton target={manageTargetForLedger(ledger)} onManage={onManage} />
               )}

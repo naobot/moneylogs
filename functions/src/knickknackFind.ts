@@ -29,6 +29,7 @@ import {
   spendingGrade,
   spendingScore,
 } from "./luck";
+import { untrackedLogIds } from "./trackedLogs";
 
 type MonthDoc = {
   totals?: Record<string, number>;
@@ -42,16 +43,19 @@ type MonthDoc = {
  * it compares with recent months when it has no budgets.
  *
  * Only solo logs count (isSoloLog): a shared log's totals are everyone's, and nobody's luck
- * should go up or down with someone else's spending.
+ * should go up or down with someone else's spending. Nor do logs the person untracked.
  */
 const spendingAcrossLogs = async ({
   db,
   uid,
+  untracked,
   today,
   now,
 }: {
   db: Firestore;
   uid: string;
+  /** Logs the person keeps off their buddy (trackedLogs.ts): never graded. */
+  untracked: ReadonlySet<string>;
   today: string;
   now: number;
 }): Promise<number> => {
@@ -61,6 +65,7 @@ const spendingAcrossLogs = async ({
     (l) =>
       l.get("archived") !== true &&
       l.get("deleting") !== true &&
+      !untracked.has(l.id) &&
       isSoloLog(l.get("memberUids") as unknown),
   );
   if (!ledgers.length) return spendingScore([]);
@@ -125,8 +130,12 @@ export const refreshLuckTier = async ({
   now: number;
   momentum: number;
 }): Promise<number> => {
+  const untracked = untrackedLogIds((await userRef.get()).data());
   const luck = settledLuck(
-    luckOf({ spending: await spendingAcrossLogs({ db, uid, today, now }), momentum }),
+    luckOf({
+      spending: await spendingAcrossLogs({ db, uid, untracked, today, now }),
+      momentum,
+    }),
     Number(today.slice(8, 10)),
   );
   const tier = luckTier(luck);

@@ -945,6 +945,14 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   &__month {
     font-variant-numeric: tabular-nums;
   }
+
+  // On /me: the tracked / untracked switch sits with the row's actions; the row's
+  // own height, not the Switch's 44px, sets the rhythm (the track keeps its hit area).
+  &__tracked {
+    align-self: center;
+    min-height: 0;
+    font-size: var(--phone-caption);
+  }
 }
 
 .CategoryManager {
