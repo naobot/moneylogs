@@ -15,6 +15,8 @@ type CurrencySelectProps = {
   exclude?: ReadonlyArray<Currency>;
   /** Codes to offer besides the person's own (the log's currency). */
   extra?: ReadonlyArray<Currency>;
+  /** Add a currency picked from the search to the person's own (see useCurrencyPicker). */
+  remember?: boolean;
 };
 
 /**
@@ -31,8 +33,9 @@ export const CurrencySelect = ({
   hint,
   exclude,
   extra,
+  remember,
 }: CurrencySelectProps) => {
-  const picker = useCurrencyPicker({ value, onChange, exclude, extra });
+  const picker = useCurrencyPicker({ value, onChange, exclude, extra, remember });
   return (
     <Select
       id={id}

@@ -13,6 +13,11 @@ type CurrencyPickerArgs = {
   exclude?: ReadonlyArray<Currency>;
   /** Codes to offer besides your own (the log's currency). */
   extra?: ReadonlyArray<Currency>;
+  /**
+   * Add a currency picked from the search to your own (default). Off where a form saves
+   * the list itself (the welcome wizard, /me).
+   */
+  remember?: boolean;
 };
 
 /**
@@ -26,6 +31,7 @@ export const useCurrencyPicker = ({
   onChange,
   exclude = [],
   extra = [],
+  remember = true,
 }: CurrencyPickerArgs): {
   value: Currency;
   options: SelectOption[];
@@ -57,7 +63,7 @@ export const useCurrencyPicker = ({
 
   const pick = (code: string) => {
     const added = withCurrency(user, code);
-    if (user && added) {
+    if (remember && user && added) {
       track("add_currency");
       // Loaded on use, so the pickers (shared components) don't load Firebase when imported.
       import("@/hooks/useUserQuery")

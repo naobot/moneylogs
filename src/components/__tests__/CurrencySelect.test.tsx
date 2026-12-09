@@ -67,6 +67,19 @@ describe("CurrencySelect", () => {
     expect(track).toHaveBeenCalledWith("add_currency");
   });
 
+  it("leaves the list to the form when it doesn't remember", async () => {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <CurrencySelect id="c" label="currency" value="CAD" onChange={onChange} remember={false} />,
+      ),
+    );
+    searchAndChoose(getByRole(container, "combobox", { name: "currency" }), "baht", "THB");
+    expect(onChange).toHaveBeenCalledWith("THB");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(updateUserFields).not.toHaveBeenCalled();
+  });
+
   it("doesn't write when you pick one you already use", () => {
     const onChange = vi.fn();
     act(() =>

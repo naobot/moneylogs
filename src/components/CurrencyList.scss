@@ -1,0 +1,73 @@
+@use "@/states" as *;
+
+// Your currencies besides the default (CurrencyList.tsx): rows split by faint dashes
+// (itemised), code and name on the left, × on the right; the add picker under them.
+.CurrencyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+  min-width: 0;
+  max-width: 360px;
+}
+
+.CurrencyList__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.CurrencyList__row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-between);
+  min-height: var(--tap-target);
+  font-size: var(--phone-body);
+  border-top: var(--border-hairline) dashed var(--ink-faint);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.CurrencyList__code {
+  font-weight: bold;
+}
+
+.CurrencyList__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--phone-small);
+  color: var(--ink-muted);
+  text-transform: lowercase;
+}
+
+// A bare ×, 44px to tap (as the budgets' RemoveButton).
+.CurrencyList__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--tap-target);
+  min-height: var(--tap-target);
+  margin-right: -12px;
+  padding: 0;
+  font: inherit;
+  font-size: 1.15em;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  @include hover("&:focus-visible", "&:hover") {
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &:focus-visible {
+    outline: var(--border-rule) solid var(--focus-ring);
+  }
+}

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test"
 import { act, ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-// S10: the login page (log in and register) and the welcome wizard's first two steps.
+// S10: the login page (log in and register) and the welcome wizard's steps.
 vi.mock("@/config/firebase-config", () => ({
   auth: { currentUser: null },
   db: {},
@@ -62,6 +62,7 @@ vi.mock("@/hooks/usePlaceIndex", async () => {
 import { Auth } from "@/pages/auth";
 import { WelcomeWizard } from "@/features/onboarding/WelcomeWizard";
 import { PHONE, useVisualHarness } from "@/test/visual";
+import { choose, searchAndChoose } from "@/test/select";
 
 const WIDE = { width: 1440, height: 900 };
 
@@ -149,5 +150,32 @@ describe("login + welcome (visual)", () => {
     expect(chosen?.textContent).toContain("Kyoto, Japan");
     expect(chosen?.getAttribute("aria-selected")).toBe("true");
     await v.sizes("welcome location");
+  });
+
+  it("phone: welcome, the currency step with other currencies", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("/welcome?step=3", <WelcomeWizard />, PHONE.height));
+    const add = () => {
+      const label = [...v.container.querySelectorAll("label")].find(
+        (l) => l.textContent === "add a currency",
+      )!;
+      return v.container.querySelector<HTMLElement>(`[id="${label.htmlFor}"]`)!;
+    };
+    choose(add(), "CAD");
+    searchAndChoose(add(), "baht", "THB");
+    // At rest: picking leaves focus on the control.
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    await v.settled();
+    const rows = [...v.container.querySelectorAll(".CurrencyList__row")];
+    expect(rows.map((r) => r.querySelector(".CurrencyList__code")?.textContent)).toEqual([
+      "CAD",
+      "THB",
+    ]);
+    // Code and name on the left, × at the right edge.
+    const row = rows[0].getBoundingClientRect();
+    const remove = rows[0].querySelector(".CurrencyList__remove")!.getBoundingClientRect();
+    expect(row.right - remove.right).toBeLessThan(1);
+    expect(remove.height).toBeGreaterThanOrEqual(44);
+    await v.sizes("welcome currency");
   });
 });

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { CURRENCIES } from "@/utils/currency";
-import { findCurrencies, MAX_FINDS, userCurrencies, withCurrency } from "@/utils/currencySearch";
+import {
+  currencyListToSave,
+  findCurrencies,
+  MAX_FINDS,
+  otherCurrencies,
+  userCurrencies,
+  withCurrency,
+} from "@/utils/currencySearch";
 
 const codes = (query: string, opts?: Parameters<typeof findCurrencies>[1]) =>
   findCurrencies(query, opts).map((c) => c.code);
@@ -71,5 +78,21 @@ describe("findCurrencies", () => {
 
   it("caps a broad search", () => {
     expect(codes("a").length).toBe(MAX_FINDS);
+  });
+});
+
+describe("otherCurrencies + currencyListToSave", () => {
+  it("shows your list without the default", () => {
+    expect(otherCurrencies({ defaultCurrency: "CAD", currencies: ["CAD", "JPY"] }, "CAD")).toEqual([
+      "JPY",
+    ]);
+    // A default picked but not saved yet comes out of the others too.
+    expect(otherCurrencies({ defaultCurrency: "CAD", currencies: ["CAD", "JPY"] }, "JPY")).toEqual([
+      "CAD",
+    ]);
+  });
+
+  it("saves the default first, each code once, real ones only", () => {
+    expect(currencyListToSave("EUR", ["GBP", "EUR", "DOGE", "GBP"])).toEqual(["EUR", "GBP"]);
   });
 });

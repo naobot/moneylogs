@@ -27,6 +27,8 @@ type UpdateUserProfileArgs = {
   timezone: string;
   timezonePlace?: string;
   defaultCurrency?: Currency;
+  /** Every currency they use, the default first; absent leaves it as it is. */
+  currencies?: Currency[];
   /** Set when a place was picked: its fields, or null for a bare zone. Absent: untouched. */
   placeFields?: PlaceFields | null;
   /** The buddy's weather, holiday and season lines (absent on the doc = on). */
@@ -103,6 +105,7 @@ export const useUserQuery = () => {
     timezone,
     timezonePlace,
     defaultCurrency,
+    currencies,
     placeFields,
     buddyLocal,
   }: UpdateUserProfileArgs): Promise<void> => {
@@ -116,6 +119,7 @@ export const useUserQuery = () => {
       timezonePlace: timezonePlace || deleteField(),
       ...placeFieldsPatch(timezonePlace, placeFields),
       ...(defaultCurrency ? { defaultCurrency } : {}),
+      ...(currencies ? { currencies } : {}),
       ...(buddyLocal === undefined ? {} : { buddyLocal }),
     });
   };

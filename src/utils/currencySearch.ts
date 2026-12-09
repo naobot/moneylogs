@@ -14,6 +14,16 @@ export const userCurrencies = (user?: CurrencyUser | null): Currency[] => {
   return [...new Set([user?.defaultCurrency, ...listed])].filter(isCurrency);
 };
 
+/** Your currencies besides the default, in your order (what the list editors show). */
+export const otherCurrencies = (user: CurrencyUser | null | undefined, defaultCurrency: Currency) =>
+  userCurrencies(user).filter((c) => c !== defaultCurrency);
+
+/** users.currencies as the editors save it: the default first, then the others, each once. */
+export const currencyListToSave = (
+  defaultCurrency: Currency,
+  others: ReadonlyArray<Currency>,
+): Currency[] => [...new Set([defaultCurrency, ...others])].filter(isCurrency);
+
 /** users.currencies with `code` added at the end, or null if they already use it. */
 export const withCurrency = (user: CurrencyUser | null | undefined, code: Currency) => {
   const mine = userCurrencies(user);
