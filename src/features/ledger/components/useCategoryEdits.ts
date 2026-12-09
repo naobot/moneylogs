@@ -39,7 +39,7 @@ export const useCategoryEdits = (
   const [pending, setPending] = useState<PendingEdit[]>([]);
   const [budgetDrafts, setBudgetDrafts] = useState<BudgetDrafts>({});
   // The monthly total fields being typed into, by currency (raw text).
-  const [totalDrafts, setTotalDrafts] = useState<Partial<Record<Currency, string>>>({});
+  const [totalDrafts, setTotalDrafts] = useState<Record<Currency, string>>({});
   const [saveFailed, setSaveFailed] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const nextKey = useRef(0);

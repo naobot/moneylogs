@@ -467,22 +467,30 @@ service cloud.firestore {
         && (!('monthlyBudget' in d) || validTotals(d.monthlyBudget));
     }
 
-    // A positive amount up to MAX_BUDGET (src/utils/ledgerCategories.ts), if present.
-    function validAmountAt(m, currency) {
-      return !(currency in m)
-        || ((m[currency] is int || m[currency] is float)
-            && m[currency] > 0 && m[currency] <= 1000000000);
+    // A positive amount up to MAX_BUDGET (src/utils/ledgerCategories.ts).
+    function validAmount(v) {
+      return (v is int || v is float) && v > 0 && v <= 1000000000;
     }
 
-    // Monthly totals per currency: only known currencies (CURRENCIES in
-    // src/utils/currency.ts), each a real amount.
+    // Monthly totals per currency: up to 12 currencies, each keyed by a 3-letter code
+    // (any in src/utils/currencyList.ts) and each a real amount. Rules can't loop, so
+    // the amounts are checked one index at a time.
     function validTotals(m) {
       return m is map
-        && m.keys().hasOnly(['JPY', 'USD', 'CAD', 'KRW', 'CNY', 'SGD', 'EUR', 'GBP', 'NTD', 'AUD', 'MYR'])
-        && validAmountAt(m, 'JPY') && validAmountAt(m, 'USD') && validAmountAt(m, 'CAD')
-        && validAmountAt(m, 'KRW') && validAmountAt(m, 'CNY') && validAmountAt(m, 'SGD')
-        && validAmountAt(m, 'EUR') && validAmountAt(m, 'GBP') && validAmountAt(m, 'NTD')
-        && validAmountAt(m, 'AUD') && validAmountAt(m, 'MYR');
+        && m.size() <= 12
+        && (m.size() == 0 || m.keys().join(',').matches('^[A-Z]{3}(,[A-Z]{3})*$'))
+        && (m.size() <= 0 || validAmount(m.values()[0]))
+        && (m.size() <= 1 || validAmount(m.values()[1]))
+        && (m.size() <= 2 || validAmount(m.values()[2]))
+        && (m.size() <= 3 || validAmount(m.values()[3]))
+        && (m.size() <= 4 || validAmount(m.values()[4]))
+        && (m.size() <= 5 || validAmount(m.values()[5]))
+        && (m.size() <= 6 || validAmount(m.values()[6]))
+        && (m.size() <= 7 || validAmount(m.values()[7]))
+        && (m.size() <= 8 || validAmount(m.values()[8]))
+        && (m.size() <= 9 || validAmount(m.values()[9]))
+        && (m.size() <= 10 || validAmount(m.values()[10]))
+        && (m.size() <= 11 || validAmount(m.values()[11]));
     }
 
     // The one record naming both ledgers of a sublog link (functions/src/sublogs.ts).
@@ -546,7 +554,7 @@ service cloud.firestore {
                ['amount', 'currency', 'categoryId', 'date', 'month',
                 'author', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
           && (d.amount is int || d.amount is float) && d.amount > 0
-          && d.currency is string && d.currency.size() == 3
+          && d.currency is string && d.currency.matches('^[A-Z]{3}$')
           && d.categoryId is string && d.categoryId.size() > 0
           && (!('kind' in d) || d.kind == 'credit')
           && (d.categoryId != '__income' || d.get('kind', null) == 'credit')
@@ -609,7 +617,7 @@ service cloud.firestore {
           && d.categoryId is string && d.categoryId.size() > 0
           && d.label is string && d.label.size() > 0 && d.label.size() <= 40
           && (d.amount is int || d.amount is float) && d.amount > 0 && d.amount <= 1000000000
-          && d.currency in ['JPY', 'USD', 'CAD', 'KRW', 'CNY', 'SGD', 'EUR', 'GBP', 'NTD', 'AUD', 'MYR']
+          && d.currency is string && d.currency.matches('^[A-Z]{3}$')
           && validRepeat(d.repeat)
           && (!('paused' in d) || d.paused is bool)
           // A day already logged by hand (the add form's "repeat"): booking starts after it.

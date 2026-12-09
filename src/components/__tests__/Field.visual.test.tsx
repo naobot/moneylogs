@@ -4,6 +4,7 @@ import Field from "@/components/Field";
 import TextArea from "@/components/TextArea";
 import Select, { InlineSelect } from "@/components/Select";
 import Amount from "@/components/Amount";
+import CurrencySelect from "@/components/CurrencySelect";
 import { PHONE, useVisualHarness } from "@/test/visual";
 
 const noop = () => {};
@@ -122,23 +123,50 @@ describe("Field, TextArea, Select, Amount (visual)", () => {
     await v.settled();
     const list = document.getElementById(button.getAttribute("aria-controls")!)!;
     const box = button.closest(".Field__box")!.getBoundingClientRect();
-    const panel = list.parentElement!.getBoundingClientRect();
+    const popover = list.closest(".SelectList")!;
+    const panel = popover.getBoundingClientRect();
     // Under the frame, at least as wide as it.
     expect(panel.top).toBeGreaterThanOrEqual(box.bottom);
     expect(panel.left).toBeCloseTo(box.left, 0);
     expect(panel.width).toBeCloseTo(box.width, 0);
     const chosen = list.querySelector('[aria-selected="true"]')!;
     expect(getComputedStyle(chosen).backgroundColor).not.toBe(
-      getComputedStyle(list.parentElement!).backgroundColor,
+      getComputedStyle(popover).backgroundColor,
     );
     await v.sizes("inputs · select open");
     // On a phone too: the same width, not slid sideways.
     await v.viewport(PHONE);
     await v.settled();
     const phoneBox = button.closest(".Field__box")!.getBoundingClientRect();
-    const phonePanel = list.parentElement!.getBoundingClientRect();
+    const phonePanel = popover.getBoundingClientRect();
     expect(phonePanel.left).toBeCloseTo(phoneBox.left, 0);
     expect(phonePanel.width).toBeCloseTo(phoneBox.width, 0);
+  });
+
+  it("searches every currency from the currency list's > line", async () => {
+    v.render(
+      <div style={{ minHeight: 480 }}>
+        <CurrencySelect id="currency" label="currency" value="CAD" onChange={noop} />
+      </div>,
+    );
+    const button = v.container.querySelector<HTMLButtonElement>("[role=combobox]")!;
+    act(() => button.click());
+    const input = document.querySelector<HTMLInputElement>(".SelectList__search input")!;
+    act(() => {
+      input.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "dollar",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await v.settled();
+    const popover = input.closest(".SelectList")!;
+    // The search line stays put while the finds scroll under it.
+    expect(getComputedStyle(input.closest(".SelectList__search")!).position).toBe("sticky");
+    const detail = popover.querySelector(".SelectList__detail")!;
+    expect(getComputedStyle(detail).textTransform).toBe("lowercase");
+    await v.sizes("inputs · currency search");
   });
 
   it("grows a text area from 3 to 8 lines, then scrolls", async () => {

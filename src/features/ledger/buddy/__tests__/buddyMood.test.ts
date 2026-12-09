@@ -93,6 +93,21 @@ describe("buddyMood with a budget", () => {
     expect(state.facts.currency).toBe("JPY");
   });
 
+  it("watches budgets in less common currencies", () => {
+    const categories: LedgerCategory[] = [
+      { id: "food", name: "Food", order: 0, budget: { THB: 10000 } },
+    ];
+    const state = buddyMood({
+      ledgerId: "l1",
+      categories,
+      current: monthDoc("2026-11", { food: { THB: 12000 } }),
+      today: TODAY,
+      localHour: 12,
+    });
+    expect(state.mood).toBe("alarmed");
+    expect(state.facts).toMatchObject({ currency: "THB", hasBudget: true });
+  });
+
   it("isn't delighted in the first couple of days", () => {
     const state = buddyMood({
       ledgerId: "l1",

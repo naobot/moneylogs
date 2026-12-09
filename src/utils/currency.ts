@@ -1,7 +1,9 @@
 import { Currency } from "@/types/user";
 import { storage } from "@/platform";
+import { CURRENCY_LIST } from "./currencyList";
 
-// Display order for currency pickers, shared by social posts and financial entries.
+// The common currencies, in display order: pickers offer these, and lists drawn from
+// data put them first (orderCurrencies).
 export const CURRENCIES: Array<Currency> = [
   "JPY",
   "USD",
@@ -18,8 +20,36 @@ export const CURRENCIES: Array<Currency> = [
 
 export const LAST_CURRENCY_KEY = "ML__lastCurrency";
 
+const BY_CODE = new Map(CURRENCY_LIST.map((c) => [c.code, c]));
+
+/** A code anyone can pick: one in CURRENCY_LIST. */
 export const isCurrency = (value: unknown): value is Currency =>
-  typeof value === "string" && (CURRENCIES as string[]).includes(value);
+  typeof value === "string" && BY_CODE.has(value);
+
+/** The currency's English name ("Japanese Yen"), or the code itself if it's unknown. */
+export const currencyName = (code: Currency): string => BY_CODE.get(code)?.name ?? code;
+
+/**
+ * Codes in the app's display order: the CURRENCIES ones in their order, then any others
+ * alphabetically, each once. For lists drawn from data (the currencies a month used),
+ * which can hold any code.
+ */
+export const orderCurrencies = (codes: Iterable<Currency>): Currency[] => {
+  const rank = (c: Currency) => {
+    const i = CURRENCIES.indexOf(c);
+    return i === -1 ? CURRENCIES.length : i;
+  };
+  return [...new Set(codes)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+};
+
+/**
+ * Codes by how often they're used, most first; ties in the app's display order. Codes
+ * with a count of 0 or less are left out.
+ */
+export const currenciesByCount = (counts: ReadonlyMap<Currency, number>): Currency[] =>
+  orderCurrencies([...counts].filter(([, n]) => n > 0).map(([c]) => c)).sort(
+    (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
+  );
 
 /** The app-wide fallback when a user has neither a default nor a last-used currency. */
 export const FALLBACK_CURRENCY: Currency = "JPY";

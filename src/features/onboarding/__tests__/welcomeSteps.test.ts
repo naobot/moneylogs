@@ -16,6 +16,7 @@ const complete: WelcomeState = {
   timezone: "Asia/Tokyo",
   timezonePlace: "",
   defaultCurrency: "JPY",
+  otherCurrencies: [],
 };
 
 describe("validators", () => {

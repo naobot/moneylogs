@@ -55,7 +55,7 @@ vi.mock("@/data/city-coords.json", () => ({
 }));
 
 import { WelcomeWizard } from "@/features/onboarding/WelcomeWizard";
-import { choose } from "@/test/select";
+import { choose, optionsOf, searchAndChoose } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,6 +118,14 @@ describe("WelcomeWizard", () => {
   const chooseCurrency = (value: string) => {
     choose(container.querySelector<HTMLElement>("#welcome-default-currency")!, value);
   };
+  const addSelect = () => {
+    const label = Array.from(container.querySelectorAll("label")).find(
+      (l) => l.textContent === "add a currency",
+    )!;
+    return container.querySelector<HTMLElement>(`[id="${label.htmlFor}"]`)!;
+  };
+  const listed = () =>
+    Array.from(container.querySelectorAll(".CurrencyList__code")).map((el) => el.textContent);
 
   it("asks one thing per step, saving each, then lands on the personal log", async () => {
     render("/welcome");
@@ -152,6 +160,16 @@ describe("WelcomeWizard", () => {
 
     expect(question()).toMatch(/currency/);
     chooseCurrency("CAD");
+    // A new account starts with no other currencies; the default can't be added again.
+    expect(listed()).toEqual([]);
+    expect(optionsOf(addSelect()).map((o) => o.value)).not.toContain("CAD");
+    choose(addSelect(), "JPY");
+    searchAndChoose(addSelect(), "baht", "THB");
+    expect(listed()).toEqual(["JPY", "THB"]);
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[aria-label="remove JPY"]')!.click(),
+    );
+    expect(listed()).toEqual(["THB"]);
     await click("Take me home");
 
     expect(ensurePersonalLedger).toHaveBeenCalledWith({
@@ -160,6 +178,7 @@ describe("WelcomeWizard", () => {
     });
     expect(updateUserFields).toHaveBeenLastCalledWith("doc-1", {
       defaultCurrency: "CAD",
+      currencies: ["CAD", "THB"],
       onboardingPending: "<deleteField>",
     });
     // The personal log is made before onboarding is marked done.
@@ -167,6 +186,21 @@ describe("WelcomeWizard", () => {
       updateUserFields.mock.invocationCallOrder.at(-1)!,
     );
     expect(container.querySelector("#landed")?.textContent).toBe("home");
+  });
+
+  it("saves a default picked from the other currencies once, first", async () => {
+    render("/welcome?step=3");
+    expect(question()).toMatch(/currency/);
+    choose(addSelect(), "EUR");
+    choose(addSelect(), "GBP");
+    chooseCurrency("EUR");
+    // It moves up to the default: the list shows only the others.
+    expect(listed()).toEqual(["GBP"]);
+    await click("Take me home");
+    expect(updateUserFields).toHaveBeenLastCalledWith(
+      "doc-1",
+      expect.objectContaining({ defaultCurrency: "EUR", currencies: ["EUR", "GBP"] }),
+    );
   });
 
   const pickPlace = (typed: string, option: string) => {

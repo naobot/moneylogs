@@ -15,10 +15,12 @@ import dayjs from "@/utils/configuredDayjs";
 import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
 import { placeFieldsForSave, placeFieldsPatch } from "@/utils/placeCoords";
 import { ledgerStartCurrency } from "@/utils/currency";
+import { currencyListToSave, otherCurrencies } from "@/utils/currencySearch";
 import { reportError, trackStep } from "@/utils/reportError";
 
 import Field from "@/components/Field";
 import SectionLabel from "@/components/SectionLabel";
+import CurrencyList from "@/components/CurrencyList";
 import CurrencySelect from "@/components/CurrencySelect";
 import PlacePicker from "@/components/PlacePicker";
 import Wizard from "@/components/Wizard/Wizard";
@@ -52,6 +54,11 @@ const initialState = (user: UserData): WelcomeState => ({
   timezone: user.timezone || guessTimezone(),
   timezonePlace: user.timezonePlace ?? "",
   defaultCurrency: ledgerStartCurrency(user),
+  // A new account has no list yet: start empty rather than on the common ones, so its
+  // pickers offer only what it names here. A list saved on an earlier visit comes back.
+  otherCurrencies: user.currencies
+    ? otherCurrencies(user, user.defaultCurrency ?? ledgerStartCurrency(user))
+    : [],
 });
 
 /**
@@ -142,6 +149,7 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
         });
         await updateUserFields(user.id, {
           defaultCurrency: state.defaultCurrency,
+          currencies: currencyListToSave(state.defaultCurrency, state.otherCurrencies),
           onboardingPending: deleteField(),
         });
         return;
@@ -256,11 +264,20 @@ const WelcomeWizardForm = ({ user }: { user: UserData }) => {
             label="default currency"
             value={state.defaultCurrency}
             onChange={(defaultCurrency) => update({ defaultCurrency })}
+            remember={false}
           />
           <p className="Wizard__hint">
             Your personal log starts in it, and so do new posts until you pick another currency on
-            this device. Any entry can still use a different one.
+            this device.
           </p>
+          <CurrencyList
+            label="other currencies"
+            aside="optional"
+            value={state.otherCurrencies}
+            exclude={[state.defaultCurrency]}
+            onChange={(otherCurrencies) => update({ otherCurrencies })}
+            hint="Currency pickers offer these. Any other can still be found by searching, and is remembered once you use it."
+          />
         </>
       );
       break;

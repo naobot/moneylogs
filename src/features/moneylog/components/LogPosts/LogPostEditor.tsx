@@ -35,6 +35,7 @@ import RowButton from "@/components/RowButton";
 import TipButton from "@/components/TipButton";
 
 import { CURRENCIES, LAST_CURRENCY_KEY, postStartCurrency } from "@/utils/currency";
+import { userCurrencies } from "@/utils/currencySearch";
 import { AmountRow, amountRows, normaliseAmounts, sameRows } from "@/utils/postAmounts";
 import { sumAllAmountsIn } from "@/utils/postCalculator";
 import { parseAmount } from "@/utils/ledgerEntries";
@@ -205,7 +206,10 @@ const LogPostEditor = forwardRef(
       if (next.isValid()) newEntryDateSet(next.valueOf());
     };
 
-    const unusedCurrency = CURRENCIES.find((c) => !rowCurrencies.includes(c));
+    // A new row starts in the first of your currencies the post doesn't have yet.
+    const unusedCurrency = [...userCurrencies(user), ...CURRENCIES].find(
+      (c) => !rowCurrencies.includes(c),
+    );
 
     const handleAddRow = () => {
       if (unusedCurrency)
@@ -292,11 +296,11 @@ const LogPostEditor = forwardRef(
     // The post's day where it's filed: its own zone, else the profile's, else this device's.
     const pickerDay = dayjs(newEntryDate).tz(newTimezone).format("YYYY-MM-DD");
 
-    // Every currency at once: each row gets its total from the text, and a currency the
-    // text names unmistakably gets a row of its own.
+    // Every currency at once: each row gets its total from the text, and one of your
+    // currencies the text names unmistakably gets a row of its own.
     const handleClickCalculator = () => {
       if (!newEntryContent) return;
-      const next = sumAllAmountsIn(newEntryContent, rows);
+      const next = sumAllAmountsIn(newEntryContent, rows, userCurrencies(user));
       if (!sameRows(next, rows)) setRowsFromOutside(next);
     };
 
@@ -506,9 +510,7 @@ const LogPostEditor = forwardRef(
                     value={amountText(i)}
                     onChange={(raw) => handleAmountChange(i, raw)}
                     currency={row.currency}
-                    currencies={CURRENCIES.filter(
-                      (c) => c === row.currency || !rowCurrencies.includes(c),
-                    )}
+                    excludeCurrencies={rowCurrencies}
                     onCurrencyChange={handleSelectCurrency(i)}
                   />
                   {i === 0 && rows.length > 1 && (

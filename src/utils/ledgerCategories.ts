@@ -1,6 +1,6 @@
 import { LedgerCategory } from "@/types/ledger";
 import { Currency } from "@/types/user";
-import { CURRENCIES, isCurrency } from "@/utils/currency";
+import { CURRENCIES, isCurrency, orderCurrencies } from "@/utils/currency";
 import { parseAmount } from "@/utils/ledgerEntries";
 import { MAX_CATEGORY_NAME_LENGTH, normaliseCategoryName } from "@/utils/ledger";
 // Shared with the Cloud Functions, so budget alerts and the buddy agree on what's fixed.
@@ -99,7 +99,14 @@ export const budgetDraftOps = (
 ): CategoryOp[] => {
   const ops: CategoryOp[] = [];
   for (const category of categories) {
-    for (const currency of CURRENCIES) {
+    // Every currency with a draft for this category (any code can be budgeted).
+    const prefix = budgetDraftKey(category.id, "");
+    const currencies = orderCurrencies(
+      Object.keys(drafts)
+        .filter((key) => key.startsWith(prefix))
+        .map((key) => key.slice(prefix.length)),
+    );
+    for (const currency of currencies) {
       const raw = drafts[budgetDraftKey(category.id, currency)];
       if (raw === undefined || budgetFieldError(raw)) continue;
       const saved = category.budget?.[currency];
@@ -111,6 +118,34 @@ export const budgetDraftOps = (
   return ops;
 };
 
+/**
+ * The currency a new budget field (a category's, or the monthly total's) starts in: one
+ * with text typed, else the one picked, else the log's, else the first of your own (then
+ * the common ones) without a budget yet. Undefined only if every one is taken.
+ */
+export const newBudgetCurrency = ({
+  budgeted,
+  typed,
+  picked,
+  defaultCurrency,
+  mine,
+}: {
+  /** Currencies that already have a budget. */
+  budgeted: ReadonlyArray<Currency>;
+  /** Codes with text typed in a new field. */
+  typed: ReadonlyArray<Currency>;
+  picked: Currency | null;
+  defaultCurrency: Currency;
+  /** The person's own currencies (userCurrencies). */
+  mine: ReadonlyArray<Currency>;
+}): Currency | undefined => {
+  const free = (c: Currency) => !budgeted.includes(c);
+  return (
+    typed.find(free) ??
+    (picked && free(picked) ? picked : [defaultCurrency, ...mine, ...CURRENCIES].find(free))
+  );
+};
+
 /** The currency most active budgets are in, else the fallback (e.g. the log's default). */
 export const preferredBudgetCurrency = (
   categories: ReadonlyArray<LedgerCategory>,
@@ -119,7 +154,7 @@ export const preferredBudgetCurrency = (
   const counts = new Map<Currency, number>();
   for (const c of categories) {
     if (c.archived) continue;
-    for (const currency of CURRENCIES) {
+    for (const currency of orderCurrencies(Object.keys(c.budget ?? {}))) {
       if ((c.budget?.[currency] ?? 0) > 0) counts.set(currency, (counts.get(currency) ?? 0) + 1);
     }
   }
@@ -134,7 +169,7 @@ export const preferredBudgetCurrency = (
 /** Whether anything is budgeted: a category budget, or a monthly total (`totals`). */
 export const hasAnyBudget = (
   categories: ReadonlyArray<LedgerCategory>,
-  totals?: Partial<Record<Currency, number>>,
+  totals?: Record<Currency, number>,
 ): boolean =>
   Object.values(totals ?? {}).some((amount) => (amount ?? 0) > 0) ||
   categories.some(

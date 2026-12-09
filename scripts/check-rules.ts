@@ -591,6 +591,84 @@ async function main() {
   await allowed("the owner deleting a scheduled entry", () => deleteDoc(scheduledEntry));
   await allowed("the owner deleting their schedule", () => deleteDoc(scheduleRef));
 
+  console.log("\nany ISO currency (not only the common ones)");
+  await allowed("a schedule in THB", () =>
+    addDoc(schedules, scheduleData(alice, { currency: "THB" })),
+  );
+  await denied("a schedule in a lowercase code", () =>
+    addDoc(schedules, scheduleData(alice, { currency: "thb" })),
+  );
+  await allowed("an entry in THB", () => addDoc(entries, entryData({ currency: "THB" })));
+  await denied("an entry in a 4-letter code", () =>
+    addDoc(entries, entryData({ currency: "BAHT" })),
+  );
+  await allowed("monthly totals in THB and JPY", () =>
+    updateDoc(ledgerRef, { monthlyBudget: { THB: 5000, JPY: 30000 } }),
+  );
+  await denied("a monthly total of 0 in a less common currency", () =>
+    updateDoc(ledgerRef, { monthlyBudget: { JPY: 30000, THB: 0 } }),
+  );
+  await denied("a monthly total keyed by a word", () =>
+    updateDoc(ledgerRef, { monthlyBudget: { baht: 5000 } }),
+  );
+  const thirteen = Object.fromEntries(
+    "AED ARS BRL CHF CZK DKK HKD HUF IDR INR MXN NZD PHP".split(" ").map((c) => [c, 1]),
+  );
+  await denied("monthly totals in 13 currencies", () =>
+    updateDoc(ledgerRef, { monthlyBudget: thirteen }),
+  );
+  await allowed("clearing the monthly totals", () => updateDoc(ledgerRef, { monthlyBudget: {} }));
+
+  console.log("\nledger settings still save beside the totals (PR #402 review)");
+  await allowed("totals in all 11 common currencies (the most the old rules allowed)", () =>
+    updateDoc(ledgerRef, {
+      monthlyBudget: Object.fromEntries(
+        "JPY USD CAD KRW CNY SGD EUR GBP NTD AUD MYR".split(" ").map((c) => [c, 100]),
+      ),
+    }),
+  );
+  await allowed("a member editing categories while those totals are saved", () =>
+    updateDoc(ledgerRef, {
+      categories: [{ id: "housing", name: "Housing", order: 0, budget: { CAD: 1200, THB: 9000 } }],
+    }),
+  );
+  await allowed("a member changing the default currency to a less common one", () =>
+    updateDoc(ledgerRef, { defaultCurrency: "THB" }),
+  );
+  await allowed("a member changing the member cap", () =>
+    updateDoc(ledgerRef, { max_participants: 4 }),
+  );
+  await allowed("totals in 12 currencies, decimals included", () =>
+    updateDoc(ledgerRef, {
+      monthlyBudget: Object.fromEntries(
+        "AED ARS BRL CHF CZK DKK HKD HUF IDR INR MXN NZD".split(" ").map((c) => [c, 10.5]),
+      ),
+    }),
+  );
+  await denied("a 12th currency's amount over the cap", () =>
+    updateDoc(ledgerRef, {
+      monthlyBudget: Object.fromEntries(
+        "AED ARS BRL CHF CZK DKK HKD HUF IDR INR MXN NZD"
+          .split(" ")
+          .map((c, i) => [c, i === 11 ? 2_000_000_000 : 1]),
+      ),
+    }),
+  );
+  // Totals are set after creation; creating takes only the settings below.
+  await allowed("a new ledger in THB", () =>
+    setDoc(doc(collection(db, "ledgers")), {
+      title: "bangkok",
+      max_participants: 1,
+      members: [alice.ref],
+      memberUids: [alice.uid],
+      categories: [],
+      defaultCurrency: "THB",
+      createdAt: serverTimestamp(),
+      createdBy: alice.uid,
+    }),
+  );
+  await allowed("clearing the totals again", () => updateDoc(ledgerRef, { monthlyBudget: {} }));
+
   console.log("\nledger credits (refunds + income)");
   await allowed("a refund against a category", () =>
     addDoc(entries, entryData({ kind: "credit", note: "returned shoes" })),
@@ -632,6 +710,18 @@ async function main() {
   });
   await allowed("a member keeping a finished month's budgets", () =>
     setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-10"), snapshotData()),
+  );
+  await allowed("a kept month with monthly totals in THB and CAD", () =>
+    setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-08"), {
+      ...snapshotData(),
+      monthlyBudget: { THB: 30000, CAD: 2500 },
+    }),
+  );
+  await denied("a kept month with a malformed total", () =>
+    setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-07"), {
+      ...snapshotData(),
+      monthlyBudget: { thb: 30000 },
+    }),
   );
   await denied("rewriting a kept month", () =>
     setDoc(doc(db, "ledgers", ledgerRef.id, "budgetSnapshots", "2026-10"), snapshotData()),

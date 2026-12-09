@@ -56,6 +56,7 @@ vi.mock("@/data/city-coords.json", () => ({
 }));
 
 import { ProfileSection } from "@/features/account/ProfileSection";
+import { choose, searchAndChoose } from "@/test/select";
 
 describe("ProfileSection", () => {
   let container: HTMLDivElement;
@@ -137,6 +138,69 @@ describe("ProfileSection", () => {
     await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
     expect(lastSave()).toMatchObject({ timezone: "Asia/Tokyo", timezonePlace: "Kyoto, Japan" });
     expect(lastSave().placeFields).toBeUndefined();
+  });
+  describe("currencies", () => {
+    const baseUser = state.user;
+    afterEach(() => {
+      state.user = baseUser;
+    });
+
+    const listed = () =>
+      Array.from(container.querySelectorAll(".CurrencyList__code")).map((el) => el.textContent);
+    const addSelect = () => {
+      const label = Array.from(container.querySelectorAll("label")).find(
+        (l) => l.textContent === "add a currency",
+      )!;
+      return container.querySelector<HTMLElement>(`[id="${label.htmlFor}"]`)!;
+    };
+
+    it("leaves an account that never set a list on the common ones when untouched", async () => {
+      state.user = { ...baseUser, defaultCurrency: "CAD" };
+      render();
+      // What pickers offer now, besides the default.
+      expect(listed()).toContain("JPY");
+      await save();
+      await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+      expect(lastSave().currencies).toBeUndefined();
+    });
+
+    it("saves added and removed currencies, the default first", async () => {
+      state.user = { ...baseUser, defaultCurrency: "CAD", currencies: ["CAD", "JPY"] };
+      render();
+      expect(listed()).toEqual(["JPY"]);
+      searchAndChoose(addSelect(), "baht", "THB");
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('[aria-label="remove JPY"]')!.click(),
+      );
+      expect(listed()).toEqual(["THB"]);
+      await save();
+      await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+      expect(lastSave()).toMatchObject({ defaultCurrency: "CAD", currencies: ["CAD", "THB"] });
+    });
+
+    it("keeps the old default among the others when the default changes", async () => {
+      state.user = { ...baseUser, defaultCurrency: "CAD", currencies: ["CAD", "JPY"] };
+      render();
+      choose(container.querySelector<HTMLElement>("#profile-default-currency")!, "JPY");
+      expect(listed()).toEqual(["CAD"]);
+      await save();
+      await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+      // The saved list already holds both; the default comes first wherever it's read.
+      expect(lastSave()).toMatchObject({ defaultCurrency: "JPY" });
+      expect(lastSave().currencies).toBeUndefined();
+      // A default you didn't use before: the saved one and the rest stay, removable.
+      updateUserProfile.mockClear();
+      choose(container.querySelector<HTMLElement>("#profile-default-currency")!, "USD");
+      expect(listed()).toEqual(["CAD", "JPY"]);
+      for (const code of ["CAD", "JPY"]) {
+        await act(async () =>
+          container.querySelector<HTMLButtonElement>(`[aria-label="remove ${code}"]`)!.click(),
+        );
+      }
+      await save();
+      await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+      expect(lastSave()).toMatchObject({ defaultCurrency: "USD", currencies: ["USD"] });
+    });
   });
 });
 

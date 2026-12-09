@@ -5,7 +5,7 @@
  */
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, Ledger, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
-import { CURRENCIES } from "@/utils/currency";
+import { currenciesByCount } from "@/utils/currency";
 import { formatDate } from "@/utils/dateFormat";
 import dayjs from "@/utils/configuredDayjs";
 import { EntryDay } from "@/utils/ledgerEntries";
@@ -92,12 +92,10 @@ export const currenciesInMonth = (
   for (const { currency } of entries) bump(currency, 1);
   // A roll-up only knows its total entries, so each of its currencies gets a share.
   for (const r of rollups) {
-    const used = CURRENCIES.filter((c) => (r.totals?.[c] ?? 0) > 0);
+    const used = Object.keys(r.totals ?? {}).filter((c) => (r.totals?.[c] ?? 0) > 0);
     for (const c of used) bump(c, r.entryCount / used.length);
   }
-  return CURRENCIES.filter((c) => counts.has(c)).sort(
-    (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
-  );
+  return currenciesByCount(counts);
 };
 
 /** Authors' names from entries and roll-ups, for "by person". */

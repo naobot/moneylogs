@@ -1,21 +1,9 @@
-import React, { createContext, useContext, useEffect } from "react";
+import React, { useContext, useEffect } from "react";
 import * as Sentry from "@sentry/react";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { auth } from "@/config/firebase-config";
-import { useGetUserInfo, UserData } from "@/hooks/useGetUserInfo";
-
-interface CurrentUserContextType {
-  user: UserData | undefined;
-  /** The user doc exists on the server (see useGetUserInfo). */
-  isUserDocSaved: boolean;
-  isLoading: boolean;
-  isSuccess: boolean;
-  isError: boolean;
-  error: unknown;
-  currentLogId: string | undefined;
-}
-
-const CurrentUserContext = createContext<CurrentUserContextType | undefined>(undefined);
+import { useGetUserInfo } from "@/hooks/useGetUserInfo";
+import { CurrentUserContext, CurrentUserContextType } from "./currentUserContextObject";
 
 export const CurrentUserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Use Firebase auth as the source of truth

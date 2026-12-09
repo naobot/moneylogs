@@ -2,7 +2,7 @@ import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, EntryKind, LedgerEntry, LedgerEntryInput } from "@/types/ledger";
 import { spendingEffect } from "../../functions/src/ledgerAggregate";
-import { CURRENCIES } from "@/utils/currency";
+import { orderCurrencies } from "@/utils/currency";
 import { monthKeyOf } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
 
@@ -141,7 +141,7 @@ export const formatEntryAmount = (entry: Pick<LedgerEntry, "amount" | "currency"
 
 /** Currencies present in a totals map, in the app's standard currency order. */
 export const orderedCurrencies = (totals: CurrencyAmounts): Currency[] =>
-  CURRENCIES.filter((c) => totals[c] !== undefined);
+  orderCurrencies(Object.keys(totals).filter((c) => totals[c] !== undefined));
 
 export const formatAmount = (amount: number, currency: Currency): string =>
   `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`;

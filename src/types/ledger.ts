@@ -10,7 +10,7 @@ import type { ScheduleRepeat } from "../../functions/src/schedulePlan";
  * social groups (which allow spectators).
  */
 
-export type CurrencyAmounts = Partial<Record<Currency, number>>;
+export type CurrencyAmounts = Record<Currency, number>;
 
 export type LedgerCategory = {
   id: string; // stable id; entries reference this, never the name

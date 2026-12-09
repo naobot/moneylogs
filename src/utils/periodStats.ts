@@ -1,7 +1,7 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, LedgerCategory, LedgerMonth } from "@/types/ledger";
-import { CURRENCIES } from "@/utils/currency";
+import { currenciesByCount } from "@/utils/currency";
 import { BudgetSnapshot, categoriesForMonth, totalsForMonth } from "@/utils/budgetHistory";
 import { budgetsFor, elapsedDays } from "@/utils/ledgerStats";
 
@@ -55,9 +55,7 @@ export const periodCurrencies = (months: ReadonlyArray<string>, byMonth: MonthDo
       if (n > 0) counts.set(c, (counts.get(c) ?? 0) + 1);
     }
   }
-  return CURRENCIES.filter((c) => counts.has(c)).sort(
-    (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
-  );
+  return currenciesByCount(counts);
 };
 
 /** The period's months that have begun as of the current month. */

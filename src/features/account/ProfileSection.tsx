@@ -12,6 +12,7 @@ import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import ControlledInput from "@/components/ControlledInput";
 import CopyTextArea from "@/features/layout/components/CopyTextArea";
+import CurrencyList from "@/components/CurrencyList";
 import CurrencySelect from "@/components/CurrencySelect";
 import PlacePicker from "@/components/PlacePicker";
 import Switch from "@/components/Switch";
@@ -19,6 +20,7 @@ import { Currency } from "@/types/user";
 import { nextDisplayLocation, Place, placeLabel } from "@/utils/citySearch";
 import { boundPlace, PlaceFields, placeFieldsForSave } from "@/utils/placeCoords";
 import { ledgerStartCurrency } from "@/utils/currency";
+import { currencyListToSave, otherCurrencies, userCurrencies } from "@/utils/currencySearch";
 import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
 
@@ -42,6 +44,9 @@ export const ProfileSection = () => {
   const [newDefaultCurrency, setNewDefaultCurrency] = useState<Currency>(() =>
     ledgerStartCurrency(user),
   );
+  const [newOtherCurrencies, setNewOtherCurrencies] = useState<Currency[]>(() =>
+    otherCurrencies(user, ledgerStartCurrency(user)),
+  );
 
   const isSubmittable = useMemo(() => {
     return !!user?.userId && !!newTimezone;
@@ -57,6 +62,7 @@ export const ProfileSection = () => {
       timezone: string;
       timezonePlace?: string;
       defaultCurrency: Currency;
+      currencies?: Currency[];
       placeFields?: PlaceFields | null;
       /** Only when the switch changed: an untouched (or hidden) switch never writes. */
       buddyLocal?: boolean;
@@ -98,7 +104,23 @@ export const ProfileSection = () => {
     if (user?.defaultCurrency) {
       setNewDefaultCurrency(user.defaultCurrency);
     }
+    setNewOtherCurrencies(otherCurrencies(user, ledgerStartCurrency(user)));
   }, [user]);
+
+  // A new default doesn't drop the saved one from your currencies: it joins the others
+  // (removable there).
+  const changeDefaultCurrency = (next: Currency) => {
+    const saved = ledgerStartCurrency(user);
+    if (next !== saved)
+      setNewOtherCurrencies((prev) => (prev.includes(saved) ? prev : [saved, ...prev]));
+    setNewDefaultCurrency(next);
+  };
+
+  // The list to save, and whether it differs from what pickers offer now (so an account
+  // that never set one keeps the common ones until it changes something here).
+  const currencyList = currencyListToSave(newDefaultCurrency, newOtherCurrencies);
+  const currenciesChanged =
+    currencyList.join() !== userCurrencies({ ...user, defaultCurrency: newDefaultCurrency }).join();
 
   const pickedLabel = (place: Place) => (place.kind === "city" ? placeLabel(place) : undefined);
 
@@ -124,6 +146,7 @@ export const ProfileSection = () => {
         timezone: newTimezone,
         timezonePlace: newTimezonePlace,
         defaultCurrency: newDefaultCurrency,
+        currencies: currenciesChanged ? currencyList : undefined,
         // Only coordinates for the place being saved: a pick the form no longer shows
         // leaves them alone.
         placeFields:
@@ -210,7 +233,15 @@ export const ProfileSection = () => {
           id="profile-default-currency"
           label="default currency"
           value={newDefaultCurrency}
-          onChange={setNewDefaultCurrency}
+          onChange={changeDefaultCurrency}
+          remember={false}
+        />
+        <CurrencyList
+          label="other currencies"
+          value={newOtherCurrencies}
+          exclude={[newDefaultCurrency]}
+          onChange={setNewOtherCurrencies}
+          hint="Currency pickers offer these after your default. Any other can still be found by searching, and is added here once you use it."
         />
       </div>
 

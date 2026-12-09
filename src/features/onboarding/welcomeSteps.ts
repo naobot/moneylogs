@@ -19,6 +19,8 @@ export type WelcomeState = {
   /** The place picked for the timezone ("Kyoto, Japan"), if it was a city. */
   timezonePlace: string;
   defaultCurrency: Currency;
+  /** The other currencies they expect to log (users.currencies after the default). */
+  otherCurrencies: Currency[];
 };
 
 export const MAX_DISPLAY_NAME_LENGTH = 40;
