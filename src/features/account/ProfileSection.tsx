@@ -25,6 +25,7 @@ import { reportError } from "@/utils/reportError";
 import { shareUrl } from "@/utils/shareUrl";
 
 import AvatarEditorModal from "./avatar/AvatarEditorModal";
+import "./ProfileSection.scss";
 
 /** Avatar, display name, location and timezone. */
 export const ProfileSection = () => {
@@ -229,20 +230,22 @@ export const ProfileSection = () => {
           </p>
         )}
 
-        <CurrencySelect
-          id="profile-default-currency"
-          label="default currency"
-          value={newDefaultCurrency}
-          onChange={changeDefaultCurrency}
-          remember={false}
-        />
-        <CurrencyList
-          label="other currencies"
-          value={newOtherCurrencies}
-          exclude={[newDefaultCurrency]}
-          onChange={setNewOtherCurrencies}
-          hint="Currency pickers offer these after your default. Any other can still be found by searching, and is added here once you use it."
-        />
+        <div className="ProfileCurrencies">
+          <CurrencySelect
+            id="profile-default-currency"
+            label="default currency"
+            value={newDefaultCurrency}
+            onChange={changeDefaultCurrency}
+            remember={false}
+          />
+          <CurrencyList
+            label="my other currencies"
+            value={newOtherCurrencies}
+            exclude={[newDefaultCurrency]}
+            onChange={setNewOtherCurrencies}
+            hint="Currency pickers offer these after your default. Any other can still be found by searching, and is added here once you use it."
+          />
+        </div>
       </div>
 
       <div className="ButtonRow">
