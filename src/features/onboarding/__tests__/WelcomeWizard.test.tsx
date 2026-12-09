@@ -55,7 +55,7 @@ vi.mock("@/data/city-coords.json", () => ({
 }));
 
 import { WelcomeWizard } from "@/features/onboarding/WelcomeWizard";
-import { choose, optionsOf, searchAndChoose } from "@/test/select";
+import { choose, optionsOf, searchAndChoose, searchOf } from "@/test/select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -115,9 +115,8 @@ describe("WelcomeWizard", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
-  const chooseCurrency = (value: string) => {
-    choose(container.querySelector<HTMLElement>("#welcome-default-currency")!, value);
-  };
+  const defaultSelect = () => container.querySelector<HTMLElement>("#welcome-default-currency")!;
+  const chooseCurrency = (value: string) => choose(defaultSelect(), value);
   const addSelect = () => {
     const label = Array.from(container.querySelectorAll("label")).find(
       (l) => l.textContent === "add a currency",
@@ -159,11 +158,18 @@ describe("WelcomeWizard", () => {
     expect(updateUserFields.mock.calls.length).toBe(writesBefore);
 
     expect(question()).toMatch(/currency/);
-    chooseCurrency("CAD");
-    // A new account starts with no other currencies; the default can't be added again.
+    // No list of common ones to suggest that's all there is: the default offers just
+    // itself, and any other is found by typing.
+    expect(optionsOf(defaultSelect()).map((o) => o.value)).toEqual(["JPY"]);
+    searchAndChoose(defaultSelect(), "canad", "CAD");
+    // A new account starts with no other currencies, and the picker lists none until
+    // something's typed; the default can't be added again.
     expect(listed()).toEqual([]);
-    expect(optionsOf(addSelect()).map((o) => o.value)).not.toContain("CAD");
-    choose(addSelect(), "JPY");
+    expect(optionsOf(addSelect())).toEqual([]);
+    // Opening it goes straight to typing.
+    act(() => addSelect().click());
+    await vi.waitFor(() => expect(document.activeElement).toBe(searchOf(addSelect())));
+    searchAndChoose(addSelect(), "jp", "JPY");
     searchAndChoose(addSelect(), "baht", "THB");
     expect(listed()).toEqual(["JPY", "THB"]);
     await act(async () =>
@@ -191,8 +197,9 @@ describe("WelcomeWizard", () => {
   it("saves a default picked from the other currencies once, first", async () => {
     render("/welcome?step=3");
     expect(question()).toMatch(/currency/);
-    choose(addSelect(), "EUR");
-    choose(addSelect(), "GBP");
+    searchAndChoose(addSelect(), "eur", "EUR");
+    searchAndChoose(addSelect(), "gbp", "GBP");
+    // The others added below are offered for the default.
     chooseCurrency("EUR");
     // It moves up to the default: the list shows only the others.
     expect(listed()).toEqual(["GBP"]);

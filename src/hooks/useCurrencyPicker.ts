@@ -18,6 +18,12 @@ type CurrencyPickerArgs = {
    * the list itself (the welcome wizard, /me).
    */
   remember?: boolean;
+  /**
+   * List your own currencies (default). Off in the welcome wizard, where a new account's
+   * "own" are only the common fallback: listing them reads as "these are all there is",
+   * so it offers just the value and `extra`, and search for the rest.
+   */
+  listMine?: boolean;
 };
 
 /**
@@ -32,6 +38,7 @@ export const useCurrencyPicker = ({
   exclude = [],
   extra = [],
   remember = true,
+  listMine = true,
 }: CurrencyPickerArgs): {
   value: Currency;
   options: SelectOption[];
@@ -41,7 +48,7 @@ export const useCurrencyPicker = ({
   const user = useMaybeCurrentUser()?.user;
   const mine = userCurrencies(user);
 
-  const offered = [...new Set([...mine, ...extra.filter(isCurrency)])].filter(
+  const offered = [...new Set([...(listMine ? mine : []), ...extra.filter(isCurrency)])].filter(
     (c) => c === value || !exclude.includes(c),
   );
   const options = (offered.includes(value) ? offered : [...offered, value]).map((c) => ({
