@@ -17,9 +17,11 @@ import Modal from "@/components/Modal";
 import Button from "@/components/Button";
 import Field from "@/components/Field";
 
-import LogTitleSection from "./LogTitleSection";
+import Switch from "@/components/Switch";
+import { personalLedgerId } from "@/utils/personalLedger";
+
+import LogIdentity from "./LogIdentity";
 import LogVisibilitySection from "./LogVisibilitySection";
-import LogInviteLinkSection from "./LogInviteLinkSection";
 import type { LogVisibility } from "@/utils/logVisibility";
 
 import { canLeaveLog, leaveSuccessorId } from "./leaveLog";
@@ -54,6 +56,11 @@ type LogActionsModalProps = {
   memberIds?: ReadonlyArray<string>;
   /** Called after leaving. Defaults to going to the dashboard, like onDeleted. */
   onLeft?: () => void;
+  /**
+   * Opens the log's invite sheet (from inside the log), as "invite people" under its name.
+   * Pass it only while the log has room for more members.
+   */
+  onInvite?: () => void;
 };
 
 const deleteLogCallable = httpsCallable<{ kind: LogKind; id: string }, { deleted: boolean }>(
@@ -112,6 +119,7 @@ export const LogActionsModal = ({
   visibility,
   memberIds,
   onLeft,
+  onInvite,
 }: LogActionsModalProps) => {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
@@ -209,7 +217,6 @@ export const LogActionsModal = ({
         track("archive_log", { log_kind: logKindParam(kind), archived: true });
         showToast(`Archived ${logTitle}`, "success");
       }
-      onClose();
     } catch (err) {
       reportError(err, {
         feature: "log_actions",
@@ -248,7 +255,10 @@ export const LogActionsModal = ({
         disabled={leaving.isLoading}
         className="LogActions"
       >
-        <Modal.Header title={`leave ${noun}`} />
+        <Modal.Header
+          title={`leave ${noun}`}
+          back={leaving.isLoading ? undefined : { label: "manage", onClick: backToManage }}
+        />
         <Modal.Body>
           <section className="LogActions__section">
             <p>
@@ -309,13 +319,25 @@ export const LogActionsModal = ({
         disabled={deletion.isLoading}
         className="LogActions"
       >
-        <Modal.Header title={`delete ${noun}`} />
+        <Modal.Header
+          title={`delete ${noun}`}
+          back={deletion.isLoading ? undefined : { label: "manage", onClick: backToManage }}
+        />
         <Modal.Body>
           <section className="LogActions__section">
             <p>
               Delete <strong className="keep-case">{logTitle}</strong>?{" "}
-              <strong>This can't be undone.</strong> It's removed for <em>everyone</em> in it.
+              <strong>This can't be undone.</strong> It's removed for <em>everyone</em> in it:
             </p>
+            <ul>
+              {kind === "financial" ? (
+                <li>every entry, category and monthly stat</li>
+              ) : (
+                <li>every post, comment and uploaded image</li>
+              )}
+              <li>it disappears from all members' navigation, lists and history</li>
+              <li>any achievements earned in it are removed from members' profiles</li>
+            </ul>
             <Field
               className="LogActions__confirm"
               label={
@@ -359,89 +381,100 @@ export const LogActionsModal = ({
     );
   }
 
+  const isPersonal = !!user && logId === personalLedgerId(user.userId);
+  const memberCount = memberIds?.length;
+  const meta = isPersonal
+    ? "your personal log"
+    : [
+        noun,
+        memberCount === undefined ? null : memberCount <= 1 ? "just you" : `${memberCount} members`,
+        isCreator ? "you started it" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} disabled={pending} className="LogActions">
-      <Modal.Header
-        title={
-          <>
-            manage <span className="keep-case">{logTitle}</span>
-          </>
-        }
-      />
+      <Modal.Header title={`manage ${noun}`} />
       <Modal.Body>
-        {isCreator && <LogTitleSection logId={logId} logTitle={logTitle} kind={kind} />}
+        <LogIdentity
+          logId={logId}
+          logTitle={logTitle}
+          kind={kind}
+          meta={meta}
+          canRename={isCreator}
+          onInvite={onInvite}
+        />
+
         {kind === "social" && visibility && (
-          <>
-            <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
-            <LogInviteLinkSection logId={logId} logTitle={logTitle} canReset={isCreator} />
-          </>
+          <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
         )}
 
+        {settings}
+
         <section className="LogActions__section">
-          <h4>{archived ? "archived" : "archive"}</h4>
-          <p>
-            {archived
-              ? `This ${noun} is archived for you. Unarchive it to show it in your navigation and lists again.`
-              : `Hide this ${noun} from your navigation and lists. It moves to the "Archived" list under "my logs" on your profile page. Only you are affected, and you can still open it.`}
-          </p>
-          <Button
-            text={archived ? "unarchive" : "archive"}
-            size="sm"
-            variant="secondary"
-            loading={pending}
+          <h4>just for you</h4>
+          <Switch
+            className="LogActions__archive"
+            label="hide from my lists"
+            hint={
+              archived
+                ? 'Archived. Find it under "my logs" on your profile.'
+                : "Archives it for you only. You can still open it."
+            }
+            checked={archived}
             disabled={!user || pending}
-            onClick={() => void toggleArchive()}
+            onChange={() => void toggleArchive()}
           />
           {failed && <p className="error-message">Couldn't update that. Please try again.</p>}
         </section>
 
-        {settings}
-
-        {canLeave && (
+        {(canLeave || isCreator) && (
           <section className="LogActions__section LogActions__danger">
             <h4>
-              <span aria-hidden="true">! </span>leave this {noun}
+              <span aria-hidden="true">! </span>
+              {canLeave && isCreator ? "leave or delete" : canLeave ? "leave" : "delete"}
             </h4>
-            <p>
-              It's removed from your lists; what you added stays, under your name.
-              {isCreator && " Someone else becomes its creator."}
-            </p>
-            <Button
-              text="leave…"
-              aria-label={`Leave ${noun}`}
-              size="sm"
-              variant="danger"
-              disabled={pending}
-              onClick={() => setConfirming("leave")}
-            />
-          </section>
-        )}
-
-        {isCreator && (
-          <section className="LogActions__section LogActions__danger">
-            <h4>
-              <span aria-hidden="true">! </span>delete this {noun}
-            </h4>
-            <p>
-              <strong>This can't be undone.</strong> Deleting removes it for <em>everyone</em>:
-            </p>
-            <ul>
-              {kind === "financial" ? (
-                <li>every entry, category and monthly stat</li>
-              ) : (
-                <li>every post, comment and uploaded image</li>
+            <ul className="LogActions__exits">
+              {canLeave && (
+                <li>
+                  <button
+                    type="button"
+                    className="LogActions__exit"
+                    disabled={pending}
+                    onClick={() => setConfirming("leave")}
+                  >
+                    <span className="LogActions__exitText">
+                      <strong>leave this {noun}</strong>
+                      <span>
+                        What you added stays, under your name.
+                        {isCreator && " Someone else becomes its creator."}
+                      </span>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                </li>
               )}
-              <li>it disappears from all members' navigation, lists and history</li>
-              <li>any achievements earned in it are removed from members' profiles</li>
+              {isCreator && (
+                <li>
+                  <button
+                    type="button"
+                    className="LogActions__exit"
+                    disabled={pending}
+                    onClick={() => setConfirming("delete")}
+                  >
+                    <span className="LogActions__exitText">
+                      <strong>delete this {noun}</strong>
+                      <span>
+                        Gone for everyone in it, with all its{" "}
+                        {kind === "financial" ? "entries" : "posts"}. Can't be undone.
+                      </span>
+                    </span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                </li>
+              )}
             </ul>
-            <Button
-              text="delete…"
-              aria-label={`Delete ${noun}`}
-              size="sm"
-              variant="danger"
-              disabled={pending}
-              onClick={() => setConfirming("delete")}
-            />
           </section>
         )}
       </Modal.Body>

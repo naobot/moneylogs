@@ -1,7 +1,10 @@
 @use "@/ui-size" as *;
+@use "@/states" as *;
 
-// Manage a log (2026-11 audit, S8): left-aligned sections, each under a label on a
-// hairline rule; the danger zone last, under a 3px rule.
+// Manage a log (2026-11 audit, S8; rethought Dec 2026): the log's name and where you
+// stand in it, then short sections under labels on a hairline rule (who can read it,
+// the log's own settings, just for you), and leave / delete last as one-line rows under
+// the danger zone's 3px rule, each opening its confirm view.
 .LogActions {
   &__section {
     display: flex;
@@ -38,6 +41,53 @@
     }
   }
 
+  // The top of Manage (LogIdentity): the name in its own case, big, with "rename" at
+  // the right, and a muted line under it saying what the log is and where you stand.
+  &__identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gap-inside);
+    margin-bottom: 22px;
+    text-align: left;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__nameRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    width: 100%;
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--phone-heading);
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  &__renameButton {
+    flex-shrink: 0;
+    margin-right: -10px; // the text, not its padding, lines up with the body's edge
+  }
+
+  &__renameCancel {
+    margin-left: -10px;
+  }
+
+  &__meta {
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
   &__rename {
     display: flex;
     align-items: stretch;
@@ -54,14 +104,112 @@
     width: 100%;
   }
 
-  // Who can see it: radio rows across the sheet, each answer with its sentence.
-  &__visibilityRows {
+  // Who can read it: the three-way pick across the sheet, then ✓ / × lines naming who
+  // that lets in. Lines it doesn't let in are muted, their × still in ink.
+  &__visibilityPick {
     align-self: stretch;
   }
 
-  // The invite link's copy field runs the sheet's width.
-  &__inviteLink .CopyField {
+  .LogActions__section > ul.LogActions__audience {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      grid-template-columns: 1.4em 1fr;
+      align-items: baseline;
+    }
+  }
+
+  &__mark {
+    font-weight: 700;
+  }
+
+  &__cannot > span:last-child {
+    color: var(--ink-muted);
+  }
+
+  p.LogActions__note {
+    color: var(--ink-muted);
+  }
+
+  // Quiet ways on (invite people, copy its address): the text, not the button's
+  // padding, lines up with the body's edge.
+  &__invite,
+  &__copyAddress {
+    margin-left: -10px;
+  }
+
+  // "hide from my lists" runs the sheet's width, its switch at the right edge.
+  &__archive {
     align-self: stretch;
+  }
+
+  // Leave / delete: one row each, a word and its consequence in one line, › at the
+  // right. The confirm view behind each says the rest.
+  .LogActions__section > ul.LogActions__exits {
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li + li {
+      border-top: var(--border-hairline) dashed var(--ink-faint);
+    }
+  }
+
+  &__exit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    width: 100%;
+    min-height: var(--tap-target);
+    box-sizing: border-box;
+    padding: var(--gap-between) 0;
+    font: inherit;
+    font-size: var(--phone-small);
+    text-align: left;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+
+    @include hover("&:active:not(:disabled)", "&:hover:not(:disabled)") {
+      color: var(--inverse-ink);
+      background: var(--inverse-surface);
+      .LogActions__exitText > span {
+        color: inherit;
+      }
+    }
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
+
+    > span[aria-hidden] {
+      flex-shrink: 0;
+      font-size: var(--phone-body);
+      padding-right: var(--gap-inside);
+    }
+  }
+
+  &__exitText {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding-left: var(--gap-inside);
+
+    > span {
+      color: var(--ink-muted);
+    }
   }
 }
 
@@ -130,10 +278,5 @@
   > h4 {
     padding-bottom: 0;
     border-bottom: 0;
-  }
-
-  // Leave, then delete: one heavy rule over the zone, a hairline between the two.
-  & + & {
-    border-top-width: var(--border-hairline);
   }
 }

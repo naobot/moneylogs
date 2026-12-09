@@ -17,6 +17,7 @@ Source: the "moneylogs — small-screen UI audit" canvas (https://claude.ai/arti
 - **Back to a previous view in the same window** (a category's detail → the list) is a "‹" before the title (`Modal.Header back`), plus "back" at the left of the footer. Never use "back" for leaving the modal.
 - **The footer's left (secondary) button is named for what it does:** "cancel" leaves without doing the pending action (forms, confirms; not "Nevermind"), "close" leaves a window with nothing to confirm (log actions, invites, knick-knacks), "back" returns to a previous view in the window. "Not now" only where putting it off is a real choice (confirm email, the currency prompt). Way-out buttons are always secondary; the main action comes last.
 - **Destructive confirms use the danger button** (3px frame): delete entry, post, account, log; unfriend.
+- **Manage a log (rethought Dec 2026), top to bottom:** the log's name (18px, own case) with "rename" at the right and a muted "log group · 3 members · you started it" line; "who can read it" (social: members | signed in | anyone, then ✓ / × lines naming who that lets in; no join link, which lives in the invite sheet; "invite people" and "copy its address" as text buttons); the log's own settings (currency, sublogs); "just for you" with archiving as a switch ("hide from my lists"); then leave / delete as one-line rows under the 3px rule, each opening its confirm view (‹ back in the header). The full blast radius is on the delete confirm.
 
 ## Canvas notes
 

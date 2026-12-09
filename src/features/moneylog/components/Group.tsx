@@ -91,6 +91,8 @@ export const Group = ({
   );
   const [displaySummary, setDisplaySummary] = useState(() => absoluteEnd(group).isBefore(dayjs()));
   const [showInviteModal, setShowInviteModal] = useState(false);
+  // Opened from Manage's "invite people": the sheet offers a way back there.
+  const [inviteFromManage, setInviteFromManage] = useState(false);
   const inviteLink = useLogInviteLink(groupId, showInviteModal && !isSpectator);
   const [showManageModal, setShowManageModal] = useState(false);
   const [showEndWarningModal, setShowEndWarningModal] = useState(false);
@@ -381,7 +383,14 @@ export const Group = ({
     />
   );
   const invite = canInvite && (
-    <TitleBar.Action label="invite" icon="plus" onClick={() => setShowInviteModal(true)} />
+    <TitleBar.Action
+      label="invite"
+      icon="plus"
+      onClick={() => {
+        setInviteFromManage(false);
+        setShowInviteModal(true);
+      }}
+    />
   );
 
   const ready = logPostRes.isSuccess && !isLoadingMembers && !!groupId;
@@ -592,12 +601,32 @@ export const Group = ({
             creatorUid={creatorUid(group, "social")}
             visibility={logVisibility(group)}
             memberIds={(group.members ?? []).map((ref) => ref.id)}
+            onInvite={
+              !canInvite
+                ? undefined
+                : () => {
+                    setShowManageModal(false);
+                    setInviteFromManage(true);
+                    setShowInviteModal(true);
+                  }
+            }
           />
         )}
         {groupId && showInviteModal && (
           <InviteSheet
             isOpen
             onClose={() => setShowInviteModal(false)}
+            back={
+              inviteFromManage
+                ? {
+                    label: "manage",
+                    onClick: () => {
+                      setShowInviteModal(false);
+                      setShowManageModal(true);
+                    },
+                  }
+                : undefined
+            }
             logId={groupId}
             logKind="social"
             logTitle={group.title}
@@ -610,7 +639,7 @@ export const Group = ({
             linkNotes={
               <>
                 <p>Anyone with this link can join this log group and post in it.</p>
-                <p>Only share it with people you'd like posting. You can reset it from Manage.</p>
+                <p>Only share it with people you'd like posting.</p>
               </>
             }
           />
