@@ -5,7 +5,7 @@ import Button from "@/components/Button";
 import FreshNotice, { FreshCard } from "@/components/FreshNotice";
 import TextButton from "@/components/TextButton";
 import { useCurrentUser } from "@/contexts";
-import { useLedgerMonths } from "@/hooks/useLedgerMonths";
+import { useMonthEntryCount } from "@/hooks/useMonthEntryCount";
 import { saveMonthReview, useMonthReview } from "@/hooks/useMonthReview";
 import { Ledger } from "@/types/ledger";
 import { track } from "@/utils/analytics";
@@ -159,12 +159,9 @@ const ReviewAlert = ({
   const { user } = useCurrentUser();
   const navigate = useNavigate();
   const review = useMonthReview(user?.id, ledger.id, month);
-  const { byMonth, isSuccess } = useLedgerMonths({ ledgerId: ledger.id, from: month, to: month });
-  const due =
-    review.isLoaded &&
-    isSuccess &&
-    (byMonth[month]?.entryCount ?? 0) > 0 &&
-    shouldPrompt(review.state, today);
+  // Last month is over: one read, not a listener.
+  const entries = useMonthEntryCount(ledger.id, month);
+  const due = review.isLoaded && (entries ?? 0) > 0 && shouldPrompt(review.state, today);
   useEffect(() => {
     onDue(ledger.id, due);
   }, [onDue, ledger.id, due]);

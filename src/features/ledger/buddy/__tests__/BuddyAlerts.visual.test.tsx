@@ -32,12 +32,7 @@ vi.mock("@/hooks/useMonthReview", () => ({
   }),
   saveMonthReview: async () => {},
 }));
-vi.mock("@/hooks/useLedgerMonths", () => ({
-  useLedgerMonths: ({ from }: { from: string }) => ({
-    isSuccess: true,
-    byMonth: { [from]: { month: from, entryCount: 12 } },
-  }),
-}));
+vi.mock("@/hooks/useMonthEntryCount", () => ({ useMonthEntryCount: () => 12 }));
 
 import BuddyAlerts from "../BuddyAlerts";
 import { PHONE, useVisualHarness } from "@/test/visual";

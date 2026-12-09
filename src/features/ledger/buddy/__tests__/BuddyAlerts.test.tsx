@@ -28,13 +28,8 @@ vi.mock("@/hooks/useMonthReview", () => ({
   }),
   saveMonthReview: (...args: unknown[]) => state.saveMonthReview(...args),
 }));
-vi.mock("@/hooks/useLedgerMonths", () => ({
-  useLedgerMonths: ({ ledgerId, from }: { ledgerId: string; from: string }) => ({
-    isSuccess: true,
-    byMonth: state.entries[ledgerId]
-      ? { [from]: { month: from, entryCount: state.entries[ledgerId] } }
-      : {},
-  }),
+vi.mock("@/hooks/useMonthEntryCount", () => ({
+  useMonthEntryCount: (ledgerId: string) => state.entries[ledgerId] ?? 0,
 }));
 vi.mock("@/utils/analytics", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/analytics")>()),
@@ -42,7 +37,7 @@ vi.mock("@/utils/analytics", async (importOriginal) => ({
 }));
 
 import BuddyAlerts from "../BuddyAlerts";
-import { buddyAlertFinds, findAlertText } from "../alertFinds";
+import { buddyAlertFinds, findAlertText, homeReviewLogs, MAX_REVIEW_PROBES } from "../alertFinds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -81,6 +76,22 @@ describe("buddyAlertFinds", () => {
   it("says one thing or how many", () => {
     expect(findAlertText(1)).toBe("your budget buddy has something to show you");
     expect(findAlertText(3)).toBe("your budget buddy has 3 things to show you");
+  });
+});
+
+describe("homeReviewLogs", () => {
+  it("checks tracked logs only, active ones before archived ones turned back on", () => {
+    const user = {
+      archivedLogs: { trip: { seconds: 1 } as never, old: { seconds: 1 } as never },
+      logTracking: { trip: true, quiet: false },
+    };
+    const logs = ["trip", "quiet", "old", "personal"].map((id) => ({ id }));
+    expect(homeReviewLogs(user, logs).map((l) => l.id)).toEqual(["personal", "trip"]);
+  });
+
+  it("checks at most MAX_REVIEW_PROBES logs, so there's never a listener per log", () => {
+    const logs = Array.from({ length: MAX_REVIEW_PROBES + 5 }, (_, i) => ({ id: `l${i}` }));
+    expect(homeReviewLogs(null, logs)).toHaveLength(MAX_REVIEW_PROBES);
   });
 });
 
