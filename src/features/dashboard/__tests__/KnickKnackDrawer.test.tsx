@@ -127,7 +127,9 @@ describe("KnickKnackDrawer", () => {
 
   it("keeps fresh news out of the fold on phones", () => {
     state.wide = false;
-    state.finds = [find("f1", "acorn", false)];
+    state.finds = [
+      { ...find("f5", "holly", false), ledgerId: null, source: "gift", giftedBy: "mina" },
+    ];
     folded();
     render();
     expect(alerts()).toHaveLength(1);
@@ -186,39 +188,11 @@ describe("KnickKnackDrawer", () => {
     expect(container.querySelector(".KnickKnackDrawer__empty")).toBeNull();
   });
 
-  it("shows one fresh alert for everything your buddy has to show, without revealing it", () => {
+  it("leaves finds not yet shown to the buddy's banner at the top of home", () => {
     state.finds = [find("f1", "tulip", false, "l9")];
     render();
-    expect(alerts()).toHaveLength(1);
-    expect(text(alerts()[0])).toBe("your budget buddy has something to show you");
-    expect(alerts()[0].closest(".KnickKnackDrawer__alerts")).not.toBeNull();
-    // A FreshNotice row: the bouncing "!" and a ›.
-    expect(alerts()[0]).toHaveClass("FreshNotice");
-    expect(alerts()[0].querySelector(".FreshNotice__mark")).not.toBeNull();
+    expect(alerts()).toHaveLength(0);
     expect(container.querySelector('svg[aria-label="tulip"]')).toBeNull();
-  });
-
-  it("reveals finds in a pop-up, marking each seen as it appears, one after another", () => {
-    // From a deleted log, and from no log at all: neither matters to the drawer.
-    state.finds = [
-      find("f1", "heart_leaf", false, "personal-gone"),
-      { ...find("f2", "friendship_bracelet", false), ledgerId: null },
-    ];
-    render();
-    expect(text(alerts()[0])).toBe("your budget buddy has 2 things to show you");
-
-    act(() => alerts()[0].click());
-    expect(reveal()!.textContent).toContain("heart-shaped leaf");
-    expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f1");
-    expect(revealButton().textContent).toMatch(/next \(1 more\)/i);
-
-    act(() => revealButton().click());
-    expect(reveal()!.textContent).toContain("friendship bracelet");
-    expect(state.markFindSeen).toHaveBeenCalledWith("doc-1", "f2");
-    expect(revealButton().textContent).toMatch(/keep it/i);
-
-    act(() => revealButton().click());
-    expect(reveal()).toBeNull();
   });
 
   it("shows a gift as an alert naming the friend, and unwraps it in the pop-up", () => {

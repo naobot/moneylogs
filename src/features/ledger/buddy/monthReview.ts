@@ -1,6 +1,5 @@
 import dayjs from "@/utils/configuredDayjs";
 import { monthKeyOf, shiftMonth } from "@/utils/ledger";
-import { storage } from "@/platform";
 
 /**
  * The month-start review. On the 1st to the 3rd of a month (the person's timezone), the
@@ -45,14 +44,3 @@ export const reviewDocId = (ledgerId: string, month: string) => `${ledgerId}_${m
 /** "october", for the buddy's lowercase voice. */
 export const monthName = (month: string): string =>
   dayjs(`${month}-01`).format("MMMM").toLowerCase();
-
-// Only stops the bubble opening by itself more than once a day per log on this device;
-// a click on the buddy still brings the question back while it's due.
-const shownKey = (ledgerId: string) => `ML__buddy_review_${ledgerId}`;
-
-export const reviewShownToday = (ledgerId: string, today: string): boolean =>
-  storage.get(shownKey(ledgerId)) === today;
-
-export const markReviewShown = (ledgerId: string, today: string) => {
-  storage.set(shownKey(ledgerId), today);
-};

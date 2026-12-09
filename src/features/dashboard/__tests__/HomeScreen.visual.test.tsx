@@ -77,6 +77,7 @@ vi.mock("@/hooks/useFriendships", () => ({
   useFriendships: () => ({ friends: fixtures.friends }),
 }));
 vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
+  useUnseenFinds: () => (fixtures.finds as { seenAt: unknown }[]).filter((f) => !f.seenAt),
   useKnickKnackFinds: () => ({ data: fixtures.finds, isLoading: false }),
   markFindSeen: async () => {},
 }));

@@ -147,6 +147,8 @@ vi.mock("@/hooks/useLedgerScheduleQuery", () => ({
 vi.mock("@/features/ledger/buddy/BudgetBuddy", () => ({
   BudgetBuddy: () => <button className="BudgetBuddy BudgetBuddy--happy">ฅ^•ω•^ฅ</button>,
 }));
+// The buddy's banner reads finds and month reviews: its own visual test covers it.
+vi.mock("@/features/ledger/buddy/BuddyAlerts", () => ({ default: () => null }));
 // Today's no-spend check reads the person's no-spend days: hidden unless a test says so.
 // The month's no-spend checks: none unless a scene sets some (day → status).
 const noSpend = vi.hoisted(() => ({

@@ -1,0 +1,39 @@
+@use "/src/constants.scss";
+
+// The budget buddy's banner (BuddyAlerts), right under the striped title bar on home and
+// on a tracked log's page: FreshNotice rows and cards, stacked. Gone when there's nothing.
+.BuddyAlerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+
+  &__line {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0;
+  }
+
+  &__face {
+    flex-shrink: 0;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  &__log {
+    font-weight: 700;
+  }
+
+  // The main answer first, the quiet ways out after it; they wrap under it on phones.
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-between) 16px;
+  }
+}

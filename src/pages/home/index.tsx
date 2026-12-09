@@ -12,6 +12,8 @@ import { GuestBanner } from "@/features/dashboard/GuestBanner";
 import { HomeSublogIntro } from "@/features/ledger/sublogs/HomeSublogIntro";
 import YearReviewPrompt from "@/features/yearReview/YearReviewPrompt";
 import { partitionArchived } from "@/utils/archivedLogs";
+import BuddyAlerts from "@/features/ledger/buddy/BuddyAlerts";
+import { homeReviewLogs } from "@/features/ledger/buddy/alertFinds";
 import { reportError } from "@/utils/reportError";
 
 // Home is a dashboard of what's current. The full history (every past and archived log)
@@ -83,6 +85,9 @@ export const Home = () => {
     return (
       <div className="Content__body">
         {nudge}
+        {/* No logs on now, but finds (a first friend's bracelet) and tracked archived
+            logs' reviews still wait here, as at the top of the dashboard. */}
+        <BuddyAlerts ledgers={homeReviewLogs(user, ledgers)} scope="home" />
         <h3>
           {archivedCount > 0
             ? "All your logs are archived"

@@ -24,6 +24,7 @@ vi.mock("@/hooks/useProfiles", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
+  useUnseenFinds: () => [],
   useKnickKnackFinds: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: () => {} }) }));

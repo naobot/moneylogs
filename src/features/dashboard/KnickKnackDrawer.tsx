@@ -42,9 +42,9 @@ export const KNICK_KNACK_HELP =
 
 /**
  * Everything the budget buddies have found for you, on the dashboard. Always there,
- * even empty. Finds your buddy hasn't shown you yet, and gifts from friends, wait
- * behind fresh alerts (FreshNotice) with a bouncing "!"; clicking one opens the reveal,
- * which is what completes the event. Each kept knick-knack opens a closer look (its
+ * even empty. Gifts from friends wait behind fresh alerts (FreshNotice) with a bouncing
+ * "!"; clicking one opens the reveal, which is what completes the event. Finds your buddy
+ * hasn't shown you yet are in the buddy's banner at the top of home (BuddyAlerts). Each kept knick-knack opens a closer look (its
  * rarity and the buddy's line); with a friend to give to, that's also where gifting one
  * copy starts (except milestone ones). Giving from a friend's profile happens there, in
  * the gift sheet's own picker (GiftModal), not here.
@@ -71,7 +71,8 @@ export const KnickKnackDrawer = () => {
   const isLoading = finds.isLoading || userLoading;
   const luck = useLuck(user?.id);
   const { friends } = useFriendships();
-  const { kept, waiting, gifts } = drawerContents(data);
+  // Finds not yet shown are in the buddy's banner at the top of home (BuddyAlerts).
+  const { kept, gifts } = drawerContents(data);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpId = useId();
   const [viewing, setViewing] = useState<{
@@ -82,7 +83,7 @@ export const KnickKnackDrawer = () => {
   const [collectionOpen, setCollectionOpen] = useState(false);
   const collection = collectionOf(kept, user?.knickKnacksKept);
   const [giving, setGiving] = useState<KnickKnackId | null>(null);
-  // What the reveal pop-up is showing: a snapshot of the queue (finds leave `waiting` as
+  // What the reveal pop-up is showing: a snapshot of the queue (gifts leave `gifts` as
   // soon as they're marked seen) and where it's up to.
   const [reveal, setReveal] = useState<{ queue: KnickKnackFind[]; at: number } | null>(null);
   // Givers of unopened gifts and of the one being unwrapped: opening a gift marks it seen,
@@ -259,17 +260,8 @@ export const KnickKnackDrawer = () => {
         </h2>
       )}
       {/* Fresh news stays out of the fold: it's what's waiting for you. */}
-      {(waiting.length > 0 || gifts.length > 0) && (
+      {gifts.length > 0 && (
         <div className="KnickKnackDrawer__alerts">
-          {waiting.length > 0 && (
-            <FreshNotice
-              className="KnickKnackDrawer__alert keep-case"
-              onClick={() => setReveal({ queue: waiting, at: 0 })}
-            >
-              your budget buddy has {waiting.length > 1 ? `${waiting.length} things` : "something"}{" "}
-              to show you
-            </FreshNotice>
-          )}
           {gifts.map((gift) => (
             <FreshNotice
               key={gift.id}

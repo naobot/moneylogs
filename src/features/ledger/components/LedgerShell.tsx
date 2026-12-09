@@ -22,7 +22,6 @@ import {
   periodOf,
   periodSearchParams,
   samePeriod,
-  ledgerPeriodPath,
   shiftPeriod,
 } from "@/utils/ledgerPeriods";
 import CategoryManager from "./CategoryManager";
@@ -43,6 +42,7 @@ import { creatorUid } from "@/utils/logOwnership";
 import { shareUrl } from "@/utils/shareUrl";
 import InviteSheet from "@/features/invites/InviteSheet";
 import { BudgetBuddy } from "@/features/ledger/buddy/BudgetBuddy";
+import BuddyAlerts from "@/features/ledger/buddy/BuddyAlerts";
 import { LedgerTourProvider, useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import { Currency } from "@/types/user";
 import { CategoriesOpenedFrom, track } from "@/utils/analytics";
@@ -189,9 +189,6 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           ledger={ledger}
           // In the column its bubble stays in the column; on phones it may use the screen.
           bubbleBounds={wide ? aside : null}
-          onStartReview={(m) =>
-            navigate(ledgerPeriodPath(ledger.id, "stats", { kind: "month", key: m }, currentMonth))
-          }
         />
       )}
       <RowButton className="Ledger__share" onClick={() => setShowShareToday(true)}>
@@ -313,6 +310,9 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
             </div>
           )}
         </div>
+
+        {/* What the buddy is waiting to tell you, right under the title bar. */}
+        {tracked && <BuddyAlerts ledgers={[ledger]} scope="log" />}
 
         <div className="Ledger__layout">
           {wide && (

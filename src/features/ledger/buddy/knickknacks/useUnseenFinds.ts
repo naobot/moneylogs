@@ -43,11 +43,10 @@ export const isLogFind = (find: Pick<KnickKnackFind, "item" | "source">): boolea
   find.source !== "gift" && !!KNICK_KNACKS[find.item]?.fromLog;
 
 /**
- * The oldest find this log's buddy can show the user, live: unseen, from this log, and
- * from something done in a log. Finds for items this build doesn't know (a newer catalog
- * on the server) wait until the app updates.
+ * Every find the user hasn't seen yet, gifts included, live: what the budget buddy's
+ * banner (BuddyAlerts) and the buddy itself draw on.
  */
-export const useUnseenFind = (userDocId?: string, ledgerId?: string): KnickKnackFind | null => {
+export const useUnseenFinds = (userDocId?: string): KnickKnackFind[] => {
   const { data, isError, error } = useFirebaseCollection<KnickKnackFind>({
     queryBuilder: () =>
       userDocId
@@ -62,12 +61,25 @@ export const useUnseenFind = (userDocId?: string, ledgerId?: string): KnickKnack
     if (isError) reportError(error, { feature: "budget_buddy", action: "load_unseen_finds" });
   }, [isError, error]);
 
-  const mine = data.filter(
-    (f) => f.item in KNICK_KNACKS && f.ledgerId === ledgerId && isLogFind(f),
-  );
-  if (!mine.length) return null;
-  return mine.reduce((oldest, f) => (foundMs(f) < foundMs(oldest) ? f : oldest));
+  return data;
 };
+
+/**
+ * The finds one log's buddy can show the user, oldest first: unseen, from this log, and
+ * from something done in a log. Finds for items this build doesn't know (a newer catalog
+ * on the server) wait until the app updates.
+ */
+export const logFinds = (
+  unseen: ReadonlyArray<KnickKnackFind>,
+  ledgerId: string | undefined,
+): KnickKnackFind[] =>
+  unseen
+    .filter((f) => f.item in KNICK_KNACKS && f.ledgerId === ledgerId && isLogFind(f))
+    .sort((a, b) => foundMs(a) - foundMs(b));
+
+/** The oldest find this log's buddy can show the user, live (see logFinds). */
+export const useUnseenFind = (userDocId?: string, ledgerId?: string): KnickKnackFind | null =>
+  logFinds(useUnseenFinds(userDocId), ledgerId)[0] ?? null;
 
 /** Every find the user has, seen or not, live: the knick-knack drawer's contents. */
 export const useKnickKnackFinds = (userDocId?: string) => {

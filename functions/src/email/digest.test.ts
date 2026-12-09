@@ -189,6 +189,10 @@ describe("waitingGiftLines", () => {
     expect(lines.every((l) => l.section === "still wrapped")).toBe(true);
   });
 
+  it("links an achievement's knick-knack to the buddy banner at the top of home", () => {
+    expect(digestLine(item({ type: "milestone_earned" })).href).toBe("/#buddy-news");
+  });
+
   it("links a gift notification to unwrapping it", () => {
     expect(digestLine(item({ type: "gift_received", actorName: "Mina", findId: "f9" })).href).toBe(
       "/?unwrap=f9#knickknacks",

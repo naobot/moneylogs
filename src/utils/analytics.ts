@@ -87,6 +87,8 @@ export type AnalyticsEvents = {
   /** Fixed costs (rent, bills) put back into, or left out of, the stats graphs. */
   stats_fixed: { shown: boolean };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
+  /** The buddy banner acted on: a find opened, or a month review answered. */
+  buddy_alert: { kind: "find" | "review"; from: "home" | "log" };
   /** The buddy's weather, holiday and season lines turned on or off in /me. */
   buddy_local: { on: boolean };
   /** The categories window opened: from the header's pencil, the entry form's picker or stats. */
