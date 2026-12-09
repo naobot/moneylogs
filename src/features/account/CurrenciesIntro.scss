@@ -1,0 +1,34 @@
+// The "every currency" pop-up (CurrenciesIntro.tsx): what's new, the default as a line,
+// then the editable list of the others.
+.CurrenciesIntro {
+  &__text {
+    margin: 0 0 var(--space-4);
+
+    &--muted {
+      margin: var(--space-4) 0 0;
+      font-size: var(--phone-small);
+      color: var(--ink-muted);
+    }
+  }
+
+  &__default {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gap-between);
+    margin: 0 0 var(--space-4);
+  }
+
+  &__label,
+  &__name {
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  &__name {
+    text-transform: lowercase;
+  }
+
+  .CurrencyList {
+    max-width: none;
+  }
+}

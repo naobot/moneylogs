@@ -21,8 +21,9 @@ export const useRegisterNewUser = () => {
       groups: [], // Initialize groups array instead of logs
       // Routes them through /welcome until they've set up their profile (features/onboarding).
       onboardingPending: true,
-      // New logs already come with category emoji: nothing to announce (categoryEmojiIntro).
-      tutorials: { categoryEmojiIntro: serverTimestamp() },
+      // New logs already come with category emoji, and the wizard asks for their
+      // currencies: nothing to announce (categoryEmojiIntro, currenciesIntro).
+      tutorials: { categoryEmojiIntro: serverTimestamp(), currenciesIntro: serverTimestamp() },
     });
 
     if (!docRef?.id) {
