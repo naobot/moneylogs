@@ -9,6 +9,7 @@ import { reportError } from "@/utils/reportError";
 import { isEmailUnconfirmedError } from "@/utils/confirmedEmail";
 import { useConfirmEmail } from "@/features/account/confirmEmail/confirmEmailContext";
 
+import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
 import Select from "@/components/Select";
@@ -184,8 +185,14 @@ export const GiftModal = ({ item, onClose, onGiven, toUserDocId }: GiftModalProp
           ) : (
             <>
               {toUserDocId ? (
-                <p className="keep-case">
-                  to <strong>{nameOf(chosenFriend)}</strong>
+                <p className="GiftModal__to keep-case">
+                  to{" "}
+                  <Avatar
+                    avatar={profiles.profiles.get(chosenFriend)?.avatar}
+                    name={nameOf(chosenFriend)}
+                    size={30}
+                  />
+                  <strong>{nameOf(chosenFriend)}</strong>
                 </p>
               ) : (
                 <Select
@@ -193,7 +200,17 @@ export const GiftModal = ({ item, onClose, onGiven, toUserDocId }: GiftModalProp
                   value={chosenFriend}
                   disabled={pending}
                   onChange={setFriend}
-                  options={friends.map((id) => ({ value: id, label: nameOf(id) }))}
+                  options={friends.map((id) => ({
+                    value: id,
+                    label: nameOf(id),
+                    icon: (
+                      <Avatar
+                        avatar={profiles.profiles.get(id)?.avatar}
+                        name={profileName(profiles, id)}
+                        size={30}
+                      />
+                    ),
+                  }))}
                 />
               )}
               <p className="GiftModal__note">{giftLeftLine(itemName, owned)}</p>
