@@ -9,7 +9,13 @@ import {
 } from "firebase-admin/firestore";
 import { reportError, withSentry } from "./sentry";
 import { noticeId, noticeRunYear, PROMPT_MIN_ENTRIES } from "./yearReviewPlan";
-import { batches, NOTICE_FIELD, NoticeOutcome, needsNotice } from "./yearReviewNoticePlan";
+import {
+  batches,
+  NOTICE_FIELD,
+  NOTICE_USER_FIELDS,
+  NoticeOutcome,
+  needsNotice,
+} from "./yearReviewNoticePlan";
 
 /** Users looked at side by side. */
 const BATCH_SIZE = 10;
@@ -94,7 +100,10 @@ export const notifyYearReview = onSchedule(
     const year = noticeRunYear(started);
     if (year == null) return;
     const db = getFirestore();
-    const users = await db.collection("users").select("timezone", "userId", NOTICE_FIELD).get();
+    const users = await db
+      .collection("users")
+      .select(...NOTICE_USER_FIELDS)
+      .get();
     const pending = users.docs.filter((u) =>
       needsNotice({
         year,
