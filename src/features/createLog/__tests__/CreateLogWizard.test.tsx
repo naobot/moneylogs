@@ -135,6 +135,10 @@ describe("CreateLogWizard", () => {
     );
     await click("next");
   };
+  const input = (label: string) =>
+    Array.from(container.querySelectorAll(".Field"))
+      .find((el) => el.querySelector(".Field__label")?.textContent === label)!
+      .querySelector("input")!;
   const typeInto = (label: string, value: string) => {
     const field = Array.from(container.querySelectorAll(".Field")).find(
       (el) => el.querySelector(".Field__label")?.textContent === label,
@@ -306,6 +310,11 @@ describe("CreateLogWizard", () => {
     expect(container.querySelector("#landed")?.textContent).toBe("ledger");
   });
 
+  it("starts a social log at 10 members", async () => {
+    await choose("social");
+    expect(input("up to how many people, you included").value).toBe("10");
+  });
+
   it("asks social logs for dates and creates a log group", async () => {
     await choose("social");
     typeInto("title", "Tokyo trip");
@@ -326,6 +335,7 @@ describe("CreateLogWizard", () => {
   it("invites the friends picked once the log exists", async () => {
     await choose("financial");
     typeInto("title", "Flat");
+    typeInto("up to how many people, you included", "3");
     await click("next");
     await click("next"); // part of
     await click("next"); // currency
@@ -342,6 +352,7 @@ describe("CreateLogWizard", () => {
     confirm.confirmed = false;
     await choose("financial");
     typeInto("title", "Flat");
+    typeInto("up to how many people, you included", "3");
     await click("next");
     await click("next"); // part of
     await click("next"); // currency
@@ -376,6 +387,7 @@ describe("CreateLogWizard", () => {
     });
     await choose("financial");
     typeInto("title", "Flat");
+    typeInto("up to how many people, you included", "3");
     await click("next");
     await click("next"); // part of
     await click("next"); // currency
@@ -386,10 +398,10 @@ describe("CreateLogWizard", () => {
     expect(container.querySelector("#landed")?.textContent).toBe("ledger");
   });
 
-  it("skips the friends step for a log that's just for you", async () => {
+  it("starts a financial log just for you, so it skips the friends step", async () => {
     await choose("financial");
     typeInto("title", "Mine");
-    typeInto("up to how many people, you included", "1");
+    expect(input("up to how many people, you included").value).toBe("1");
     await click("next");
     await click("next"); // part of
     await click("next"); // currency

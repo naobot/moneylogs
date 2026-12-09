@@ -13,6 +13,7 @@ import {
   sublogLineName,
   sublogNameError,
   presetFromParams,
+  withMode,
 } from "@/features/createLog/wizardSteps";
 
 const base: WizardState = {
@@ -153,6 +154,7 @@ describe("presetFromParams", () => {
     expect(presetFromParams(new URLSearchParams("parent=abc&step=1"))).toEqual({
       mode: "financial",
       parentId: "abc",
+      maxParticipants: 1,
     });
   });
 
@@ -183,5 +185,22 @@ describe("runLength", () => {
   it("is null until both ends are set and the end is after the start", () => {
     expect(run("2026-12-04", "09:00", "", "21:00")).toBeNull();
     expect(run("2026-12-10", "09:00", "2026-12-04", "21:00")).toBeNull();
+  });
+});
+
+describe("withMode", () => {
+  it("starts a financial log at 1 member and a social log at 10", () => {
+    expect(withMode({ mode: null, maxParticipants: 10 }, "financial").maxParticipants).toBe(1);
+    expect(withMode({ mode: null, maxParticipants: 10 }, "social").maxParticipants).toBe(10);
+  });
+
+  it("follows the new type's default when switching, if the number wasn't changed", () => {
+    expect(withMode({ mode: "financial", maxParticipants: 1 }, "social").maxParticipants).toBe(10);
+    expect(withMode({ mode: "social", maxParticipants: 10 }, "financial").maxParticipants).toBe(1);
+  });
+
+  it("keeps a number the person chose", () => {
+    expect(withMode({ mode: "financial", maxParticipants: 3 }, "social").maxParticipants).toBe(3);
+    expect(withMode({ mode: "social", maxParticipants: 4 }, "financial").maxParticipants).toBe(4);
   });
 });

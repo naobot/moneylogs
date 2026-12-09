@@ -88,8 +88,33 @@ export const sublogNameError = (name: string): string | undefined =>
  */
 export const presetFromParams = (params: URLSearchParams): Partial<WizardState> => {
   const parentId = params.get("parent");
-  return parentId ? { mode: "financial", parentId } : {};
+  return parentId
+    ? { mode: "financial", parentId, maxParticipants: defaultParticipants("financial") }
+    : {};
 };
+
+/**
+ * How many members a new log allows before anyone touches the number: a social log is a
+ * group thing (10), a financial log usually just you (1). Before a type is picked, the
+ * social default stands in.
+ */
+export const defaultParticipants = (mode: LogMode | null): number =>
+  mode === "financial" ? 1 : 10;
+
+/**
+ * Picking (or switching) the log's type: the member limit follows the new type's default,
+ * unless it was changed from the old type's default, which keeps the person's number.
+ */
+export const withMode = (
+  s: Pick<WizardState, "mode" | "maxParticipants">,
+  mode: LogMode,
+): Pick<WizardState, "mode" | "maxParticipants"> => ({
+  mode,
+  maxParticipants:
+    s.maxParticipants === defaultParticipants(s.mode)
+      ? defaultParticipants(mode)
+      : s.maxParticipants,
+});
 
 /** What the new log counts as in its parent. */
 export const sublogLineName = (s: Pick<WizardState, "sublogName" | "title">): string =>

@@ -48,6 +48,8 @@ import {
   sublogLineName,
   sublogNameError,
   presetFromParams,
+  defaultParticipants,
+  withMode,
   titleError,
   WizardState,
 } from "./wizardSteps";
@@ -58,7 +60,7 @@ import "./CreateLogWizard.scss";
 const initialState = (defaultCurrency: Currency): WizardState => ({
   mode: null,
   title: "",
-  maxParticipants: 10,
+  maxParticipants: defaultParticipants(null),
   startDate: dayjs().format("YYYY-MM-DD"),
   startTime: "00:00",
   endDate: dayjs().add(1, "month").format("YYYY-MM-DD"),
@@ -278,7 +280,7 @@ export const CreateLogWizard = () => {
   };
 
   // Picking a type changes the steps ahead (financial has more); next moves on.
-  const chooseMode = (mode: LogMode) => update({ mode });
+  const chooseMode = (mode: LogMode) => setState((prev) => ({ ...prev, ...withMode(prev, mode) }));
 
   const scheduleMessage = scheduleError(state.startDate, state.endDate);
   // New users already have a solo "personal" financial log (made at sign-up), and some
