@@ -35,7 +35,7 @@ export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
   { title: "posts", keys: ["comment", "reaction"] },
   {
     title: "logs",
-    keys: ["log_invite", "log_ending", "log_ended", "sublog_counted"],
+    keys: ["log_invite", "log_ending", "log_ended", "sublog_counted", "split_changed"],
   },
   {
     title: "budgets",

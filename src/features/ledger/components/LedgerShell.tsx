@@ -32,6 +32,9 @@ import { budgetChangeNote } from "@/utils/budgetHistory";
 import ImportModal from "@/features/ledger/import/ImportModal";
 import LogActionsModal from "@/features/logActions/LogActionsModal";
 import LedgerCurrencySection from "./LedgerCurrencySection";
+import CategorySplit from "@/features/ledger/split/CategorySplit";
+import SplitSection from "@/features/ledger/split/SplitSection";
+import { splitOn } from "@/utils/split";
 import SublogSection from "@/features/ledger/sublogs/SublogSection";
 import SublogIntro, { SublogIntroFrom } from "@/features/ledger/sublogs/SublogIntro";
 import CategoryEmojiIntro from "@/features/ledger/emojiIntro/CategoryEmojiIntro";
@@ -403,6 +406,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         settings={
           <>
             <LedgerCurrencySection ledger={ledger} />
+            {showManageModal && <SplitSection ledger={ledger} />}
             {showManageModal && <SublogSection ledger={ledger} />}
           </>
         }
@@ -434,6 +438,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
             defaultCurrency={ledger.defaultCurrency}
           />
         )}
+        renderSplit={
+          splitOn(ledger)
+            ? (category) => <CategorySplit ledger={ledger} category={category} />
+            : undefined
+        }
       />
       <ImportModal isOpen={showImport} ledger={ledger} onClose={() => setShowImport(false)} />
       {showInviteModal && (

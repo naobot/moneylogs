@@ -730,6 +730,19 @@ async function main() {
   await denied("log proportions naming a stranger", () =>
     updateDoc(ledgerRef, { split: splitSettings(alice, { weights: { "not-a-member": 1 } }) }),
   );
+  await allowed("a new ledger that starts splitting costs (create wizard)", () =>
+    setDoc(doc(collection(db, "ledgers")), {
+      title: "trip",
+      max_participants: 3,
+      members: [alice.ref],
+      memberUids: [alice.uid],
+      categories: [],
+      defaultCurrency: "JPY",
+      createdAt: serverTimestamp(),
+      createdBy: alice.uid,
+      split: splitSettings(alice, { since: "2026-12-10" }),
+    }),
+  );
   const mum = "p-mum00001";
   await allowed("adding a person without an account", () =>
     updateDoc(ledgerRef, {
@@ -745,6 +758,51 @@ async function main() {
   );
   await denied("people out of step with their ids", () =>
     updateDoc(ledgerRef, { people: [], peopleIds: [mum] }),
+  );
+  await denied("a person whose record isn't theirs (PR #420 review)", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: "p-other0001", name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await denied("a person who isn't a record at all", () =>
+    updateDoc(ledgerRef, { people: ["Mum"], peopleIds: [mum] }),
+  );
+  await denied("a person with no name", () =>
+    updateDoc(ledgerRef, { people: [{ id: mum, name: "", addedBy: alice.uid }], peopleIds: [mum] }),
+  );
+  await denied("deleting a person (past entries keep their names)", () =>
+    updateDoc(ledgerRef, { people: [], peopleIds: [] }),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [mum]: { JPY: -4500 }, [alice.uid]: { JPY: 4500 } },
+  });
+  await denied("removing a person who isn't square", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid, removed: true }],
+      peopleIds: [mum],
+    }),
+  );
+  await allowed("renaming a person who isn't square", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum (Ottawa)", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, { byMonth: {}, net: {} });
+  await allowed("removing a person and their proportions in one write", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid, removed: true }],
+      peopleIds: [mum],
+      split: splitSettings(alice),
+    }),
+  );
+  await allowed("putting them back (for the cases below)", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
   );
   await allowed("log proportions naming members and a person", () =>
     updateDoc(ledgerRef, {
@@ -811,6 +869,45 @@ async function main() {
     }),
   );
   await signInAs(alice);
+  // The most people a log can have: the rules check each one, within the 1000-expression cap.
+  const crowd = Array.from({ length: 19 }, (_, i) => ({
+    id: `p-crowd${String(i).padStart(3, "0")}`,
+    name: `Friend ${i}`,
+    addedBy: alice.uid,
+  }));
+  const full = [{ id: mum, name: "Mum", addedBy: alice.uid }, ...crowd];
+  // One at a time, as addPerson does: each new record is checked in full, so many in one
+  // write would run past the cap.
+  for (let n = 2; n < full.length; n++) {
+    const some = full.slice(0, n);
+    await updateDoc(ledgerRef, { people: some, peopleIds: some.map((p) => p.id) });
+  }
+  await allowed("filling the log with 20 people, one at a time", () =>
+    updateDoc(ledgerRef, { people: full, peopleIds: full.map((p) => p.id) }),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [full[19].id]: { JPY: 100 } },
+  });
+  const removing = (at: number) => full.map((p, i) => (i === at ? { ...p, removed: true } : p));
+  await denied("changing two people in one write", () =>
+    updateDoc(ledgerRef, {
+      people: full.map((p, i) => (i < 2 ? { ...p, name: `${p.name}!` } : p)),
+      peopleIds: full.map((p) => p.id),
+    }),
+  );
+  await denied("swapping an owed person's id out from under them", () =>
+    updateDoc(ledgerRef, {
+      people: removing(19),
+      peopleIds: [...full.slice(0, 19).map((p) => p.id), "p-decoy0001"],
+    }),
+  );
+  await denied("removing the 20th person while they're owed", () =>
+    updateDoc(ledgerRef, { people: removing(19), peopleIds: full.map((p) => p.id) }),
+  );
+  await allowed("removing the 19th person, who is square", () =>
+    updateDoc(ledgerRef, { people: removing(18), peopleIds: full.map((p) => p.id) }),
+  );
 
   console.log("\nledger entry order (drag within a day)");
   const moved = doc(entries);

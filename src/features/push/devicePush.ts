@@ -1,3 +1,4 @@
+import { inAppPath } from "@/utils/inAppPath";
 import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { FirebaseMessaging } from "@capacitor-firebase/messaging";
 import { db } from "@/config/firebase-config";
@@ -92,8 +93,11 @@ export const refreshPushToken = async (userDocId: string, token?: string): Promi
 export const pushTapPath = (data: unknown): string | null => {
   const fields = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
   const id = fields.notificationId;
-  if (typeof id === "string" && id) return `/notifications?open=${encodeURIComponent(id)}`;
-  const path = fields.path;
-  // An in-app path only: "/l/abc", never "//host" or a full URL.
-  return typeof path === "string" && /^\/(?!\/)[^\s\\]*$/.test(path) ? path : null;
+  const path = inAppPath(fields.path);
+  if (typeof id === "string" && id) {
+    const open = `/notifications?open=${encodeURIComponent(id)}`;
+    // Where to go instead if the notification has been replaced since (split changes).
+    return path ? `${open}&then=${encodeURIComponent(path)}` : open;
+  }
+  return path;
 };

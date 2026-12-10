@@ -510,3 +510,35 @@ export const finishBackfill = (
   }
   return { again: false, lock: { until: 0, pending: false, from: null } };
 };
+
+export type SplitChange = "on" | "off" | "since" | "proportions";
+
+/**
+ * What a change to a log's split settings did, for the others' split_changed note:
+ * turned it on or off, moved "split from", or changed proportions (the log's or a
+ * category's). Null when nothing they'd notice changed.
+ */
+export const splitChangeKind = (
+  before: SplitSettings | null | undefined,
+  after: SplitSettings | null | undefined,
+): SplitChange | null => {
+  const wasOn = before?.on === true;
+  const isOn = after?.on === true;
+  if (wasOn !== isOn) return isOn ? "on" : "off";
+  if (!isOn) return null;
+  if (before?.since !== after?.since) return "since";
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(canonParts(a)) === JSON.stringify(canonParts(b));
+  if (!same(before?.weights, after?.weights)) return "proportions";
+  const cats = new Set([
+    ...Object.keys(before?.byCategory ?? {}),
+    ...Object.keys(after?.byCategory ?? {}),
+  ]);
+  for (const cat of cats) {
+    if (!same(before?.byCategory?.[cat], after?.byCategory?.[cat])) return "proportions";
+  }
+  return null;
+};
+
+const canonParts = (parts: unknown) =>
+  Object.entries(cleanParts(parts as SplitParts | undefined)).sort(([a], [b]) => (a < b ? -1 : 1));

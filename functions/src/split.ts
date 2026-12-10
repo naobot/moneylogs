@@ -7,6 +7,7 @@ import {
   getFirestore,
   Timestamp,
 } from "firebase-admin/firestore";
+import { inbox } from "./friends";
 import { PAYMENT } from "./ledgerAggregate";
 import { recomputeMonth } from "./ledgerMonths";
 import { reportError, withSentry } from "./sentry";
@@ -19,6 +20,8 @@ import {
   SplitEntry,
   splitLogOf,
   SplitNet,
+  SplitChange,
+  splitChangeKind,
   splitScopeChanged,
   SplitSettings,
   sumSplitNets,
@@ -128,6 +131,63 @@ const stampEntries = async (
 };
 
 /**
+ * Tell the log's other members that someone changed how it splits costs. `updatedBy` is
+ * the writer's uid (the rules check it). Members are looked up by uid in users/, never
+ * through the ledger's member refs.
+ *
+ * Each change is a new notification, so it's pushed (sendPushOnNotification runs on
+ * create; overwriting one fixed doc pushed only the first change: PR #419 review), and
+ * the earlier ones about this log go, so the inbox keeps one per log.
+ */
+const notifySplitChanged = async (
+  db: Firestore,
+  ledgerId: string,
+  ledger: FirebaseFirestore.DocumentData,
+  change: SplitChange,
+): Promise<void> => {
+  const actorUid = (ledger.split as { updatedBy?: unknown } | undefined)?.updatedBy;
+  const memberUids = Array.isArray(ledger.memberUids) ? (ledger.memberUids as string[]) : [];
+  const others = memberUids.filter((uid) => uid !== actorUid);
+  if (!others.length || typeof actorUid !== "string") return;
+  const users = await usersByUid(db, [actorUid, ...others]);
+  const actor = users.find((u) => u.get("userId") === actorUid);
+  const batch = db.batch();
+  for (const user of users) {
+    if (user.get("userId") === actorUid) continue;
+    const box = inbox(db, user.id);
+    // By log only, then type here: no composite index for one more inbox query.
+    const earlier = await box.where("groupId", "==", ledgerId).get();
+    for (const doc of earlier.docs) {
+      if (doc.get("type") === "split_changed") batch.delete(doc.ref);
+    }
+    batch.set(box.doc(), {
+      type: "split_changed",
+      logKind: "ledger",
+      groupId: ledgerId,
+      groupName: typeof ledger.title === "string" ? ledger.title : "",
+      actorName: (actor?.get("displayName") as string | undefined) ?? "someone",
+      change,
+      createdAt: FieldValue.serverTimestamp(),
+      readAt: null,
+    });
+  }
+  await batch.commit();
+};
+
+const usersByUid = async (db: Firestore, uids: ReadonlyArray<string>) => {
+  const unique = [...new Set(uids)];
+  const found: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+  for (let i = 0; i < unique.length; i += 30) {
+    const snap = await db
+      .collection("users")
+      .where("userId", "in", unique.slice(i, i + 30))
+      .get();
+    found.push(...snap.docs);
+  }
+  return found;
+};
+
+/**
  * Bring a log's split up to date with its settings as they are now (read live, so a
  * rerun for changes that arrived meanwhile uses the latest): stamp the expenses that now
  * count, then rebuild every month from `from` (null: all), and any month holding a
@@ -169,9 +229,10 @@ const backfill = async (
 };
 
 /**
- * When a log turns split costs on or off, or moves "split from", which expenses count
- * changes: stamp the ones that now count, then rebuild every month from the earlier of
- * the old and new start, then the balances. Changing proportions alone does nothing here:
+ * When a log's split settings change, the other members hear about it (split_changed).
+ * Turning split costs on or off, or moving "split from", also changes which expenses
+ * count: stamp the ones that now count, then rebuild every month from the earlier of the
+ * old and new start, then the balances. Changing proportions alone does nothing more:
  * they apply to entries logged from then on.
  */
 export const onLedgerSplitChanged = onDocumentUpdated(
@@ -192,9 +253,17 @@ export const onLedgerSplitChanged = onDocumentUpdated(
     if (!before || !after || after.deleting === true) return;
     const was = (before.split ?? null) as SplitSettings | null;
     const now = (after.split ?? null) as SplitSettings | null;
+    const change = splitChangeKind(was, now);
+    const db = getFirestore();
+    if (change) {
+      try {
+        await notifySplitChanged(db, event.params.ledgerId, after, change);
+      } catch (error) {
+        reportError(error, { action: "split_changed_notice", level: "warning" });
+      }
+    }
     if (!splitScopeChanged(was, now)) return;
 
-    const db = getFirestore();
     const ledgerRef = db.collection("ledgers").doc(event.params.ledgerId);
     const lockRef = ledgerRef.collection("balances").doc("backfill");
 

@@ -12,6 +12,7 @@ export type Feature =
   | "no_spend_day"
   | "create_log"
   | "ledger_entry"
+  | "split"
   | "profile"
   | "log_post"
   | "friends"

@@ -549,10 +549,59 @@ service cloud.firestore {
 
     // Who settings changes may touch: `split` is checked only when it changes, so an
     // edit to categories never trips over a member who has since left the weights.
-    function validSplitChange(before, after) {
+    function validSplitChange(before, after, ledgerId) {
       return validPeople(after)
+        && peopleKept(before, after, ledgerId)
         && (!('split' in after.diff(before).affectedKeys())
             || (validSplitSettings(after.split, after) && splitSinceAllowed(before, after)));
+    }
+
+    // People are never deleted, so past entries keep their names: ids only grow, in order,
+    // and a write adds, renames or removes one person (the app does one at a time). That
+    // one record is checked in full: its own id (never peopleIds, which could be forged
+    // apart from it), its shape, and that nobody is marked removed while
+    // balances/current shows them owing or owed, the check removePersonFn makes
+    // (PR #419, #420 reviews). Rules can't loop, and a check per position ran past the
+    // 1000-expression cap, so the changed record is found by comparing whole lists.
+    function peopleKept(before, after, ledgerId) {
+      return !('people' in after.diff(before).affectedKeys())
+        || peopleKeptIn(before.get('people', []), after.get('people', []),
+                        before.get('peopleIds', []), after.get('peopleIds', []), ledgerId);
+    }
+
+    function peopleKeptIn(b, a, bi, ai, ledgerId) {
+      let added = a.removeAll(b);
+      let gone = b.removeAll(a);
+      return ai.size() >= bi.size()
+        // Everyone keeps their id and place ([0:0] isn't allowed, hence the size test).
+        && (bi.size() == 0 || ai[0:bi.size()] == bi)
+        && added.size() <= 1
+        && gone.size() <= added.size()
+        && (added.size() == 0
+            || personChange(added[0], gone, ai, bi, ledgerId));
+    }
+
+    // The new or changed record: well formed, listed in peopleIds, replacing the record
+    // with its own id (or new), and not removed while they have an open balance.
+    function personChange(p, gone, ai, bi, ledgerId) {
+      let path = /databases/$(database)/documents/ledgers/$(ledgerId)/balances/current;
+      return validPerson(p)
+        && p.id in ai
+        && (gone.size() == 0 ? !(p.id in bi) : gone[0].id == p.id)
+        && (p.get('removed', false) != true
+            || !exists(path)
+            || !(p.id in get(path).data.net));
+    }
+
+    // One person without an account (LedgerPerson; name up to MAX_PERSON_NAME).
+    function validPerson(p) {
+      return p is map
+        && p.keys().hasOnly(['id', 'name', 'addedBy', 'removed'])
+        && p.keys().hasAll(['id', 'name', 'addedBy'])
+        && p.id is string
+        && p.name is string && p.name.size() >= 1 && p.name.size() <= 40
+        && p.addedBy is string
+        && p.get('removed', false) is bool;
     }
 
     // The one record naming both ledgers of a sublog link (functions/src/sublogs.ts).
@@ -575,6 +624,8 @@ service cloud.firestore {
              ['title', 'max_participants', 'members', 'memberUids', 'categories',
               'defaultCurrency', 'createdAt', 'createdBy', 'split', 'people', 'peopleIds'])
         && validPeople(request.resource.data)
+        && peopleKeptIn([], request.resource.data.get('people', []), [],
+                        request.resource.data.get('peopleIds', []), ledgerId)
         && (!('split' in request.resource.data)
             || (validSplitSettings(request.resource.data.split, request.resource.data)
                 && request.resource.data.split.since >= earliestSplitSince()))
@@ -594,7 +645,7 @@ service cloud.firestore {
              .hasOnly(['categories', 'monthlyBudget', 'defaultCurrency', 'max_participants',
                        'split', 'people', 'peopleIds'])
         && validLedgerFields(request.resource.data)
-        && validSplitChange(resource.data, request.resource.data);
+        && validSplitChange(resource.data, request.resource.data, ledgerId);
 
       // Only the creator renames the log. Mirrors creatorUid() in src/utils/logOwnership.ts:
       // `createdBy`, else the first member (rules make the creator the only member at

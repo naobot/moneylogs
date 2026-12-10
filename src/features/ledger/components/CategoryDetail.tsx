@@ -43,6 +43,8 @@ type CategoryDetailProps = {
   scheduled?: ReactNode;
   /** Last month's spending, to set the budget against; null until read. */
   lastMonth?: LastMonthSpent | null;
+  /** The category's own split (a log that splits costs; an active category only). */
+  split?: ReactNode;
 };
 
 /**
@@ -64,6 +66,7 @@ export const CategoryDetail = ({
   onDelete,
   scheduled,
   lastMonth,
+  split,
 }: CategoryDetailProps) => {
   const { id, name, archived } = category;
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -154,6 +157,8 @@ export const CategoryDetail = ({
       )}
 
       {!archived && fixed && !linked && scheduled}
+
+      {!archived && !linked && split}
 
       {!archived && (
         <CategoryBudget

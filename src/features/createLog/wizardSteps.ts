@@ -28,6 +28,8 @@ export type WizardState = {
   parentId: string | null;
   /** Its line in the parent; blank means the title. */
   sublogName: string;
+  /** Financial, with room for others: split costs between members from the start. */
+  splitCosts?: boolean;
 };
 
 export const MAX_TITLE_LENGTH = MAX_LEDGER_TITLE_LENGTH;
@@ -58,6 +60,10 @@ export const stepsFor = (mode: LogMode | null, withFriends = false): WizardStep[
 /** A log for just you has nobody to invite. */
 export const hasRoomForFriends = (s: Pick<WizardState, "maxParticipants">): boolean =>
   s.maxParticipants > 1;
+
+/** Whether the new log splits costs: offered only for a financial log with room for others. */
+export const splitsCosts = (s: Pick<WizardState, "mode" | "maxParticipants" | "splitCosts">) =>
+  s.mode === "financial" && hasRoomForFriends(s) && s.splitCosts === true;
 
 /** The steps for the wizard as it stands. */
 export const stepsForState = (s: WizardState): WizardStep[] =>

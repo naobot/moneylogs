@@ -110,4 +110,29 @@ describe("PickerText", () => {
     press("ArrowDown");
     expect(onChange).toHaveBeenLastCalledWith("2026-11-29");
   });
+
+  it("never passes on a day before its earliest (split from)", () => {
+    act(() =>
+      root.render(
+        <PickerText
+          type="date"
+          aria-label="date"
+          value="2026-11-01"
+          min="2026-11-01"
+          onChange={onChange}
+        />,
+      ),
+    );
+    expect(native().min).toBe("2026-11-01");
+    act(() => {
+      native().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith("2026-11-01");
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
+    act(() => {
+      descriptor.set?.call(native(), "2025-03-04");
+      native().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith("2026-11-01");
+  });
 });

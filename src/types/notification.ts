@@ -18,6 +18,7 @@ export type NotificationType =
   | "log_ending"
   | "log_ended"
   | "sublog_counted"
+  | "split_changed"
   | "budget_approaching"
   | "budget_exceeded"
   | "budget_projected"
@@ -92,6 +93,13 @@ export type SublogCountedNotification = Base & {
   /** "linked": someone made the link (actorName); "joined": a join made you count. */
   reason: "linked" | "joined";
   actorName?: string;
+};
+
+/** Another member changed how a log splits costs (functions/src/split.ts). */
+export type SplitChangedNotification = Base & {
+  type: "split_changed";
+  actorName: string;
+  change: "on" | "off" | "since" | "proportions";
 };
 
 export type LogTimelineNotification = Base & {
@@ -199,6 +207,7 @@ export type AppNotification =
   | LogInviteNotification
   | LogTimelineNotification
   | SublogCountedNotification
+  | SplitChangedNotification
   | BudgetNotification
   | ScheduledLoggedNotification
   | YearReviewNotification;

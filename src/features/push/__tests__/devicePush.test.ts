@@ -31,6 +31,13 @@ describe("pushState", () => {
 describe("pushTapPath", () => {
   it("opens the inbox at the tapped notification", () => {
     expect(pushTapPath({ notificationId: "comment_c1" })).toBe("/notifications?open=comment_c1");
+    // A split change carries the log too, for when the notification's been replaced.
+    expect(pushTapPath({ notificationId: "n1", path: "/l/abc" })).toBe(
+      "/notifications?open=n1&then=%2Fl%2Fabc",
+    );
+    expect(pushTapPath({ notificationId: "n1", path: "//evil.example" })).toBe(
+      "/notifications?open=n1",
+    );
   });
 
   it("opens the in-app path a push carries (the evening reminder)", () => {

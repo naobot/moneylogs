@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { deadDevices, pushCopy } from "./pushCopy";
+import { deadDevices, fallbackPath, pushCopy } from "./pushCopy";
 
 describe("pushCopy", () => {
   it("titles posts by their log and says who did what", () => {
@@ -118,5 +118,34 @@ describe("deadDevices", () => {
         ],
       ),
     ).toEqual(["b", "d"]);
+  });
+});
+
+describe("split_changed push", () => {
+  it("says who changed what, under the log's name", () => {
+    expect(
+      pushCopy({ type: "split_changed", groupName: "kyoto", actorName: "Sam", change: "on" }),
+    ).toEqual({ title: "kyoto", body: "Sam started splitting costs" });
+    expect(
+      pushCopy({
+        type: "split_changed",
+        groupName: "kyoto",
+        actorName: "Sam",
+        change: "proportions",
+      })?.body,
+    ).toBe("Sam changed how costs are split");
+  });
+});
+
+describe("fallbackPath", () => {
+  it("sends a split change's log along, for when it's been replaced", () => {
+    expect(fallbackPath({ type: "split_changed", groupId: "abc123" })).toEqual({
+      path: "/l/abc123",
+    });
+  });
+
+  it("leaves everything else to the inbox", () => {
+    expect(fallbackPath({ type: "comment", groupId: "abc123" })).toEqual({});
+    expect(fallbackPath({ type: "split_changed", groupId: "../x" })).toEqual({});
   });
 });
