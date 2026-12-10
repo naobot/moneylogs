@@ -25,12 +25,11 @@
   }
 }
 
-// "category" on the left, a select only as wide as a category name needs on its right
-// (name left, input right), not a box across the whole page.
+// "category" on the left, its select on the right (name left, input right): on phones the
+// select fills the rest of the row; beside the search line, only as wide as a name needs.
 .LedgerSearch__category.Field {
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
   gap: var(--gap-between);
 
   .Field__label {
@@ -38,7 +37,7 @@
   }
 
   .Select {
-    flex: 0 1 13rem;
+    flex: 1;
     min-width: 0;
   }
 
@@ -52,8 +51,7 @@
     flex-shrink: 0;
 
     .Select {
-      flex-basis: 11rem;
-      flex-shrink: 0;
+      flex: 0 0 11rem;
     }
   }
 }
