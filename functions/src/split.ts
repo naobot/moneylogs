@@ -134,7 +134,15 @@ const stampEntries = async (
 export const onLedgerSplitChanged = onDocumentUpdated(
   // A long-lived log turned on with an early "split from" stamps and rebuilds years of
   // entries; give it the time and memory that takes.
-  { document: "ledgers/{ledgerId}", timeoutSeconds: 300, memory: "512MiB" },
+  // One event per instance, so a long backfill never shares an instance with other
+  // logs' changes; set here rather than left to the defaults, which allow sharing once a
+  // function has a whole CPU.
+  {
+    document: "ledgers/{ledgerId}",
+    timeoutSeconds: 300,
+    memory: "512MiB",
+    concurrency: 1,
+  },
   withSentry("onLedgerSplitChanged", async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
