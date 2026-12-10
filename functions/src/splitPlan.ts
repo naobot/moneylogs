@@ -275,9 +275,9 @@ export const EXACT_SETTLE_LIMIT = 15;
 const zeroSumGroups = (people: Owing[]): Owing[][] => {
   const n = people.length;
   const full = (1 << n) - 1;
-  const sum = new Array<number>(1 << n).fill(0);
-  const groups = new Array<number>(1 << n).fill(0);
-  const last = new Array<number>(1 << n).fill(-1);
+  const sum = new Int32Array(1 << n);
+  const groups = new Int32Array(1 << n);
+  const last = new Int32Array(1 << n).fill(-1);
   for (let mask = 1; mask <= full; mask++) {
     const low = Math.clz32(1) - Math.clz32(mask & -mask);
     sum[mask] = sum[mask & (mask - 1)] + people[low].cents;
