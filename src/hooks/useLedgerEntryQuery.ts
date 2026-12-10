@@ -30,6 +30,8 @@ export const entryFields = (input: LedgerEntryInput) => {
     month: monthKeyOf(input.date),
     ...(note ? { note } : {}),
     ...(input.kind === "credit" ? { kind: "credit" as const } : {}),
+    ...(input.split ? { split: { parts: { ...input.split.parts }, mode: input.split.mode } } : {}),
+    ...(input.paidBy ? { paidBy: input.paidBy } : {}),
   };
 };
 
@@ -70,6 +72,9 @@ export const useLedgerEntryQuery = () => {
       ...(fields.note ? {} : { note: deleteField() }),
       // Spending is stored without a kind, so a credit switched back drops it.
       ...("kind" in fields ? {} : { kind: deleteField() }),
+      // Back to the log's default (the server stamps it again), or paid by you after all.
+      ...("split" in fields ? {} : { split: deleteField() }),
+      ...("paidBy" in fields ? {} : { paidBy: deleteField() }),
       updatedAt: serverTimestamp(),
     });
     return true;

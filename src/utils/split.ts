@@ -3,10 +3,22 @@
  * and the settings writes. The maths lives in functions/src/splitPlan.ts, shared with
  * the server; it's re-exported here so screens import from one place.
  */
-import type { Ledger, LedgerPerson, LedgerSplit, SplitParts } from "@/types/ledger";
+import type {
+  EntrySplit,
+  Ledger,
+  LedgerEntry,
+  LedgerPerson,
+  LedgerSplit,
+  SplitParts,
+} from "@/types/ledger";
 import type { Currency } from "@/types/user";
 import { formatAmount } from "@/utils/ledgerEntries";
-import { MAX_PEOPLE, MAX_PERSON_NAME, cleanParts } from "../../functions/src/splitPlan";
+import {
+  MAX_PEOPLE,
+  MAX_PERSON_NAME,
+  cleanParts,
+  entryShares,
+} from "../../functions/src/splitPlan";
 import { isPlaceholder } from "../../functions/src/ledgerAggregate";
 
 export {
@@ -17,6 +29,7 @@ export {
   entryShares,
   resolveSplit,
   settleUpPlan,
+  splitLogOf,
 } from "../../functions/src/splitPlan";
 export { isPlaceholder };
 
@@ -260,3 +273,148 @@ export const balanceWords = (balance: Record<string, number>): string => {
     );
   return parts.length ? parts.join(" · ") : "square";
 };
+
+// ——— Splitting one entry (the entry form's split sheet) ———
+
+/** The split sheet's choice, as it edits it. */
+export type SheetMode = "equal" | "shares" | "amounts";
+export type SheetState = {
+  mode: SheetMode;
+  /** Just mine: only you pay for it; the rest of the sheet is set aside. */
+  mine: boolean;
+  /** Who's in (ticked). */
+  included: Record<string, boolean>;
+  /** Typed weights (shares) or amounts (amounts), by participant. */
+  values: Record<string, string>;
+};
+
+const num = (raw: string | undefined) => Number((raw ?? "").replace(/,/g, "").trim());
+
+/** The sheet opened on an entry's split, or on the default proportions for a new one. */
+export const sheetFrom = (
+  split: EntrySplit | null | undefined,
+  fallback: SplitParts,
+  participants: ReadonlyArray<Pick<Participant, "id">>,
+): SheetState => {
+  const parts = cleanParts(split?.parts ?? fallback);
+  const mode: SheetMode =
+    split?.mode === "exact"
+      ? "amounts"
+      : split?.mode === "shares" || !isEqualParts(parts)
+        ? "shares"
+        : "equal";
+  return {
+    mode,
+    mine: split?.mode === "mine",
+    included: Object.fromEntries(participants.map((p) => [p.id, !!parts[p.id]])),
+    values: Object.fromEntries(
+      participants.map((p) => [p.id, parts[p.id] ? String(parts[p.id]) : ""]),
+    ),
+  };
+};
+
+export type SheetError = "nobody" | "bad-number" | "sum";
+
+/** What's wrong with the sheet for an entry of `amount`, if anything. */
+export const sheetError = (state: SheetState, amount: number): SheetError | null => {
+  if (state.mine) return null;
+  const ids = Object.keys(state.included).filter((id) => state.included[id]);
+  if (!ids.length) return "nobody";
+  if (state.mode === "equal") return null;
+  const values = ids.map((id) => num(state.values[id]));
+  if (values.some((v) => !Number.isFinite(v) || v <= 0 || v > 1e9)) return "bad-number";
+  if (state.mode === "amounts" && Number.isFinite(amount)) {
+    const cents = Math.round(values.reduce((t, v) => t + v, 0) * 100);
+    if (cents !== Math.round(amount * 100)) return "sum";
+  }
+  return null;
+};
+
+/** The split the sheet makes, for an entry you log (`you`: your uid). */
+export const sheetSplit = (state: SheetState, you: string): EntrySplit => {
+  if (state.mine) return { parts: { [you]: 1 }, mode: "mine" };
+  const ids = Object.keys(state.included).filter((id) => state.included[id]);
+  if (state.mode === "equal")
+    return { parts: Object.fromEntries(ids.map((id) => [id, 1])), mode: "equal" };
+  return {
+    parts: Object.fromEntries(ids.map((id) => [id, num(state.values[id])])),
+    mode: state.mode === "shares" ? "shares" : "exact",
+  };
+};
+
+/** Each participant's share of `amount` under the sheet as it stands (0 for anyone out). */
+export const sheetShares = (state: SheetState, amount: number, you: string): SplitParts =>
+  Number.isFinite(amount) && amount > 0 && !sheetError(state, amount)
+    ? entryShares(amount, sheetSplit(state, you).parts)
+    : {};
+
+/**
+ * The entry form's chip: how this entry will be split, in a few words. Default and equal
+ * splits say how many ways and each share; anything else is "custom"; just mine says so.
+ */
+export const splitChipLabel = (
+  split: EntrySplit | null | undefined,
+  parts: SplitParts,
+  amount: number,
+  currency: Currency,
+  participants: ReadonlyArray<Participant>,
+): string => {
+  if (split?.mode === "mine") return "just mine";
+  const ids = Object.keys(cleanParts(parts));
+  if (ids.length <= 1) {
+    const only = participants.find((p) => p.id === ids[0]);
+    return !only || only.you ? "just mine" : `÷ all ${only.name ?? "theirs"}`;
+  }
+  if (!isEqualParts(parts)) return "÷ custom";
+  const named = ids.map((id) => participants.find((p) => p.id === id));
+  const ways =
+    ids.length === 2 && named.some((p) => p?.you)
+      ? `you and ${named.find((p) => !p?.you)?.name ?? "someone"}`
+      : `split ${ids.length} ways`;
+  const each =
+    Number.isFinite(amount) && amount > 0
+      ? ` · ${formatAmount(Math.round((amount / ids.length) * 100) / 100, currency)} each`
+      : "";
+  return `÷ ${ways}${each}`;
+};
+
+/** The mark an entry row gets for its split: picked by hand, or just the logger's. */
+export const entrySplitMark = (entry: Pick<LedgerEntry, "split">): "custom" | "mine" | null => {
+  const mode = entry.split?.mode;
+  if (mode === "mine") return "mine";
+  if (mode === "equal" || mode === "shares" || mode === "exact") return "custom";
+  return null;
+};
+
+/**
+ * What "paid by" means for you, under the entry form: you owe them your share, and
+ * nothing has left your hands until you pay it back.
+ */
+export const paidByEffect = (
+  payerName: string,
+  yourShare: number,
+  amount: number,
+  currency: Currency,
+): string => {
+  if (!(amount > 0))
+    return `${payerName} paid. You'll owe them your share, and nothing counts as your spending until you pay it back.`;
+  return yourShare > 0
+    ? `You owe ${payerName} ${formatAmount(yourShare, currency)}. Nothing has left your hands yet: it counts as spending once you pay them back.`
+    : `${payerName} paid, and none of it is yours: it's not your spending.`;
+};
+
+/** A payment row's words, from where you stand: "you paid Mum", "Kai paid you". */
+export const paymentWords = (
+  entry: Pick<LedgerEntry, "from" | "to">,
+  you: string | undefined,
+  nameOf: (id: string) => string,
+): string => {
+  const from = entry.from ?? "";
+  const to = entry.to ?? "";
+  if (from === you) return `you paid ${nameOf(to)}`;
+  if (to === you) return `${nameOf(from)} paid you`;
+  return `${nameOf(from)} paid ${nameOf(to)}`;
+};
+
+/** ML__ key for whether a log's entries list shows payments (per device). */
+export const showPaymentsKey = (ledgerId: string) => `ML__show_payments_${ledgerId}`;

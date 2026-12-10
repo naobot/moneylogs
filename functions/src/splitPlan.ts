@@ -100,7 +100,8 @@ export const payerOf = (e: SplitEntry): string =>
 /**
  * The proportions an expense gets when nobody picks any: its category's, else the log's,
  * else equal among the members. A solo log's default is the payer alone ("just mine"):
- * in a personal log most things are nobody else's, and a split is picked per entry.
+ * in a personal log most things are nobody else's, and a split is picked per entry. The
+ * exception is a cost someone without an account paid: half theirs, half the logger's.
  */
 export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
   const settings = log.split ?? {};
@@ -116,7 +117,12 @@ export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
   const chosen = sharing(category) ?? sharing(settings.weights);
   if (chosen) return chosen;
   if (members.length > 1) return Object.fromEntries(members.map((u) => [u, 1]));
-  return { [payerOf(entry)]: 1 };
+  // A solo log: something a person without an account paid for is shared with them, half
+  // each (they're owed the logger's half); anything else is the logger's alone.
+  const payer = payerOf(entry);
+  const author = typeof entry.authorUid === "string" ? entry.authorUid : "";
+  if (payer !== author && author) return { [author]: 1, [payer]: 1 };
+  return { [payer]: 1 };
 };
 
 /**

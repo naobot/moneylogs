@@ -128,3 +128,96 @@
     min-width: 10em;
   }
 }
+
+// The split sheet (mockup SplitSheet): the way to split, a line on what it means, a row
+// per person ([x] name · value · their share), the sum, then "just mine".
+.SplitSheet {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    text-align: left;
+  }
+
+  &__hint,
+  &__note {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  ul.SplitSheet__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: var(--border-hairline) solid var(--ink);
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 1fr auto 7em;
+    align-items: center;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  &__value {
+    width: 6em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__share {
+    grid-column: 3;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    margin: 0;
+    font-size: var(--phone-small);
+    font-weight: 700;
+  }
+}
+
+// The entry form's split chip and paid-by row (mockups Main, PaidBy).
+.SplitChip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-between);
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: 0 var(--gap-between);
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--phone-small);
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: var(--border-hairline) dotted var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      border-style: solid;
+    }
+  }
+}
+
+.PaidBy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inside);
+
+  &__effect {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+}

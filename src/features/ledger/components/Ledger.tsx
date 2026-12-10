@@ -30,6 +30,8 @@ import {
 } from "@/utils/schedules";
 import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
+import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
+import { useShowPayments } from "@/features/ledger/split/useShowPayments";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
 import LedgerSummary from "./LedgerSummary";
 import { sublogPaths } from "@/utils/sublogs";
@@ -81,6 +83,8 @@ const LedgerEntries = ({
   const scheduled = schedules ? schedulesByCategory(schedules) : undefined;
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
+  const splitting = useEntrySplitting(ledger);
+  const [paymentsShown] = useShowPayments(ledger.id);
   const categories = ledger.categories ?? [];
   const firstCategory = entryCategories(categories)[0]?.id ?? "";
   const sublogLinks = useSublogLinks(categories);
@@ -176,6 +180,12 @@ const LedgerEntries = ({
             : "refund",
       repeats: !!extras?.repeat,
     });
+    if (input.split || input.paidBy) {
+      track("split_custom_entry", {
+        mode: input.split?.mode ?? "default",
+        paid_by_person: !!input.paidBy,
+      });
+    }
     if (extras?.repeat || extras?.makeFixed) void setUpRepeat(input, extras);
     // A first entry means they've got the hang of it.
     if (tour.activeTarget) tour.complete();
@@ -211,6 +221,7 @@ const LedgerEntries = ({
           note: "",
         }}
         onSubmit={handleAdd}
+        splitting={splitting}
         onEditCategories={openCategories}
         noteSuggestions={noteSuggestions}
         onNoteSuggestionUsed={() => track("note_suggestion_used", { shared_log: isShared })}
@@ -259,6 +270,8 @@ const LedgerEntries = ({
           isDeleting={deleteEntry.isLoading}
           onEdit={(entryId, input) => editEntry.mutate({ ledgerId: ledger.id, entryId, input })}
           onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
+          splitting={splitting}
+          showPayments={paymentsShown}
           onMove={(positions) => {
             track("reorder_entry", { shared_log: isShared });
             return moveEntry.mutate({ ledgerId: ledger.id, positions });
