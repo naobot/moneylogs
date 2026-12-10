@@ -4,7 +4,9 @@ import {
   aggregateFieldsChanged,
   aggregateMonth,
   INCOME_CATEGORY,
+  PAYMENTS_CATEGORY,
   spendingEffect,
+  withoutPayments,
 } from "./ledgerAggregate";
 
 const e = (
@@ -134,5 +136,92 @@ describe("affectedMonths", () => {
     expect(affectedMonths({ month: "2026-11" }, { month: "2026-11" })).toEqual(["2026-11"]);
     expect(affectedMonths(undefined, { month: "2026-11" })).toEqual(["2026-11"]);
     expect(affectedMonths({ month: "bad" }, undefined)).toEqual([]);
+  });
+});
+
+describe("payments and paid by", () => {
+  const pay = (amount: number, from: string, to: string, day = "10") => ({
+    amount,
+    currency: "JPY",
+    categoryId: PAYMENTS_CATEGORY,
+    kind: "payment",
+    from,
+    to,
+    authorUid: from.startsWith("p-") ? to : from,
+    date: `2026-12-${day}`,
+  });
+
+  it("moves spending between members and leaves the log's total alone", () => {
+    const agg = aggregateMonth([
+      e(9000, "JPY", "food", "alice", "2026-12-10"),
+      pay(3000, "sam", "alice"),
+    ]);
+    expect(agg.totals).toEqual({ JPY: 9000 });
+    expect(agg.byMember).toEqual({ alice: { JPY: 6000 }, sam: { JPY: 3000 } });
+    expect(agg.byCategory[PAYMENTS_CATEGORY]).toBeUndefined();
+    expect(agg.paymentsByDay).toBeUndefined();
+    expect(agg.entryCount).toBe(2);
+  });
+
+  it("counts a loan to a placeholder as spending and their payback as money back", () => {
+    const agg = aggregateMonth([
+      pay(10000, "alice", "p-mum00001", "07"),
+      pay(4000, "p-mum00001", "alice", "09"),
+    ]);
+    expect(agg.totals).toEqual({ JPY: 6000 });
+    expect(agg.byCategory).toEqual({ [PAYMENTS_CATEGORY]: { JPY: 6000 } });
+    expect(agg.byMember).toEqual({ alice: { JPY: 6000 } });
+    expect(agg.paymentsByDay).toEqual({ "07": { JPY: 10000 }, "09": { JPY: -4000 } });
+  });
+
+  it("costs nothing until paid back when a placeholder paid", () => {
+    const agg = aggregateMonth([
+      { ...e(9000, "JPY", "food", "alice", "2026-12-10"), paidBy: "p-mum00001" },
+    ]);
+    expect(agg.entryCount).toBe(1);
+    expect(agg.totals).toEqual({});
+    expect(agg.byMember).toEqual({});
+  });
+
+  it("skips a payment missing a side", () => {
+    const agg = aggregateMonth([{ ...pay(10, "alice", "sam"), to: undefined }]);
+    expect(agg.entryCount).toBe(0);
+  });
+
+  it("spendingEffect follows the same rules", () => {
+    expect(spendingEffect(pay(10, "alice", "sam"))).toBe(0);
+    expect(spendingEffect(pay(10, "alice", "p-x0000001"))).toBe(10);
+    expect(spendingEffect(pay(10, "p-x0000001", "alice"))).toBe(-10);
+    expect(spendingEffect({ amount: 10, paidBy: "p-x0000001", authorUid: "a" })).toBe(0);
+  });
+
+  it("withoutPayments takes loans and paybacks back out", () => {
+    const agg = aggregateMonth([
+      e(1000, "JPY", "food", "alice", "2026-12-07"),
+      pay(10000, "alice", "p-mum00001", "07"),
+    ]);
+    const plain = withoutPayments(agg);
+    expect(plain.totals).toEqual({ JPY: 1000 });
+    expect(plain.byDay).toEqual({ "07": { JPY: 1000 } });
+    expect(plain.byCategory).toEqual({ food: { JPY: 1000 } });
+    expect(withoutPayments(aggregateMonth([e(5, "JPY", "a", "u", "2026-12-01")])).totals).toEqual({
+      JPY: 5,
+    });
+  });
+
+  it("sees payment fields and splits as changes", () => {
+    const base = pay(10, "alice", "sam");
+    expect(aggregateFieldsChanged(base, { ...base, to: "kai" })).toBe(true);
+    const x = e(5, "JPY", "a", "u", "2026-12-01");
+    expect(aggregateFieldsChanged(x, { ...x, paidBy: "p-x0000001" })).toBe(true);
+    expect(
+      aggregateFieldsChanged(
+        { ...x, split: { mode: "equal", parts: { a: 1, b: 1 } } } as typeof x,
+        { ...x, split: { parts: { b: 1, a: 1 }, mode: "equal" } } as typeof x,
+      ),
+    ).toBe(false);
+    expect(
+      aggregateFieldsChanged(x, { ...x, split: { parts: { a: 1 }, mode: "mine" } } as typeof x),
+    ).toBe(true);
   });
 });
