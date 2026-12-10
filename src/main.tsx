@@ -14,6 +14,7 @@ import { TutorialProvider } from "@/contexts/TutorialContext";
 import { ConfirmEmailProvider } from "@/features/account/confirmEmail/ConfirmEmailProvider";
 import { BlocksProvider } from "@/features/moderation/BlocksContext";
 import { classifyErrorMessage } from "@/utils/errorNoise";
+import { installStaleChunkRecovery } from "@/utils/staleChunk";
 import { captureReviewDate, reviewDateOverride } from "@/features/yearReview/reviewDate";
 
 // Message of the thrown error, wherever Sentry put it.
@@ -29,6 +30,10 @@ const eventMessage = (event: Sentry.ErrorEvent, hint: Sentry.EventHint): string 
 
 // "web", "ios" or "android": every event is tagged so issues can be split by app.
 const platform = nativePlatform() ?? "web";
+
+// Before anything lazy loads: a tab on an older build reloads when a chunk it asks for
+// is gone after a deploy. See utils/staleChunk.
+installStaleChunkRecovery();
 
 Sentry.init({
   dsn: "https://0e984f575ce18cc4c1dc79cfa56e845e@o4511585490239488.ingest.us.sentry.io/4511585495744512",

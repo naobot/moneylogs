@@ -27,6 +27,17 @@ describe("classifyErrorMessage", () => {
     });
   });
 
+  it("marks stale lazy chunks as benign, ahead of network failures", () => {
+    for (const message of [
+      "'text/html' is not a valid JavaScript MIME type for module script 'https://moneylogs.app/assets/EmojiPickerPanel-D4JPQYLp.js'.",
+      "Failed to fetch dynamically imported module: https://moneylogs.app/assets/admin-DW9L_HDK.js",
+      "error loading dynamically imported module: https://moneylogs.app/assets/admin-DW9L_HDK.js",
+      "Importing a module script failed.",
+    ]) {
+      expect(classifyErrorMessage(message)).toEqual({ type: "benign", kind: "stale-chunk" });
+    }
+  });
+
   it("leaves everything else as a real error", () => {
     expect(classifyErrorMessage("Cannot read properties of undefined")).toBeNull();
     expect(classifyErrorMessage("")).toBeNull();
