@@ -268,7 +268,7 @@ export const ProportionsEditor = ({
 const PeopleEditor = ({ ledger }: { ledger: Ledger }) => {
   const { user } = useCurrentUser();
   const { addPerson } = useLedgerSplitQuery();
-  const { balances } = useLedgerBalances(ledger.id);
+  const { balances, isLoading: balancesLoading } = useLedgerBalances(ledger.id);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const people = activePeople(ledger);
@@ -302,6 +302,7 @@ const PeopleEditor = ({ ledger }: { ledger: Ledger }) => {
               ledgerId={ledger.id}
               person={p}
               balance={openBalance(balances?.net, p.id)}
+              balanceKnown={!balancesLoading}
             />
           ))}
         </ul>
@@ -344,16 +345,20 @@ const PersonRow = ({
   ledgerId,
   person,
   balance,
+  balanceKnown,
 }: {
   ledgerId: string;
   person: LedgerPerson;
   balance: Record<string, number>;
+  /** Balances have loaded: until then, nobody counts as square. */
+  balanceKnown: boolean;
 }) => {
+  const { user } = useCurrentUser();
   const { renamePerson, removePerson } = useLedgerSplitQuery();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(person.name);
   const [error, setError] = useState<string | null>(null);
-  const square = Object.keys(balance).length === 0;
+  const square = balanceKnown && Object.keys(balance).length === 0;
   const busy = renamePerson.isLoading || removePerson.isLoading;
 
   const rename = async () => {
@@ -369,7 +374,8 @@ const PersonRow = ({
   const remove = async () => {
     setError(null);
     try {
-      await removePerson.mutate({ ledgerId, id: person.id });
+      if (!user) return;
+      await removePerson.mutate({ ledgerId, uid: user.userId, id: person.id });
       track("person_removed");
     } catch (err) {
       setError(failed(err, "remove_person"));
@@ -409,7 +415,9 @@ const PersonRow = ({
         <>
           <span className="SplitSection__personName">
             <span className="keep-case">{person.name}</span>
-            <span className="SplitSection__balance">{balanceWords(balance)}</span>
+            <span className="SplitSection__balance">
+              {balanceKnown ? balanceWords(balance) : "…"}
+            </span>
           </span>
           <span className="SplitSection__personActions">
             <RowButton onClick={() => setRenaming(true)} aria-label={`rename ${person.name}`}>
@@ -418,7 +426,7 @@ const PersonRow = ({
             <RowButton
               onClick={() => void remove()}
               disabled={!square || busy}
-              title={square ? undefined : "Settle up first"}
+              title={square || !balanceKnown ? undefined : "Settle up first"}
               aria-label={`remove ${person.name}`}
             >
               remove

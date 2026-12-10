@@ -736,6 +736,19 @@ async function main() {
   await denied("people out of step with their ids", () =>
     updateDoc(ledgerRef, { people: [], peopleIds: [mum] }),
   );
+  await allowed("removing a person and their proportions in one write", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid, removed: true }],
+      peopleIds: [mum],
+      split: splitSettings(alice),
+    }),
+  );
+  await allowed("putting them back (for the cases below)", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
   await allowed("log proportions naming members and a person", () =>
     updateDoc(ledgerRef, {
       split: splitSettings(alice, { weights: { [alice.uid]: 2, [bob.uid]: 1, [mum]: 1 } }),

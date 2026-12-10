@@ -2,8 +2,11 @@ import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import type { LedgerPerson } from "@/types/ledger";
 import {
+  namesIn,
   nextSplit,
+  openBalance,
   peopleFields,
+  sharingIds,
   type PersonError,
   type SplitDraft,
   withPersonAdded,
@@ -45,15 +48,11 @@ export const useLedgerSplitQuery = () => {
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       const data = snap.data() ?? {};
-      const ids = [
-        ...((data.memberUids as string[] | undefined) ?? []),
-        ...((data.peopleIds as string[] | undefined) ?? []),
-      ];
       const current = (data.split ?? {}) as Partial<SplitDraft>;
       const split = nextSplit(
         current,
         typeof change === "function" ? change(current) : change,
-        ids,
+        sharingIds(data),
       );
       tx.update(ref, { split: { ...split, updatedBy: uid, updatedAt: serverTimestamp() } });
     });
@@ -78,8 +77,39 @@ export const useLedgerSplitQuery = () => {
   const renamePersonFn = ({ ledgerId, id, name }: { ledgerId: string; id: string; name: string }) =>
     changePeople(ledgerId, (people) => withPersonRenamed(people, id, name));
 
-  const removePersonFn = ({ ledgerId, id }: { ledgerId: string; id: string }) =>
-    changePeople(ledgerId, (people) => withPersonRemoved(people, id));
+  /**
+   * Remove someone once they're square (PR #419 review): their balance is read again in
+   * the transaction, not trusted from the screen, which may not have loaded it yet. They
+   * also leave the log's and categories' proportions, so nothing logged after charges
+   * them.
+   */
+  const removePersonFn = async ({
+    ledgerId,
+    uid,
+    id,
+  }: {
+    ledgerId: string;
+    uid: string;
+    id: string;
+  }): Promise<void> => {
+    const ref = doc(db, "ledgers", ledgerId);
+    const balancesRef = doc(db, "ledgers", ledgerId, "balances", "current");
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const balances = await tx.get(balancesRef);
+      const net = (balances.data()?.net ?? {}) as Record<string, Record<string, number>>;
+      if (Object.keys(openBalance(net, id)).length) throw new PersonChangeError("not-square");
+      const data = snap.data() ?? {};
+      const people = withPersonRemoved((data.people as LedgerPerson[] | undefined) ?? [], id);
+      const update: Record<string, object> = peopleFields(people);
+      const current = data.split as Partial<SplitDraft> | undefined;
+      if (current && namesIn(current, id)) {
+        const split = nextSplit(current, {}, sharingIds({ ...data, people }));
+        update.split = { ...split, updatedBy: uid, updatedAt: serverTimestamp() };
+      }
+      tx.update(ref, update);
+    });
+  };
 
   return {
     updateSplit: useMutation(updateSplitFn),

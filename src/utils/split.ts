@@ -73,7 +73,7 @@ export const newPersonId = (random: () => number = Math.random): string =>
   "p-" +
   Array.from({ length: 10 }, () => ID_CHARS[Math.floor(random() * ID_CHARS.length)]).join("");
 
-export type PersonError = "empty" | "too-long" | "taken" | "full";
+export type PersonError = "empty" | "too-long" | "taken" | "full" | "not-square";
 
 /** What's wrong with a new or changed name, if anything. Names are compared ignoring case. */
 export const personNameError = (
@@ -97,6 +97,7 @@ export const PERSON_ERROR_TEXT: Record<PersonError, string> = {
   "too-long": `Names can be up to ${MAX_PERSON_NAME} characters.`,
   taken: "Someone in this log already has that name.",
   full: `A log can have up to ${MAX_PEOPLE} people without an account.`,
+  "not-square": "They still owe or are owed money. Settle up first.",
 };
 
 /**
@@ -133,6 +134,18 @@ export const withPersonRemoved = (
   people: ReadonlyArray<LedgerPerson>,
   id: string,
 ): LedgerPerson[] => people.map((p) => (p.id === id ? { ...p, removed: true } : p));
+
+/** The ids that can share costs now: members, and people who haven't been removed. */
+export const sharingIds = (data: { memberUids?: unknown; people?: unknown }): string[] => [
+  ...(Array.isArray(data.memberUids) ? (data.memberUids as string[]) : []),
+  ...activePeople({
+    people: Array.isArray(data.people) ? (data.people as LedgerPerson[]) : [],
+  }).map((p) => p.id),
+];
+
+/** Whether split settings give someone a weight, for the log or any category. */
+export const namesIn = (split: Partial<SplitDraft>, id: string): boolean =>
+  !!split.weights?.[id] || Object.values(split.byCategory ?? {}).some((parts) => !!parts?.[id]);
 
 /** What the ledger doc gets for a people list: the list and its ids, side by side. */
 export const peopleFields = (people: ReadonlyArray<LedgerPerson>) => ({

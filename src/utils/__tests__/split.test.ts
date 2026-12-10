@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Ledger, LedgerPerson } from "@/types/ledger";
 import {
   activePeople,
+  namesIn,
+  sharingIds,
   balanceWords,
   isEqualParts,
   newPersonId,
@@ -135,5 +137,24 @@ describe("balances", () => {
     expect(balanceWords({})).toBe("square");
     expect(balanceWords({ JPY: -4500 })).toMatch(/^owes .*4,500/);
     expect(balanceWords({ USD: 12.5 })).toMatch(/^is owed .*12\.5/);
+  });
+});
+
+// PR #419 review: removed people mustn't keep proportions.
+describe("who can still share", () => {
+  it("is members and people who haven't been removed", () => {
+    expect(sharingIds({ memberUids: ["u1"], people: [mum, gone] })).toEqual(["u1", mum.id]);
+  });
+
+  it("drops a removed person's weights when the settings are next written", () => {
+    const split = { on: true, since: "2026-12-01", weights: { u1: 1, [gone.id]: 2 } };
+    expect(namesIn(split, gone.id)).toBe(true);
+    expect(nextSplit(split, {}, sharingIds({ memberUids: ["u1"], people: [mum, gone] }))).toEqual({
+      on: true,
+      since: "2026-12-01",
+      weights: { u1: 1 },
+    });
+    expect(namesIn({ byCategory: { food: { [mum.id]: 1 } } }, mum.id)).toBe(true);
+    expect(namesIn({ weights: { u1: 1 } }, mum.id)).toBe(false);
   });
 });
