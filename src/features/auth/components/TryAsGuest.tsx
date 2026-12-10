@@ -6,7 +6,7 @@ import { useRegisterNewUser } from "@/hooks/useRegisterNewUser";
 import { reportError } from "@/utils/reportError";
 import { track } from "@/utils/analytics";
 import TermsAgreement from "./TermsAgreement";
-import { startGuest } from "../guest";
+import { guestStartFailure, startGuest } from "../guest";
 
 /** Start as a guest, then the welcome wizard like any new account. */
 export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
@@ -25,15 +25,11 @@ export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
       // replaces this page in the history, so Back doesn't lead to the sign-in forms.
       window.location.replace("/welcome");
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code !== "auth/operation-not-allowed" && code !== "auth/too-many-requests") {
+      const failure = guestStartFailure((err as { code?: string })?.code);
+      if (failure.report) {
         reportError(err, { feature: "registration", action: "try_as_guest", toast: false });
       }
-      setError(
-        code === "auth/operation-not-allowed"
-          ? "Trying without an account isn't available right now. Please create an account instead."
-          : "Couldn't start that just now. Please try again.",
-      );
+      setError(failure.message);
       setPending(false);
     }
   };
