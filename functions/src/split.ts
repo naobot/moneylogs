@@ -130,13 +130,14 @@ const stampEntries = async (
   return stamped;
 };
 
-/** One split_changed note per log in each inbox: the latest change replaces the last. */
-export const splitChangedNotificationId = (ledgerId: string) => `split_changed_${ledgerId}`;
-
 /**
  * Tell the log's other members that someone changed how it splits costs. `updatedBy` is
  * the writer's uid (the rules check it). Members are looked up by uid in users/, never
  * through the ledger's member refs.
+ *
+ * Each change is a new notification, so it's pushed (sendPushOnNotification runs on
+ * create; overwriting one fixed doc pushed only the first change: PR #419 review), and
+ * the earlier ones about this log go, so the inbox keeps one per log.
  */
 const notifySplitChanged = async (
   db: Firestore,
@@ -150,11 +151,16 @@ const notifySplitChanged = async (
   if (!others.length || typeof actorUid !== "string") return;
   const users = await usersByUid(db, [actorUid, ...others]);
   const actor = users.find((u) => u.get("userId") === actorUid);
-  const id = splitChangedNotificationId(ledgerId);
   const batch = db.batch();
   for (const user of users) {
     if (user.get("userId") === actorUid) continue;
-    batch.set(inbox(db, user.id).doc(id), {
+    const box = inbox(db, user.id);
+    // By log only, then type here: no composite index for one more inbox query.
+    const earlier = await box.where("groupId", "==", ledgerId).get();
+    for (const doc of earlier.docs) {
+      if (doc.get("type") === "split_changed") batch.delete(doc.ref);
+    }
+    batch.set(box.doc(), {
       type: "split_changed",
       logKind: "ledger",
       groupId: ledgerId,
