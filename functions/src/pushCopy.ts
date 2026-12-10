@@ -131,3 +131,15 @@ export const deadDevices = (
     const result = results[i];
     return !!result && !result.success && DEAD_TOKEN_CODES.has(result.error?.code ?? "");
   });
+
+/**
+ * Where a tap goes if the notification is gone by then. A split change replaces the
+ * log's earlier one in the inbox, so an older push for it still opens the log
+ * (PR #419 review).
+ */
+export const fallbackPath = (data: Record<string, unknown>): { path?: string } =>
+  data.type === "split_changed" &&
+  typeof data.groupId === "string" &&
+  /^[A-Za-z0-9_-]{1,128}$/.test(data.groupId)
+    ? { path: `/l/${data.groupId}` }
+    : {};

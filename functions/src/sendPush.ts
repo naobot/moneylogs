@@ -2,7 +2,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { isPushEnabled } from "./notificationPrefs";
-import { deadDevices, pushCopy } from "./pushCopy";
+import { deadDevices, fallbackPath, pushCopy } from "./pushCopy";
 
 /**
  * Sends a push for every new inbox notification to the recipient's devices
@@ -32,7 +32,7 @@ export const sendPushOnNotification = onDocumentCreated(
     const response = await getMessaging().sendEachForMulticast({
       tokens: usable.map((d) => d.get("token") as string),
       notification: copy,
-      data: { notificationId: event.params.notificationId },
+      data: { notificationId: event.params.notificationId, ...fallbackPath(data) },
       apns: { payload: { aps: { sound: "default" } } },
     });
 
