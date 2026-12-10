@@ -16,6 +16,7 @@ import { AppNotification } from "@/types/notification";
 import { NotificationItem } from "@/features/notifications/NotificationItem";
 import { db } from "@/config/firebase-config";
 import { notificationHref } from "@/utils/notificationTypes";
+import { inAppPath } from "@/utils/inAppPath";
 
 import "@/features/notifications/notifications.scss";
 import { reportError } from "@/utils/reportError";
@@ -37,6 +38,7 @@ export const Notifications = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const openId = searchParams.get("open");
+  const then = inAppPath(searchParams.get("then"));
 
   // A tapped push lands here with ?open=<id>: follow that notification's own link, the
   // same one its row in the list opens, and mark it read on the way.
@@ -47,7 +49,7 @@ export const Notifications = () => {
       .then((snap) => {
         if (run.cancelled) return;
         if (!snap.exists()) {
-          void navigate("/notifications", { replace: true });
+          void navigate(then ?? "/notifications", { replace: true });
           return;
         }
         const n = {
@@ -63,7 +65,7 @@ export const Notifications = () => {
     return () => {
       run.cancelled = true;
     };
-  }, [userDocId, openId, navigate]);
+  }, [userDocId, openId, then, navigate]);
 
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const markedFor = useRef<string>();
