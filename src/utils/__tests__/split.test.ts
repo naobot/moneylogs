@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Ledger, LedgerPerson } from "@/types/ledger";
 import {
   activePeople,
+  peopleOf,
+  withoutCategorySplits,
   namesIn,
   sharingIds,
   balanceWords,
@@ -156,5 +158,33 @@ describe("who can still share", () => {
     });
     expect(namesIn({ byCategory: { food: { [mum.id]: 1 } } }, mum.id)).toBe(true);
     expect(namesIn({ weights: { u1: 1 } }, mum.id)).toBe(false);
+  });
+});
+
+describe("withoutCategorySplits", () => {
+  const split = {
+    on: true,
+    since: "2026-12-01",
+    byCategory: { food: { a: 1 }, lodging: { b: 1 } },
+  };
+  it("drops the split of a deleted category (PR #420 review)", () => {
+    expect(withoutCategorySplits(split, ["food"])).toEqual({
+      on: true,
+      since: "2026-12-01",
+      byCategory: { food: { a: 1 } },
+    });
+    expect(withoutCategorySplits(split, [])).toEqual({ on: true, since: "2026-12-01" });
+  });
+  it("leaves settings alone when nothing goes", () => {
+    expect(withoutCategorySplits(split, ["food", "lodging", "x"])).toBeNull();
+  });
+});
+
+describe("peopleOf", () => {
+  it("skips records that aren't people (PR #420 review)", () => {
+    const mum = { id: "p-mum0000001", name: "Mum", addedBy: "u1" };
+    expect(peopleOf({ people: [null, "Dana", { id: 3 }, mum] })).toEqual([mum]);
+    expect(peopleOf({ people: "nope" })).toEqual([]);
+    expect(activePeople({ people: [null, mum] as never })).toEqual([mum]);
   });
 });

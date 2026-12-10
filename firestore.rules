@@ -539,9 +539,13 @@ service cloud.firestore {
             || validSplitSettings(after.split, after));
     }
 
-    // People are never deleted, so past entries keep their names: the list only grows, in
-    // order. Someone is marked removed only once they're square (no open balance in
-    // balances/current, which holds only open ones), as removePersonFn checks (PR #419).
+    // People are never deleted, so past entries keep their names: ids only grow, in order,
+    // and a write adds, renames or removes one person (the app does one at a time). That
+    // one record is checked in full: its own id (never peopleIds, which could be forged
+    // apart from it), its shape, and that nobody is marked removed while
+    // balances/current shows them owing or owed, the check removePersonFn makes
+    // (PR #419, #420 reviews). Rules can't loop, and a check per position ran past the
+    // 1000-expression cap, so the changed record is found by comparing whole lists.
     function peopleKept(before, after, ledgerId) {
       return !('people' in after.diff(before).affectedKeys())
         || peopleKeptIn(before.get('people', []), after.get('people', []),
@@ -549,42 +553,38 @@ service cloud.firestore {
     }
 
     function peopleKeptIn(b, a, bi, ai, ledgerId) {
-      // Only people with an open balance matter for removals; a log with none (or no
-      // balances yet) skips reading them per person.
-      let path = /databases/$(database)/documents/ledgers/$(ledgerId)/balances/current;
-      let net = exists(path) ? get(path).data.net : {};
+      let added = a.removeAll(b);
+      let gone = b.removeAll(a);
       return ai.size() >= bi.size()
-          && personKept(b, a, bi, ai, 0, net)
-          && personKept(b, a, bi, ai, 1, net)
-          && personKept(b, a, bi, ai, 2, net)
-          && personKept(b, a, bi, ai, 3, net)
-          && personKept(b, a, bi, ai, 4, net)
-          && personKept(b, a, bi, ai, 5, net)
-          && personKept(b, a, bi, ai, 6, net)
-          && personKept(b, a, bi, ai, 7, net)
-          && personKept(b, a, bi, ai, 8, net)
-          && personKept(b, a, bi, ai, 9, net)
-          && personKept(b, a, bi, ai, 10, net)
-          && personKept(b, a, bi, ai, 11, net)
-          && personKept(b, a, bi, ai, 12, net)
-          && personKept(b, a, bi, ai, 13, net)
-          && personKept(b, a, bi, ai, 14, net)
-          && personKept(b, a, bi, ai, 15, net)
-          && personKept(b, a, bi, ai, 16, net)
-          && personKept(b, a, bi, ai, 17, net)
-          && personKept(b, a, bi, ai, 18, net)
-          && personKept(b, a, bi, ai, 19, net);
+        // Everyone keeps their id and place ([0:0] isn't allowed, hence the size test).
+        && (bi.size() == 0 || ai[0:bi.size()] == bi)
+        && added.size() <= 1
+        && gone.size() <= added.size()
+        && (added.size() == 0
+            || personChange(added[0], gone, ai, bi, ledgerId));
     }
 
-    // Person i (if there was one) keeps their place, and isn't newly removed while owing
-    // or owed. An unchanged entry costs one comparison.
-    function personKept(b, a, bi, ai, i, net) {
-      return i >= bi.size()
-        || a[i] == b[i]
-        || (ai[i] == bi[i]
-            && (b[i].get('removed', false) == true
-                || a[i].get('removed', false) != true
-                || !(bi[i] in net)));
+    // The new or changed record: well formed, listed in peopleIds, replacing the record
+    // with its own id (or new), and not removed while they have an open balance.
+    function personChange(p, gone, ai, bi, ledgerId) {
+      let path = /databases/$(database)/documents/ledgers/$(ledgerId)/balances/current;
+      return validPerson(p)
+        && p.id in ai
+        && (gone.size() == 0 ? !(p.id in bi) : gone[0].id == p.id)
+        && (p.get('removed', false) != true
+            || !exists(path)
+            || !(p.id in get(path).data.net));
+    }
+
+    // One person without an account (LedgerPerson; name up to MAX_PERSON_NAME).
+    function validPerson(p) {
+      return p is map
+        && p.keys().hasOnly(['id', 'name', 'addedBy', 'removed'])
+        && p.keys().hasAll(['id', 'name', 'addedBy'])
+        && p.id is string
+        && p.name is string && p.name.size() >= 1 && p.name.size() <= 40
+        && p.addedBy is string
+        && p.get('removed', false) is bool;
     }
 
     // The one record naming both ledgers of a sublog link (functions/src/sublogs.ts).
@@ -607,6 +607,8 @@ service cloud.firestore {
              ['title', 'max_participants', 'members', 'memberUids', 'categories',
               'defaultCurrency', 'createdAt', 'createdBy', 'split', 'people', 'peopleIds'])
         && validPeople(request.resource.data)
+        && peopleKeptIn([], request.resource.data.get('people', []), [],
+                        request.resource.data.get('peopleIds', []), ledgerId)
         && (!('split' in request.resource.data)
             || validSplitSettings(request.resource.data.split, request.resource.data))
         // Optional so tabs still running the previous app build can create ledgers.

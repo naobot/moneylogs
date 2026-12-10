@@ -736,6 +736,18 @@ async function main() {
   await denied("people out of step with their ids", () =>
     updateDoc(ledgerRef, { people: [], peopleIds: [mum] }),
   );
+  await denied("a person whose record isn't theirs (PR #420 review)", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: "p-other0001", name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await denied("a person who isn't a record at all", () =>
+    updateDoc(ledgerRef, { people: ["Mum"], peopleIds: [mum] }),
+  );
+  await denied("a person with no name", () =>
+    updateDoc(ledgerRef, { people: [{ id: mum, name: "", addedBy: alice.uid }], peopleIds: [mum] }),
+  );
   await denied("deleting a person (past entries keep their names)", () =>
     updateDoc(ledgerRef, { people: [], peopleIds: [] }),
   );
@@ -841,7 +853,13 @@ async function main() {
     addedBy: alice.uid,
   }));
   const full = [{ id: mum, name: "Mum", addedBy: alice.uid }, ...crowd];
-  await allowed("filling the log with 20 people", () =>
+  // One at a time, as addPerson does: each new record is checked in full, so many in one
+  // write would run past the cap.
+  for (let n = 2; n < full.length; n++) {
+    const some = full.slice(0, n);
+    await updateDoc(ledgerRef, { people: some, peopleIds: some.map((p) => p.id) });
+  }
+  await allowed("filling the log with 20 people, one at a time", () =>
     updateDoc(ledgerRef, { people: full, peopleIds: full.map((p) => p.id) }),
   );
   await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
@@ -849,6 +867,18 @@ async function main() {
     net: { [full[19].id]: { JPY: 100 } },
   });
   const removing = (at: number) => full.map((p, i) => (i === at ? { ...p, removed: true } : p));
+  await denied("changing two people in one write", () =>
+    updateDoc(ledgerRef, {
+      people: full.map((p, i) => (i < 2 ? { ...p, name: `${p.name}!` } : p)),
+      peopleIds: full.map((p) => p.id),
+    }),
+  );
+  await denied("swapping an owed person's id out from under them", () =>
+    updateDoc(ledgerRef, {
+      people: removing(19),
+      peopleIds: [...full.slice(0, 19).map((p) => p.id), "p-decoy0001"],
+    }),
+  );
   await denied("removing the 20th person while they're owed", () =>
     updateDoc(ledgerRef, { people: removing(19), peopleIds: full.map((p) => p.id) }),
   );
