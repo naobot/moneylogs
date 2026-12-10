@@ -170,4 +170,60 @@ describe("splitting an entry", () => {
     await submit();
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoryId: "treats", split: logged });
   });
+
+  const combobox = (value: string) =>
+    [...container.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
+      (b) => b.value === value,
+    )!;
+  const pick = (from: string, to: string) => {
+    act(() => combobox(from).click());
+    act(() => document.querySelector<HTMLElement>(`[role="option"][data-value="${to}"]`)!.click());
+  };
+
+  it("lets a stamped default split follow a new category while splitting is on", async () => {
+    edit({ ...lunch, split: { parts: { me: 2, sam: 1 }, mode: "default" } });
+    pick("food", "treats");
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.categoryId).toBe("treats");
+    expect(input.split ?? null).toBeNull();
+  });
+
+  it("lets a stamped default split follow a new payer while splitting is on", async () => {
+    edit({ ...lunch, split: { parts: { me: 2, sam: 1 }, mode: "default" } });
+    pick("", MUM);
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.paidBy).toBe(MUM);
+    expect(input.split ?? null).toBeNull();
+  });
+
+  it("drops who paid when the entry becomes money in", async () => {
+    edit({ ...lunch, paidBy: MUM });
+    act(() => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.kind).toBe("credit");
+    expect(input.paidBy).toBeUndefined();
+  });
+
+  it("names a payer who has since been removed from the log", () => {
+    const OLD = "p-old0000001";
+    edit({ ...lunch, paidBy: OLD }, { ...trip, nameOf: (id) => (id === OLD ? "Gran" : "someone") });
+    expect(combobox(OLD).textContent).toContain("Gran");
+    expect(container.querySelector(".PaidBy__effect")?.textContent).toContain("Gran");
+  });
+
+  it("says a solo log's cost someone else paid is split half and half", () => {
+    const solo: EntrySplitting = {
+      log: { split: { on: true, since: "2026-12-05" }, memberUids: ["me"], peopleIds: [MUM] },
+      participants: [trip.participants[0], trip.participants[2]],
+      you: "me",
+      nameOf: trip.nameOf,
+    };
+    edit({ ...lunch, paidBy: MUM }, solo);
+    openSheet();
+    expect(sheet()?.textContent).toContain("Mum paid, so it's split half and half with you.");
+    act(() => button("cancel")?.click());
+  });
 });

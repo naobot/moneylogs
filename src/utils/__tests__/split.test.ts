@@ -302,4 +302,10 @@ describe("a removed person whose balance reopened (PR #420 review)", () => {
       dana,
     ]);
   });
+  it("can't be put back while someone else has their name", () => {
+    const newMum = { id: "p-mum0000002", name: "mum", addedBy: "u1" };
+    expect(withPersonRestored([mum, dana, newMum], mum.id)).toBe("taken");
+    // Once the other one is renamed (or removed), they can.
+    expect(withPersonRestored([mum, dana, { ...newMum, removed: true }], mum.id)).not.toBe("taken");
+  });
 });

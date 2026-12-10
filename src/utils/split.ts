@@ -164,16 +164,23 @@ export const withPersonRemoved = (
   id: string,
 ): LedgerPerson[] => people.map((p) => (p.id === id ? { ...p, removed: true } : p));
 
-/** The people list with someone removed put back, under the same id (PR #420 review). */
+/**
+ * The people list with someone removed put back, under the same id (PR #420 review). Not
+ * while someone else in the log has their name (added after they were removed): "taken",
+ * so the log never has two people of one name to pick between.
+ */
 export const withPersonRestored = (
   people: ReadonlyArray<LedgerPerson>,
   id: string,
-): LedgerPerson[] =>
-  people.map((p) => {
+): LedgerPerson[] | PersonError => {
+  const person = people.find((p) => p.id === id);
+  if (person && personNameError(person.name, people, id) === "taken") return "taken";
+  return people.map((p) => {
     if (p.id !== id) return p;
     const { removed: _removed, ...rest } = p;
     return rest;
   });
+};
 
 /**
  * Who Manage lists: everyone not removed, and anyone removed who has a balance again

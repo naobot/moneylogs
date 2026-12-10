@@ -35,7 +35,7 @@ import Modal from "@/components/Modal";
 import Button from "@/components/Button";
 import SectionLabel from "@/components/SectionLabel";
 import EntryForm, { type EntrySplitting } from "./EntryForm";
-import { isPayment } from "../../../../functions/src/ledgerAggregate";
+import { isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
 import { entrySplitMark, paymentWords } from "@/utils/split";
 import { reportError } from "@/utils/reportError";
 import { SublogDayRow, SublogPaths, withSublogDays } from "@/utils/sublogs";
@@ -69,7 +69,7 @@ type EntryListProps = {
   onMove?: (positions: ReadonlyMap<string, number>) => Promise<unknown>;
   /** A log that splits costs: rows say how they were split, and payments read as such. */
   splitting?: EntrySplitting;
-  /** List payments (loans and paybacks) among the entries; they still count in the totals. */
+  /** List payments (loans and paybacks) among the entries; hidden ones still count in the totals. */
   showPayments?: boolean;
 };
 
@@ -187,7 +187,11 @@ export const EntryList = ({
           // Hidden payments still count in the day's total (a loan is money out), so the
           // day stays, with a line saying how many are hidden (PR #420 review).
           const dayEntries = showPayments ? day.entries : day.entries.filter((e) => !isPayment(e));
-          const hiddenPayments = day.entries.length - dayEntries.length;
+          const hidden = showPayments ? [] : day.entries.filter(isPayment);
+          const hiddenPayments = hidden.length;
+          // Only a payment to or from a placeholder person moves the total; one between two
+          // members doesn't (PR #420 review).
+          const hiddenCount = hidden.some((e) => spendingEffect(e) !== 0);
           const reorderable = canReorder(dayEntries);
           const reordering = reorderable && reorderingDay === day.date;
           const rows = dayEntries.map((entry) => {
@@ -394,8 +398,8 @@ export const EntryList = ({
               )}
               {hiddenPayments > 0 && (
                 <p className="EntryList__hiddenPayments">
-                  {hiddenPayments === 1 ? "1 payment" : `${hiddenPayments} payments`} hidden ·
-                  counted in the total
+                  {hiddenPayments === 1 ? "1 payment" : `${hiddenPayments} payments`} hidden
+                  {hiddenCount && " · counted in the total"}
                 </p>
               )}
               {day.sublogs.map((row) => (

@@ -375,5 +375,29 @@ describe("EntryList payments", () => {
     const days = container.querySelectorAll(".EntryList__day");
     expect(days).toHaveLength(2);
     expect(days[0].textContent).toContain("1 payment hidden");
+    // Between two members it doesn't move the total, so it doesn't say it does.
+    expect(days[0].textContent).not.toContain("counted in the total");
+  });
+
+  it("says a hidden payment to someone without an account still counts", () => {
+    act(() =>
+      root.render(
+        <EntryList
+          entries={[{ ...PAYMENT, from: "u1", to: "p-mum0000001", authorUid: "u1" }, ...ENTRIES]}
+          categories={CATEGORIES}
+          currentUid="u1"
+          showAuthors={false}
+          isSavingEdit={false}
+          isDeleting={false}
+          onEdit={async () => {}}
+          onDelete={async () => {}}
+          splitting={splitting}
+          showPayments={false}
+        />,
+      ),
+    );
+    expect(container.querySelector(".EntryList__day")?.textContent).toContain(
+      "1 payment hidden · counted in the total",
+    );
   });
 });

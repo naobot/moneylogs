@@ -326,7 +326,18 @@ const EntryFormFields = ({
     !beforeSplitting &&
     values.categoryId !== INCOME_CATEGORY;
   const people = splitting ? splitting.participants.filter((p) => p.kind === "person") : [];
-  const payer = values.paidBy ? people.find((p) => p.id === values.paidBy) : undefined;
+  // Someone since removed from the log can still be an entry's payer: keep them pickable
+  // (and named) while it's being edited, or the select reads blank (PR #420 review).
+  const payer: Participant | undefined =
+    values.paidBy && splitting
+      ? (people.find((p) => p.id === values.paidBy) ?? {
+          id: values.paidBy,
+          name: splitting.nameOf(values.paidBy),
+          kind: "person",
+          you: false,
+        })
+      : undefined;
+  const payerOptions = payer && !people.includes(payer) ? [...people, payer] : people;
   const asEntry = {
     authorUid: splitting?.you,
     categoryId: values.categoryId,
@@ -337,11 +348,17 @@ const EntryFormFields = ({
   const shares =
     showSplit && input.amount > 0 ? entryShares(input.amount, cleanParts(splitParts)) : {};
   const ownSplit = splitting?.log.split?.byCategory?.[values.categoryId];
+  const logLabel = splitting
+    ? partsLabel(splitting.log.split?.weights, splitting.participants)
+    : "";
   const defaultNote = !splitting
     ? ""
     : ownSplit
       ? `${category?.name ?? "This category"} has its own split: ${partsLabel(ownSplit, splitting.participants)}.`
-      : `${category?.name ?? "This category"} uses the log's split: ${partsLabel(splitting.log.split?.weights, splitting.participants)}.`;
+      : // A solo log's "just you" gives way when someone else paid: half theirs (defaultParts).
+        payer && logLabel === "just you"
+        ? `${payer.name ?? "They"} paid, so it's split half and half with you.`
+        : `${category?.name ?? "This category"} uses the log's split: ${logLabel}.`;
 
   // A past note brings the category it was last logged under, if that's still one to pick;
   // the amount is always yours to type.
@@ -532,14 +549,14 @@ const EntryFormFields = ({
         </div>
         {showSplit && (
           <div className="EntryForm__cell EntryForm__cell--split">
-            {!credit && people.length > 0 && (
+            {!credit && payerOptions.length > 0 && (
               <div className="PaidBy">
                 <Select
                   label="paid by"
                   value={values.paidBy ?? ""}
                   options={[
                     { value: "", label: "you" },
-                    ...people.map((p) => ({ value: p.id, label: p.name ?? "…" })),
+                    ...payerOptions.map((p) => ({ value: p.id, label: p.name ?? "…" })),
                   ]}
                   onChange={(paidBy) => set({ paidBy: paidBy || undefined })}
                 />

@@ -156,6 +156,8 @@ export type AnalyticsEvents = {
   /** A person without an account added; count: how many the log has now. */
   person_added: { count: number };
   person_removed: Record<string, never>;
+  /** A removed person put back (their balance reopened). */
+  person_restored: Record<string, never>;
   /** An entry logged with its own split, or paid by a person without an account. */
   split_custom_entry: {
     mode: "equal" | "shares" | "exact" | "mine" | "default" | "paused";

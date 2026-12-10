@@ -33,6 +33,7 @@ import EntryList from "./EntryList";
 import { blocksNoSpend } from "../../../../functions/src/noSpendPlan";
 import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { useShowPayments } from "@/features/ledger/split/useShowPayments";
+import { splitOn } from "@/utils/split";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
 import LedgerSummary from "./LedgerSummary";
 import { sublogPaths } from "@/utils/sublogs";
@@ -85,7 +86,10 @@ const LedgerEntries = ({
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
   const splitting = useEntrySplitting(ledger);
-  const [paymentsShown] = useShowPayments(ledger.id);
+  // The switch lives in the title bar only while splitting is on, so a paused log always
+  // shows its payments: otherwise there'd be no way to bring them back (PR #420 review).
+  const [paymentsChoice] = useShowPayments(ledger.id);
+  const paymentsShown = paymentsChoice || !splitOn(ledger);
   const categories = ledger.categories ?? [];
   const firstCategory = entryCategories(categories)[0]?.id ?? "";
   const sublogLinks = useSublogLinks(categories);

@@ -373,6 +373,7 @@ const PersonRow = ({
     setError(null);
     try {
       await restorePerson.mutate({ ledgerId, id: person.id });
+      track("person_restored");
     } catch (err) {
       setError(failed(err, "restore_person"));
     }
