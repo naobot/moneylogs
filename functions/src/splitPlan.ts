@@ -275,7 +275,7 @@ export const EXACT_SETTLE_LIMIT = 15;
 const zeroSumGroups = (people: Owing[]): Owing[][] => {
   const n = people.length;
   const full = (1 << n) - 1;
-  const sum = new Int32Array(1 << n);
+  const sum = new Float64Array(1 << n); // cents: past 32 bits for big yen or won balances
   const groups = new Int32Array(1 << n);
   const last = new Int32Array(1 << n).fill(-1);
   for (let mask = 1; mask <= full; mask++) {

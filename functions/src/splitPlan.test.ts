@@ -285,6 +285,15 @@ describe("settleUpPlan", () => {
     }
   });
 
+  it("handles balances too big for 32 bits of cents", () => {
+    expect(
+      settleUpPlan({ a: { KRW: -30_000_000 }, b: { KRW: -20_000_000 }, c: { KRW: 50_000_000 } }),
+    ).toEqual([
+      { currency: "KRW", from: "a", to: "c", amount: 30_000_000 },
+      { currency: "KRW", from: "b", to: "c", amount: 20_000_000 },
+    ]);
+  });
+
   it("still settles everyone past the exact limit", () => {
     const net: SplitNet = {};
     for (let i = 0; i < EXACT_SETTLE_LIMIT + 5; i++) net[`p${i}`] = { X: i % 2 ? i : -(i + 1) };
