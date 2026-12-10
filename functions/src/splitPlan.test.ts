@@ -9,10 +9,12 @@ import {
   monthSplitNet,
   needsStamp,
   resolveSplit,
+  EXACT_SETTLE_LIMIT,
   settleUpPlan,
   splitScopeChanged,
   sumSplitNets,
   type SplitLog,
+  type SplitNet,
 } from "./splitPlan";
 
 const trip: SplitLog = {
@@ -218,6 +220,78 @@ describe("settleUpPlan", () => {
 
   it("is empty when everyone's square", () => {
     expect(settleUpPlan({})).toEqual([]);
+  });
+
+  // PR #418 review: largest-first alone takes 4 here; the fewest is 3.
+  it("finds groups that settle among themselves", () => {
+    const plan = settleUpPlan({
+      a: { CAD: -6 },
+      b: { CAD: -5 },
+      c: { CAD: -2 },
+      d: { CAD: 7 },
+      e: { CAD: 6 },
+    });
+    expect(plan).toHaveLength(3);
+    expect(plan).toContainEqual({ currency: "CAD", from: "a", to: "e", amount: 6 });
+    expect(plan).toContainEqual({ currency: "CAD", from: "b", to: "d", amount: 5 });
+    expect(plan).toContainEqual({ currency: "CAD", from: "c", to: "d", amount: 2 });
+  });
+
+  const balancesAfter = (net: SplitNet, plan: ReturnType<typeof settleUpPlan>) => {
+    const cents: Record<string, number> = {};
+    for (const [id, amounts] of Object.entries(net)) cents[id] = Math.round((amounts.X ?? 0) * 100);
+    for (const t of plan) {
+      cents[t.from] += Math.round(t.amount * 100);
+      cents[t.to] -= Math.round(t.amount * 100);
+    }
+    return cents;
+  };
+
+  // Brute force: the fewest payments is n minus the most zero-sum groups.
+  const fewest = (values: number[]): number => {
+    const n = values.length;
+    let best = 0;
+    const search = (left: number[], groups: number) => {
+      if (!left.length) return void (best = Math.max(best, groups));
+      const [first, ...others] = left;
+      for (let mask = 0; mask < 1 << others.length; mask++) {
+        const inGroup = [first, ...others.filter((_, i) => mask & (1 << i))];
+        if (inGroup.reduce((t, i) => t + values[i], 0) !== 0) continue;
+        search(
+          others.filter((_, i) => !(mask & (1 << i))),
+          groups + 1,
+        );
+      }
+    };
+    search(
+      values.map((_, i) => i),
+      0,
+    );
+    return n - best;
+  };
+
+  it("always settles everyone, in the fewest payments, for small groups", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+    for (let round = 0; round < 200; round++) {
+      const n = 2 + Math.floor(random() * 7);
+      const values = Array.from({ length: n - 1 }, () => Math.floor(random() * 9 - 4) * 100);
+      values.push(-values.reduce((t, v) => t + v, 0));
+      const nonZero = values.filter((v) => v !== 0);
+      const net = Object.fromEntries(values.map((v, i) => [`p${i}`, { X: v / 100 }]));
+      const plan = settleUpPlan(net);
+      expect(Object.values(balancesAfter(net, plan)).every((c) => c === 0)).toBe(true);
+      expect(plan).toHaveLength(nonZero.length ? fewest(nonZero) : 0);
+    }
+  });
+
+  it("still settles everyone past the exact limit", () => {
+    const net: SplitNet = {};
+    for (let i = 0; i < EXACT_SETTLE_LIMIT + 5; i++) net[`p${i}`] = { X: i % 2 ? i : -(i + 1) };
+    net.last = { X: -Object.values(net).reduce((t, a) => t + a.X, 0) };
+    const plan = settleUpPlan(net);
+    expect(Object.values(balancesAfter(net, plan)).every((c) => c === 0)).toBe(true);
+    expect(plan.length).toBeLessThan(Object.keys(net).length);
   });
 });
 

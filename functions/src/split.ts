@@ -22,6 +22,9 @@ import {
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** Months rebuilt at once after a split change: each reads that month's entries. */
+const RECOMPUTE_BATCH = 6;
+
 /**
  * Bring ledgers/{id}/balances/current up to date with the given months' summaries (or
  * every month, "all"). The doc keeps each month's splitNet in `byMonth` and their sum in
@@ -101,7 +104,9 @@ const stampEntries = async (
  * they apply to entries logged from then on.
  */
 export const onLedgerSplitChanged = onDocumentUpdated(
-  "ledgers/{ledgerId}",
+  // A long-lived log turned on with an early "split from" stamps and rebuilds years of
+  // entries; give it the time and memory that takes.
+  { document: "ledgers/{ledgerId}", timeoutSeconds: 300, memory: "512MiB" },
   withSentry("onLedgerSplitChanged", async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
@@ -125,7 +130,13 @@ export const onLedgerSplitChanged = onDocumentUpdated(
         from ? monthsRef.where(FieldPath.documentId(), ">=", from.slice(0, 7)) : monthsRef
       ).get()
     ).docs.map((d) => d.id);
-    for (const month of months) await recomputeMonth(db, ledgerRef, month);
+    // A few months at a time: one by one, a log with years of history kept its members'
+    // summaries and balances stale for the whole run (PR #418 review).
+    for (let i = 0; i < months.length; i += RECOMPUTE_BATCH) {
+      await Promise.all(
+        months.slice(i, i + RECOMPUTE_BATCH).map((month) => recomputeMonth(db, ledgerRef, month)),
+      );
+    }
     await syncBalances(db, ledgerRef, "all");
   }),
 );

@@ -243,10 +243,79 @@ export const sumSplitNets = (nets: ReadonlyArray<SplitNet | undefined | null>): 
 
 export type Transfer = { currency: string; from: string; to: string; amount: number };
 
+type Owing = { id: string; cents: number };
+
+/** Debts paid off largest first: the one who owes most pays the one owed most. */
+const settleGreedily = (currency: string, group: Owing[], transfers: Transfer[]) => {
+  const people = group.map((p) => ({ ...p }));
+  const order = (a: Owing, b: Owing) => b.cents - a.cents || (a.id < b.id ? -1 : 1);
+  for (;;) {
+    const creditor = people.filter((p) => p.cents > 0).sort(order)[0];
+    const debtor = people
+      .filter((p) => p.cents < 0)
+      .sort((a, b) => a.cents - b.cents || (a.id < b.id ? -1 : 1))[0];
+    if (!creditor || !debtor) return;
+    const cents = Math.min(creditor.cents, -debtor.cents);
+    transfers.push({ currency, from: debtor.id, to: creditor.id, amount: cents / 100 });
+    creditor.cents -= cents;
+    debtor.cents += cents;
+  }
+};
+
+/** Up to this many people with something owing (in one currency) get the exact minimum. */
+export const EXACT_SETTLE_LIMIT = 15;
+
 /**
- * The fewest payments that settle everyone up, per currency (none is converted): the
- * one who owes most pays the one owed most, as much as either needs, until everyone's
- * square. Ties go to the lowest id, so the plan is the same on every device.
+ * Split people into as many groups as possible that each add up to zero (bitmask DP over
+ * who's in so far: 2^n states, so only for small n). Each group of k then settles in at
+ * most k - 1 payments, which is the fewest possible overall: n minus the number of groups.
+ * The last group takes any rounding leftover. Ties go to the earliest id, so every
+ * device draws the same plan.
+ */
+const zeroSumGroups = (people: Owing[]): Owing[][] => {
+  const n = people.length;
+  const full = (1 << n) - 1;
+  const sum = new Array<number>(1 << n).fill(0);
+  const groups = new Array<number>(1 << n).fill(0);
+  const last = new Array<number>(1 << n).fill(-1);
+  for (let mask = 1; mask <= full; mask++) {
+    const low = Math.clz32(1) - Math.clz32(mask & -mask);
+    sum[mask] = sum[mask & (mask - 1)] + people[low].cents;
+    let best = -1;
+    for (let i = 0; i < n; i++) {
+      if (!(mask & (1 << i))) continue;
+      const g = groups[mask ^ (1 << i)];
+      if (g > best) {
+        best = g;
+        last[mask] = i;
+      }
+    }
+    groups[mask] = best + (sum[mask] === 0 ? 1 : 0);
+  }
+  // Walk back from everyone, dropping one person at a time; a group closes wherever
+  // what's left adds up to zero.
+  const result: Owing[][] = [];
+  let current: Owing[] = [];
+  for (let mask = full; mask;) {
+    const i = last[mask];
+    current.push(people[i]);
+    mask ^= 1 << i;
+    if (sum[mask] === 0) {
+      result.push(current);
+      current = [];
+    }
+  }
+  if (current.length) result.push(current);
+  return result.reverse();
+};
+
+/**
+ * The payments that settle everyone up, per currency (none is converted). With up to
+ * EXACT_SETTLE_LIMIT people owing or owed in a currency, it's the fewest possible: people
+ * are split into as many groups as possible that settle among themselves, each settled
+ * largest debt first. With more (rare: it takes a big log), it's largest debt first
+ * throughout, after pairing anyone who owes exactly what someone else is owed; that may
+ * take a payment or two more than the minimum. The same plan on every device.
  */
 export const settleUpPlan = (net: SplitNet): Transfer[] => {
   const currencies = new Set<string>();
@@ -255,21 +324,23 @@ export const settleUpPlan = (net: SplitNet): Transfer[] => {
   for (const currency of [...currencies].sort()) {
     const people = Object.entries(net)
       .map(([id, amounts]) => ({ id, cents: Math.round((amounts[currency] ?? 0) * 100) }))
-      .filter((p) => p.cents !== 0);
-    const byOwed = (a: { id: string; cents: number }, b: { id: string; cents: number }) =>
-      b.cents - a.cents || (a.id < b.id ? -1 : 1);
-    for (;;) {
-      const creditors = people.filter((p) => p.cents > 0).sort(byOwed);
-      const debtors = people
-        .filter((p) => p.cents < 0)
-        .sort((a, b) => a.cents - b.cents || (a.id < b.id ? -1 : 1));
-      if (!creditors.length || !debtors.length) break;
-      const [creditor, debtor] = [creditors[0], debtors[0]];
-      const cents = Math.min(creditor.cents, -debtor.cents);
-      transfers.push({ currency, from: debtor.id, to: creditor.id, amount: cents / 100 });
-      creditor.cents -= cents;
-      debtor.cents += cents;
+      .filter((p) => p.cents !== 0)
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    if (people.length <= EXACT_SETTLE_LIMIT) {
+      for (const group of zeroSumGroups(people)) settleGreedily(currency, group, transfers);
+      continue;
     }
+    // Too many for the exact search: settle exact matches first, then the rest greedily.
+    const rest = people.map((p) => ({ ...p }));
+    for (const debtor of rest) {
+      if (debtor.cents >= 0) continue;
+      const creditor = rest.find((p) => p.cents === -debtor.cents);
+      if (!creditor) continue;
+      transfers.push({ currency, from: debtor.id, to: creditor.id, amount: creditor.cents / 100 });
+      creditor.cents = 0;
+      debtor.cents = 0;
+    }
+    settleGreedily(currency, rest, transfers);
   }
   return transfers;
 };
