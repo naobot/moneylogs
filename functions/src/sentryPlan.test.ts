@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vite-plus/test";
-import { invocationContext, shouldReport } from "./sentryPlan";
+import { invocationContext, sentryEnabled, shouldReport } from "./sentryPlan";
 
 /** Shaped like firebase-functions' HttpsError. */
 const httpsError = (code: string) =>
@@ -43,5 +43,20 @@ describe("invocationContext", () => {
     expect(invocationContext("f", { auth: null, data: {} })).toEqual({ fn: "f" });
     expect(invocationContext("f", { scheduleTime: "now" })).toEqual({ fn: "f" });
     expect(invocationContext("f", undefined)).toEqual({ fn: "f" });
+  });
+});
+
+describe("sentryEnabled", () => {
+  it("reports from the deployed runtime", () => {
+    expect(sentryEnabled({ K_SERVICE: "processuploadedimage" })).toBe(true);
+  });
+
+  it("stays off on a laptop, where K_SERVICE isn't set", () => {
+    expect(sentryEnabled({})).toBe(false);
+  });
+
+  it("stays off in the emulator and under tests", () => {
+    expect(sentryEnabled({ K_SERVICE: "x", FUNCTIONS_EMULATOR: "true" })).toBe(false);
+    expect(sentryEnabled({ K_SERVICE: "x", VITEST: "true" })).toBe(false);
   });
 });
