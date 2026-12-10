@@ -11,7 +11,9 @@ import { PAYMENT } from "./ledgerAggregate";
 import { recomputeMonth } from "./ledgerMonths";
 import { reportError, withSentry } from "./sentry";
 import {
+  claimBackfill,
   earlierDay,
+  finishBackfill,
   needsStamp,
   resolveSplit,
   SplitEntry,
@@ -126,6 +128,47 @@ const stampEntries = async (
 };
 
 /**
+ * Bring a log's split up to date with its settings as they are now (read live, so a
+ * rerun for changes that arrived meanwhile uses the latest): stamp the expenses that now
+ * count, then rebuild every month from `from` (null: all), and any month holding a
+ * payment, then the balances.
+ */
+const backfill = async (
+  db: Firestore,
+  ledgerRef: DocumentReference,
+  from: string | null,
+): Promise<void> => {
+  const ledger = await ledgerRef.get();
+  if (!ledger.exists || ledger.get("deleting") === true) return;
+  try {
+    await stampEntries(db, ledgerRef, ledger.data() ?? {}, ledger.updateTime);
+  } catch (error) {
+    reportError(error, { action: "split_stamp", level: "warning" });
+  }
+
+  const monthsRef = ledgerRef.collection("months");
+  const fromSince = (
+    await (from ? monthsRef.where(FieldPath.documentId(), ">=", from.slice(0, 7)) : monthsRef).get()
+  ).docs.map((d) => d.id);
+  // Payments count whatever their date, so months before "split from" that hold one
+  // need their balances too: on first setup they have none yet (PR #418 review).
+  const withPayments = (
+    await ledgerRef.collection("entries").where("kind", "==", PAYMENT).select("month").get()
+  ).docs
+    .map((d) => d.get("month"))
+    .filter((m): m is string => typeof m === "string" && MONTH_RE.test(m));
+  const months = [...new Set([...fromSince, ...withPayments])].sort();
+  // A few months at a time: one by one, a log with years of history kept its members'
+  // summaries and balances stale for the whole run (PR #418 review).
+  for (let i = 0; i < months.length; i += RECOMPUTE_BATCH) {
+    await Promise.all(
+      months.slice(i, i + RECOMPUTE_BATCH).map((month) => recomputeMonth(db, ledgerRef, month)),
+    );
+  }
+  await syncBalances(db, ledgerRef, "all");
+};
+
+/**
  * When a log turns split costs on or off, or moves "split from", which expenses count
  * changes: stamp the ones that now count, then rebuild every month from the earlier of
  * the old and new start, then the balances. Changing proportions alone does nothing here:
@@ -153,34 +196,32 @@ export const onLedgerSplitChanged = onDocumentUpdated(
 
     const db = getFirestore();
     const ledgerRef = db.collection("ledgers").doc(event.params.ledgerId);
-    try {
-      await stampEntries(db, ledgerRef, after, event.data?.after?.updateTime);
-    } catch (error) {
-      reportError(error, { action: "split_stamp", level: "warning" });
-    }
+    const lockRef = ledgerRef.collection("balances").doc("backfill");
 
-    const from = earlierDay(was?.since, now?.since);
-    const monthsRef = ledgerRef.collection("months");
-    const fromSince = (
-      await (
-        from ? monthsRef.where(FieldPath.documentId(), ">=", from.slice(0, 7)) : monthsRef
-      ).get()
-    ).docs.map((d) => d.id);
-    // Payments count whatever their date, so months before "split from" that hold one
-    // need their balances too: on first setup they have none yet (PR #418 review).
-    const withPayments = (
-      await ledgerRef.collection("entries").where("kind", "==", PAYMENT).select("month").get()
-    ).docs
-      .map((d) => d.get("month"))
-      .filter((m): m is string => typeof m === "string" && MONTH_RE.test(m));
-    const months = [...new Set([...fromSince, ...withPayments])].sort();
-    // A few months at a time: one by one, a log with years of history kept its members'
-    // summaries and balances stale for the whole run (PR #418 review).
-    for (let i = 0; i < months.length; i += RECOMPUTE_BATCH) {
-      await Promise.all(
-        months.slice(i, i + RECOMPUTE_BATCH).map((month) => recomputeMonth(db, ledgerRef, month)),
+    // One backfill at a time per log: a change that arrives while one runs is left for
+    // it, and it goes again once from the earliest day they reach back to. So flipping
+    // the switch back and forth costs two runs, not one each (PR #418 review).
+    const claim = await db.runTransaction(async (tx) => {
+      const result = claimBackfill(
+        (await tx.get(lockRef)).data(),
+        earlierDay(was?.since, now?.since),
+        Date.now(),
       );
+      tx.set(lockRef, result.lock);
+      return result;
+    });
+    if (!claim.run) return;
+
+    let from = claim.from;
+    for (;;) {
+      await backfill(db, ledgerRef, from);
+      const done = await db.runTransaction(async (tx) => {
+        const result = finishBackfill((await tx.get(lockRef)).data(), Date.now());
+        tx.set(lockRef, result.lock);
+        return result;
+      });
+      if (!done.again) break;
+      from = done.from;
     }
-    await syncBalances(db, ledgerRef, "all");
   }),
 );

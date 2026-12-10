@@ -417,3 +417,72 @@ export const isStampOnly = (
   }
   return true;
 };
+
+/**
+ * One split backfill at a time per log (PR #418 review: a burst of changes, such as the
+ * switch flipped back and forth, ran a full backfill each, all at once). Kept on
+ * ledgers/{id}/balances/backfill, server-only.
+ * - `until`: when the running backfill's claim lapses (ms); 0 when none is running.
+ * - `pending`: changes arrived meanwhile; `from` is the earliest day they reach back to
+ *   (null: every month).
+ */
+export type BackfillLock = { until: number; pending: boolean; from: string | null };
+
+export const BACKFILL_CLAIM_MS = 6 * 60 * 1000; // past the function's 300s timeout
+
+const earliest = (a: string | null, b: string | null): string | null =>
+  a === null || b === null ? null : a < b ? a : b;
+
+const lockOf = (raw: unknown): BackfillLock => {
+  const r = (raw ?? {}) as Partial<BackfillLock>;
+  return {
+    until: typeof r.until === "number" ? r.until : 0,
+    pending: r.pending === true,
+    from: typeof r.from === "string" ? r.from : null,
+  };
+};
+
+/**
+ * A backfill asking to run from `from`: it runs (taking over anything left pending by a
+ * claim that lapsed), or, while another is running, leaves its range for that one to
+ * pick up when it finishes.
+ */
+export const claimBackfill = (
+  raw: unknown,
+  from: string | null,
+  nowMs: number,
+): { run: false; lock: BackfillLock } | { run: true; from: string | null; lock: BackfillLock } => {
+  const lock = lockOf(raw);
+  if (lock.until > nowMs) {
+    return {
+      run: false,
+      lock: { ...lock, pending: true, from: lock.pending ? earliest(lock.from, from) : from },
+    };
+  }
+  return {
+    run: true,
+    from: lock.pending ? earliest(lock.from, from) : from,
+    lock: { until: nowMs + BACKFILL_CLAIM_MS, pending: false, from: null },
+  };
+};
+
+/**
+ * A backfill finishing: if changes arrived while it ran, it goes again from the earliest
+ * of them (with a fresh claim); otherwise it lets go.
+ */
+export const finishBackfill = (
+  raw: unknown,
+  nowMs: number,
+):
+  | { again: false; lock: BackfillLock }
+  | { again: true; from: string | null; lock: BackfillLock } => {
+  const lock = lockOf(raw);
+  if (lock.pending) {
+    return {
+      again: true,
+      from: lock.from,
+      lock: { until: nowMs + BACKFILL_CLAIM_MS, pending: false, from: null },
+    };
+  }
+  return { again: false, lock: { until: 0, pending: false, from: null } };
+};

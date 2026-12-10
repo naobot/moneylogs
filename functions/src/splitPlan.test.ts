@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { INCOME_CATEGORY, PAYMENTS_CATEGORY } from "./ledgerAggregate";
 import {
+  claimBackfill,
+  finishBackfill,
+  BACKFILL_CLAIM_MS,
   mayNeedStamp,
   splitLogOf,
   cleanParts,
@@ -447,5 +450,46 @@ describe("mayNeedStamp", () => {
     expect(
       mayNeedStamp({ ...e, kind: "payment", categoryId: PAYMENTS_CATEGORY, from: "a", to: "b" }),
     ).toBe(false);
+  });
+});
+
+describe("split backfill, one at a time per log", () => {
+  const now = 1_000_000;
+
+  it("runs when nothing is running", () => {
+    expect(claimBackfill(undefined, "2026-11-01", now)).toEqual({
+      run: true,
+      from: "2026-11-01",
+      lock: { until: now + BACKFILL_CLAIM_MS, pending: false, from: null },
+    });
+  });
+
+  it("leaves a burst for the running one, reaching back to the earliest", () => {
+    let lock: unknown = claimBackfill(undefined, "2026-11-01", now).lock;
+    for (const from of ["2026-10-01", "2026-12-01", "2026-09-15"]) {
+      const claim = claimBackfill(lock, from, now + 1000);
+      expect(claim.run).toBe(false);
+      lock = claim.lock;
+    }
+    const done = finishBackfill(lock, now + 2000);
+    expect(done).toMatchObject({ again: true, from: "2026-09-15" });
+    expect(finishBackfill(done.lock, now + 3000)).toEqual({
+      again: false,
+      lock: { until: 0, pending: false, from: null },
+    });
+  });
+
+  it("treats every month (null) as the earliest", () => {
+    const running = claimBackfill(undefined, "2026-11-01", now).lock;
+    const first = claimBackfill(running, null, now + 1).lock;
+    expect(claimBackfill(first, "2026-01-01", now + 2).lock.from).toBeNull();
+  });
+
+  it("takes over a lapsed claim and what it left pending", () => {
+    const stuck = { until: now - 1, pending: true, from: "2026-08-01" };
+    expect(claimBackfill(stuck, "2026-11-01", now)).toMatchObject({
+      run: true,
+      from: "2026-08-01",
+    });
   });
 });
