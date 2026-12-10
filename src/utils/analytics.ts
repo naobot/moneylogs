@@ -156,6 +156,15 @@ export type AnalyticsEvents = {
   /** A person without an account added; count: how many the log has now. */
   person_added: { count: number };
   person_removed: Record<string, never>;
+  /** A removed person put back (their balance reopened). */
+  person_restored: Record<string, never>;
+  /** An entry logged with its own split, or paid by a person without an account. */
+  split_custom_entry: {
+    mode: "equal" | "shares" | "exact" | "mine" | "default" | "paused";
+    paid_by_person: boolean;
+  };
+  /** Payments shown or hidden in a log's entries list (this device). */
+  payments_visibility: { shown: boolean };
 
   // Display
   chart_colours: { charts: "colour" | "mono" };

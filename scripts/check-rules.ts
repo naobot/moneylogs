@@ -908,6 +908,15 @@ async function main() {
   await allowed("removing the 19th person, who is square", () =>
     updateDoc(ledgerRef, { people: removing(18), peopleIds: full.map((p) => p.id) }),
   );
+  // An entry naming them was changed after they were removed: their balance reopened, and
+  // Manage offers "put back" (PR #420 review).
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [full[18].id]: { JPY: 250 }, [full[19].id]: { JPY: 100 } },
+  });
+  await allowed("putting back a removed person whose balance reopened", () =>
+    updateDoc(ledgerRef, { people: full, peopleIds: full.map((p) => p.id) }),
+  );
 
   console.log("\nledger entry order (drag within a day)");
   const moved = doc(entries);

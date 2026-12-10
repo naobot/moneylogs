@@ -30,6 +30,10 @@ import {
 } from "@/utils/schedules";
 import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
+import { blocksNoSpend } from "../../../../functions/src/noSpendPlan";
+import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
+import { useShowPayments } from "@/features/ledger/split/useShowPayments";
+import { splitOn } from "@/utils/split";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
 import LedgerSummary from "./LedgerSummary";
 import { sublogPaths } from "@/utils/sublogs";
@@ -81,6 +85,11 @@ const LedgerEntries = ({
   const scheduled = schedules ? schedulesByCategory(schedules) : undefined;
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
+  const splitting = useEntrySplitting(ledger);
+  // The switch lives in the title bar only while splitting is on, so a paused log always
+  // shows its payments: otherwise there'd be no way to bring them back (PR #420 review).
+  const [paymentsChoice] = useShowPayments(ledger.id);
+  const paymentsShown = paymentsChoice || !splitOn(ledger);
   const categories = ledger.categories ?? [];
   const firstCategory = entryCategories(categories)[0]?.id ?? "";
   const sublogLinks = useSublogLinks(categories);
@@ -96,7 +105,9 @@ const LedgerEntries = ({
     firstDay: ledger.createdAt?.toDate
       ? todayInTz(user?.timezone, ledger.createdAt.toDate().valueOf())
       : undefined,
-    loggedDays: new Set(entries.filter((e) => e.authorUid === user?.userId).map((e) => e.date)),
+    loggedDays: new Set(
+      entries.filter((e) => !!user && blocksNoSpend(e, user.userId)).map((e) => e.date),
+    ),
     enabled: month === monthKeyOf(today) && !isLoading && isTracked(user, ledger.id),
   });
   const shown = noSpend.filter((o) => o.status !== "hidden");
@@ -176,6 +187,12 @@ const LedgerEntries = ({
             : "refund",
       repeats: !!extras?.repeat,
     });
+    if (input.split || input.paidBy) {
+      track("split_custom_entry", {
+        mode: input.split?.mode ?? "default",
+        paid_by_person: !!input.paidBy,
+      });
+    }
     if (extras?.repeat || extras?.makeFixed) void setUpRepeat(input, extras);
     // A first entry means they've got the hang of it.
     if (tour.activeTarget) tour.complete();
@@ -211,6 +228,7 @@ const LedgerEntries = ({
           note: "",
         }}
         onSubmit={handleAdd}
+        splitting={splitting}
         onEditCategories={openCategories}
         noteSuggestions={noteSuggestions}
         onNoteSuggestionUsed={() => track("note_suggestion_used", { shared_log: isShared })}
@@ -259,6 +277,8 @@ const LedgerEntries = ({
           isDeleting={deleteEntry.isLoading}
           onEdit={(entryId, input) => editEntry.mutate({ ledgerId: ledger.id, entryId, input })}
           onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
+          splitting={splitting}
+          showPayments={paymentsShown}
           onMove={(positions) => {
             track("reorder_entry", { shared_log: isShared });
             return moveEntry.mutate({ ledgerId: ledger.id, positions });

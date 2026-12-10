@@ -1,4 +1,4 @@
-import { describe, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { act } from "react";
 import type { Ledger } from "@/types/ledger";
 
@@ -12,6 +12,7 @@ vi.mock("@/hooks/useLedgerSplitQuery", () => ({
     addPerson: { mutate: vi.fn(), isLoading: false },
     renamePerson: { mutate: vi.fn(), isLoading: false },
     removePerson: { mutate: vi.fn(), isLoading: false },
+    restorePerson: { mutate: vi.fn(), isLoading: false },
   }),
 }));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: vi.fn() }) }));
@@ -77,5 +78,20 @@ describe("split costs in Manage (visual)", () => {
       </div>,
     );
     await v.sizes("split costs · personal, people");
+  });
+
+  it("a removed person owing again, with the way to put them back", async () => {
+    const reopened = {
+      ...personal,
+      people: [{ ...people[0], removed: true }, people[1]],
+    } as unknown as Ledger;
+    v.render(
+      <div className="LogActions" style={{ maxWidth: 420 }}>
+        <SplitSection ledger={reopened} />
+      </div>,
+    );
+    expect(v.container.textContent).toContain("removed, but");
+    expect(v.container.textContent).toContain("put back");
+    await v.sizes("split costs · removed person owing again");
   });
 });

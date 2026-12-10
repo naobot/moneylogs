@@ -108,7 +108,9 @@ describe("defaultParts", () => {
   it("is just the payer in a solo log", () => {
     const solo: SplitLog = { split: { on: true, since: "2026-12-01" }, memberUids: ["alice"] };
     expect(defaultParts(solo, spend(10, "alice"))).toEqual({ alice: 1 });
+    // Paid by someone without an account: half theirs, half yours.
     expect(defaultParts(solo, spend(10, "alice", { paidBy: "p-mum00001" }))).toEqual({
+      alice: 1,
       "p-mum00001": 1,
     });
   });
@@ -541,10 +543,48 @@ describe("splitChangeKind", () => {
   });
 });
 
+describe("solo log, paid by someone without an account", () => {
+  const solo = {
+    split: { on: true, since: "2026-12-01" },
+    memberUids: ["me"],
+    peopleIds: ["p-mum0000001"],
+  };
+  const lunch = {
+    authorUid: "me",
+    amount: 9000,
+    currency: "JPY",
+    date: "2026-12-10",
+    categoryId: "food",
+  };
+
+  it("is half theirs, half yours by default", () => {
+    expect(defaultParts(solo, { ...lunch, paidBy: "p-mum0000001" })).toEqual({
+      me: 1,
+      "p-mum0000001": 1,
+    });
+    expect(entryNet(solo, { ...lunch, paidBy: "p-mum0000001" })).toEqual({
+      me: -4500,
+      "p-mum0000001": 4500,
+    });
+  });
+
+  it("is yours alone when you paid", () => {
+    expect(defaultParts(solo, lunch)).toEqual({ me: 1 });
+  });
+});
+
 describe("earliestSplitSince", () => {
   it("is the 1st of last month", () => {
     expect(earliestSplitSince("2026-12-10")).toBe("2026-11-01");
     expect(earliestSplitSince("2026-12-01")).toBe("2026-11-01");
     expect(earliestSplitSince("2027-01-31")).toBe("2026-12-01");
+  });
+});
+
+describe("weights past the app's limits (PR #420 review)", () => {
+  it("are dropped, so shares never overflow", () => {
+    expect(cleanParts({ a: 1e300, b: 1 })).toEqual({ b: 1 });
+    expect(entryShares(100, { a: 1e300, b: 1e300, c: 1 })).toEqual({ c: 100 });
+    expect(entryShares(100, { a: 1e9, b: 1e9 })).toEqual({ a: 50, b: 50 });
   });
 });

@@ -35,6 +35,7 @@ import LedgerCurrencySection from "./LedgerCurrencySection";
 import CategorySplit from "@/features/ledger/split/CategorySplit";
 import SplitSection from "@/features/ledger/split/SplitSection";
 import { splitOn } from "@/utils/split";
+import { useShowPayments } from "@/features/ledger/split/useShowPayments";
 import SublogSection from "@/features/ledger/sublogs/SublogSection";
 import SublogIntro, { SublogIntroFrom } from "@/features/ledger/sublogs/SublogIntro";
 import CategoryEmojiIntro from "@/features/ledger/emojiIntro/CategoryEmojiIntro";
@@ -114,6 +115,9 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   // One buddy, never two (each would ask its own questions): in the right-hand column
   // on wide screens, at the end of the period row below that.
   const wide = useMediaQuery(ASIDE_QUERY);
+  // Split costs: payments in the entries list can be hidden on this device.
+  const [paymentsShown, setPaymentsShown] = useShowPayments(ledger.id);
+  const showPaymentsSwitch = view === "entries" && splitOn(ledger);
   const [aside, setAside] = useState<HTMLDivElement | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   // Opened from Manage's "invite people": the sheet offers a way back there.
@@ -259,6 +263,13 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
                   icon="pencil"
                   onClick={() => openCategories("header")}
                 />
+                {showPaymentsSwitch && (
+                  <TitleBar.Action
+                    label={paymentsShown ? "hide payments" : "show payments"}
+                    icon="eye"
+                    onClick={() => setPaymentsShown(!paymentsShown)}
+                  />
+                )}
                 {view === "entries" && (
                   <TitleBar.Action
                     label="import"
@@ -291,6 +302,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
                   <MenuItem icon="pencil" onSelect={() => openCategories("header")}>
                     categories
                   </MenuItem>
+                  {showPaymentsSwitch && (
+                    <MenuItem icon="eye" onSelect={() => setPaymentsShown(!paymentsShown)}>
+                      {paymentsShown ? "hide payments" : "show payments"}
+                    </MenuItem>
+                  )}
                   {view === "entries" && (
                     <MenuItem icon="document" onSelect={() => setShowImport(true)}>
                       import

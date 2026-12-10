@@ -309,7 +309,9 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   for (const e of entries) {
     const m = Number(e.date.slice(5, 7)) - 1;
     monthEntryCounts[m] += 1;
-    if (isIncome(e)) continue;
+    // A cost someone else paid is logging, not spending: it counts above, not below
+    // (PR #420 review).
+    if (isIncome(e) || typeof e.paidBy === "string") continue;
     weekdayCounts[weekdayOf(e.date)] += 1;
     if (e.currency !== main) continue;
     monthSpendCounts[m] += 1;

@@ -82,11 +82,18 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Positive finite weights only; anything else a stored map holds is dropped. */
+/**
+ * The largest weight or amount a split may give anyone: the app's own limit (the split
+ * sheet and budgets stop at 1e9). The rules can't check a map's values, so anything
+ * larger, which could overflow the share sums, is dropped here (PR #420 review).
+ */
+export const MAX_PART = 1e9;
+
 export const cleanParts = (parts: unknown): SplitParts => {
   const out: SplitParts = {};
   if (!parts || typeof parts !== "object" || Array.isArray(parts)) return out;
   for (const [id, w] of Object.entries(parts as Record<string, unknown>)) {
-    if (id && typeof w === "number" && isFinite(w) && w > 0) out[id] = w;
+    if (id && typeof w === "number" && isFinite(w) && w > 0 && w <= MAX_PART) out[id] = w;
   }
   return out;
 };
@@ -100,7 +107,8 @@ export const payerOf = (e: SplitEntry): string =>
 /**
  * The proportions an expense gets when nobody picks any: its category's, else the log's,
  * else equal among the members. A solo log's default is the payer alone ("just mine"):
- * in a personal log most things are nobody else's, and a split is picked per entry.
+ * in a personal log most things are nobody else's, and a split is picked per entry. The
+ * exception is a cost someone without an account paid: half theirs, half the logger's.
  */
 export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
   const settings = log.split ?? {};
@@ -116,7 +124,12 @@ export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
   const chosen = sharing(category) ?? sharing(settings.weights);
   if (chosen) return chosen;
   if (members.length > 1) return Object.fromEntries(members.map((u) => [u, 1]));
-  return { [payerOf(entry)]: 1 };
+  // A solo log: something a person without an account paid for is shared with them, half
+  // each (they're owed the logger's half); anything else is the logger's alone.
+  const payer = payerOf(entry);
+  const author = typeof entry.authorUid === "string" ? entry.authorUid : "";
+  if (payer !== author && author) return { [author]: 1, [payer]: 1 };
+  return { [payer]: 1 };
 };
 
 /**
@@ -190,7 +203,8 @@ export const splitLogOf = (
  * cents go to the largest remainders (ties to the lowest id), so the shares always add
  * up to the amount exactly.
  */
-export const entryShares = (amount: number, parts: SplitParts): SplitParts => {
+export const entryShares = (amount: number, given: SplitParts): SplitParts => {
+  const parts = cleanParts(given);
   const ids = Object.keys(parts).sort();
   const total = ids.reduce((sum, id) => sum + parts[id], 0);
   if (!ids.length || total <= 0) return {};

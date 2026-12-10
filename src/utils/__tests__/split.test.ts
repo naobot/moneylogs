@@ -2,6 +2,16 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Ledger, LedgerPerson } from "@/types/ledger";
 import {
   activePeople,
+  peopleToShow,
+  withPersonRestored,
+  entrySplitMark,
+  paidByEffect,
+  paymentWords,
+  sheetError,
+  sheetFrom,
+  sheetShares,
+  sheetSplit,
+  splitChipLabel,
   peopleOf,
   withoutCategorySplits,
   namesIn,
@@ -161,6 +171,92 @@ describe("who can still share", () => {
   });
 });
 
+describe("the split sheet", () => {
+  const ps = [
+    { id: "u1", name: "Alice", kind: "member" as const, you: true },
+    { id: "u2", name: "Sam", kind: "member" as const, you: false },
+    { id: "u3", name: "Kai", kind: "member" as const, you: false },
+  ];
+
+  it("opens on the default, or on the entry's own split", () => {
+    expect(sheetFrom(undefined, { u1: 1, u2: 1, u3: 1 }, ps)).toMatchObject({
+      mode: "equal",
+      mine: false,
+      included: { u1: true, u2: true, u3: true },
+    });
+    expect(sheetFrom({ parts: { u1: 4000, u2: 5000 }, mode: "exact" }, {}, ps)).toMatchObject({
+      mode: "amounts",
+      included: { u1: true, u2: true, u3: false },
+      values: { u1: "4000", u2: "5000", u3: "" },
+    });
+    expect(sheetFrom(undefined, { u1: 2, u2: 1, u3: 1 }, ps).mode).toBe("shares");
+  });
+
+  it("makes equal, shares, exact and just-mine splits", () => {
+    const base = sheetFrom(undefined, { u1: 1, u2: 1, u3: 1 }, ps);
+    expect(sheetSplit({ ...base, included: { ...base.included, u3: false } }, "u1")).toEqual({
+      parts: { u1: 1, u2: 1 },
+      mode: "equal",
+    });
+    expect(
+      sheetSplit({ ...base, mode: "shares", values: { u1: "2", u2: "1", u3: "1" } }, "u1"),
+    ).toEqual({ parts: { u1: 2, u2: 1, u3: 1 }, mode: "shares" });
+    expect(sheetSplit({ ...base, mine: true }, "u1")).toEqual({ parts: { u1: 1 }, mode: "mine" });
+  });
+
+  it("checks amounts add up, and that someone pays", () => {
+    const amounts = { ...sheetFrom(undefined, { u1: 1, u2: 1 }, ps), mode: "amounts" as const };
+    expect(sheetError({ ...amounts, values: { u1: "4000", u2: "5000" } }, 9000)).toBeNull();
+    expect(sheetError({ ...amounts, values: { u1: "4000", u2: "4000" } }, 9000)).toBe("sum");
+    expect(sheetError({ ...amounts, values: { u1: "x", u2: "5000" } }, 9000)).toBe("bad-number");
+    expect(sheetError({ ...amounts, included: {} }, 9000)).toBe("nobody");
+    expect(sheetShares({ ...amounts, values: { u1: "4000", u2: "5000" } }, 9000, "u1")).toEqual({
+      u1: 4000,
+      u2: 5000,
+    });
+  });
+
+  it("labels the chip", () => {
+    expect(splitChipLabel(undefined, { u1: 1, u2: 1, u3: 1 }, 9000, "JPY", ps)).toMatch(
+      /^÷ split 3 ways · 3,000 JPY each$/,
+    );
+    expect(
+      splitChipLabel(undefined, { u1: 1, [mum.id]: 1 }, 9000, "JPY", [
+        ps[0],
+        { id: mum.id, name: "Mum", kind: "person", you: false },
+      ]),
+    ).toMatch(/^÷ you and Mum · 4,500 JPY each$/);
+    expect(
+      splitChipLabel({ parts: { u1: 2, u2: 1 }, mode: "shares" }, { u1: 2, u2: 1 }, 9, "JPY", ps),
+    ).toBe("÷ custom");
+    expect(splitChipLabel({ parts: { u1: 1 }, mode: "mine" }, { u1: 1 }, 9, "JPY", ps)).toBe(
+      "just mine",
+    );
+    expect(splitChipLabel(undefined, { u1: 1 }, 9, "JPY", ps)).toBe("just mine");
+  });
+});
+
+describe("entry rows", () => {
+  it("marks splits picked by hand, and just mine", () => {
+    expect(entrySplitMark({ split: { parts: { a: 1 }, mode: "default" } })).toBeNull();
+    expect(entrySplitMark({ split: { parts: { a: 1 }, mode: "paused" } })).toBeNull();
+    expect(entrySplitMark({ split: { parts: { a: 2, b: 1 }, mode: "shares" } })).toBe("custom");
+    expect(entrySplitMark({ split: { parts: { a: 1 }, mode: "mine" } })).toBe("mine");
+  });
+
+  it("says a payment from where you stand", () => {
+    const name = (id: string) => ({ u2: "Kai", [mum.id]: "Mum" })[id] ?? "someone";
+    expect(paymentWords({ from: "u1", to: mum.id }, "u1", name)).toBe("you paid Mum");
+    expect(paymentWords({ from: "u2", to: "u1" }, "u1", name)).toBe("Kai paid you");
+    expect(paymentWords({ from: "u2", to: mum.id }, "u1", name)).toBe("Kai paid Mum");
+  });
+
+  it("explains paid by", () => {
+    expect(paidByEffect("Mum", 4500, 9000, "JPY")).toMatch(/^You owe Mum 4,500 JPY\./);
+    expect(paidByEffect("Mum", 0, 9000, "JPY")).toMatch(/not your spending/);
+  });
+});
+
 describe("withoutCategorySplits", () => {
   const split = {
     on: true,
@@ -186,5 +282,30 @@ describe("peopleOf", () => {
     expect(peopleOf({ people: [null, "Dana", { id: 3 }, mum] })).toEqual([mum]);
     expect(peopleOf({ people: "nope" })).toEqual([]);
     expect(activePeople({ people: [null, mum] as never })).toEqual([mum]);
+  });
+});
+
+describe("a removed person whose balance reopened (PR #420 review)", () => {
+  const mum = { id: "p-mum0000001", name: "Mum", addedBy: "u1", removed: true };
+  const dana = { id: "p-dana000001", name: "Dana", addedBy: "u1" };
+  const old = { id: "p-old0000001", name: "Old", addedBy: "u1", removed: true };
+  it("shows in Manage again while they owe or are owed", () => {
+    expect(peopleToShow({ people: [mum, dana, old] }, { [mum.id]: { CAD: -50 } })).toEqual([
+      mum,
+      dana,
+    ]);
+    expect(peopleToShow({ people: [mum, dana] }, {})).toEqual([dana]);
+  });
+  it("can be put back under the same id", () => {
+    expect(withPersonRestored([mum, dana], mum.id)).toEqual([
+      { id: mum.id, name: "Mum", addedBy: "u1" },
+      dana,
+    ]);
+  });
+  it("can't be put back while someone else has their name", () => {
+    const newMum = { id: "p-mum0000002", name: "mum", addedBy: "u1" };
+    expect(withPersonRestored([mum, dana, newMum], mum.id)).toBe("taken");
+    // Once the other one is renamed (or removed), they can.
+    expect(withPersonRestored([mum, dana, { ...newMum, removed: true }], mum.id)).not.toBe("taken");
   });
 });

@@ -209,6 +209,10 @@ export type LedgerEntryInput = {
   kind?: EntryKind;
   date: string;
   note?: string;
+  /** Split costs: the entry's own split; absent, the log's default (the server stamps it). */
+  split?: EntrySplit;
+  /** Split costs: a person without an account who paid; absent, the author paid. */
+  paidBy?: string;
 };
 
 /**

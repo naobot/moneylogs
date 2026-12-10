@@ -37,3 +37,15 @@ export const startsCountingOnDay = (before: unknown, after: unknown): boolean =>
   const day = (after as { date?: unknown }).date;
   return !before || (before as { date?: unknown }).date !== day || paidByOther(before);
 };
+
+/**
+ * Whether an entry means `uid` logged spending on its day, so the day can't be confirmed
+ * as no-spend: theirs, and money out of their hands. A cost a person without an account
+ * paid isn't, and nor is a payment someone made them (split costs). The one test for the
+ * confirmation callable and the app's offers (PR #420 review).
+ */
+export const blocksNoSpend = (
+  e: { authorUid?: unknown; paidBy?: unknown; kind?: unknown; from?: unknown },
+  uid: string,
+): boolean =>
+  e.authorUid === uid && typeof e.paidBy !== "string" && !(e.kind === "payment" && e.from !== uid);

@@ -1,9 +1,15 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
-import { CurrencyAmounts, EntryKind, LedgerEntry, LedgerEntryInput } from "@/types/ledger";
+import {
+  CurrencyAmounts,
+  EntryKind,
+  EntrySplit,
+  LedgerEntry,
+  LedgerEntryInput,
+} from "@/types/ledger";
 import { spendingEffect } from "../../functions/src/ledgerAggregate";
 import { orderCurrencies } from "@/utils/currency";
-import { monthKeyOf } from "@/utils/ledger";
+import { INCOME_CATEGORY, monthKeyOf } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
 
 type Timestamped = { createdAt?: { toMillis?: () => number } | null };
@@ -210,6 +216,10 @@ export type EntryFormValues = {
   categoryId: string;
   date: string;
   note: string;
+  /** Split costs: picked in the split sheet; null or absent, the log's default. */
+  split?: EntrySplit | null;
+  /** Split costs: a person without an account who paid; absent, you did. */
+  paidBy?: string;
 };
 
 /** Convert form strings to an entry input; the amount is NaN when it doesn't parse. */
@@ -220,4 +230,7 @@ export const toEntryInput = (values: EntryFormValues): LedgerEntryInput => ({
   date: values.date,
   note: values.note.trim() || undefined,
   ...(values.kind === "credit" ? { kind: "credit" as const } : {}),
+  // Income is never split, and only spending can be paid by someone else.
+  ...(values.split && values.categoryId !== INCOME_CATEGORY ? { split: values.split } : {}),
+  ...(values.paidBy && values.kind !== "credit" ? { paidBy: values.paidBy } : {}),
 });
