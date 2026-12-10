@@ -29,6 +29,7 @@ import {
   splitOn,
   splitParticipants,
   weightsForEditor,
+  earliestSplitSince,
 } from "@/utils/split";
 import "./split.scss";
 
@@ -73,6 +74,10 @@ export const SplitSection = ({ ledger }: { ledger: Ledger }) => {
     }
   };
 
+  // "Split from" goes back to the 1st of last month at most (the rules check it too). A
+  // log that already splits from earlier keeps its day until it's moved.
+  const earliestSince = earliestSplitSince(todayInTz(user.timezone));
+
   const toggle = async (next: boolean) => {
     const since = ledger.split?.since || todayInTz(user.timezone);
     if (await save({ on: next, since })) {
@@ -104,6 +109,7 @@ export const SplitSection = ({ ledger }: { ledger: Ledger }) => {
               type="date"
               aria-label="split from"
               value={ledger.split?.since ?? ""}
+              min={earliestSince}
               disabled={updateSplit.isLoading}
               onChange={(since) => {
                 if (since && since !== ledger.split?.since) void save({ since });
@@ -111,8 +117,8 @@ export const SplitSection = ({ ledger }: { ledger: Ledger }) => {
             />
           </div>
           <p className="LogActions__note">
-            Entries before this day never count. Pick an earlier day to include what&apos;s already
-            logged.
+            Entries before this day never count. It can go back to the 1st of last month, to include
+            what&apos;s already logged; for anything older, record what&apos;s owed as a payment.
           </p>
           {participants.length > 1 && (
             <ProportionsEditor

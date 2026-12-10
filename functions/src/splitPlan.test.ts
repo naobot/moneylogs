@@ -21,6 +21,7 @@ import {
   sumSplitNets,
   type SplitLog,
   type SplitNet,
+  earliestSplitSince,
 } from "./splitPlan";
 
 const trip: SplitLog = {
@@ -569,5 +570,13 @@ describe("solo log, paid by someone without an account", () => {
 
   it("is yours alone when you paid", () => {
     expect(defaultParts(solo, lunch)).toEqual({ me: 1 });
+  });
+});
+
+describe("earliestSplitSince", () => {
+  it("is the 1st of last month", () => {
+    expect(earliestSplitSince("2026-12-10")).toBe("2026-11-01");
+    expect(earliestSplitSince("2026-12-01")).toBe("2026-11-01");
+    expect(earliestSplitSince("2027-01-31")).toBe("2026-12-01");
   });
 });
