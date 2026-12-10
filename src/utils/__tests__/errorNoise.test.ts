@@ -46,6 +46,15 @@ describe("classifyErrorMessage", () => {
     ).toEqual({ type: "benign", kind: "installations-offline" });
   });
 
+  it("marks a callable that got no answer as benign, but not a function that threw", () => {
+    expect(classifyErrorMessage("internal")).toEqual({
+      type: "benign",
+      kind: "callable-unreachable",
+    });
+    expect(classifyErrorMessage("INTERNAL")).toBeNull();
+    expect(classifyErrorMessage("internal error while saving")).toBeNull();
+  });
+
   it("leaves everything else as a real error", () => {
     expect(classifyErrorMessage("Cannot read properties of undefined")).toBeNull();
     expect(classifyErrorMessage("")).toBeNull();

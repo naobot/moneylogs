@@ -53,7 +53,27 @@ const BENIGN_KINDS = [
     kind: "installations-offline",
     patterns: ["installations/app-offline"],
   },
-] as const;
+  {
+    // A callable (httpsCallable) whose request never got an answer: the Functions SDK
+    // turns a failed fetch into code functions/internal with the lowercase message
+    // "internal". Usually iOS waking a tab before its network is back. A function that
+    // throws answers with "INTERNAL" (upper case) and is still reported as a bug; the
+    // functions' own Sentry has those too.
+    kind: "callable-unreachable",
+    exact: ["internal"],
+  },
+] as const satisfies readonly BenignKindDef[];
+
+type BenignKindDef = {
+  kind: string;
+  /** Matches when the message contains one of these. */
+  patterns?: readonly string[];
+  /** Matches only when the whole message is one of these. */
+  exact?: readonly string[];
+};
+
+const matches = (def: BenignKindDef, message: string): boolean =>
+  !!def.exact?.includes(message) || !!def.patterns?.some((pattern) => message.includes(pattern));
 
 export type BenignKind = (typeof BENIGN_KINDS)[number]["kind"];
 
@@ -62,8 +82,6 @@ export type ErrorNoise = { type: "drop" } | { type: "benign"; kind: BenignKind }
 /** How to treat an error by its message: drop it, report it quietly, or (null) as a bug. */
 export const classifyErrorMessage = (message: string): ErrorNoise => {
   if (DROP_PATTERNS.some((pattern) => message.includes(pattern))) return { type: "drop" };
-  const benign = BENIGN_KINDS.find(({ patterns }) =>
-    patterns.some((pattern) => message.includes(pattern)),
-  );
+  const benign = BENIGN_KINDS.find((def: BenignKindDef) => matches(def, message));
   return benign ? { type: "benign", kind: benign.kind } : null;
 };
