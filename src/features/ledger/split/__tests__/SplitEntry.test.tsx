@@ -15,7 +15,10 @@ import type { LedgerCategory, LedgerEntryInput } from "@/types/ledger";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const CATEGORIES: LedgerCategory[] = [{ id: "food", name: "Food", order: 0 }];
+const CATEGORIES: LedgerCategory[] = [
+  { id: "food", name: "Food", order: 0 },
+  { id: "treats", name: "Treats", order: 1 },
+];
 const MUM = "p-mum0000001";
 
 const trip: EntrySplitting = {
@@ -62,7 +65,7 @@ describe("splitting an entry", () => {
     container.remove();
   });
 
-  const edit = (initial: EntryFormValues) =>
+  const edit = (initial: EntryFormValues, splitting: EntrySplitting = trip) =>
     act(() =>
       root.render(
         <EntryForm
@@ -72,10 +75,17 @@ describe("splitting an entry", () => {
           isSaving={false}
           onSubmit={onSubmit}
           onCancel={onCancel}
-          splitting={trip}
+          splitting={splitting}
         />,
       ),
     );
+  const change = (el: HTMLElement, value: string) => {
+    const proto = Object.getPrototypeOf(el) as object;
+    act(() => {
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+    });
+  };
   const submit = async () => {
     const form = container.querySelector("form")!;
     await act(async () => {
@@ -90,13 +100,13 @@ describe("splitting an entry", () => {
       (b) => b.textContent?.trim().toLowerCase() === text,
     )!;
 
-  it("saves an entry dated before splitting started without a split or payer", async () => {
+  it("drops the split and payer of an entry moved before splitting started", async () => {
     edit({
       ...lunch,
-      date: "2026-12-01",
       paidBy: MUM,
       split: { parts: { me: 1, [MUM]: 1 }, mode: "equal" },
     });
+    change(container.querySelector<HTMLInputElement>('input[type="date"]')!, "2026-12-01");
     expect(container.querySelector(".SplitChip")).toBeNull();
     expect(container.textContent).toContain("isn't split");
     await submit();
@@ -135,5 +145,29 @@ describe("splitting an entry", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("keeps who paid when editing an entry that was already before the start", async () => {
+    const split = { parts: { me: 1, [MUM]: 1 }, mode: "default" as const };
+    edit({ ...lunch, date: "2026-12-01", paidBy: MUM, split });
+    expect(container.textContent).not.toContain("isn't split");
+    change(container.querySelector<HTMLElement>(".EntryForm__cell--note input")!, "lunch with Mum");
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.paidBy).toBe(MUM);
+    expect(input.split).toEqual(split);
+  });
+
+  it("keeps the shares an entry was logged with when recategorised while paused", async () => {
+    const paused = { ...trip, log: { ...trip.log, split: { ...trip.log.split!, on: false } } };
+    const logged = { parts: { me: 1, sam: 1 }, mode: "default" as const };
+    edit({ ...lunch, split: logged }, paused);
+    const category = [...container.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
+      (b) => b.value === "food",
+    )!;
+    act(() => category.click());
+    act(() => document.querySelector<HTMLElement>('[role="option"][data-value="treats"]')!.click());
+    await submit();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoryId: "treats", split: logged });
   });
 });

@@ -82,11 +82,18 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Positive finite weights only; anything else a stored map holds is dropped. */
+/**
+ * The largest weight or amount a split may give anyone: the app's own limit (the split
+ * sheet and budgets stop at 1e9). The rules can't check a map's values, so anything
+ * larger, which could overflow the share sums, is dropped here (PR #420 review).
+ */
+export const MAX_PART = 1e9;
+
 export const cleanParts = (parts: unknown): SplitParts => {
   const out: SplitParts = {};
   if (!parts || typeof parts !== "object" || Array.isArray(parts)) return out;
   for (const [id, w] of Object.entries(parts as Record<string, unknown>)) {
-    if (id && typeof w === "number" && isFinite(w) && w > 0) out[id] = w;
+    if (id && typeof w === "number" && isFinite(w) && w > 0 && w <= MAX_PART) out[id] = w;
   }
   return out;
 };
@@ -196,7 +203,8 @@ export const splitLogOf = (
  * cents go to the largest remainders (ties to the lowest id), so the shares always add
  * up to the amount exactly.
  */
-export const entryShares = (amount: number, parts: SplitParts): SplitParts => {
+export const entryShares = (amount: number, given: SplitParts): SplitParts => {
+  const parts = cleanParts(given);
   const ids = Object.keys(parts).sort();
   const total = ids.reduce((sum, id) => sum + parts[id], 0);
   if (!ids.length || total <= 0) return {};

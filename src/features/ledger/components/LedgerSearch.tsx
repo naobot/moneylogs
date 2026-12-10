@@ -1,3 +1,4 @@
+import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -62,6 +63,8 @@ const byMonth = (entries: ReadonlyArray<LedgerEntry>) => {
 };
 
 const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) => {
+  // Edits here follow the log's split settings too (PR #420 review).
+  const splitting = useEntrySplitting(ledger);
   const { user } = useCurrentUser();
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
@@ -362,6 +365,7 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
                   editEntry.mutate({ ledgerId: ledger.id, entryId, input })
                 }
                 onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
+                splitting={splitting}
               />
             </section>
           ))}

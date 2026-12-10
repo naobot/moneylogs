@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Ledger, LedgerPerson } from "@/types/ledger";
 import {
   activePeople,
+  peopleToShow,
+  withPersonRestored,
   entrySplitMark,
   paidByEffect,
   paymentWords,
@@ -280,5 +282,24 @@ describe("peopleOf", () => {
     expect(peopleOf({ people: [null, "Dana", { id: 3 }, mum] })).toEqual([mum]);
     expect(peopleOf({ people: "nope" })).toEqual([]);
     expect(activePeople({ people: [null, mum] as never })).toEqual([mum]);
+  });
+});
+
+describe("a removed person whose balance reopened (PR #420 review)", () => {
+  const mum = { id: "p-mum0000001", name: "Mum", addedBy: "u1", removed: true };
+  const dana = { id: "p-dana000001", name: "Dana", addedBy: "u1" };
+  const old = { id: "p-old0000001", name: "Old", addedBy: "u1", removed: true };
+  it("shows in Manage again while they owe or are owed", () => {
+    expect(peopleToShow({ people: [mum, dana, old] }, { [mum.id]: { CAD: -50 } })).toEqual([
+      mum,
+      dana,
+    ]);
+    expect(peopleToShow({ people: [mum, dana] }, {})).toEqual([dana]);
+  });
+  it("can be put back under the same id", () => {
+    expect(withPersonRestored([mum, dana], mum.id)).toEqual([
+      { id: mum.id, name: "Mum", addedBy: "u1" },
+      dana,
+    ]);
   });
 });

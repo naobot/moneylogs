@@ -164,6 +164,28 @@ export const withPersonRemoved = (
   id: string,
 ): LedgerPerson[] => people.map((p) => (p.id === id ? { ...p, removed: true } : p));
 
+/** The people list with someone removed put back, under the same id (PR #420 review). */
+export const withPersonRestored = (
+  people: ReadonlyArray<LedgerPerson>,
+  id: string,
+): LedgerPerson[] =>
+  people.map((p) => {
+    if (p.id !== id) return p;
+    const { removed: _removed, ...rest } = p;
+    return rest;
+  });
+
+/**
+ * Who Manage lists: everyone not removed, and anyone removed who has a balance again
+ * (an entry that squared them was deleted or changed since), so it's never hidden
+ * (PR #420 review).
+ */
+export const peopleToShow = (
+  ledger: { people?: unknown },
+  net: Record<string, Record<string, number>> | undefined,
+): LedgerPerson[] =>
+  peopleOf(ledger).filter((p) => !p.removed || Object.keys(openBalance(net, p.id)).length > 0);
+
 /** The ids that can share costs now: members, and people who haven't been removed. */
 export const sharingIds = (data: { memberUids?: unknown; people?: unknown }): string[] => [
   ...(Array.isArray(data.memberUids) ? (data.memberUids as string[]) : []),

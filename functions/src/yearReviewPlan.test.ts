@@ -125,6 +125,21 @@ describe("buildYearReview", () => {
     expect(mainCurrencyOf(entries, null)).toBe("JPY");
   });
 
+  it("leaves a month or weekday only someone else paid in out of the spending (PR #420 review)", () => {
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ amount: 30, date: "2026-11-03" }), // a Tuesday
+          entry({ amount: 120, date: "2026-12-05", paidBy: "p-mum0000001" }), // a Saturday
+          entry({ amount: 120, date: "2026-12-12", paidBy: "p-mum0000001" }),
+        ],
+      }),
+    );
+    expect(r.quietestMonth).toBeNull();
+    expect(r.biggestMonth).toBe(10);
+    expect(r.busiestWeekday).toBe(1);
+  });
+
   it("doesn't pick a currency where only someone else paid (PR #420 review)", () => {
     const entries = [
       entry({ currency: "CAD", amount: 900, paidBy: "p-mum0000001" }),

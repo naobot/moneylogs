@@ -12,6 +12,7 @@ import {
   withPersonAdded,
   withPersonRemoved,
   withPersonRenamed,
+  withPersonRestored,
 } from "@/utils/split";
 import { useMutation } from "./useFirebase";
 
@@ -77,6 +78,10 @@ export const useLedgerSplitQuery = () => {
   const renamePersonFn = ({ ledgerId, id, name }: { ledgerId: string; id: string; name: string }) =>
     changePeople(ledgerId, (people) => withPersonRenamed(people, id, name));
 
+  /** Put someone removed back (their balance reopened): same id, so their entries follow. */
+  const restorePersonFn = ({ ledgerId, id }: { ledgerId: string; id: string }) =>
+    changePeople(ledgerId, (people) => withPersonRestored(people, id));
+
   /**
    * Remove someone once they're square (PR #419 review): their balance is read again in
    * the transaction, not trusted from the screen, which may not have loaded it yet. They
@@ -116,5 +121,6 @@ export const useLedgerSplitQuery = () => {
     addPerson: useMutation(addPersonFn),
     renamePerson: useMutation(renamePersonFn),
     removePerson: useMutation(removePersonFn),
+    restorePerson: useMutation(restorePersonFn),
   };
 };

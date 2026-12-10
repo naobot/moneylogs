@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  isPullable,
   appendPulled,
   buildPulledMarkdown,
   entryLine,
@@ -17,7 +18,7 @@ import {
   toPullGroup,
 } from "../pullLines";
 import { LogPost } from "@/types/user";
-import { Ledger } from "@/types/ledger";
+import { Ledger, LedgerEntry } from "@/types/ledger";
 
 const trip: PullGroup = {
   ledgerId: "l1",
@@ -192,5 +193,17 @@ describe("mergeIntoRows", () => {
   it("does nothing for empty totals", () => {
     const rows = [{ currency: "JPY" as const, amount: 0 }];
     expect(mergeIntoRows(rows, {})).toEqual(rows);
+  });
+});
+
+describe("isPullable", () => {
+  const e = (extra: Partial<LedgerEntry>) =>
+    ({ id: "e", authorUid: "me", amount: 10, currency: "CAD", ...extra }) as LedgerEntry;
+  it("is only your own spending (PR #420 review)", () => {
+    expect(isPullable(e({}), "me")).toBe(true);
+    expect(isPullable(e({}), "sam")).toBe(false);
+    expect(isPullable(e({ kind: "credit" }), "me")).toBe(false);
+    expect(isPullable(e({ paidBy: "p-mum0000001" }), "me")).toBe(false);
+    expect(isPullable(e({ kind: "payment", from: "me", to: "sam" }), "me")).toBe(false);
   });
 });

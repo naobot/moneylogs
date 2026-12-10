@@ -30,6 +30,7 @@ import {
   splitParticipants,
   weightsForEditor,
   earliestSplitSince,
+  peopleToShow,
 } from "@/utils/split";
 import "./split.scss";
 
@@ -278,6 +279,7 @@ const PeopleEditor = ({ ledger }: { ledger: Ledger }) => {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const people = activePeople(ledger);
+  const listed = peopleToShow(ledger, balances?.net);
   const full = (ledger.people?.length ?? 0) >= MAX_PEOPLE;
 
   const add = async () => {
@@ -300,9 +302,9 @@ const PeopleEditor = ({ ledger }: { ledger: Ledger }) => {
           {ledger.people?.length ?? 0} of {MAX_PEOPLE}
         </span>
       </div>
-      {people.length > 0 && (
+      {listed.length > 0 && (
         <ul className="SplitSection__personList">
-          {people.map((p) => (
+          {listed.map((p) => (
             <PersonRow
               key={p.id}
               ledgerId={ledger.id}
@@ -360,12 +362,21 @@ const PersonRow = ({
   balanceKnown: boolean;
 }) => {
   const { user } = useCurrentUser();
-  const { renamePerson, removePerson } = useLedgerSplitQuery();
+  const { renamePerson, removePerson, restorePerson } = useLedgerSplitQuery();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(person.name);
   const [error, setError] = useState<string | null>(null);
   const square = balanceKnown && Object.keys(balance).length === 0;
-  const busy = renamePerson.isLoading || removePerson.isLoading;
+  const busy = renamePerson.isLoading || removePerson.isLoading || restorePerson.isLoading;
+
+  const restore = async () => {
+    setError(null);
+    try {
+      await restorePerson.mutate({ ledgerId, id: person.id });
+    } catch (err) {
+      setError(failed(err, "restore_person"));
+    }
+  };
 
   const rename = async () => {
     setError(null);
@@ -422,22 +433,37 @@ const PersonRow = ({
           <span className="SplitSection__personName">
             <span className="keep-case">{person.name}</span>
             <span className="SplitSection__balance">
+              {person.removed && "removed, but "}
               {balanceKnown ? balanceWords(balance) : "…"}
             </span>
           </span>
-          <span className="SplitSection__personActions">
-            <RowButton onClick={() => setRenaming(true)} aria-label={`rename ${person.name}`}>
-              rename
-            </RowButton>
-            <RowButton
-              onClick={() => void remove()}
-              disabled={!square || busy}
-              title={square || !balanceKnown ? undefined : "Settle up first"}
-              aria-label={`remove ${person.name}`}
-            >
-              remove
-            </RowButton>
-          </span>
+          {person.removed ? (
+            // Removed while square, owing or owed again since: back in the list until
+            // they're square, with the way to bring them back (PR #420 review).
+            <span className="SplitSection__personActions">
+              <RowButton
+                onClick={() => void restore()}
+                disabled={busy}
+                aria-label={`put ${person.name} back`}
+              >
+                put back
+              </RowButton>
+            </span>
+          ) : (
+            <span className="SplitSection__personActions">
+              <RowButton onClick={() => setRenaming(true)} aria-label={`rename ${person.name}`}>
+                rename
+              </RowButton>
+              <RowButton
+                onClick={() => void remove()}
+                disabled={!square || busy}
+                title={square || !balanceKnown ? undefined : "Settle up first"}
+                aria-label={`remove ${person.name}`}
+              >
+                remove
+              </RowButton>
+            </span>
+          )}
         </>
       )}
       {error && <p className="error-message">{error}</p>}

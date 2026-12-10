@@ -580,3 +580,11 @@ describe("earliestSplitSince", () => {
     expect(earliestSplitSince("2027-01-31")).toBe("2026-12-01");
   });
 });
+
+describe("weights past the app's limits (PR #420 review)", () => {
+  it("are dropped, so shares never overflow", () => {
+    expect(cleanParts({ a: 1e300, b: 1 })).toEqual({ b: 1 });
+    expect(entryShares(100, { a: 1e300, b: 1e300, c: 1 })).toEqual({ c: 100 });
+    expect(entryShares(100, { a: 1e9, b: 1e9 })).toEqual({ a: 50, b: 50 });
+  });
+});

@@ -32,6 +32,18 @@ export type LogSelection = "all" | "some" | "none";
 const UNCATEGORISED = "uncategorised";
 
 /**
+ * Whether an entry is `uid`'s spending to pull into a post: theirs, and money out of
+ * their own hands. Money in (refunds, income) stays behind, as do costs a person
+ * without an account paid and payments between people (split costs: paying back a
+ * share isn't a new purchase) (PR #420 review).
+ */
+export const isPullable = (e: LedgerEntry, uid: string): boolean =>
+  e.authorUid === uid &&
+  e.kind !== "credit" &&
+  e.kind !== "payment" &&
+  typeof e.paidBy !== "string";
+
+/**
  * An entry's identity for pulling: its document id qualified by its ledger, since the
  * same CSV row imported into two logs gets the same document id in both. Hashed, so a
  * public post's `pulledEntryIds` never reveal the ledger id (cyrb53, 53 bits: plenty

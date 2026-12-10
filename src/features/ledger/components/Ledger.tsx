@@ -30,6 +30,7 @@ import {
 } from "@/utils/schedules";
 import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
+import { blocksNoSpend } from "../../../../functions/src/noSpendPlan";
 import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { useShowPayments } from "@/features/ledger/split/useShowPayments";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
@@ -100,7 +101,9 @@ const LedgerEntries = ({
     firstDay: ledger.createdAt?.toDate
       ? todayInTz(user?.timezone, ledger.createdAt.toDate().valueOf())
       : undefined,
-    loggedDays: new Set(entries.filter((e) => e.authorUid === user?.userId).map((e) => e.date)),
+    loggedDays: new Set(
+      entries.filter((e) => !!user && blocksNoSpend(e, user.userId)).map((e) => e.date),
+    ),
     enabled: month === monthKeyOf(today) && !isLoading && isTracked(user, ledger.id),
   });
   const shown = noSpend.filter((o) => o.status !== "hidden");

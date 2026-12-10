@@ -226,7 +226,11 @@ const EntryFormFields = ({
       const moved =
         (patch.categoryId !== undefined && patch.categoryId !== v.categoryId) ||
         ("paidBy" in patch && patch.paidBy !== v.paidBy);
-      if (moved && v.split?.mode === "default") next.split = null;
+      // Only while splitting is on and the entry counts: while it's paused the server would
+      // stamp it as the payer's alone, wiping the shares it was logged with (PR #420 review).
+      const on = splitting?.log.split?.on === true;
+      const counts = on && !(splitting.log.split?.since && next.date < splitting.log.split.since);
+      if (moved && counts && v.split?.mode === "default") next.split = null;
       // "Just mine" means you paid and nobody owes you: someone else paying undoes it
       // (PR #420 review).
       if (next.paidBy && next.split?.mode === "mine") next.split = null;
@@ -255,9 +259,12 @@ const EntryFormFields = ({
   const splitSince = splitting?.log.split?.on === true ? splitting.log.split.since : undefined;
   const beforeSplitting =
     !!splitSince && /^\d{4}-\d{2}-\d{2}$/.test(values.date) && values.date < splitSince;
-  const input = toEntryInput(
-    beforeSplitting ? { ...values, split: null, paidBy: undefined } : values,
-  );
+  // An entry that was already before the start when it was opened keeps who paid and its
+  // split: editing its note mustn't make a cost Mum paid yours (PR #420 review). Only a new
+  // entry dated there, or one moved there, loses them.
+  const wasBeforeSplitting = mode === "edit" && !!splitSince && initial.date < splitSince;
+  const dropSplit = beforeSplitting && !wasBeforeSplitting;
+  const input = toEntryInput(dropSplit ? { ...values, split: null, paidBy: undefined } : values);
   const errors = validateEntry(input, categories);
   // Amounts typed in the split sheet must still add up once the total changes: stored,
   // they'd be read as weights and scaled (PR #420 review).
@@ -645,7 +652,7 @@ const EntryFormFields = ({
           {showSplit ? "Open the split to fix them." : "Change them from the log's entries."}
         </p>
       )}
-      {beforeSplitting &&
+      {dropSplit &&
         !credit &&
         (splitting?.participants.length ?? 0) > 1 &&
         values.categoryId !== INCOME_CATEGORY && (

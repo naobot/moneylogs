@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { noSpendDayToConfirm, startsCountingOnDay } from "./noSpendPlan";
+import { blocksNoSpend, noSpendDayToConfirm, startsCountingOnDay } from "./noSpendPlan";
 
 const TODAY = "2026-11-30";
 
@@ -41,5 +41,15 @@ describe("startsCountingOnDay", () => {
     expect(startsCountingOnDay(undefined, mum)).toBe(false);
     expect(startsCountingOnDay(mum, lunch)).toBe(true);
     expect(startsCountingOnDay(lunch, mum)).toBe(false);
+  });
+});
+
+describe("blocksNoSpend", () => {
+  it("is your own spending that day (PR #420 review)", () => {
+    expect(blocksNoSpend({ authorUid: "me" }, "me")).toBe(true);
+    expect(blocksNoSpend({ authorUid: "sam" }, "me")).toBe(false);
+    expect(blocksNoSpend({ authorUid: "me", paidBy: "p-mum0000001" }, "me")).toBe(false);
+    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "me" }, "me")).toBe(true);
+    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "sam" }, "me")).toBe(false);
   });
 });
