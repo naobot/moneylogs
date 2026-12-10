@@ -1,4 +1,5 @@
 import { engagementTitle } from "./engagement";
+import { paymentNoticeWords } from "./paymentNoticePlan";
 
 /**
  * The title and body of a push notification for an inbox notification.
@@ -76,6 +77,11 @@ export const pushCopy = (data: Data): PushCopy | null => {
       return { title, body: `${actor} invited you to join` };
     case "split_changed":
       return { title, body: `${actor} ${splitChangeWords(data.change)}` };
+    case "payment_recorded":
+      return {
+        title,
+        body: `${actor} ${paymentNoticeWords(data.direction)}: ${money(num(data.amount), str(data.currency))}`,
+      };
     case "sublog_counted":
       return {
         title,

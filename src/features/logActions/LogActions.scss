@@ -6,6 +6,12 @@
 // the log's own settings, just for you), and leave / delete last as one-line rows under
 // the danger zone's 3px rule, each opening its confirm view.
 .LogActions {
+  // Leaving with money still owed (split costs): said before the rest, after a `!` as
+  // a field's error is.
+  &__warning {
+    margin: 0;
+  }
+
   &__section {
     display: flex;
     flex-direction: column;

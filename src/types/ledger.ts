@@ -213,6 +213,9 @@ export type LedgerEntryInput = {
   split?: EntrySplit;
   /** Split costs: a person without an account who paid; absent, the author paid. */
   paidBy?: string;
+  /** A payment's two sides (kind "payment"; one of them the author). */
+  from?: string;
+  to?: string;
 };
 
 /**

@@ -30,6 +30,8 @@ import {
 } from "@/utils/schedules";
 import { useNoteSuggestions } from "@/hooks/useNoteSuggestions";
 import EntryList from "./EntryList";
+import LedgerSettleSheet from "@/features/ledger/split/LedgerSettleSheet";
+import type { SettleStart } from "@/features/ledger/split/SettleSheet";
 import { blocksNoSpend } from "../../../../functions/src/noSpendPlan";
 import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { useShowPayments } from "@/features/ledger/split/useShowPayments";
@@ -90,6 +92,8 @@ const LedgerEntries = ({
   // shows its payments: otherwise there'd be no way to bring them back (PR #420 review).
   const [paymentsChoice] = useShowPayments(ledger.id);
   const paymentsShown = paymentsChoice || !splitOn(ledger);
+  // One of your payments being edited, in the settle sheet.
+  const [editingPayment, setEditingPayment] = useState<SettleStart | null>(null);
   const categories = ledger.categories ?? [];
   const firstCategory = entryCategories(categories)[0]?.id ?? "";
   const sublogLinks = useSublogLinks(categories);
@@ -279,6 +283,7 @@ const LedgerEntries = ({
           onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
           splitting={splitting}
           showPayments={paymentsShown}
+          onEditPayment={(entry) => setEditingPayment({ kind: "edit", entry })}
           onMove={(positions) => {
             track("reorder_entry", { shared_log: isShared });
             return moveEntry.mutate({ ledgerId: ledger.id, positions });
@@ -291,6 +296,14 @@ const LedgerEntries = ({
         <div className="Ledger__crumb">
           <SublogCrumb ledger={ledger} />
         </div>
+      )}
+      {editingPayment && (
+        <LedgerSettleSheet
+          ledger={ledger}
+          start={editingPayment}
+          today={today}
+          onClose={() => setEditingPayment(null)}
+        />
       )}
     </>
   );

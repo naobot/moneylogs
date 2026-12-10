@@ -268,6 +268,7 @@ describe("isEmailEnabled", () => {
       "log_ended",
       "log_ending",
       "log_invite",
+      "payment_recorded",
       "sublog_counted",
     ]);
   });

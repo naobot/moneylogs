@@ -21,6 +21,8 @@ type LedgerSidebarProps = {
   today: string;
   /** When set and the log has no sublogs, a "+ sublog" item that calls it. */
   onAddSublog?: () => void;
+  /** Offer the balances view (split costs on). */
+  balances?: boolean;
 };
 
 const NO_CATEGORIES: ReadonlyArray<LedgerCategory> = [];
@@ -41,6 +43,7 @@ export const LedgerSidebar = ({
   currentMonth,
   today,
   onAddSublog,
+  balances,
 }: LedgerSidebarProps) => {
   const { tip } = useLedgerTour();
   const sublogs = categories.filter(isActiveSublog);
@@ -51,6 +54,7 @@ export const LedgerSidebar = ({
     period,
     currentMonth,
     today,
+    balances,
   });
 
   const item = (active: boolean, extra?: string) =>

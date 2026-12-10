@@ -147,7 +147,8 @@ export const sortLedgersNewestFirst = <T extends Pick<Ledger, "createdAt">>(
   return [...ledgers].sort((a, b) => millis(b) - millis(a));
 };
 
-export type LedgerView = "entries" | "stats" | "search";
+/** "balances": who owes whom, in a log that splits costs (offered only while it's on). */
+export type LedgerView = "entries" | "stats" | "search" | "balances";
 
 /** A ledger view's path, without its search params. */
 export const ledgerViewBase = (ledgerId: string, view: LedgerView): string =>
@@ -164,5 +165,7 @@ export const ledgerViewPath = (
   currentMonth: string,
 ): string => {
   const base = ledgerViewBase(ledgerId, view);
-  return month === currentMonth || view === "search" ? base : `${base}?month=${month}`;
+  return month === currentMonth || view === "search" || view === "balances"
+    ? base
+    : `${base}?month=${month}`;
 };

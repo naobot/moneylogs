@@ -680,6 +680,15 @@ service cloud.firestore {
           && !('split' in d) && !('paidBy' in d);
       }
 
+      // Who a payment may name besides today's participants: anyone the balances still
+      // hold, so a member who left owing (or owed) money can be settled with (split costs).
+      function paymentIds(d, ledgerId) {
+        let path = /databases/$(database)/documents/ledgers/$(ledgerId)/balances/current;
+        return d.get('kind', null) == 'payment' && exists(path)
+          ? get(path).data.get('net', {}).keys()
+          : [];
+      }
+
       // `ids`: who an entry may name (participants, plus whoever it named before an edit,
       // so an entry naming someone who has since left can still be edited).
       function validEntry(d, ids) {
@@ -726,7 +735,9 @@ service cloud.firestore {
         // No new entries while the deleteLog function is removing the ledger.
         allow create: if isLedgerMember(ledgerId)
           && ledgerData(ledgerId).get('deleting', false) == false
-          && validEntry(request.resource.data, ledgerParticipants(ledgerData(ledgerId)))
+          && validEntry(request.resource.data,
+               ledgerParticipants(ledgerData(ledgerId))
+                 .concat(paymentIds(request.resource.data, ledgerId)))
           && !('importSource' in request.resource.data)
           && !('importBatchId' in request.resource.data)
           && !('scheduleId' in request.resource.data)
@@ -738,7 +749,8 @@ service cloud.firestore {
           && validEntry(request.resource.data,
                ledgerParticipants(ledgerData(ledgerId))
                  .concat(resource.data.get('split', {'parts': {}}).parts.keys())
-                 .concat([resource.data.get('from', ''), resource.data.get('to', '')]))
+                 .concat([resource.data.get('from', ''), resource.data.get('to', '')])
+                 .concat(paymentIds(request.resource.data, ledgerId)))
           && request.resource.data.author == resource.data.author
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.get('importSource', null) == resource.data.get('importSource', null)

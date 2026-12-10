@@ -36,6 +36,8 @@ import CategorySplit from "@/features/ledger/split/CategorySplit";
 import SplitSection from "@/features/ledger/split/SplitSection";
 import { splitOn } from "@/utils/split";
 import { useShowPayments } from "@/features/ledger/split/useShowPayments";
+import { useLedgerBalances } from "@/hooks/useLedgerBalances";
+import { leaveWarningWords } from "@/utils/balances";
 import SublogSection from "@/features/ledger/sublogs/SublogSection";
 import SublogIntro, { SublogIntroFrom } from "@/features/ledger/sublogs/SublogIntro";
 import CategoryEmojiIntro from "@/features/ledger/emojiIntro/CategoryEmojiIntro";
@@ -138,6 +140,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
     });
   const [showManageModal, setShowManageModal] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  // Read while Manage is open, for the leave warning (split costs: money still owed).
+  const { balances: manageBalances } = useLedgerBalances(
+    ledger.id,
+    showManageModal && !!ledger.split,
+  );
   const [showShareToday, setShowShareToday] = useState(false);
   const { saveCategoryOps, isCategoryUsed } = useLedgerCategoryQuery();
   // Read only while the Categories window is open: it's the one place they're shown.
@@ -212,6 +219,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
     period,
     currentMonth,
     today,
+    balances: splitOn(ledger),
   });
 
   const periodNav = (
@@ -319,7 +327,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           </TitleBar>
           {!wide && (
             <div className="Ledger__views">
-              {tip("stats", ".Segmented__option:last-child")}
+              {tip("stats", ".Segmented__option:nth-child(2)")}
               <Segmented
                 flush
                 aria-label="View"
@@ -343,6 +351,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               currentMonth={currentMonth}
               today={today}
               onAddSublog={canHaveSublogs ? () => setIntroAsked("sidebar") : undefined}
+              balances={splitOn(ledger)}
             />
           )}
           <div className="Ledger__body">
@@ -408,6 +417,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         logId={ledger.id}
         logTitle={ledger.title}
         kind="financial"
+        leaveWarning={user ? leaveWarningWords(manageBalances?.net, user.userId) : null}
         creatorUid={creatorUid(ledger, "financial")}
         memberIds={(ledger.members ?? []).map((ref) => ref.id)}
         onInvite={

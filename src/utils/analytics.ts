@@ -165,6 +165,20 @@ export type AnalyticsEvents = {
   };
   /** Payments shown or hidden in a log's entries list (this device). */
   payments_visibility: { shown: boolean };
+  /**
+   * A payment recorded (a payback or a loan): "in" someone paid you, "out" you paid them;
+   * with whom (a member, a person without an account, someone no longer in the log); and
+   * where the sheet was opened.
+   */
+  payment_recorded: {
+    direction: "in" | "out";
+    with: "member" | "person" | "former";
+    from: "balances" | "entries";
+  };
+  /** The balances view opened (once a visit); shared: the log has other members. */
+  balances_opened: { shared: boolean; square: boolean };
+  /** Loans and paybacks shown or left out of the stats graphs (this device). */
+  stats_payments: { shown: boolean };
 
   // Display
   chart_colours: { charts: "colour" | "mono" };
@@ -273,6 +287,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/g/:groupId", title: "social log" },
   { pattern: "/l/:ledgerId/stats", title: "financial log stats" },
   { pattern: "/l/:ledgerId/search", title: "financial log search" },
+  { pattern: "/l/:ledgerId/balances", title: "financial log balances" },
   { pattern: "/l/:ledgerId/invite", title: "financial log invite" },
   { pattern: "/l/:ledgerId", title: "financial log" },
 ];

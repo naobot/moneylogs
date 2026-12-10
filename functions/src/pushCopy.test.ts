@@ -137,6 +137,31 @@ describe("split_changed push", () => {
   });
 });
 
+describe("payment_recorded push", () => {
+  it("says who paid whom, and how much", () => {
+    expect(
+      pushCopy({
+        type: "payment_recorded",
+        groupName: "kyoto",
+        actorName: "Sam",
+        direction: "paid_you",
+        amount: 4100,
+        currency: "JPY",
+      }),
+    ).toEqual({ title: "kyoto", body: "Sam paid you: 4,100 JPY" });
+    expect(
+      pushCopy({
+        type: "payment_recorded",
+        groupName: "kyoto",
+        actorName: "Sam",
+        direction: "you_paid",
+        amount: 12.5,
+        currency: "USD",
+      })?.body,
+    ).toBe("Sam recorded a payment from you: 12.5 USD");
+  });
+});
+
 describe("fallbackPath", () => {
   it("sends a split change's log along, for when it's been replaced", () => {
     expect(fallbackPath({ type: "split_changed", groupId: "abc123" })).toEqual({

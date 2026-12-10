@@ -1,0 +1,192 @@
+// The balances view (2026-12, split costs; mockups Balances + BalancesWide): the one
+// number (what you're owed or owe), the fewest payments that settle up, everyone's
+// balance per currency, and the payments (in the right-hand column on wide screens).
+.Balances {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  min-width: 0;
+
+  &__off {
+    margin: 0;
+    color: var(--ink-muted);
+  }
+
+  &__headline {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+  }
+
+  &__label,
+  &__sub,
+  &__key,
+  &__paymentMeta {
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  &__amount {
+    font-size: var(--phone-display);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+    min-width: 0;
+  }
+
+  &__key {
+    margin: 0;
+  }
+
+  ul.Balances__transfers,
+  ul.Balances__payments {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__transfer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  &__who {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__money {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  // Keeps the amounts lined up where a row has no settle button (two others' debt).
+  &__spacer {
+    width: 0;
+  }
+
+  &__tableWrap {
+    position: relative;
+    overflow-x: auto;
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+      padding: var(--gap-inside) 0;
+      text-align: right;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    thead th {
+      font-size: var(--phone-caption);
+      color: var(--ink-muted);
+    }
+
+    tbody th {
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    td {
+      padding-left: var(--gap-group);
+    }
+  }
+
+  &__former th {
+    color: var(--ink-muted);
+  }
+
+  &__payment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    width: 100%;
+    min-height: var(--tap-target);
+    padding: var(--gap-inside) 0;
+    box-sizing: border-box;
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  // Your own: tap to edit or delete it.
+  button.Balances__payment--mine {
+    font: inherit;
+    text-align: left;
+    color: var(--ink);
+    background: none;
+    border-width: 0 0 var(--border-hairline);
+    border-radius: 0;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover .Balances__paymentText > :first-child {
+        text-decoration: underline dotted;
+      }
+    }
+  }
+
+  &__paymentText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// In the right-hand column the payments sit under the buddy.
+.Ledger__aside .Balances__paymentSection {
+  margin-top: var(--gap-group);
+}
+
+// The record-a-payment sheet (mockup SettleSheet).
+.SettleSheet {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    text-align: left;
+
+    > .Segmented {
+      align-self: stretch;
+    }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: var(--gap-between);
+  }
+
+  &__date {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__note {
+    margin: 0;
+    padding-top: var(--gap-between);
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+    border-top: var(--border-hairline) dotted var(--ink);
+  }
+}
