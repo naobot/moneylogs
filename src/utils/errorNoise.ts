@@ -33,6 +33,13 @@ const BENIGN_KINDS = [
     kind: "indexeddb-abort",
     patterns: ["Uncaught exception in event handler"],
   },
+  {
+    // @firebase/installations (started by Analytics) refuses its registration request
+    // when navigator.onLine is false, and Analytics leaves the rejection unhandled.
+    // Real users booting offline, and headless crawlers that report themselves offline.
+    kind: "installations-offline",
+    patterns: ["installations/app-offline"],
+  },
 ] as const;
 
 export type BenignKind = (typeof BENIGN_KINDS)[number]["kind"];
