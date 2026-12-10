@@ -10,6 +10,8 @@ import {
   sheetShares,
   sheetSplit,
   splitChipLabel,
+  peopleOf,
+  withoutCategorySplits,
   namesIn,
   sharingIds,
   balanceWords,
@@ -250,5 +252,33 @@ describe("entry rows", () => {
   it("explains paid by", () => {
     expect(paidByEffect("Mum", 4500, 9000, "JPY")).toMatch(/^You owe Mum 4,500 JPY\./);
     expect(paidByEffect("Mum", 0, 9000, "JPY")).toMatch(/not your spending/);
+  });
+});
+
+describe("withoutCategorySplits", () => {
+  const split = {
+    on: true,
+    since: "2026-12-01",
+    byCategory: { food: { a: 1 }, lodging: { b: 1 } },
+  };
+  it("drops the split of a deleted category (PR #420 review)", () => {
+    expect(withoutCategorySplits(split, ["food"])).toEqual({
+      on: true,
+      since: "2026-12-01",
+      byCategory: { food: { a: 1 } },
+    });
+    expect(withoutCategorySplits(split, [])).toEqual({ on: true, since: "2026-12-01" });
+  });
+  it("leaves settings alone when nothing goes", () => {
+    expect(withoutCategorySplits(split, ["food", "lodging", "x"])).toBeNull();
+  });
+});
+
+describe("peopleOf", () => {
+  it("skips records that aren't people (PR #420 review)", () => {
+    const mum = { id: "p-mum0000001", name: "Mum", addedBy: "u1" };
+    expect(peopleOf({ people: [null, "Dana", { id: 3 }, mum] })).toEqual([mum]);
+    expect(peopleOf({ people: "nope" })).toEqual([]);
+    expect(activePeople({ people: [null, mum] as never })).toEqual([mum]);
   });
 });

@@ -70,7 +70,22 @@ export const splitParticipants = (
 
 /** People without an account still in use (not removed). */
 export const activePeople = (ledger: Pick<Ledger, "people">): LedgerPerson[] =>
-  (ledger.people ?? []).filter((p) => !p.removed);
+  peopleOf(ledger).filter((p) => !p.removed);
+
+/**
+ * A log's people, skipping any record that isn't one (the rules check new ones, but a
+ * bad record mustn't break the log for everyone, PR #420 review).
+ */
+export const peopleOf = (ledger: { people?: unknown }): LedgerPerson[] =>
+  Array.isArray(ledger.people)
+    ? (ledger.people as unknown[]).filter(
+        (p): p is LedgerPerson =>
+          !!p &&
+          typeof p === "object" &&
+          typeof (p as LedgerPerson).id === "string" &&
+          typeof (p as LedgerPerson).name === "string",
+      )
+    : [];
 
 /** Whether a log's split costs are on. */
 export const splitOn = (ledger: Pick<Ledger, "split">): boolean => ledger.split?.on === true;
@@ -418,3 +433,20 @@ export const paymentWords = (
 
 /** ML__ key for whether a log's entries list shows payments (per device). */
 export const showPaymentsKey = (ledgerId: string) => `ML__show_payments_${ledgerId}`;
+
+/**
+ * Split settings without the proportions of categories that no longer exist, or null
+ * when there are none to drop.
+ */
+export const withoutCategorySplits = <S extends { byCategory?: Record<string, SplitParts> }>(
+  split: S,
+  categoryIds: ReadonlyArray<string>,
+): S | null => {
+  const byCategory = split.byCategory ?? {};
+  const kept = Object.fromEntries(
+    Object.entries(byCategory).filter(([id]) => categoryIds.includes(id)),
+  );
+  if (Object.keys(kept).length === Object.keys(byCategory).length) return null;
+  const { byCategory: _dropped, ...rest } = split;
+  return (Object.keys(kept).length ? { ...rest, byCategory: kept } : rest) as S;
+};

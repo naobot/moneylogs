@@ -257,7 +257,8 @@ export const mainCurrencyOf = (
 ): string | null => {
   const counts = new Map<string, number>();
   for (const e of entries) {
-    if (isIncome(e) || isCredit(e)) continue;
+    // Only what was theirs to spend: a cost someone else paid picks no currency (PR #420).
+    if (isIncome(e) || isCredit(e) || spendingEffect(e) === 0) continue;
     counts.set(e.currency, (counts.get(e.currency) ?? 0) + 1);
   }
   if (defaultCurrency && counts.has(defaultCurrency)) return defaultCurrency;
