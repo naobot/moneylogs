@@ -27,6 +27,14 @@ describe("classifyErrorMessage", () => {
     });
   });
 
+  it("marks Firebase Installations offline refusals as benign", () => {
+    expect(
+      classifyErrorMessage(
+        "FirebaseError: Installations: Could not process request. Application offline. (installations/app-offline).",
+      ),
+    ).toEqual({ type: "benign", kind: "installations-offline" });
+  });
+
   it("leaves everything else as a real error", () => {
     expect(classifyErrorMessage("Cannot read properties of undefined")).toBeNull();
     expect(classifyErrorMessage("")).toBeNull();
