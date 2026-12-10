@@ -50,6 +50,7 @@ describe("splitting an entry (visual)", () => {
         isOpen
         onClose={() => {}}
         split={{ parts: { "uid-me": 4000, "uid-sam": 5000 }, mode: "exact" }}
+        youPaid
         defaultParts={{ "uid-me": 1, "uid-sam": 1, "uid-kai": 1 }}
         defaultNote="Food uses the log's split: equal."
         participants={trip}

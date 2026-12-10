@@ -21,8 +21,13 @@ import "./split.scss";
 type SplitSheetProps = {
   isOpen: boolean;
   onClose: () => void;
-  /** The entry's split as the form holds it; null: the log's default. */
+  /**
+   * The entry's split as the form holds it (a saved default included, so the sheet shows
+   * the proportions the entry was logged with); null: today's default, for a new entry.
+   */
   split: EntrySplit | null;
+  /** You paid: "just mine" is offered only then (someone else paying is never yours alone). */
+  youPaid: boolean;
   /** The default proportions for this entry (its category's, else the log's). */
   defaultParts: SplitParts;
   /** Where the default comes from, said at the bottom: "Food uses the log's split: equal." */
@@ -57,6 +62,7 @@ export const SplitSheet = ({ isOpen, onClose, ...rest }: SplitSheetProps) => (
 const SplitSheetForm = ({
   onClose,
   split,
+  youPaid,
   defaultParts,
   defaultNote,
   participants,
@@ -65,9 +71,13 @@ const SplitSheetForm = ({
   currency,
   onDone,
 }: Omit<SplitSheetProps, "isOpen">) => {
-  const [state, setState] = useState<SheetState>(() =>
-    sheetFrom(split, defaultParts, participants),
-  );
+  const [state, setState] = useState<SheetState>(() => {
+    const opened = sheetFrom(split, defaultParts, participants);
+    return youPaid ? opened : { ...opened, mine: false };
+  });
+  // Done without a change keeps the entry's split as it was, never today's proportions
+  // (PR #420 review).
+  const [touched, setTouched] = useState(false);
   const error = sheetError(state, amount);
   const shares = sheetShares(state, amount, you);
   const hasAmount = Number.isFinite(amount) && amount > 0;
@@ -76,7 +86,10 @@ const SplitSheetForm = ({
     (t, p) => t + (Number((state.values[p.id] ?? "").replace(/,/g, "")) || 0),
     0,
   );
-  const set = (patch: Partial<SheetState>) => setState((s) => ({ ...s, ...patch }));
+  const set = (patch: Partial<SheetState>) => {
+    setTouched(true);
+    setState((s) => ({ ...s, ...patch }));
+  };
   const nameOf = (p: Participant) => (p.you ? "you" : (p.name ?? "…"));
 
   return (
@@ -145,15 +158,17 @@ const SplitSheetForm = ({
           </span>
           {hasAmount && <span>{formatAmount(amount, currency)}</span>}
         </p>
-        <Check checked={state.mine} onChange={(mine) => set({ mine })}>
-          just mine · nobody owes anything for it
-        </Check>
+        {youPaid && (
+          <Check checked={state.mine} onChange={(mine) => set({ mine })}>
+            just mine · nobody owes anything for it
+          </Check>
+        )}
         {error === "nobody" && <p className="error-message">Tick at least one person.</p>}
         {error === "bad-number" && (
           <p className="error-message">Use numbers above 0 for everyone ticked.</p>
         )}
         <p className="SplitSheet__note">{defaultNote} Changing it here only changes this entry.</p>
-        {split && (
+        {split && split.mode !== "default" && (
           <Button
             text="Use the default"
             size="sm"
@@ -170,9 +185,9 @@ const SplitSheetForm = ({
         <Button
           text="Done"
           variant="primary"
-          disabled={!!error}
+          disabled={touched && !!error}
           onClick={() => {
-            onDone(sheetSplit(state, you));
+            onDone(touched ? sheetSplit(state, you) : split);
             onClose();
           }}
         />

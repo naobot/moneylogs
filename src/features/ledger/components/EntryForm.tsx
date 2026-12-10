@@ -12,7 +12,7 @@ import {
   resolveCategory,
   validateEntry,
 } from "@/utils/ledger";
-import { toEntryInput } from "@/utils/ledgerEntries";
+import { formatAmount, toEntryInput } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
 
@@ -227,10 +227,14 @@ const EntryFormFields = ({
         (patch.categoryId !== undefined && patch.categoryId !== v.categoryId) ||
         ("paidBy" in patch && patch.paidBy !== v.paidBy);
       if (moved && v.split?.mode === "default") next.split = null;
+      // "Just mine" means you paid and nobody owes you: someone else paying undoes it
+      // (PR #420 review).
+      if (next.paidBy && next.split?.mode === "mine") next.split = null;
       return next;
     });
   };
   const [splitOpen, setSplitOpen] = useState(false);
+  const { formatDate } = useDateFormat();
 
   // Back to spending from income: income isn't a spending category, so take the first one.
   const firstCategory = () => entryCategories(categories)[0]?.id ?? "";
@@ -245,8 +249,26 @@ const EntryFormFields = ({
     );
   };
 
-  const input = toEntryInput(values);
+  // Split costs count from the log's start day: an entry dated before it is nobody
+  // else's, so it's saved without a split or another payer (PR #420 review). While
+  // splitting is paused an entry keeps what it has.
+  const splitSince = splitting?.log.split?.on === true ? splitting.log.split.since : undefined;
+  const beforeSplitting =
+    !!splitSince && /^\d{4}-\d{2}-\d{2}$/.test(values.date) && values.date < splitSince;
+  const input = toEntryInput(
+    beforeSplitting ? { ...values, split: null, paidBy: undefined } : values,
+  );
   const errors = validateEntry(input, categories);
+  // Amounts typed in the split sheet must still add up once the total changes: stored,
+  // they'd be read as weights and scaled (PR #420 review).
+  const splitSum =
+    input.split?.mode === "exact"
+      ? Object.values(input.split.parts).reduce((t, n) => t + (Number(n) || 0), 0)
+      : undefined;
+  const splitMismatch =
+    splitSum !== undefined &&
+    Number.isFinite(input.amount) &&
+    Math.round(splitSum * 100) !== Math.round(input.amount * 100);
   const amountTouched = values.amount.trim() !== "";
 
   // Money in can be income, or a refund against one of the categories.
@@ -266,7 +288,8 @@ const EntryFormFields = ({
   const repeatFull = scheduleCount !== undefined && scheduleCount >= MAX_SCHEDULES_PER_CATEGORY;
   // Adds clear instantly, so let the next one go while the previous write is in flight;
   // edits wait for their save.
-  const canSave = errors.length === 0 && !repeatFull && (mode === "add" || !isSaving);
+  const canSave =
+    errors.length === 0 && !repeatFull && !splitMismatch && (mode === "add" || !isSaving);
   const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   const notePlaceholder = credit
     ? "Example: pay, refund, cashback"
@@ -293,6 +316,7 @@ const EntryFormFields = ({
     !!splitting &&
     splitting.log.split?.on === true &&
     splitting.participants.length > 1 &&
+    !beforeSplitting &&
     values.categoryId !== INCOME_CATEGORY;
   const people = splitting ? splitting.participants.filter((p) => p.kind === "person") : [];
   const payer = values.paidBy ? people.find((p) => p.id === values.paidBy) : undefined;
@@ -374,7 +398,8 @@ const EntryFormFields = ({
       className={cx("EntryForm", `EntryForm--${mode}`, { "EntryForm--unfolded": onFold })}
       onSubmit={handleSubmit}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && onCancel && !isSaving) onCancel();
+        // Escape in the split sheet closes the sheet, not the edit (PR #420 review).
+        if (e.key === "Escape" && onCancel && !isSaving && !splitOpen) onCancel();
       }}
       noValidate
     >
@@ -595,7 +620,8 @@ const EntryFormFields = ({
         <SplitSheet
           isOpen={splitOpen}
           onClose={() => setSplitOpen(false)}
-          split={values.split?.mode === "default" ? null : (values.split ?? null)}
+          split={values.split ?? null}
+          youPaid={!values.paidBy}
           defaultParts={defaultSplit}
           defaultNote={defaultNote}
           participants={splitting.participants}
@@ -612,6 +638,22 @@ const EntryFormFields = ({
           with its ×.
         </p>
       )}
+      {splitMismatch && (
+        <p className="EntryForm__error">
+          The split&apos;s amounts add up to {formatAmount(splitSum, values.currency)}, not{" "}
+          {formatAmount(input.amount, values.currency)}.{" "}
+          {showSplit ? "Open the split to fix them." : "Change them from the log's entries."}
+        </p>
+      )}
+      {beforeSplitting &&
+        !credit &&
+        (splitting?.participants.length ?? 0) > 1 &&
+        values.categoryId !== INCOME_CATEGORY && (
+          <p className="EntryForm__note">
+            Splitting starts {formatDate(dayjs(splitSince), { year: false })}: this one isn&apos;t
+            split, and it&apos;s yours alone.
+          </p>
+        )}
       {failed && <p className="EntryForm__error">Couldn't save that entry. Please try again.</p>}
     </form>
   );

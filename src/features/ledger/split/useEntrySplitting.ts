@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useCurrentUser } from "@/contexts";
 import { profileName, useProfiles } from "@/hooks/useProfiles";
 import type { Ledger } from "@/types/ledger";
-import { splitLogOf, splitParticipants } from "@/utils/split";
+import { peopleOf, splitLogOf, splitParticipants } from "@/utils/split";
 import type { EntrySplitting } from "@/features/ledger/components/EntryForm";
 
 /**
@@ -23,7 +23,8 @@ export const useEntrySplitting = (
         ledger.members?.[i] ? profileName(profiles, ledger.members[i].id) : undefined,
       ]),
     );
-    const personName = new Map((ledger.people ?? []).map((p) => [p.id, p.name]));
+    // Only real records: a malformed one mustn't break the log (PR #420 review).
+    const personName = new Map(peopleOf(ledger).map((p) => [p.id, p.name]));
     return {
       log: splitLogOf(ledger),
       participants: splitParticipants(ledger, (id) => profileName(profiles, id), user.userId),

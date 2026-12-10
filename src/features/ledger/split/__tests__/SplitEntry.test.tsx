@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+import EntryForm, { type EntrySplitting } from "@/features/ledger/components/EntryForm";
+import type { EntryFormValues } from "@/utils/ledgerEntries";
+import type { LedgerCategory, LedgerEntryInput } from "@/types/ledger";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const CATEGORIES: LedgerCategory[] = [{ id: "food", name: "Food", order: 0 }];
+const MUM = "p-mum0000001";
+
+const trip: EntrySplitting = {
+  log: {
+    split: { on: true, since: "2026-12-05", weights: { me: 2, sam: 1 } },
+    memberUids: ["me", "sam"],
+    peopleIds: [MUM],
+  },
+  participants: [
+    { id: "me", name: "Alice", kind: "member", you: true },
+    { id: "sam", name: "Sam", kind: "member", you: false },
+    { id: MUM, name: "Mum", kind: "person", you: false },
+  ],
+  you: "me",
+  nameOf: (id) => ({ me: "you", sam: "Sam", [MUM]: "Mum" })[id] ?? "someone",
+};
+
+const lunch: EntryFormValues = {
+  kind: "spend",
+  amount: "90",
+  currency: "CAD",
+  categoryId: "food",
+  date: "2026-12-10",
+  note: "lunch",
+};
+
+/** The entry form's split controls (PR #420 review). */
+describe("splitting an entry", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let onSubmit: ReturnType<typeof vi.fn<(input: LedgerEntryInput) => Promise<void>>>;
+  let onCancel: ReturnType<typeof vi.fn<() => void>>;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    onSubmit = vi.fn(async (_input: LedgerEntryInput) => {});
+    onCancel = vi.fn(() => {});
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const edit = (initial: EntryFormValues) =>
+    act(() =>
+      root.render(
+        <EntryForm
+          mode="edit"
+          categories={CATEGORIES}
+          initial={initial}
+          isSaving={false}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+          splitting={trip}
+        />,
+      ),
+    );
+  const submit = async () => {
+    const form = container.querySelector("form")!;
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  };
+  const openSheet = () =>
+    act(() => container.querySelector<HTMLButtonElement>(".SplitChip")!.click());
+  const sheet = () => document.querySelector(".SplitSheet");
+  const button = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim().toLowerCase() === text,
+    )!;
+
+  it("saves an entry dated before splitting started without a split or payer", async () => {
+    edit({
+      ...lunch,
+      date: "2026-12-01",
+      paidBy: MUM,
+      split: { parts: { me: 1, [MUM]: 1 }, mode: "equal" },
+    });
+    expect(container.querySelector(".SplitChip")).toBeNull();
+    expect(container.textContent).toContain("isn't split");
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.split).toBeUndefined();
+    expect(input.paidBy).toBeUndefined();
+  });
+
+  it("won't save amounts that no longer add up to the total", async () => {
+    edit({ ...lunch, amount: "200", split: { parts: { me: 30, sam: 60 }, mode: "exact" } });
+    expect(container.textContent).toContain("add up to 90 CAD, not 200 CAD");
+    await submit();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the proportions an entry was logged with when the sheet is left as it was", async () => {
+    const logged = { parts: { me: 1, sam: 1 }, mode: "default" as const };
+    edit({ ...lunch, split: logged });
+    openSheet();
+    act(() => button("done").click());
+    await submit();
+    expect(onSubmit.mock.calls[0][0].split).toEqual(logged);
+  });
+
+  it("offers just mine only when you paid", () => {
+    edit({ ...lunch, paidBy: MUM });
+    openSheet();
+    expect(sheet()?.textContent).not.toContain("just mine");
+  });
+
+  it("closes only the sheet on Escape, not the edit", () => {
+    edit(lunch);
+    openSheet();
+    const input = sheet()!.querySelector("input")!;
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+});

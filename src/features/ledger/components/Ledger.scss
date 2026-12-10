@@ -627,9 +627,14 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     pointer-events: none;
   }
 
-  &__error {
+  &__error,
+  &__note {
     margin: 0;
     font-size: var(--phone-caption);
+  }
+
+  &__note {
+    color: var(--ink-muted);
   }
 }
 
