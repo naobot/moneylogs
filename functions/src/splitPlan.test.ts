@@ -21,6 +21,7 @@ import {
   sumSplitNets,
   type SplitLog,
   type SplitNet,
+  earliestSplitSince,
 } from "./splitPlan";
 
 const trip: SplitLog = {
@@ -537,5 +538,13 @@ describe("splitChangeKind", () => {
     expect(
       splitChangeKind({ on: false, since: "2026-12-01" }, { on: false, since: "2026-11-01" }),
     ).toBeNull();
+  });
+});
+
+describe("earliestSplitSince", () => {
+  it("is the 1st of last month", () => {
+    expect(earliestSplitSince("2026-12-10")).toBe("2026-11-01");
+    expect(earliestSplitSince("2026-12-01")).toBe("2026-11-01");
+    expect(earliestSplitSince("2027-01-31")).toBe("2026-12-01");
   });
 });

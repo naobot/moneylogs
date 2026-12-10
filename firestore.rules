@@ -530,13 +530,30 @@ service cloud.firestore {
         && s.updatedAt == request.time;
     }
 
+    // The earliest "split from" a member may pick: the 1st of last month (earliestSplitSince
+    // in functions/src/splitPlan.ts), so turning splitting on never stamps more than about
+    // two months of entries. Worked out a day back, so a timezone behind UTC is never
+    // refused a day its own calendar allows.
+    function earliestSplitSince() {
+      let t = request.time - duration.value(1, 'd');
+      let y = t.month() == 1 ? t.year() - 1 : t.year();
+      let m = t.month() == 1 ? 12 : t.month() - 1;
+      return string(y) + '-' + (m < 10 ? '0' : '') + string(m) + '-01';
+    }
+
+    // Checked only when it's set or moved: a log that started splitting earlier keeps its day.
+    function splitSinceAllowed(before, after) {
+      return before.get('split', {}).get('since', null) == after.split.since
+        || after.split.since >= earliestSplitSince();
+    }
+
     // Who settings changes may touch: `split` is checked only when it changes, so an
     // edit to categories never trips over a member who has since left the weights.
     function validSplitChange(before, after, ledgerId) {
       return validPeople(after)
         && peopleKept(before, after, ledgerId)
         && (!('split' in after.diff(before).affectedKeys())
-            || validSplitSettings(after.split, after));
+            || (validSplitSettings(after.split, after) && splitSinceAllowed(before, after)));
     }
 
     // People are never deleted, so past entries keep their names: ids only grow, in order,
@@ -610,7 +627,8 @@ service cloud.firestore {
         && peopleKeptIn([], request.resource.data.get('people', []), [],
                         request.resource.data.get('peopleIds', []), ledgerId)
         && (!('split' in request.resource.data)
-            || validSplitSettings(request.resource.data.split, request.resource.data))
+            || (validSplitSettings(request.resource.data.split, request.resource.data)
+                && request.resource.data.split.since >= earliestSplitSince()))
         // Optional so tabs still running the previous app build can create ledgers.
         && (!('createdBy' in request.resource.data)
             || request.resource.data.createdBy == request.auth.uid)
