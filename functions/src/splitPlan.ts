@@ -54,6 +54,13 @@ export type SplitSettings = {
 export type SplitLog = {
   split?: SplitSettings | null;
   memberUids?: ReadonlyArray<string>;
+  /**
+   * People without an account who can still share (not removed). Given, log and category
+   * proportions count only members and these: someone who left, was removed, or was never
+   * in the log (the rules can't check the ids inside byCategory) is never charged for
+   * what's logged after.
+   */
+  peopleIds?: ReadonlyArray<string>;
 };
 
 /** An entry as the split maths reads it. */
@@ -94,12 +101,25 @@ export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
   const settings = log.split ?? {};
   const category =
     typeof entry.categoryId === "string" ? settings.byCategory?.[entry.categoryId] : undefined;
-  const chosen = nonEmpty(cleanParts(category)) ?? nonEmpty(cleanParts(settings.weights));
-  if (chosen) return chosen;
   const members = (log.memberUids ?? []).filter((u) => typeof u === "string" && u);
+  const current = log.peopleIds ? new Set([...members, ...log.peopleIds]) : null;
+  const sharing = (parts: unknown) => {
+    const cleaned = cleanParts(parts);
+    if (!current) return nonEmpty(cleaned);
+    return nonEmpty(Object.fromEntries(Object.entries(cleaned).filter(([id]) => current.has(id))));
+  };
+  const chosen = sharing(category) ?? sharing(settings.weights);
+  if (chosen) return chosen;
   if (members.length > 1) return Object.fromEntries(members.map((u) => [u, 1]));
   return { [payerOf(entry)]: 1 };
 };
+
+/**
+ * Whether an entry could need a default split, judging by the entry alone (an expense or
+ * refund without a usable one): only those cost a read of the ledger to find out.
+ */
+export const mayNeedStamp = (e: SplitEntry): boolean =>
+  isAggregatable(e) && !isIncome(e) && !isPayment(e) && storedParts(e) === null;
 
 /** The split an expense is stamped with when it's logged without one picked. */
 export const resolveSplit = (log: SplitLog, entry: SplitEntry): EntrySplit => ({
@@ -142,11 +162,16 @@ export const splitStamp = (log: SplitLog, e: SplitEntry): { split?: EntrySplit }
 
 /** The split settings and members a ledger doc holds, for the functions above. */
 export const splitLogOf = (
-  ledger: { split?: unknown; memberUids?: unknown } | undefined,
+  ledger: { split?: unknown; memberUids?: unknown; people?: unknown } | undefined,
 ): SplitLog => ({
   split: ledger?.split && typeof ledger.split === "object" ? (ledger.split as SplitSettings) : null,
   memberUids: Array.isArray(ledger?.memberUids)
     ? (ledger.memberUids as unknown[]).filter((u): u is string => typeof u === "string")
+    : [],
+  peopleIds: Array.isArray(ledger?.people)
+    ? (ledger.people as Array<{ id?: unknown; removed?: unknown }>)
+        .filter((p) => p && typeof p.id === "string" && p.removed !== true)
+        .map((p) => p.id as string)
     : [],
 });
 
@@ -189,18 +214,22 @@ export const entryNet = (log: SplitLog, e: SplitEntry): SplitParts => {
   const add = (id: string, n: number) => {
     if (id && n) out[id] = round2((out[id] ?? 0) + n);
   };
+  // The amount in whole cents, once, so every side moves by exactly the same cents: a
+  // half cent rounded separately for + and − would leave balances that don't add up to
+  // zero (PR #418 review).
+  const amount = Math.round(Math.abs(e.amount) * 100) / 100;
   if (isPayment(e)) {
     if (e.from === e.to) return {};
-    add(e.from as string, e.amount);
-    add(e.to as string, -e.amount);
+    add(e.from as string, amount);
+    add(e.to as string, -amount);
     return out;
   }
   if (!inSplitScope(log.split, e)) return {};
   const parts = storedParts(e) ?? (log.split?.on === true ? defaultParts(log, e) : null);
   if (!parts) return {};
   const sign = isCredit(e) ? -1 : 1;
-  add(payerOf(e), sign * e.amount);
-  for (const [id, share] of Object.entries(entryShares(e.amount, parts))) add(id, -sign * share);
+  add(payerOf(e), sign * amount);
+  for (const [id, share] of Object.entries(entryShares(amount, parts))) add(id, -sign * share);
   return Object.fromEntries(Object.entries(out).filter(([, n]) => n !== 0));
 };
 

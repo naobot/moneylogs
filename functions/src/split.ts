@@ -5,7 +5,9 @@ import {
   FieldValue,
   Firestore,
   getFirestore,
+  Timestamp,
 } from "firebase-admin/firestore";
+import { PAYMENT } from "./ledgerAggregate";
 import { recomputeMonth } from "./ledgerMonths";
 import { reportError, withSentry } from "./sentry";
 import {
@@ -68,6 +70,27 @@ export const hasSplit = (ledger: { split?: unknown } | undefined): boolean =>
   !!ledger?.split && typeof ledger.split === "object";
 
 /**
+ * Stamp the log's default split on one entry, if it still needs one: the entry and the
+ * ledger are read in a transaction, so the stamp uses the settings as they are when it
+ * lands, and an edit meanwhile retries it rather than losing it. Returns whether it
+ * stamped. The stamp's own trigger skips itself (isStampOnly).
+ */
+export const stampEntry = (
+  db: Firestore,
+  ledgerRef: DocumentReference,
+  entryRef: DocumentReference,
+): Promise<boolean> =>
+  db.runTransaction(async (tx) => {
+    const [ledger, entry] = await Promise.all([tx.get(ledgerRef), tx.get(entryRef)]);
+    if (!ledger.exists || !entry.exists || ledger.get("deleting") === true) return false;
+    const log = splitLogOf(ledger.data());
+    const data = entry.data() as SplitEntry;
+    if (!needsStamp(log, data)) return false;
+    tx.update(entryRef, { split: resolveSplit(log, data) });
+    return true;
+  });
+
+/**
  * Stamp the log's default split on every expense from `since` on that has none, so
  * entries logged before splitting was turned on keep the proportions it started with.
  * Each write is conditional on the entry being unchanged since it was read; one edited
@@ -76,16 +99,21 @@ export const hasSplit = (ledger: { split?: unknown } | undefined): boolean =>
 const stampEntries = async (
   db: Firestore,
   ledgerRef: DocumentReference,
-  ledger: { split?: unknown; memberUids?: unknown },
+  ledger: { split?: unknown; memberUids?: unknown; people?: unknown },
+  changedAt: Timestamp | undefined,
 ): Promise<number> => {
   const log = splitLogOf(ledger);
   const since = log.split?.since;
   if (!log.split?.on || typeof since !== "string") return 0;
   const snap = await ledgerRef.collection("entries").where("date", ">=", since).get();
-  const writer = db.bulkWriter();
+  // Gentle on Firestore: a long log's backfill shouldn't crowd out everything else.
+  const writer = db.bulkWriter({ throttling: { initialOpsPerSecond: 50, maxOpsPerSecond: 200 } });
   writer.onWriteError(() => false);
   let stamped = 0;
   for (const doc of snap.docs) {
+    // Only entries that existed when the settings changed: one logged since is stamped by
+    // its own trigger, with the settings as they are then (PR #418 review).
+    if (changedAt && doc.createTime.toMillis() > changedAt.toMillis()) continue;
     const entry = doc.data() as SplitEntry;
     if (!needsStamp(log, entry)) continue;
     stamped++;
@@ -118,18 +146,26 @@ export const onLedgerSplitChanged = onDocumentUpdated(
     const db = getFirestore();
     const ledgerRef = db.collection("ledgers").doc(event.params.ledgerId);
     try {
-      await stampEntries(db, ledgerRef, after);
+      await stampEntries(db, ledgerRef, after, event.data?.after?.updateTime);
     } catch (error) {
       reportError(error, { action: "split_stamp", level: "warning" });
     }
 
     const from = earlierDay(was?.since, now?.since);
     const monthsRef = ledgerRef.collection("months");
-    const months = (
+    const fromSince = (
       await (
         from ? monthsRef.where(FieldPath.documentId(), ">=", from.slice(0, 7)) : monthsRef
       ).get()
     ).docs.map((d) => d.id);
+    // Payments count whatever their date, so months before "split from" that hold one
+    // need their balances too: on first setup they have none yet (PR #418 review).
+    const withPayments = (
+      await ledgerRef.collection("entries").where("kind", "==", PAYMENT).select("month").get()
+    ).docs
+      .map((d) => d.get("month"))
+      .filter((m): m is string => typeof m === "string" && MONTH_RE.test(m));
+    const months = [...new Set([...fromSince, ...withPayments])].sort();
     // A few months at a time: one by one, a log with years of history kept its members'
     // summaries and balances stale for the whole run (PR #418 review).
     for (let i = 0; i < months.length; i += RECOMPUTE_BATCH) {

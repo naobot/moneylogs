@@ -467,3 +467,19 @@ describe("isCacheFresh with untracked logs", () => {
     expect(untrackedKey(["b", "a"])).toBe(untrackedKey(new Set(["a", "b"])));
   });
 });
+
+// PR #418 review: a cost someone without an account paid isn't the user's spending.
+describe("year review and costs paid by someone else", () => {
+  it("leaves them out of the totals and the biggest entry", () => {
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ amount: 30 }),
+          entry({ amount: 500, note: "booking", paidBy: "p-mum0000001" }),
+        ],
+      }),
+    );
+    expect(r.totals).toEqual([{ currency: "CAD", amount: 30 }]);
+    expect(r.biggestEntry?.amount).toBe(30);
+  });
+});

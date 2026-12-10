@@ -72,6 +72,8 @@ export type ReviewEntry = {
   kind?: string;
   date: string; // YYYY-MM-DD
   note?: string;
+  /** Split costs: a person without an account paid it, so it isn't the user's spending. */
+  paidBy?: string;
 };
 
 export type ReviewFind = {

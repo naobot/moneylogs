@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { INCOME_CATEGORY, PAYMENTS_CATEGORY } from "./ledgerAggregate";
 import {
+  mayNeedStamp,
+  splitLogOf,
   cleanParts,
   defaultParts,
   entryNet,
@@ -348,5 +350,102 @@ describe("isStampOnly", () => {
       }),
     ).toBe(false);
     expect(isStampOnly(undefined, before)).toBe(false);
+  });
+});
+
+// PR #418 review: proportions naming someone who left, was removed, or was never in the log.
+describe("default split with people who can't share", () => {
+  const log = {
+    split: { on: true, since: "2026-12-01", weights: { a: 2, b: 1, gone: 1, "p-old000001": 1 } },
+    memberUids: ["a", "b"],
+    peopleIds: [],
+  };
+  const entry = {
+    authorUid: "a",
+    amount: 60,
+    currency: "CAD",
+    date: "2026-12-05",
+    categoryId: "food",
+  };
+
+  it("charges only current members and people", () => {
+    expect(defaultParts(log, entry)).toEqual({ a: 2, b: 1 });
+  });
+
+  it("ignores strangers in a category's proportions too", () => {
+    expect(
+      defaultParts(
+        { ...log, split: { ...log.split, byCategory: { food: { stranger: 5, a: 1 } } } },
+        entry,
+      ),
+    ).toEqual({ a: 1 });
+  });
+
+  it("falls back to equal when nobody named can still share", () => {
+    expect(defaultParts({ ...log, split: { ...log.split, weights: { gone: 1 } } }, entry)).toEqual({
+      a: 1,
+      b: 1,
+    });
+  });
+
+  it("reads who can still share from the ledger doc", () => {
+    expect(
+      splitLogOf({
+        memberUids: ["a"],
+        people: [
+          { id: "p-mum0000001", name: "Mum" },
+          { id: "p-old0000001", name: "Old", removed: true },
+        ],
+      }).peopleIds,
+    ).toEqual(["p-mum0000001"]);
+  });
+});
+
+// PR #418 review: half cents rounded separately for + and − left unsettleable balances.
+describe("half cents", () => {
+  const log = { split: { on: true, since: "2026-12-01" }, memberUids: ["a", "b"], peopleIds: [] };
+  const sum = (net: Record<string, number>) =>
+    Math.round(Object.values(net).reduce((t, n) => t + n, 0) * 100);
+
+  it("moves a payment by the same cents on both sides", () => {
+    const net = entryNet(log, {
+      kind: "payment",
+      categoryId: PAYMENTS_CATEGORY,
+      from: "a",
+      to: "b",
+      authorUid: "a",
+      amount: 10.125,
+      currency: "KWD",
+      date: "2026-12-05",
+    });
+    expect(sum(net)).toBe(0);
+    expect(net.a).toBe(-net.b);
+  });
+
+  it("keeps a refund's shares adding up to zero", () => {
+    for (const amount of [10.125, 0.005, 3.335, 7.015]) {
+      const net = entryNet(log, {
+        kind: "credit",
+        authorUid: "a",
+        amount,
+        currency: "KWD",
+        date: "2026-12-05",
+        categoryId: "food",
+      });
+      expect(sum(net)).toBe(0);
+    }
+  });
+});
+
+describe("mayNeedStamp", () => {
+  const e = { authorUid: "a", amount: 5, currency: "CAD", date: "2026-12-05", categoryId: "food" };
+  it("is true only for expenses and refunds without a usable split", () => {
+    expect(mayNeedStamp(e)).toBe(true);
+    expect(mayNeedStamp({ ...e, kind: "credit" })).toBe(true);
+    expect(mayNeedStamp({ ...e, split: { parts: { a: 1 }, mode: "mine" } })).toBe(false);
+    expect(mayNeedStamp({ ...e, kind: "credit", categoryId: INCOME_CATEGORY })).toBe(false);
+    expect(
+      mayNeedStamp({ ...e, kind: "payment", categoryId: PAYMENTS_CATEGORY, from: "a", to: "b" }),
+    ).toBe(false);
   });
 });

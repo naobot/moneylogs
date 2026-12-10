@@ -15,8 +15,8 @@ import { recordCheckIn } from "./checkIn";
 import { voidNoSpendDay } from "./noSpend";
 import { userTracksLog } from "./trackedLogs";
 import { reportError, withSentry } from "./sentry";
-import { isStampOnly, needsStamp, resolveSplit, SplitEntry, splitLogOf } from "./splitPlan";
-import { hasSplit, syncBalances } from "./split";
+import { isStampOnly, mayNeedStamp, SplitEntry } from "./splitPlan";
+import { hasSplit, stampEntry, syncBalances } from "./split";
 
 /**
  * What logging spending earns its author: today's check-in (and the copper coin for a first
@@ -94,7 +94,6 @@ export const recomputeLedgerMonth = onDocumentWritten(
       | undefined;
 
     if (isImportCreate(before, after)) return;
-    if (!aggregateFieldsChanged(before, after)) return;
     // The server's own default split stamp (below, or onLedgerSplitChanged): whatever
     // wrote it has already recomputed with it.
     if (isStampOnly(before as SplitEntry, after as SplitEntry)) return;
@@ -102,29 +101,27 @@ export const recomputeLedgerMonth = onDocumentWritten(
     const db = getFirestore();
     const ledgerRef = db.collection("ledgers").doc(ledgerId);
 
+    // Split costs: an expense logged without a split (an older app, a scheduled payment,
+    // or one whose first stamp lost a race with an edit) gets the log's default stamped on
+    // it, so later changes to the proportions or turning splitting off leave it as it
+    // was. Checked on every write, a note edit included (PR #418 review), and before the
+    // months are rebuilt, so they count it as stamped.
+    if (after && event.data?.after && mayNeedStamp(after as SplitEntry)) {
+      try {
+        await stampEntry(db, ledgerRef, event.data.after.ref);
+      } catch (error) {
+        reportError(error, { action: "split_stamp", level: "warning" });
+      }
+    }
+
+    if (!aggregateFieldsChanged(before, after)) return;
+
     // The ledger is being (or has been) deleted by deleteLog: don't rebuild summaries,
     // which would otherwise leave ghost months/ docs under a deleted ledger.
     const ledgerSnap = await ledgerRef.get();
     if (!ledgerSnap.exists || ledgerSnap.get("deleting") === true) return;
 
     const ledger = ledgerSnap.data() ?? {};
-    // Split costs: an expense logged without a split (an older app, a scheduled payment)
-    // gets the log's default stamped on it now, so later changes to the proportions
-    // leave it alone. Stamped before the months are rebuilt, so they count it as stamped.
-    if (after && event.data?.after && needsStamp(splitLogOf(ledger), after as SplitEntry)) {
-      try {
-        await event.data.after.ref.update(
-          { split: resolveSplit(splitLogOf(ledger), after as SplitEntry) },
-          { lastUpdateTime: event.data.after.updateTime },
-        );
-      } catch (error) {
-        // Edited (FAILED_PRECONDITION) or deleted (NOT_FOUND) meanwhile: that write's own
-        // trigger takes it from here.
-        const code = (error as { code?: unknown }).code;
-        if (code !== 9 && code !== 5)
-          reportError(error, { action: "split_stamp", level: "warning" });
-      }
-    }
     const months = affectedMonths(before, after);
     for (const month of months) {
       const aggregate = await recomputeMonth(db, ledgerRef, month);
