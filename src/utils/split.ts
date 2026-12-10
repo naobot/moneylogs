@@ -14,6 +14,7 @@ export {
   MAX_PERSON_NAME,
   cleanParts,
   defaultParts,
+  earliestSplitSince,
   entryShares,
   resolveSplit,
   settleUpPlan,
