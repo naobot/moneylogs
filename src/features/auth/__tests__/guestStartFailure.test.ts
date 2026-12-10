@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { guestStartFailure } from "../TryAsGuest";
+import { guestStartFailure } from "../guest";
 
 const OFF =
   "Trying without an account isn't available right now. Please create an account instead.";

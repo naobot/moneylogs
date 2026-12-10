@@ -6,24 +6,7 @@ import { useRegisterNewUser } from "@/hooks/useRegisterNewUser";
 import { reportError } from "@/utils/reportError";
 import { track } from "@/utils/analytics";
 import TermsAgreement from "./TermsAgreement";
-import { startGuest } from "../guest";
-
-// Guest sign-in turned off for the project: anonymous provider (or sign-up) disabled in
-// the console. Older projects answer operation-not-allowed; Identity Platform projects,
-// like production, answer admin-restricted-operation.
-const GUEST_OFF_CODES = new Set(["auth/operation-not-allowed", "auth/admin-restricted-operation"]);
-
-/** What to tell the person when a guest start fails, and whether Sentry should hear of it
- * (not for guest mode being off, nor for rate limiting: nothing to fix in the app). */
-export const guestStartFailure = (code: string | undefined) => {
-  const guestOff = !!code && GUEST_OFF_CODES.has(code);
-  return {
-    report: !guestOff && code !== "auth/too-many-requests",
-    message: guestOff
-      ? "Trying without an account isn't available right now. Please create an account instead."
-      : "Couldn't start that just now. Please try again.",
-  };
-};
+import { guestStartFailure, startGuest } from "../guest";
 
 /** Start as a guest, then the welcome wizard like any new account. */
 export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
