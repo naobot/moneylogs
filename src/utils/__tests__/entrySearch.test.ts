@@ -6,7 +6,9 @@ import {
   EMPTY_FIELDS,
   fieldsFromQuery,
   parseQuery,
+  searchCategoryOptions,
   searchEntries,
+  searchLog,
   usesOperators,
 } from "../entrySearch";
 
@@ -213,5 +215,64 @@ describe("searchEntries", () => {
       expect(fieldsFromQuery("-(a OR b)")).toBeNull();
       expect(fieldsFromQuery('-"a b"')).toBeNull();
     });
+  });
+});
+
+describe("searchLog", () => {
+  const log = (query: string, categoryId?: string) =>
+    searchLog(ENTRIES, CATEGORIES, { query, categoryId }).map((e) => e.id);
+
+  it("lists all of a category when no words are typed, newest first", () => {
+    expect(log("", "food")).toEqual(["veg", "veg2", "shoes"]);
+    expect(log("  ", "fun")).toEqual(["coffee"]);
+  });
+
+  it("narrows the words' matches to the category", () => {
+    expect(log("veg")).toEqual(["veg"]);
+    expect(log("12", "food")).toEqual(["veg", "veg2"]);
+    expect(log("latte", "food")).toEqual([]);
+  });
+
+  it("finds nothing with neither words nor a category", () => {
+    expect(log("")).toEqual([]);
+  });
+
+  it("finds income by its category", () => {
+    expect(log("", INCOME_CATEGORY)).toEqual(["pay"]);
+  });
+});
+
+describe("searchCategoryOptions", () => {
+  const names = (cats: LedgerCategory[], entries: LedgerEntry[]) =>
+    searchCategoryOptions(cats, entries).map((c) => c.name);
+
+  it("lists the log's categories, then income and archived ones still in use", () => {
+    const cats: LedgerCategory[] = [
+      ...CATEGORIES,
+      { id: "old", name: "Old", order: 2, archived: true },
+      { id: "gone", name: "Gone", order: 3, archived: true },
+    ];
+    expect(names(cats, [...ENTRIES, entry({ categoryId: "old" })])).toEqual([
+      "Groceries",
+      "Fun",
+      "Income",
+      "Old",
+    ]);
+  });
+
+  it("leaves out linked sublog lines, which hold no entries", () => {
+    const cats: LedgerCategory[] = [
+      ...CATEGORIES,
+      { id: "sub", name: "Coffee fund", order: 2, sublog: { linkId: "l1" } },
+    ];
+    expect(names(cats, [])).toEqual(["Groceries", "Fun"]);
+  });
+
+  it("names a category no list knows as uncategorised", () => {
+    expect(names(CATEGORIES, [entry({ categoryId: "lost" })])).toEqual([
+      "Groceries",
+      "Fun",
+      "Uncategorised",
+    ]);
   });
 });

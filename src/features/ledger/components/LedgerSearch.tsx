@@ -5,6 +5,7 @@ import Disclosure from "@/components/Disclosure";
 import Field from "@/components/Field";
 import { LoadingDots } from "@/components/LoadingDots";
 import RowButton from "@/components/RowButton";
+import Select from "@/components/Select";
 import { useCurrentUser } from "@/contexts";
 import { useAllLedgerEntries } from "@/hooks/useAllLedgerEntries";
 import { useLedgerEntryQuery } from "@/hooks/useLedgerEntryQuery";
@@ -15,10 +16,11 @@ import {
   buildQuery,
   EMPTY_FIELDS,
   fieldsFromQuery,
-  searchEntries,
+  searchCategoryOptions,
+  searchLog,
   usesOperators,
 } from "@/utils/entrySearch";
-import { formatMonth } from "@/utils/ledger";
+import { formatMonth, resolveCategory } from "@/utils/ledger";
 import {
   formatSearchPeriod,
   inSearchPeriod,
@@ -69,6 +71,7 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   const tracked = useRef(false);
   const trackedOperators = useRef(false);
   const trackedPeriod = useRef(false);
+  const trackedCategory = useRef(false);
   // The advanced form shows the box's search, read back from it, except while the form
   // is what wrote it: then its boxes as typed (reading back would drop a trailing space).
   const [fromForm, setFromForm] = useState<{ built: string; fields: AdvancedFields } | null>(null);
@@ -122,7 +125,7 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
 
   const { entries, isLoading, isError } = useAllLedgerEntries(ledger.id);
   const { editEntry, deleteEntry } = useLedgerEntryQuery();
-  const categories = ledger.categories ?? [];
+  const categories = useMemo(() => ledger.categories ?? [], [ledger.categories]);
   const period = useMemo(() => parseSearchPeriod(searchParams), [searchParams]);
   const setPeriod = (next: SearchPeriod) => {
     // Counted once the dates actually narrow the search: picking "dates" isn't yet.
@@ -134,15 +137,39 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
       trackedPeriod.current = true;
       track("log_search_period", { period: next.kind });
     }
-    // The search itself stays as it is.
+    // The search and its category stay as they are.
     setSearchParams(
       (params) => {
         const q = params.get("q");
-        return { ...(q ? { q } : {}), ...searchPeriodParams(next) };
+        const cat = params.get("cat");
+        return { ...(q ? { q } : {}), ...(cat ? { cat } : {}), ...searchPeriodParams(next) };
       },
       { replace: true },
     );
   };
+  // The category searched, in the URL beside the query (?cat=), so back and a link keep it.
+  const categoryId = searchParams.get("cat") ?? "";
+  const categoryOptions = useMemo(
+    () => searchCategoryOptions(categories, entries),
+    [categories, entries],
+  );
+  const setCategory = (next: string) => {
+    if (next && !trackedCategory.current) {
+      trackedCategory.current = true;
+      track("log_search_category", { with_words: !!query });
+    }
+    setSearchParams(
+      (params) => {
+        const updated = new URLSearchParams(params);
+        if (next) updated.set("cat", next);
+        else updated.delete("cat");
+        return updated;
+      },
+      { replace: true },
+    );
+    setShown(PAGE);
+  };
+  const categoryName = categoryId ? resolveCategory(categoryId, categories).name : "";
   // The log's first day, so a year or month steps back no further.
   const earliest = useMemo(
     () =>
@@ -154,13 +181,15 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
   );
   const results = useMemo(
     () =>
-      searchEntries(
+      searchLog(
         entries.filter((e) => inSearchPeriod(e.date, period)),
         categories,
-        query,
+        { query, categoryId },
       ),
-    [entries, categories, query, period],
+    [entries, categories, query, categoryId, period],
   );
+  // There's a search once there are words or a category to look through.
+  const searching = !!query || !!categoryId;
   const months = byMonth(results.slice(0, shown));
   // Spending, as the month totals count it: refunds come off, income is left out.
   const spent = netSpendingByCurrency(results);
@@ -168,21 +197,42 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
 
   return (
     <div className="LedgerSearch">
-      <label className="LedgerSearch__box">
-        <span aria-hidden="true">&gt;</span>
-        <input
-          type="search"
-          className="keep-case"
-          aria-label="Search this log"
-          placeholder="search notes, categories, amounts"
-          autoComplete="off"
-          spellCheck={false}
-          // Arriving to search: the box is what you came for.
-          autoFocus={!query}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+      {/* The search line and its category: one line from tablets up, stacked on phones. */}
+      <div className="LedgerSearch__line">
+        <label className="LedgerSearch__box">
+          <span aria-hidden="true">&gt;</span>
+          <input
+            type="search"
+            className="keep-case"
+            aria-label="Search this log"
+            placeholder="search notes, categories, amounts"
+            autoComplete="off"
+            spellCheck={false}
+            // Arriving to search: the box is what you came for.
+            autoFocus={!query}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+
+        <Select
+          label="category"
+          className="LedgerSearch__category"
+          value={categoryId}
+          onChange={setCategory}
+          options={[
+            { value: "", label: "any category" },
+            ...categoryOptions.map((c) => ({
+              value: c.id,
+              label: `${c.emoji ? `${c.emoji} ` : ""}${c.name}${c.archived ? " (archived)" : ""}`,
+            })),
+            // A link to a category no entry or list knows (yet): still shown as picked.
+            ...(categoryId && !categoryOptions.some((c) => c.id === categoryId)
+              ? [{ value: categoryId, label: categoryName }]
+              : []),
+          ]}
         />
-      </label>
+      </div>
 
       <Disclosure
         id="ledger-search-advanced"
@@ -241,7 +291,7 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
       </Disclosure>
 
       {/* Before a search, the page stays as quiet as it was; a link with dates shows them. */}
-      {(query || period.kind !== "all") && (
+      {(searching || period.kind !== "all") && (
         <SearchPeriodPicker
           period={period}
           onChange={setPeriod}
@@ -251,20 +301,34 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
       )}
 
       {isError && <p className="error-message">Couldn't load this log's entries.</p>}
-      {!isError && isLoading && query && (
+      {!isError && isLoading && searching && (
         <p className="Ledger__empty">
           looking through every month <LoadingDots label="" />
         </p>
       )}
-      {!isError && !query && (
+      {!isError && !searching && (
         <p className="Ledger__empty">
           Every month of this log: notes, categories, amounts
-          {isShared ? ", and who logged them" : ""}.
+          {isShared ? ", and who logged them" : ""}. Or pick a category to see all of it.
         </p>
       )}
-      {!isError && !isLoading && query && results.length === 0 && (
+      {!isError && !isLoading && searching && results.length === 0 && (
         <p className="Ledger__empty">
-          Nothing matches “<span className="keep-case">{query}</span>”
+          {query ? (
+            <>
+              Nothing matches “<span className="keep-case">{query}</span>”
+              {categoryId && (
+                <>
+                  {" "}
+                  in <span className="keep-case">{categoryName}</span>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              Nothing in <span className="keep-case">{categoryName}</span>
+            </>
+          )}
           {period.kind === "year" || period.kind === "month"
             ? ` in ${formatSearchPeriod(period)}`
             : period.kind === "range" && (period.from || period.to)
