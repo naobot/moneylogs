@@ -197,39 +197,42 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
 
   return (
     <div className="LedgerSearch">
-      <label className="LedgerSearch__box">
-        <span aria-hidden="true">&gt;</span>
-        <input
-          type="search"
-          className="keep-case"
-          aria-label="Search this log"
-          placeholder="search notes, categories, amounts"
-          autoComplete="off"
-          spellCheck={false}
-          // Arriving to search: the box is what you came for.
-          autoFocus={!query}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </label>
+      {/* The search line and its category: one line from tablets up, stacked on phones. */}
+      <div className="LedgerSearch__line">
+        <label className="LedgerSearch__box">
+          <span aria-hidden="true">&gt;</span>
+          <input
+            type="search"
+            className="keep-case"
+            aria-label="Search this log"
+            placeholder="search notes, categories, amounts"
+            autoComplete="off"
+            spellCheck={false}
+            // Arriving to search: the box is what you came for.
+            autoFocus={!query}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
 
-      <Select
-        label="Category"
-        className="LedgerSearch__category"
-        value={categoryId}
-        onChange={setCategory}
-        options={[
-          { value: "", label: "any category" },
-          ...categoryOptions.map((c) => ({
-            value: c.id,
-            label: `${c.emoji ? `${c.emoji} ` : ""}${c.name}${c.archived ? " (archived)" : ""}`,
-          })),
-          // A link to a category no entry or list knows (yet): still shown as picked.
-          ...(categoryId && !categoryOptions.some((c) => c.id === categoryId)
-            ? [{ value: categoryId, label: categoryName }]
-            : []),
-        ]}
-      />
+        <Select
+          label="category"
+          className="LedgerSearch__category"
+          value={categoryId}
+          onChange={setCategory}
+          options={[
+            { value: "", label: "any category" },
+            ...categoryOptions.map((c) => ({
+              value: c.id,
+              label: `${c.emoji ? `${c.emoji} ` : ""}${c.name}${c.archived ? " (archived)" : ""}`,
+            })),
+            // A link to a category no entry or list knows (yet): still shown as picked.
+            ...(categoryId && !categoryOptions.some((c) => c.id === categoryId)
+              ? [{ value: categoryId, label: categoryName }]
+              : []),
+          ]}
+        />
+      </div>
 
       <Disclosure
         id="ledger-search-advanced"

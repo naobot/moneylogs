@@ -1083,6 +1083,21 @@ describe("financial log screen (visual)", () => {
     await v.sizes("financial log search phone · a category");
   });
 
+  it("from tablets up, the category sits on the search line", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen("search", LEDGER, "?q=coffee&cat=groceries"));
+    const c = v.container;
+    await v.settled();
+    const box = c.querySelector(".LedgerSearch__box")!.getBoundingClientRect();
+    const select = c.querySelector(".LedgerSearch__category .Select")!.getBoundingClientRect();
+    // Beside the search line, not under it, and only as wide as a category name needs.
+    expect(Math.abs(select.top - box.top)).toBeLessThan(4);
+    expect(select.width).toBeLessThan(box.width);
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.snapshot("financial log search medium · a category");
+  });
+
   it("on a phone, words in a category: only its matches", async () => {
     await v.viewport(PHONE);
     v.render(screen("search", LEDGER, "?q=coffee&cat=groceries"));

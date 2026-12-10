@@ -1,3 +1,5 @@
+@use "@/constants.scss";
+
 // The search view (/l/:ledgerId/search): the design-system listbox's `>` search line as a
 // container on top, then the count with what the matches spent, then the matches month by
 // month, each month's days as on the entries view.
@@ -8,7 +10,56 @@
   min-width: 0;
 }
 
+// The search line, then its category: stacked on phones, side by side from tablets up.
+// Positioned, so nothing absolute inside can escape into the page's sideways scroll.
+.LedgerSearch__line {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+
+  @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--gap-group);
+  }
+}
+
+// "category" on the left, a select only as wide as a category name needs on its right
+// (name left, input right), not a box across the whole page.
+.LedgerSearch__category.Field {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-between);
+
+  .Field__label {
+    font-size: var(--phone-small);
+  }
+
+  .Select {
+    flex: 0 1 13rem;
+    min-width: 0;
+  }
+
+  // A long name stops short of the ▾ cell instead of running into it.
+  .SelectButton__value {
+    padding-right: var(--gap-between);
+  }
+
+  // Beside the search line it keeps its width; the search line gives way instead.
+  @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+    flex-shrink: 0;
+
+    .Select {
+      flex-basis: 11rem;
+      flex-shrink: 0;
+    }
+  }
+}
+
 .LedgerSearch__box {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: var(--gap-between);
