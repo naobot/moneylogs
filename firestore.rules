@@ -596,7 +596,7 @@ service cloud.firestore {
         return sp is map
           && sp.keys().hasOnly(['parts', 'mode'])
           && sp.keys().hasAll(['parts', 'mode'])
-          && sp.mode in ['default', 'equal', 'shares', 'exact', 'mine']
+          && sp.mode in ['default', 'equal', 'shares', 'exact', 'mine', 'paused']
           && sp.parts is map
           && sp.parts.size() >= 1 && sp.parts.size() <= 50
           && sp.parts.keys().hasOnly(ids);

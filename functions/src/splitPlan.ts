@@ -33,7 +33,12 @@ export type SplitParts = { [participant: string]: number };
  * "default" from the log's or category's proportions, "mine" for nobody but the payer,
  * and "equal" / "shares" / "exact" (amounts) as picked for this entry.
  */
-export const SPLIT_MODES = ["default", "equal", "shares", "exact", "mine"] as const;
+/**
+ * How an entry's split came about. "default": the log's proportions, stamped by the
+ * server. "paused": logged while splitting was off, stamped as the payer's alone so that
+ * turning it back on leaves it out (PR #419 review). The rest: picked on the entry.
+ */
+export const SPLIT_MODES = ["default", "equal", "shares", "exact", "mine", "paused"] as const;
 export type SplitMode = (typeof SPLIT_MODES)[number];
 
 /** entries/{id}.split */
@@ -121,11 +126,15 @@ export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
 export const mayNeedStamp = (e: SplitEntry): boolean =>
   isAggregatable(e) && !isIncome(e) && !isPayment(e) && storedParts(e) === null;
 
-/** The split an expense is stamped with when it's logged without one picked. */
-export const resolveSplit = (log: SplitLog, entry: SplitEntry): EntrySplit => ({
-  parts: defaultParts(log, entry),
-  mode: "default",
-});
+/**
+ * The split an expense is stamped with when it's logged without one picked: the log's
+ * default while splitting is on, or, while it's paused, the payer's alone (it charges
+ * nobody, and stays out when splitting is turned back on).
+ */
+export const resolveSplit = (log: SplitLog, entry: SplitEntry): EntrySplit =>
+  log.split?.on === true
+    ? { parts: defaultParts(log, entry), mode: "default" }
+    : { parts: { [payerOf(entry)]: 1 }, mode: "paused" };
 
 /**
  * Whether an expense (or refund) falls under the log's splitting: splitting has been set
@@ -149,12 +158,13 @@ export const storedParts = (e: SplitEntry): SplitParts | null => {
 };
 
 /**
- * An expense that splitting is on for but that was logged without a split (an older
- * client, an import, a scheduled payment): the server stamps the default on it, so later
- * changes to the proportions leave it alone.
+ * An expense in a log with splitting set up (on or paused), dated from "split from", that
+ * was logged without a split (an older client, an import, a scheduled payment): the
+ * server stamps one on it (resolveSplit), so later changes to the proportions, or to
+ * whether splitting is on, leave it alone.
  */
 export const needsStamp = (log: SplitLog, e: SplitEntry): boolean =>
-  log.split?.on === true && isAggregatable(e) && inSplitScope(log.split, e) && !storedParts(e);
+  !!log.split && isAggregatable(e) && inSplitScope(log.split, e) && !storedParts(e);
 
 /** The split to stamp on a new entry the server writes (an import), if it needs one. */
 export const splitStamp = (log: SplitLog, e: SplitEntry): { split?: EntrySplit } =>
@@ -401,7 +411,8 @@ export const isStampOnly = (
   if (storedParts(before) || !storedParts(after)) return false;
   // A split someone picked is a real change; only a default stamp matches what the last
   // recompute already resolved for the unstamped entry.
-  if ((after.split as { mode?: unknown }).mode !== "default") return false;
+  const mode = (after.split as { mode?: unknown }).mode;
+  if (mode !== "default" && mode !== "paused") return false;
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   keys.delete("split");
   for (const k of keys) {

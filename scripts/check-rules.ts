@@ -737,6 +737,9 @@ async function main() {
   await denied("an entry split with a stranger", () =>
     addDoc(entries, entryData({ split: { parts: { stranger: 1 }, mode: "equal" } })),
   );
+  await allowed("an entry kept as logged while splitting was paused", () =>
+    addDoc(entries, entryData({ split: { parts: { [alice.uid]: 1 }, mode: "paused" } })),
+  );
   await denied("an entry split in an unknown mode", () =>
     addDoc(entries, entryData({ split: { parts: { [alice.uid]: 1 }, mode: "whatever" } })),
   );

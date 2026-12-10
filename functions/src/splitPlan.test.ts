@@ -317,9 +317,33 @@ describe("needsStamp", () => {
     ).toBe(false);
     expect(needsStamp(trip, pay(10, "sam", "alice"))).toBe(false);
     expect(needsStamp(trip, spend(10, "alice", { date: "2026-11-30" }))).toBe(false);
-    expect(needsStamp({ ...trip, split: { ...trip.split, on: false } }, spend(10, "alice"))).toBe(
-      false,
-    );
+    expect(needsStamp({ memberUids: trip.memberUids }, spend(10, "alice"))).toBe(false);
+  });
+});
+
+// PR #419 review: an expense logged while splitting was paused was stamped with the
+// default when it was turned back on, charging everyone for it.
+describe("splitting paused", () => {
+  const paused = { ...trip, split: { ...trip.split, on: false } };
+
+  it("stamps what's logged meanwhile as the payer's alone", () => {
+    expect(needsStamp(paused, spend(60, "alice"))).toBe(true);
+    expect(resolveSplit(paused, spend(60, "alice"))).toEqual({
+      parts: { alice: 1 },
+      mode: "paused",
+    });
+  });
+
+  it("charges nobody, then or once splitting is back on", () => {
+    const stamped = spend(60, "alice", { split: resolveSplit(paused, spend(60, "alice")) });
+    expect(entryNet(paused, stamped)).toEqual({});
+    expect(entryNet(trip, stamped)).toEqual({});
+    expect(needsStamp(trip, stamped)).toBe(false);
+  });
+
+  it("is the server's own stamp, which needs no recompute", () => {
+    const before = spend(60, "alice");
+    expect(isStampOnly(before, { ...before, split: resolveSplit(paused, before) })).toBe(true);
   });
 });
 
