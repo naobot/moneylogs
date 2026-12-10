@@ -13,6 +13,7 @@ import { rollUpMonth } from "./sublogs";
 import { takeDailyChance } from "./knickknackFind";
 import { recordCheckIn } from "./checkIn";
 import { voidNoSpendDay } from "./noSpend";
+import { startsCountingOnDay } from "./noSpendPlan";
 import { userTracksLog } from "./trackedLogs";
 import { reportError, withSentry } from "./sentry";
 import { isStampOnly, mayNeedStamp, SplitEntry } from "./splitPlan";
@@ -163,12 +164,8 @@ export const recomputeLedgerMonth = onDocumentWritten(
     // the day no longer counts. Imports returned above, so history never undoes a day.
     // Nor does a log its author untracked (trackedLogs.ts): the buddy isn't watching it.
     const day = (after as { date?: unknown } | undefined)?.date;
-    const dayChanged = !before || (before as { date?: unknown }).date !== day;
-    // A cost a placeholder paid (split costs) isn't money out of the author's hands.
-    const paidByOther = typeof (after as { paidBy?: unknown } | undefined)?.paidBy === "string";
     if (
-      dayChanged &&
-      !paidByOther &&
+      startsCountingOnDay(before, after) &&
       typeof day === "string" &&
       authorRef &&
       typeof authorRef.id === "string"

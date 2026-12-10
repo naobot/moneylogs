@@ -125,6 +125,16 @@ describe("buildYearReview", () => {
     expect(mainCurrencyOf(entries, null)).toBe("JPY");
   });
 
+  it("doesn't pick a currency where only someone else paid (PR #420 review)", () => {
+    const entries = [
+      entry({ currency: "CAD", amount: 900, paidBy: "p-mum0000001" }),
+      entry({ currency: "USD", amount: 30 }),
+    ];
+    expect(mainCurrencyOf(entries, "CAD")).toBe("USD");
+    const r = buildYearReview(base({ entries }));
+    expect(r.biggestEntry?.amount).toBe(30);
+  });
+
   it("doesn't pick a currency that only has money coming back in", () => {
     const entries = [
       entry({ currency: "CAD", kind: "credit", amount: 40 }),
