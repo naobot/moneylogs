@@ -1065,6 +1065,45 @@ describe("financial log screen (visual)", () => {
     await v.sizes("financial log search phone · a year");
   });
 
+  it("on a phone, a category with nothing typed: all of it, every month", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, "?cat=dining"));
+    const c = v.container;
+    await v.settled();
+    expect(c.querySelector(".LedgerSearch__category .Select__button")?.textContent).toContain(
+      "dining out",
+    );
+    const notes = Array.from(c.querySelectorAll(".LedgerSearch__month")).map((m) => m.textContent);
+    expect(notes.join(" ")).toContain("coffee at the station");
+    expect(notes.join(" ")).not.toContain("coffee beans");
+    // A category is a search: the dates show to narrow it.
+    expect(c.querySelector(".LedgerSearch__period")).not.toBeNull();
+    const body = c.querySelector(".Ledger__body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await v.sizes("financial log search phone · a category");
+  });
+
+  it("on a phone, words in a category: only its matches", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, "?q=coffee&cat=groceries"));
+    const c = v.container;
+    await v.settled();
+    const notes = Array.from(c.querySelectorAll(".LedgerSearch__month")).map((m) => m.textContent);
+    expect(notes.join(" ")).toContain("coffee beans");
+    expect(notes.join(" ")).not.toContain("coffee and cake");
+    await v.snapshot("financial log search phone · words in a category");
+  });
+
+  it("on a phone, nothing in a category says where it looked", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("search", LEDGER, "?q=zzz&cat=transit&in=2025"));
+    const c = v.container;
+    await v.settled();
+    expect(c.querySelector(".Ledger__empty")!.textContent).toBe(
+      "Nothing matches “zzz” in transit in 2025.",
+    );
+  });
+
   it("on a phone, search between two dates", async () => {
     await v.viewport(PHONE);
     v.render(screen("search", LEDGER, "?q=coffee&from=2026-10-01&to=2026-10-31"));

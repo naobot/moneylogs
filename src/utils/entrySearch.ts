@@ -1,6 +1,6 @@
 import type { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { normaliseText as normalise } from "@/utils/normaliseText";
-import { resolveCategory } from "@/utils/ledger";
+import { entryCategories, INCOME_CATEGORY, resolveCategory, sortCategories } from "@/utils/ledger";
 import { sortEntries } from "@/utils/ledgerEntries";
 
 /** A number as typed: digits, maybe a decimal part ("12", "4.5", "4,50"). */
@@ -303,4 +303,40 @@ export const fieldsFromQuery = (query: string): AdvancedFields | null => {
     any: (any ?? []).join(" "),
     none: none.join(" "),
   };
+};
+
+/**
+ * The categories a search can be narrowed to: the log's own (as the add form lists them,
+ * linked sublog lines left out), then Income and any archived or unknown category that
+ * entries still sit in, so every entry can be found by its category.
+ */
+export const searchCategoryOptions = (
+  categories: ReadonlyArray<LedgerCategory>,
+  entries: ReadonlyArray<LedgerEntry>,
+): LedgerCategory[] => {
+  const options = entryCategories(categories);
+  const listed = new Set(options.map((c) => c.id));
+  const others = new Map<string, LedgerCategory>();
+  for (const { categoryId } of entries) {
+    if (!listed.has(categoryId) && !others.has(categoryId))
+      others.set(categoryId, resolveCategory(categoryId, categories));
+  }
+  const income = others.get(INCOME_CATEGORY);
+  others.delete(INCOME_CATEGORY);
+  return [...options, ...(income ? [income] : []), ...sortCategories([...others.values()])];
+};
+
+/**
+ * A log search: the entries that match the words (see searchEntries), in the category
+ * when one is picked, newest first. A category with no words lists all of it; no words
+ * and no category is nothing yet.
+ */
+export const searchLog = <T extends LedgerEntry>(
+  entries: ReadonlyArray<T>,
+  categories: ReadonlyArray<LedgerCategory>,
+  { query, categoryId }: { query: string; categoryId?: string },
+): T[] => {
+  const inCategory = categoryId ? entries.filter((e) => e.categoryId === categoryId) : entries;
+  if (parseQuery(query)) return searchEntries(inCategory, categories, query);
+  return categoryId ? sortEntries(inCategory) : [];
 };

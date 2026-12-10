@@ -72,6 +72,8 @@ export type AnalyticsEvents = {
   log_search_operators: { shared_log: boolean; via_form: boolean };
   /** Narrowed a log search to a year, a month or dates (once a visit to its search view). */
   log_search_period: { period: "year" | "month" | "range" };
+  /** Narrowed a log search to a category (once a visit); with_words when words were typed too. */
+  log_search_category: { with_words: boolean };
   /** A past note picked from the entry form's note autocomplete. */
   note_suggestion_used: { shared_log: boolean };
   import_entries: { source: string; created: number };
