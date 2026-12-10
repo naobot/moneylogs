@@ -4,6 +4,15 @@
  */
 
 /**
+ * Report only from the deployed runtime. Cloud Run (which runs v2 functions) sets K_SERVICE;
+ * a laptop loading lib/index.js (a script, functions:shell, plain node) doesn't, and its
+ * module-load crashes would otherwise reach Sentry as "production". The emulator sets
+ * K_SERVICE too, so it's ruled out by FUNCTIONS_EMULATOR.
+ */
+export const sentryEnabled = (env: Record<string, string | undefined>): boolean =>
+  !!env.K_SERVICE && env.FUNCTIONS_EMULATOR !== "true" && !env.VITEST;
+
+/**
  * HttpsError codes a callable throws on purpose to tell the caller "no" (bad input, not a
  * member, already done). They're answers, not failures, so Sentry never hears about them.
  */

@@ -1,17 +1,17 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as Sentry from "@sentry/node";
 import type { CallableRequest } from "firebase-functions/v2/https";
-import { InvocationContext, invocationContext, shouldReport } from "./sentryPlan";
+import { InvocationContext, invocationContext, sentryEnabled, shouldReport } from "./sentryPlan";
 
 /**
  * Sentry for Cloud Functions. Events go to the same project as the web app (the DSN is
  * public; it's in the web bundle too), tagged `runtime: functions` so they can be told apart.
- * Off in the emulator and under tests.
+ * On only in the deployed runtime: off in the emulator, under tests and on a laptop.
  */
 const DSN =
   "https://0e984f575ce18cc4c1dc79cfa56e845e@o4511585490239488.ingest.us.sentry.io/4511585495744512";
 
-const enabled = process.env.FUNCTIONS_EMULATOR !== "true" && !process.env.VITEST;
+const enabled = sentryEnabled(process.env);
 
 if (enabled) {
   Sentry.init({
