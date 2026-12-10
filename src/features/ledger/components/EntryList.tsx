@@ -184,9 +184,10 @@ export const EntryList = ({
         {days.map((day) => {
           const isToday = day.date === today;
           const note = dayNotes?.notes.get(day.date);
-          // Hidden payments still count in the day's total (a loan is money out).
+          // Hidden payments still count in the day's total (a loan is money out), so the
+          // day stays, with a line saying how many are hidden (PR #420 review).
           const dayEntries = showPayments ? day.entries : day.entries.filter((e) => !isPayment(e));
-          if (!dayEntries.length && !day.sublogs.length && !note && day.entries.length) return null;
+          const hiddenPayments = day.entries.length - dayEntries.length;
           const reorderable = canReorder(dayEntries);
           const reordering = reorderable && reorderingDay === day.date;
           const rows = dayEntries.map((entry) => {
@@ -390,6 +391,12 @@ export const EntryList = ({
                 </DndContext>
               ) : (
                 <ul>{rows}</ul>
+              )}
+              {hiddenPayments > 0 && (
+                <p className="EntryList__hiddenPayments">
+                  {hiddenPayments === 1 ? "1 payment" : `${hiddenPayments} payments`} hidden ·
+                  counted in the total
+                </p>
               )}
               {day.sublogs.map((row) => (
                 <SublogRow

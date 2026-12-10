@@ -310,3 +310,70 @@ describe("EntryList reordering", () => {
     expect(menuItem("reorder")).toBeUndefined();
   });
 });
+
+describe("EntryList payments", () => {
+  const PAYMENT = {
+    id: "pay1",
+    kind: "payment",
+    categoryId: "__payments",
+    from: "u2",
+    to: "u1",
+    amount: 3000,
+    currency: "JPY",
+    date: "2026-11-04",
+    month: "2026-11",
+    authorUid: "u2",
+    authorName: "Kai",
+  } as unknown as LedgerEntry;
+  const splitting = {
+    log: { split: { on: true, since: "2026-11-01" }, memberUids: ["u1", "u2"] },
+    participants: [],
+    you: "u1",
+    nameOf: (id: string) => (id === "u1" ? "you" : "Kai"),
+  };
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const show = (showPayments: boolean) =>
+    act(() =>
+      root.render(
+        <EntryList
+          entries={[PAYMENT, ...ENTRIES]}
+          categories={CATEGORIES}
+          currentUid="u1"
+          showAuthors={false}
+          isSavingEdit={false}
+          isDeleting={false}
+          onEdit={async () => {}}
+          onDelete={async () => {}}
+          splitting={splitting}
+          showPayments={showPayments}
+        />,
+      ),
+    );
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("reads who paid whom", () => {
+    show(true);
+    expect(container.textContent).toContain("Kai paid you");
+    expect(container.textContent).not.toContain("payment hidden");
+  });
+
+  it("keeps a day of only hidden payments, saying so", () => {
+    show(false);
+    expect(container.textContent).not.toContain("Kai paid you");
+    const days = container.querySelectorAll(".EntryList__day");
+    expect(days).toHaveLength(2);
+    expect(days[0].textContent).toContain("1 payment hidden");
+  });
+});

@@ -636,6 +636,14 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 // The entries (design-system EntryList): days on the ground. Today's header is the black
 // bar; earlier days are section labels. Rows split by faint dashes, at least 44px tall.
 .EntryList {
+  // Payments hidden on this device: the day keeps its total and says what's left out.
+  &__hiddenPayments {
+    margin: 0;
+    padding: var(--gap-inside) 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
   display: flex;
   flex-direction: column;
   gap: var(--gap-group);
