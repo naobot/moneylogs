@@ -8,6 +8,23 @@ import { track } from "@/utils/analytics";
 import TermsAgreement from "./TermsAgreement";
 import { startGuest } from "../guest";
 
+// Guest sign-in turned off for the project: anonymous provider (or sign-up) disabled in
+// the console. Older projects answer operation-not-allowed; Identity Platform projects,
+// like production, answer admin-restricted-operation.
+const GUEST_OFF_CODES = new Set(["auth/operation-not-allowed", "auth/admin-restricted-operation"]);
+
+/** What to tell the person when a guest start fails, and whether Sentry should hear of it
+ * (not for guest mode being off, nor for rate limiting: nothing to fix in the app). */
+export const guestStartFailure = (code: string | undefined) => {
+  const guestOff = !!code && GUEST_OFF_CODES.has(code);
+  return {
+    report: !guestOff && code !== "auth/too-many-requests",
+    message: guestOff
+      ? "Trying without an account isn't available right now. Please create an account instead."
+      : "Couldn't start that just now. Please try again.",
+  };
+};
+
 /** Start as a guest, then the welcome wizard like any new account. */
 export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
   const { addNewUserFn } = useRegisterNewUser();
@@ -25,15 +42,11 @@ export const TryAsGuest = ({ size }: { size?: "sm" | "md" }) => {
       // replaces this page in the history, so Back doesn't lead to the sign-in forms.
       window.location.replace("/welcome");
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code !== "auth/operation-not-allowed" && code !== "auth/too-many-requests") {
+      const failure = guestStartFailure((err as { code?: string })?.code);
+      if (failure.report) {
         reportError(err, { feature: "registration", action: "try_as_guest", toast: false });
       }
-      setError(
-        code === "auth/operation-not-allowed"
-          ? "Trying without an account isn't available right now. Please create an account instead."
-          : "Couldn't start that just now. Please try again.",
-      );
+      setError(failure.message);
       setPending(false);
     }
   };
