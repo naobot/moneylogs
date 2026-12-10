@@ -18,6 +18,19 @@ const DROP_PATTERNS = [
 // never toasted: there's nothing the user can act on.
 const BENIGN_KINDS = [
   {
+    // A tab on an older build loading a lazy chunk a later deploy removed: hosting
+    // answers with index.html. utils/staleChunk reloads into the current build. Listed
+    // before network-fetch-failure, whose "Failed to fetch" Chromium's message contains.
+    // A spike with no deploy behind it would mean a broken build.
+    kind: "stale-chunk",
+    patterns: [
+      "is not a valid JavaScript MIME type",
+      "Failed to fetch dynamically imported module",
+      "error loading dynamically imported module",
+      "Importing a module script failed",
+    ],
+  },
+  {
     // Browser network-layer fetch failures: Safari/WebKit "Load failed", Chromium
     // "Failed to fetch". Analytics config fetch to firebase.googleapis.com, Firestore
     // WebChannel transport; ad/tracking blockers, flaky connections, a tab closed
