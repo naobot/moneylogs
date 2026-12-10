@@ -8,14 +8,21 @@
  */
 import { AggregatableEntry, aggregateMonth, Amounts, MonthAggregate } from "./ledgerAggregate";
 import { mergeRollups, RollupDoc } from "./ledgerRollup";
+import { monthSplitNet, SplitLog, SplitNet } from "./splitPlan";
 
-/** The month summary recomputeMonth writes: own entries, plus any roll-ups into it. */
+/**
+ * The month summary recomputeMonth writes: own entries, plus any roll-ups into it. A log
+ * that has set up split costs (`log.split`) also gets the month's balances, `splitNet`
+ * (splitPlan.ts; roll-ups never carry any).
+ */
 export const freshMonth = (
   entries: ReadonlyArray<Partial<AggregatableEntry>>,
   rollups: ReadonlyArray<Partial<RollupDoc>>,
-): MonthAggregate => {
+  log?: SplitLog,
+): MonthAggregate & { splitNet?: SplitNet } => {
   const own = aggregateMonth(entries);
-  return rollups.length ? mergeRollups(own, rollups) : own;
+  const month = rollups.length ? mergeRollups(own, rollups) : own;
+  return log?.split ? { ...month, splitNet: monthSplitNet(log, entries) } : month;
 };
 
 const AMOUNT_FIELDS = ["totals", "income"] as const;

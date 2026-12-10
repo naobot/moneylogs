@@ -27,12 +27,65 @@ export const isCredit = (e: { kind?: unknown }): boolean => e.kind === CREDIT;
 export const isIncome = (e: { kind?: unknown; categoryId?: unknown }): boolean =>
   isCredit(e) && e.categoryId === INCOME_CATEGORY;
 
-/** What an entry does to spending: its amount, or minus it for a refund. Income: 0. */
-export const spendingEffect = (e: {
+/**
+ * A payment between two people (split costs, functions/src/splitPlan.ts): a payback, or a
+ * loan. Filed under PAYMENTS_CATEGORY with `from` and `to`, each a member's uid or a
+ * placeholder person's id. Money that leaves a member's hands is their spending, and money
+ * that comes back nets off it like a refund, so a payback between two members moves
+ * spending from one to the other and leaves the log's total as it was.
+ */
+export const PAYMENT = "payment";
+
+/** The reserved category for payments ("loans & paybacks"). Only payments use it. */
+export const PAYMENTS_CATEGORY = "__payments";
+
+export const isPayment = (e: { kind?: unknown }): boolean => e.kind === PAYMENT;
+
+/**
+ * A person without a moneylogs account, added to a log by name (Ledger.people). Their ids
+ * start "p-"; Firebase uids never hold a "-". They have no money in the app: nothing
+ * they pay or receive is anyone's spending.
+ */
+export const isPlaceholder = (id: unknown): boolean =>
+  typeof id === "string" && id.startsWith("p-");
+
+type EffectEntry = {
   amount: number;
   kind?: unknown;
   categoryId?: unknown;
-}): number => (isIncome(e) ? 0 : isCredit(e) ? -e.amount : e.amount);
+  authorUid?: unknown;
+  paidBy?: unknown;
+  from?: unknown;
+  to?: unknown;
+};
+
+/**
+ * Each member's cash effect of an entry: + for money that left their hands, − for money
+ * back. Spending is the author's, unless a placeholder paid for it (`paidBy`): then
+ * nothing has left anyone's hands yet. A refund is − for its author; income is nobody's.
+ * A payment is + for `from` and − for `to`, each only when they're a member.
+ */
+export const memberEffects = (e: EffectEntry): Array<[string, number]> => {
+  if (isIncome(e)) return [];
+  if (isPayment(e)) {
+    const out: Array<[string, number]> = [];
+    if (typeof e.from === "string" && !isPlaceholder(e.from)) out.push([e.from, e.amount]);
+    if (typeof e.to === "string" && !isPlaceholder(e.to)) out.push([e.to, -e.amount]);
+    return out;
+  }
+  const author = typeof e.authorUid === "string" ? e.authorUid : "";
+  if (isCredit(e)) return [[author, -e.amount]];
+  if (isPlaceholder(e.paidBy)) return [];
+  return [[author, e.amount]];
+};
+
+/**
+ * What an entry does to the log's spending: its amount, or minus it for a refund. Income:
+ * 0. Paid by a placeholder: 0. A payment: its members' effects together (0 between two
+ * members, the amount for a loan to a placeholder, minus it for their payback).
+ */
+export const spendingEffect = (e: EffectEntry): number =>
+  memberEffects(e).reduce((sum, [, n]) => sum + n, 0);
 
 export type AggregatableEntry = {
   amount: number;
@@ -41,6 +94,11 @@ export type AggregatableEntry = {
   categoryId: string;
   authorUid: string;
   date: string; // YYYY-MM-DD
+  /** A placeholder person who paid for it (split costs). */
+  paidBy?: string;
+  /** A payment's two sides (kind "payment"). */
+  from?: string;
+  to?: string;
 };
 
 export type MonthAggregate = {
@@ -55,6 +113,12 @@ export type MonthAggregate = {
    * can leave a category, day or total below zero.
    */
   income?: Amounts;
+  /**
+   * Payments per day ("DD"), already inside byDay and totals (and byCategory under
+   * PAYMENTS_CATEGORY). Absent when there are none. Lets the buddy and luck leave loans
+   * and paybacks out (withoutPayments).
+   */
+  paymentsByDay?: { [day: string]: Amounts };
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -72,7 +136,8 @@ export const isAggregatable = (e: Partial<AggregatableEntry>): e is Aggregatable
   typeof e.categoryId === "string" &&
   typeof e.authorUid === "string" &&
   typeof e.date === "string" &&
-  /^\d{4}-\d{2}-\d{2}$/.test(e.date);
+  /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
+  (!isPayment(e) || (typeof e.from === "string" && typeof e.to === "string"));
 
 export const aggregateMonth = (
   entries: ReadonlyArray<Partial<AggregatableEntry>>,
@@ -86,23 +151,73 @@ export const aggregateMonth = (
   };
   for (const entry of entries) {
     if (!isAggregatable(entry)) continue;
-    const { currency, categoryId, authorUid, date } = entry;
+    const { currency, categoryId, date } = entry;
     result.entryCount++;
     if (isIncome(entry)) {
       add((result.income = result.income || {}), currency, entry.amount);
       continue;
     }
+    const day = date.slice(8, 10);
+    for (const [uid, n] of memberEffects(entry)) {
+      add((result.byMember[uid] = result.byMember[uid] || {}), currency, n);
+    }
     const amount = spendingEffect(entry);
+    // A payback between two members, or a cost a placeholder paid, is no spending at
+    // all (yet): leave no zero lines.
+    if (amount === 0) continue;
+    if (isPayment(entry)) {
+      const byDay = (result.paymentsByDay = result.paymentsByDay || {});
+      add((byDay[day] = byDay[day] || {}), currency, amount);
+    }
     add(result.totals, currency, amount);
     add((result.byCategory[categoryId] = result.byCategory[categoryId] || {}), currency, amount);
-    add((result.byMember[authorUid] = result.byMember[authorUid] || {}), currency, amount);
-    const day = date.slice(8, 10);
     add((result.byDay[day] = result.byDay[day] || {}), currency, amount);
   }
   return result;
 };
 
-/** Fields whose change affects the aggregate. A note-only edit needs no recompute. */
+const subtract = (from: Amounts | undefined, take: Amounts | undefined): Amounts => {
+  const out: Amounts = { ...from };
+  for (const [currency, n] of Object.entries(take ?? {})) {
+    out[currency] = round2((out[currency] || 0) - n);
+  }
+  return out;
+};
+
+/**
+ * A month without its loans and paybacks, for the buddy and luck: lending a friend money
+ * is money out, but not a spending habit to grade. Totals, byDay and byCategory lose
+ * PAYMENTS_CATEGORY; byMember is left alone (only stats read it).
+ */
+export const withoutPayments = <T extends Partial<MonthAggregate>>(agg: T): T => {
+  const payments = agg.byCategory?.[PAYMENTS_CATEGORY];
+  if (!payments) return agg;
+  const byCategory = { ...agg.byCategory };
+  delete byCategory[PAYMENTS_CATEGORY];
+  const byDay = { ...agg.byDay };
+  for (const [day, amounts] of Object.entries(agg.paymentsByDay ?? {})) {
+    byDay[day] = subtract(byDay[day], amounts);
+  }
+  return { ...agg, totals: subtract(agg.totals, payments), byCategory, byDay };
+};
+
+/** Two stored splits (split costs) say the same, whatever order their keys were written in. */
+export const sameSplit = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+
+const canon = (v: unknown): unknown =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.keys(v as object)
+          .sort()
+          .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
+      )
+    : v;
+
+/**
+ * Fields whose change affects the aggregate or the balances. A note-only edit needs no
+ * recompute.
+ */
 export const aggregateFieldsChanged = (
   before: Partial<AggregatableEntry> | undefined,
   after: Partial<AggregatableEntry> | undefined,
@@ -114,7 +229,12 @@ export const aggregateFieldsChanged = (
     before.currency !== after.currency ||
     before.categoryId !== after.categoryId ||
     before.authorUid !== after.authorUid ||
-    before.date !== after.date
+    before.date !== after.date ||
+    before.kind !== after.kind ||
+    before.paidBy !== after.paidBy ||
+    before.from !== after.from ||
+    before.to !== after.to ||
+    !sameSplit((before as { split?: unknown }).split, (after as { split?: unknown }).split)
   );
 };
 

@@ -3,12 +3,19 @@ import { isCurrency } from "@/utils/currency";
 import { formatMonth as formatMonthLabel } from "@/utils/dateFormat";
 import { Ledger, LedgerCategory, LedgerEntryInput } from "@/types/ledger";
 import { isActiveSublog } from "../../functions/src/ledgerRollup";
-import { INCOME_CATEGORY } from "../../functions/src/ledgerAggregate";
+import { INCOME_CATEGORY, PAYMENTS_CATEGORY } from "../../functions/src/ledgerAggregate";
 
-export { INCOME_CATEGORY };
+export { INCOME_CATEGORY, PAYMENTS_CATEGORY };
 
 /** Income's line wherever a category name is shown. Never one of the log's categories. */
 export const INCOME: LedgerCategory = { id: INCOME_CATEGORY, name: "Income", order: -1 };
+
+/** Payments' line (split costs: loans and paybacks). Never one of the log's categories. */
+export const PAYMENTS: LedgerCategory = {
+  id: PAYMENTS_CATEGORY,
+  name: "Loans & paybacks",
+  order: Infinity,
+};
 
 export const MAX_CATEGORY_NAME_LENGTH = 20;
 export const MAX_NOTE_LENGTH = 140;
@@ -92,7 +99,9 @@ export const resolveCategory = (
 ): LedgerCategory =>
   id === INCOME_CATEGORY
     ? INCOME
-    : (categories.find((c) => c.id === id) ?? { id, name: "Uncategorised", order: Infinity });
+    : id === PAYMENTS_CATEGORY
+      ? PAYMENTS
+      : (categories.find((c) => c.id === id) ?? { id, name: "Uncategorised", order: Infinity });
 
 export type EntryValidationError = "amount" | "currency" | "category" | "date" | "note";
 

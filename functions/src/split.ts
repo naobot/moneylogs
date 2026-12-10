@@ -1,0 +1,131 @@
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import {
+  DocumentReference,
+  FieldPath,
+  FieldValue,
+  Firestore,
+  getFirestore,
+} from "firebase-admin/firestore";
+import { recomputeMonth } from "./ledgerMonths";
+import { reportError, withSentry } from "./sentry";
+import {
+  earlierDay,
+  needsStamp,
+  resolveSplit,
+  SplitEntry,
+  splitLogOf,
+  SplitNet,
+  splitScopeChanged,
+  SplitSettings,
+  sumSplitNets,
+} from "./splitPlan";
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Bring ledgers/{id}/balances/current up to date with the given months' summaries (or
+ * every month, "all"). The doc keeps each month's splitNet in `byMonth` and their sum in
+ * `net`, so a write to one month reads two docs, not the whole history.
+ *
+ * The month docs are read inside the transaction, never passed in: of two triggers that
+ * recompute the same month, whichever commits here last reads the newest summary.
+ */
+export const syncBalances = async (
+  db: Firestore,
+  ledgerRef: DocumentReference,
+  months: ReadonlyArray<string> | "all",
+): Promise<void> => {
+  const balanceRef = ledgerRef.collection("balances").doc("current");
+  const monthsRef = ledgerRef.collection("months");
+  await db.runTransaction(async (tx) => {
+    const current = await tx.get(balanceRef);
+    const byMonth: { [month: string]: SplitNet } =
+      months === "all" ? {} : { ...((current.get("byMonth") ?? {}) as { [m: string]: SplitNet }) };
+    const snaps =
+      months === "all"
+        ? (await tx.get(monthsRef)).docs
+        : months.length
+          ? await tx.getAll(...months.filter((m) => MONTH_RE.test(m)).map((m) => monthsRef.doc(m)))
+          : [];
+    for (const snap of snaps) {
+      const net = snap.exists ? (snap.get("splitNet") as SplitNet | undefined) : undefined;
+      if (net && Object.keys(net).length) byMonth[snap.id] = net;
+      else delete byMonth[snap.id];
+    }
+    tx.set(balanceRef, {
+      byMonth,
+      net: sumSplitNets(Object.values(byMonth)),
+      computedAt: FieldValue.serverTimestamp(),
+    });
+  });
+};
+
+/** Whether a ledger doc has split costs set up (on now, or once). */
+export const hasSplit = (ledger: { split?: unknown } | undefined): boolean =>
+  !!ledger?.split && typeof ledger.split === "object";
+
+/**
+ * Stamp the log's default split on every expense from `since` on that has none, so
+ * entries logged before splitting was turned on keep the proportions it started with.
+ * Each write is conditional on the entry being unchanged since it was read; one edited
+ * meanwhile goes through the entry trigger, which stamps it there.
+ */
+const stampEntries = async (
+  db: Firestore,
+  ledgerRef: DocumentReference,
+  ledger: { split?: unknown; memberUids?: unknown },
+): Promise<number> => {
+  const log = splitLogOf(ledger);
+  const since = log.split?.since;
+  if (!log.split?.on || typeof since !== "string") return 0;
+  const snap = await ledgerRef.collection("entries").where("date", ">=", since).get();
+  const writer = db.bulkWriter();
+  writer.onWriteError(() => false);
+  let stamped = 0;
+  for (const doc of snap.docs) {
+    const entry = doc.data() as SplitEntry;
+    if (!needsStamp(log, entry)) continue;
+    stamped++;
+    writer
+      .update(doc.ref, { split: resolveSplit(log, entry) }, { lastUpdateTime: doc.updateTime })
+      .catch(() => undefined);
+  }
+  await writer.close();
+  return stamped;
+};
+
+/**
+ * When a log turns split costs on or off, or moves "split from", which expenses count
+ * changes: stamp the ones that now count, then rebuild every month from the earlier of
+ * the old and new start, then the balances. Changing proportions alone does nothing here:
+ * they apply to entries logged from then on.
+ */
+export const onLedgerSplitChanged = onDocumentUpdated(
+  "ledgers/{ledgerId}",
+  withSentry("onLedgerSplitChanged", async (event) => {
+    const before = event.data?.before?.data();
+    const after = event.data?.after?.data();
+    if (!before || !after || after.deleting === true) return;
+    const was = (before.split ?? null) as SplitSettings | null;
+    const now = (after.split ?? null) as SplitSettings | null;
+    if (!splitScopeChanged(was, now)) return;
+
+    const db = getFirestore();
+    const ledgerRef = db.collection("ledgers").doc(event.params.ledgerId);
+    try {
+      await stampEntries(db, ledgerRef, after);
+    } catch (error) {
+      reportError(error, { action: "split_stamp", level: "warning" });
+    }
+
+    const from = earlierDay(was?.since, now?.since);
+    const monthsRef = ledgerRef.collection("months");
+    const months = (
+      await (
+        from ? monthsRef.where(FieldPath.documentId(), ">=", from.slice(0, 7)) : monthsRef
+      ).get()
+    ).docs.map((d) => d.id);
+    for (const month of months) await recomputeMonth(db, ledgerRef, month);
+    await syncBalances(db, ledgerRef, "all");
+  }),
+);

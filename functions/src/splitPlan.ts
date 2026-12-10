@@ -1,0 +1,319 @@
+/**
+ * Pure planning for split costs (Splitwise-style balances) in financial logs.
+ *
+ * A log turns splitting on in its settings (Ledger.split). From `since` on, every expense
+ * carries the split it was logged with (entry.split: who shares it, in what proportion),
+ * so changing the log's or a category's proportions only ever changes later entries.
+ * Each month's summary keeps `splitNet`: per participant and currency, what they paid
+ * minus their shares, plus the payments they made (from) minus those they received (to).
+ * A log's balances are the sum of its months.
+ *
+ * A participant is a member's uid or a placeholder person's id (isPlaceholder): someone
+ * without an account, added by name. Placeholders can share costs, pay for them
+ * (entry.paidBy) and pay or be paid, but have no spending of their own.
+ *
+ * Shared by the Cloud Functions and the web app; keep it dependency-free apart from
+ * ledgerAggregate.
+ */
+import {
+  AggregatableEntry,
+  Amounts,
+  INCOME_CATEGORY,
+  isAggregatable,
+  isCredit,
+  isIncome,
+  isPayment,
+} from "./ledgerAggregate";
+
+/** Weights per participant. Any positive numbers; only their proportions matter. */
+export type SplitParts = { [participant: string]: number };
+
+/**
+ * How an entry's split was chosen, for display only (the maths reads `parts` alone):
+ * "default" from the log's or category's proportions, "mine" for nobody but the payer,
+ * and "equal" / "shares" / "exact" (amounts) as picked for this entry.
+ */
+export const SPLIT_MODES = ["default", "equal", "shares", "exact", "mine"] as const;
+export type SplitMode = (typeof SPLIT_MODES)[number];
+
+/** entries/{id}.split */
+export type EntrySplit = { parts: SplitParts; mode: SplitMode };
+
+/** ledgers/{id}.split, the log's settings. */
+export type SplitSettings = {
+  on?: boolean;
+  /** "YYYY-MM-DD": expenses dated before it never count. */
+  since?: string;
+  /** The log's proportions. Absent: equal among members. */
+  weights?: SplitParts;
+  /** A category's own proportions, ahead of the log's. */
+  byCategory?: { [categoryId: string]: SplitParts };
+};
+
+/** What resolving a default split needs to know about the log. */
+export type SplitLog = {
+  split?: SplitSettings | null;
+  memberUids?: ReadonlyArray<string>;
+};
+
+/** An entry as the split maths reads it. */
+export type SplitEntry = Partial<AggregatableEntry> & { split?: unknown };
+
+/** Balances per participant, per currency: + is owed money, − owes. */
+export type SplitNet = { [participant: string]: Amounts };
+
+/** At most this many placeholder people per log (firestore.rules). */
+export const MAX_PEOPLE = 20;
+export const MAX_PERSON_NAME = 40;
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Positive finite weights only; anything else a stored map holds is dropped. */
+export const cleanParts = (parts: unknown): SplitParts => {
+  const out: SplitParts = {};
+  if (!parts || typeof parts !== "object" || Array.isArray(parts)) return out;
+  for (const [id, w] of Object.entries(parts as Record<string, unknown>)) {
+    if (id && typeof w === "number" && isFinite(w) && w > 0) out[id] = w;
+  }
+  return out;
+};
+
+const nonEmpty = (p: SplitParts): SplitParts | null => (Object.keys(p).length ? p : null);
+
+/** Who paid for an expense: a placeholder named in `paidBy`, else its author. */
+export const payerOf = (e: SplitEntry): string =>
+  typeof e.paidBy === "string" && e.paidBy ? e.paidBy : (e.authorUid ?? "");
+
+/**
+ * The proportions an expense gets when nobody picks any: its category's, else the log's,
+ * else equal among the members. A solo log's default is the payer alone ("just mine"):
+ * in a personal log most things are nobody else's, and a split is picked per entry.
+ */
+export const defaultParts = (log: SplitLog, entry: SplitEntry): SplitParts => {
+  const settings = log.split ?? {};
+  const category =
+    typeof entry.categoryId === "string" ? settings.byCategory?.[entry.categoryId] : undefined;
+  const chosen = nonEmpty(cleanParts(category)) ?? nonEmpty(cleanParts(settings.weights));
+  if (chosen) return chosen;
+  const members = (log.memberUids ?? []).filter((u) => typeof u === "string" && u);
+  if (members.length > 1) return Object.fromEntries(members.map((u) => [u, 1]));
+  return { [payerOf(entry)]: 1 };
+};
+
+/** The split an expense is stamped with when it's logged without one picked. */
+export const resolveSplit = (log: SplitLog, entry: SplitEntry): EntrySplit => ({
+  parts: defaultParts(log, entry),
+  mode: "default",
+});
+
+/**
+ * Whether an expense (or refund) falls under the log's splitting: splitting has been set
+ * up, the entry is on or after `since`, and it isn't income or a payment. Payments always
+ * count toward balances (see entryNet); they aren't split.
+ */
+export const inSplitScope = (settings: SplitSettings | null | undefined, e: SplitEntry): boolean =>
+  !!settings &&
+  typeof settings.since === "string" &&
+  DATE_RE.test(settings.since) &&
+  typeof e.date === "string" &&
+  e.date >= settings.since &&
+  !isIncome(e) &&
+  !isPayment(e) &&
+  e.categoryId !== INCOME_CATEGORY;
+
+/** A stored split, if it's usable: a map of positive weights. */
+export const storedParts = (e: SplitEntry): SplitParts | null => {
+  const split = e.split as { parts?: unknown } | undefined;
+  return split && typeof split === "object" ? nonEmpty(cleanParts(split.parts)) : null;
+};
+
+/**
+ * An expense that splitting is on for but that was logged without a split (an older
+ * client, an import, a scheduled payment): the server stamps the default on it, so later
+ * changes to the proportions leave it alone.
+ */
+export const needsStamp = (log: SplitLog, e: SplitEntry): boolean =>
+  log.split?.on === true && isAggregatable(e) && inSplitScope(log.split, e) && !storedParts(e);
+
+/** The split to stamp on a new entry the server writes (an import), if it needs one. */
+export const splitStamp = (log: SplitLog, e: SplitEntry): { split?: EntrySplit } =>
+  needsStamp(log, e) ? { split: resolveSplit(log, e) } : {};
+
+/** The split settings and members a ledger doc holds, for the functions above. */
+export const splitLogOf = (
+  ledger: { split?: unknown; memberUids?: unknown } | undefined,
+): SplitLog => ({
+  split: ledger?.split && typeof ledger.split === "object" ? (ledger.split as SplitSettings) : null,
+  memberUids: Array.isArray(ledger?.memberUids)
+    ? (ledger.memberUids as unknown[]).filter((u): u is string => typeof u === "string")
+    : [],
+});
+
+/**
+ * An amount shared out by weight, in cents: each share rounds down, then the leftover
+ * cents go to the largest remainders (ties to the lowest id), so the shares always add
+ * up to the amount exactly.
+ */
+export const entryShares = (amount: number, parts: SplitParts): SplitParts => {
+  const ids = Object.keys(parts).sort();
+  const total = ids.reduce((sum, id) => sum + parts[id], 0);
+  if (!ids.length || total <= 0) return {};
+  const cents = Math.round(amount * 100);
+  const raw = ids.map((id) => ({ id, exact: (cents * parts[id]) / total }));
+  const floors = raw.map((r) => ({ ...r, cents: Math.floor(r.exact + 1e-9) }));
+  let left = cents - floors.reduce((sum, r) => sum + r.cents, 0);
+  const order = [...floors].sort(
+    (a, b) => b.exact - b.cents - (a.exact - a.cents) || (a.id < b.id ? -1 : 1),
+  );
+  for (const r of order) {
+    if (left <= 0) break;
+    r.cents += 1;
+    left -= 1;
+  }
+  return Object.fromEntries(floors.map((r) => [r.id, r.cents / 100]));
+};
+
+/**
+ * What one entry does to the balances, per participant (+ owed, − owes), in its currency.
+ * - An expense in scope: its payer is owed the amount, and each sharer owes their share
+ *   (the payer's own share nets off). A refund reverses that.
+ * - A payment: `from` is owed it, `to` owes it (a payback cancels a debt; a loan makes one).
+ * - Anything else (income, out of scope, malformed): nothing.
+ * An expense in scope without a usable stored split takes the default only while
+ * splitting is on; once it's off, only what was stamped still counts.
+ */
+export const entryNet = (log: SplitLog, e: SplitEntry): SplitParts => {
+  if (!isAggregatable(e)) return {};
+  const out: SplitParts = {};
+  const add = (id: string, n: number) => {
+    if (id && n) out[id] = round2((out[id] ?? 0) + n);
+  };
+  if (isPayment(e)) {
+    if (e.from === e.to) return {};
+    add(e.from as string, e.amount);
+    add(e.to as string, -e.amount);
+    return out;
+  }
+  if (!inSplitScope(log.split, e)) return {};
+  const parts = storedParts(e) ?? (log.split?.on === true ? defaultParts(log, e) : null);
+  if (!parts) return {};
+  const sign = isCredit(e) ? -1 : 1;
+  add(payerOf(e), sign * e.amount);
+  for (const [id, share] of Object.entries(entryShares(e.amount, parts))) add(id, -sign * share);
+  return Object.fromEntries(Object.entries(out).filter(([, n]) => n !== 0));
+};
+
+const addInto = (net: SplitNet, id: string, currency: string, n: number) => {
+  const bucket = (net[id] = net[id] ?? {});
+  bucket[currency] = round2((bucket[currency] ?? 0) + n);
+};
+
+/** Drop zero balances, and anyone left with none. */
+const tidy = (net: SplitNet): SplitNet => {
+  const out: SplitNet = {};
+  for (const [id, amounts] of Object.entries(net)) {
+    const kept = Object.entries(amounts).filter(([, n]) => round2(n) !== 0);
+    if (kept.length) out[id] = Object.fromEntries(kept);
+  }
+  return out;
+};
+
+/** A month's splitNet (stored on months/{YYYY-MM}). */
+export const monthSplitNet = (log: SplitLog, entries: ReadonlyArray<SplitEntry>): SplitNet => {
+  const net: SplitNet = {};
+  for (const e of entries) {
+    for (const [id, n] of Object.entries(entryNet(log, e))) addInto(net, id, e.currency!, n);
+  }
+  return tidy(net);
+};
+
+/** A log's balances: the sum of its months' splitNet. */
+export const sumSplitNets = (nets: ReadonlyArray<SplitNet | undefined | null>): SplitNet => {
+  const total: SplitNet = {};
+  for (const net of nets) {
+    for (const [id, amounts] of Object.entries(net ?? {})) {
+      for (const [currency, n] of Object.entries(amounts ?? {})) {
+        if (typeof n === "number" && isFinite(n)) addInto(total, id, currency, n);
+      }
+    }
+  }
+  return tidy(total);
+};
+
+export type Transfer = { currency: string; from: string; to: string; amount: number };
+
+/**
+ * The fewest payments that settle everyone up, per currency (none is converted): the
+ * one who owes most pays the one owed most, as much as either needs, until everyone's
+ * square. Ties go to the lowest id, so the plan is the same on every device.
+ */
+export const settleUpPlan = (net: SplitNet): Transfer[] => {
+  const currencies = new Set<string>();
+  for (const amounts of Object.values(net)) Object.keys(amounts).forEach((c) => currencies.add(c));
+  const transfers: Transfer[] = [];
+  for (const currency of [...currencies].sort()) {
+    const people = Object.entries(net)
+      .map(([id, amounts]) => ({ id, cents: Math.round((amounts[currency] ?? 0) * 100) }))
+      .filter((p) => p.cents !== 0);
+    const byOwed = (a: { id: string; cents: number }, b: { id: string; cents: number }) =>
+      b.cents - a.cents || (a.id < b.id ? -1 : 1);
+    for (;;) {
+      const creditors = people.filter((p) => p.cents > 0).sort(byOwed);
+      const debtors = people
+        .filter((p) => p.cents < 0)
+        .sort((a, b) => a.cents - b.cents || (a.id < b.id ? -1 : 1));
+      if (!creditors.length || !debtors.length) break;
+      const [creditor, debtor] = [creditors[0], debtors[0]];
+      const cents = Math.min(creditor.cents, -debtor.cents);
+      transfers.push({ currency, from: debtor.id, to: creditor.id, amount: cents / 100 });
+      creditor.cents -= cents;
+      debtor.cents += cents;
+    }
+  }
+  return transfers;
+};
+
+/** The earlier of two "YYYY-MM-DD" days; either may be missing. */
+export const earlierDay = (a: unknown, b: unknown): string | null => {
+  const days = [a, b].filter((d): d is string => typeof d === "string" && DATE_RE.test(d));
+  return days.length ? days.sort()[0] : null;
+};
+
+/**
+ * Whether a change to a log's split settings changes which entries count: turning it on
+ * or off, or moving `since`. Proportions alone never do (entries keep their stamps).
+ */
+export const splitScopeChanged = (
+  before: SplitSettings | null | undefined,
+  after: SplitSettings | null | undefined,
+): boolean => (before?.on ?? false) !== (after?.on ?? false) || before?.since !== after?.since;
+
+/**
+ * An entry write that only stamped a default split onto an entry that had none (the
+ * server's own stamp): the write that stamped it already recomputed with that split.
+ */
+export const isStampOnly = (
+  before: (SplitEntry & { note?: unknown; position?: unknown }) | undefined,
+  after: (SplitEntry & { note?: unknown; position?: unknown }) | undefined,
+): boolean => {
+  if (!before || !after) return false;
+  if (storedParts(before) || !storedParts(after)) return false;
+  // A split someone picked is a real change; only a default stamp matches what the last
+  // recompute already resolved for the unstamped entry.
+  if ((after.split as { mode?: unknown }).mode !== "default") return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  keys.delete("split");
+  for (const k of keys) {
+    const a = (before as Record<string, unknown>)[k];
+    const b = (after as Record<string, unknown>)[k];
+    if (a === b) continue;
+    // Timestamps and references compare by value.
+    if (a && b && typeof a === "object" && typeof b === "object") {
+      const eq = (a as { isEqual?: (o: unknown) => boolean }).isEqual;
+      if (typeof eq === "function" && eq.call(a, b)) continue;
+    }
+    return false;
+  }
+  return true;
+};

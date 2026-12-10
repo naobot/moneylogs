@@ -9,7 +9,7 @@
  * pure helpers it imports, so the web app can import its types.
  */
 
-import { INCOME_CATEGORY, isCredit, isIncome, spendingEffect } from "./ledgerAggregate";
+import { INCOME_CATEGORY, isCredit, isIncome, isPayment, spendingEffect } from "./ledgerAggregate";
 import { DEFAULT_FIXED_IDS } from "./ledgerBudget";
 import { NoteHabit, topHabits } from "./noteKeywords";
 
@@ -276,7 +276,9 @@ const isValidEntry = (e: ReviewEntry, year: number): boolean =>
 
 export const buildYearReview = (input: YearReviewInput): YearReview => {
   const { year } = input;
-  const entries = input.entries.filter((e) => isValidEntry(e, year));
+  // Payments (split costs: loans and paybacks) move money between people; the review is
+  // about spending habits, so it leaves them out.
+  const entries = input.entries.filter((e) => isValidEntry(e, year) && !isPayment(e));
   const ledgers = new Map(input.ledgers.map((l) => [l.id, l]));
   const main = mainCurrencyOf(entries, input.defaultCurrency);
 
@@ -393,7 +395,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   // The biggest single spend.
   let biggest: YearReview["biggestEntry"] = null;
   for (const e of entries) {
-    if (e.currency !== main || isCredit(e)) continue;
+    if (e.currency !== main || isCredit(e) || spendingEffect(e) === 0) continue;
     if (biggest && e.amount <= biggest.amount) continue;
     const category = ledgers.get(e.ledgerId)?.categories.find((c) => c.id === e.categoryId);
     biggest = {
