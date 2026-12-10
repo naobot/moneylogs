@@ -13,6 +13,7 @@ import {
   sublogLineName,
   sublogNameError,
   presetFromParams,
+  splitsCosts,
   withMode,
 } from "@/features/createLog/wizardSteps";
 
@@ -202,5 +203,15 @@ describe("withMode", () => {
   it("keeps a number the person chose", () => {
     expect(withMode({ mode: "financial", maxParticipants: 3 }, "social").maxParticipants).toBe(3);
     expect(withMode({ mode: "social", maxParticipants: 4 }, "financial").maxParticipants).toBe(4);
+  });
+});
+
+describe("splitsCosts", () => {
+  it("only splits a financial log with room for others, when asked", () => {
+    const shared = { ...base, mode: "financial" as const, maxParticipants: 3, splitCosts: true };
+    expect(splitsCosts(shared)).toBe(true);
+    expect(splitsCosts({ ...shared, maxParticipants: 1 })).toBe(false);
+    expect(splitsCosts({ ...shared, mode: "social" })).toBe(false);
+    expect(splitsCosts({ ...shared, splitCosts: undefined })).toBe(false);
   });
 });

@@ -30,11 +30,13 @@ import { linkSublog, sublogErrorMessage } from "@/features/ledger/sublogs/sublog
 import ChoiceCards from "@/components/ChoiceCards";
 import Field from "@/components/Field";
 import SectionLabel from "@/components/SectionLabel";
+import Switch from "@/components/Switch";
 import Wizard from "@/components/Wizard/Wizard";
 import CurrencySelect from "@/components/CurrencySelect";
 
 import {
   friendsToInvite,
+  hasRoomForFriends,
   isStepValid,
   LogMode,
   MAX_PARTICIPANTS,
@@ -47,6 +49,7 @@ import {
   stepsForState,
   sublogLineName,
   sublogNameError,
+  splitsCosts,
   presetFromParams,
   defaultParticipants,
   withMode,
@@ -247,7 +250,9 @@ export const CreateLogWizard = () => {
           max_participants: state.maxParticipants,
           defaultCurrency: state.defaultCurrency,
           member: { uid: user.userId, userDocId: user.id },
+          splitSince: splitsCosts(state) ? todayInTz(user.timezone) : undefined,
         });
+        if (splitsCosts(state)) track("split_toggled", { on: true, shared: true });
         void writeSelfNotification({
           userDocId: user.id,
           type: "log_created",
@@ -342,6 +347,14 @@ export const CreateLogWizard = () => {
               ? "Set this to 1 to keep the log to yourself. You can invite others later if there's room."
               : "You can invite friends in a later step, or with a link once the group is created."}
           </p>
+          {state.mode === "financial" && hasRoomForFriends(state) && (
+            <Switch
+              label="split costs between members"
+              hint="Keeps track of who owes whom, from today. You can change this later in Manage."
+              checked={state.splitCosts === true}
+              onChange={(splitCosts) => update({ splitCosts })}
+            />
+          )}
         </>
       );
       break;
@@ -583,6 +596,12 @@ export const CreateLogWizard = () => {
                 </dd>
                 <dt>Default currency</dt>
                 <dd>{state.defaultCurrency}</dd>
+                {splitsCosts(state) && (
+                  <>
+                    <dt>Split costs</dt>
+                    <dd>Between members, from today</dd>
+                  </>
+                )}
                 <dt>Categories</dt>
                 <dd>Starts with 10 common categories. You can customise them later.</dd>
               </>

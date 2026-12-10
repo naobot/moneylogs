@@ -120,3 +120,19 @@ describe("deadDevices", () => {
     ).toEqual(["b", "d"]);
   });
 });
+
+describe("split_changed push", () => {
+  it("says who changed what, under the log's name", () => {
+    expect(
+      pushCopy({ type: "split_changed", groupName: "kyoto", actorName: "Sam", change: "on" }),
+    ).toEqual({ title: "kyoto", body: "Sam started splitting costs" });
+    expect(
+      pushCopy({
+        type: "split_changed",
+        groupName: "kyoto",
+        actorName: "Sam",
+        change: "proportions",
+      })?.body,
+    ).toBe("Sam changed how costs are split");
+  });
+});

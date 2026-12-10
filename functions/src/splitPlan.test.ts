@@ -16,6 +16,7 @@ import {
   resolveSplit,
   EXACT_SETTLE_LIMIT,
   settleUpPlan,
+  splitChangeKind,
   splitScopeChanged,
   sumSplitNets,
   type SplitLog,
@@ -515,5 +516,26 @@ describe("split backfill, one at a time per log", () => {
       run: true,
       from: "2026-08-01",
     });
+  });
+});
+
+describe("splitChangeKind", () => {
+  const on = { on: true, since: "2026-12-01" };
+  it("says what the others would notice", () => {
+    expect(splitChangeKind(undefined, on)).toBe("on");
+    expect(splitChangeKind(on, { ...on, on: false })).toBe("off");
+    expect(splitChangeKind(on, { ...on, since: "2026-11-01" })).toBe("since");
+    expect(splitChangeKind(on, { ...on, weights: { a: 2, b: 1 } })).toBe("proportions");
+    expect(splitChangeKind(on, { ...on, byCategory: { food: { a: 1 } } })).toBe("proportions");
+  });
+
+  it("ignores restamps and changes while off", () => {
+    expect(splitChangeKind(on, { ...on })).toBeNull();
+    expect(
+      splitChangeKind({ ...on, weights: { a: 1, b: 2 } }, { ...on, weights: { b: 2, a: 1 } }),
+    ).toBeNull();
+    expect(
+      splitChangeKind({ on: false, since: "2026-12-01" }, { on: false, since: "2026-11-01" }),
+    ).toBeNull();
   });
 });

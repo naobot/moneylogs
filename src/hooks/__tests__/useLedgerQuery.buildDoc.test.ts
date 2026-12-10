@@ -45,4 +45,14 @@ describe("buildNewLedgerDoc", () => {
     expect(docData.categories).toEqual(DEFAULT_CATEGORIES);
     expect(docData.categories[0]).not.toBe(DEFAULT_CATEGORIES[0]);
   });
+
+  it("starts splitting costs when asked, stamped by the creator", () => {
+    expect(buildNewLedgerDoc(base)).not.toHaveProperty("split");
+    expect(buildNewLedgerDoc({ ...base, splitSince: "2026-12-10" }).split).toEqual({
+      on: true,
+      since: "2026-12-10",
+      updatedBy: "auth-uid",
+      updatedAt: base.createdAt,
+    });
+  });
 });

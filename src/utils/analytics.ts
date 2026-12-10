@@ -148,6 +148,15 @@ export type AnalyticsEvents = {
     | { action: "open"; from: YearReviewFrom; slides: number }
     | { action: "finish" | "leave"; slides: number };
 
+  // Split costs (shared costs, people without an account)
+  /** Split costs turned on or off in a log's Manage; shared: the log has other members. */
+  split_toggled: { on: boolean; shared: boolean };
+  /** Default proportions saved, for the whole log or one category. */
+  split_defaults_changed: { level: "log" | "category"; equal: boolean };
+  /** A person without an account added; count: how many the log has now. */
+  person_added: { count: number };
+  person_removed: Record<string, never>;
+
   // Display
   chart_colours: { charts: "colour" | "mono" };
   /** UI size switched in /me Display, or the nav's quick display settings. */

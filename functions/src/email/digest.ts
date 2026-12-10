@@ -15,6 +15,7 @@ import { engagementTitle } from "../engagement";
 import { dayIn } from "../knickknacks";
 import { wallClockToInstant } from "../logTimeline";
 import { isCategoryScoped, isEmailEnabled, isNotificationEnabled } from "../notificationPrefs";
+import { splitChangeWords } from "../pushCopy";
 
 /** Digests go out at the first hourly run after this local hour. */
 export const DIGEST_HOUR = 19;
@@ -69,6 +70,8 @@ export type DigestNotification = {
   findId?: unknown;
   /** year_review_ready: which year. */
   year?: unknown;
+  /** split_changed: what changed (on, off, since, proportions). */
+  change?: unknown;
   /** sublog_counted: where it counts, and as what. */
   parentTitle?: unknown;
   lineName?: unknown;
@@ -202,6 +205,11 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     section: "logs",
     parts: ["your spending in ", logName(n), " now counts in ", name(n.parentTitle, "another log")],
     detail: `it shows there as one line${str(n.lineName) ? `, ${str(n.lineName)},` : ""} that its members can see`,
+    href: logHref(n),
+  }),
+  split_changed: (n) => ({
+    section: "logs",
+    parts: [someone(n), ` ${splitChangeWords(n.change)} in `, logName(n)],
     href: logHref(n),
   }),
   log_ending: (n) => ({

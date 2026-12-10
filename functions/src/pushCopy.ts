@@ -26,6 +26,20 @@ const budgetSubject = (data: Data) =>
 const spentOfBudget = (data: Data) =>
   `${money(num(data.spent), str(data.currency))} of ${money(num(data.budget), str(data.currency))}`;
 
+/** What someone did to a log's split costs, after their name (keep in step with the app's). */
+export const splitChangeWords = (change: unknown): string => {
+  switch (change) {
+    case "on":
+      return "started splitting costs";
+    case "off":
+      return "stopped splitting costs";
+    case "since":
+      return "changed the day splitting starts";
+    default:
+      return "changed how costs are split";
+  }
+};
+
 /**
  * Push copy for one notification, or null when it shouldn't be pushed: notes about the
  * recipient's own actions (starting or joining a log) and types this build doesn't know.
@@ -60,6 +74,8 @@ export const pushCopy = (data: Data): PushCopy | null => {
       return { title, body: `On track to go over ${budgetSubject(data)} this month.` };
     case "log_invite":
       return { title, body: `${actor} invited you to join` };
+    case "split_changed":
+      return { title, body: `${actor} ${splitChangeWords(data.change)}` };
     case "sublog_counted":
       return {
         title,

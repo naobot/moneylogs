@@ -15,6 +15,8 @@ export type CreateLedgerArgs = {
   max_participants: number;
   defaultCurrency: Currency;
   member: LedgerMember;
+  /** Split costs from this day (YYYY-MM-DD), for a log that starts with it on. */
+  splitSince?: string;
 };
 
 /**
@@ -29,6 +31,7 @@ export const buildNewLedgerDoc = <TRef, TTime>({
   userDocRef,
   createdAt,
   categories = DEFAULT_CATEGORIES,
+  splitSince,
 }: CreateLedgerArgs & {
   userDocRef: TRef;
   createdAt: TTime;
@@ -42,4 +45,7 @@ export const buildNewLedgerDoc = <TRef, TTime>({
   createdBy: member.uid,
   categories: categories.map((c) => ({ ...c })),
   createdAt,
+  ...(splitSince
+    ? { split: { on: true, since: splitSince, updatedBy: member.uid, updatedAt: createdAt } }
+    : {}),
 });

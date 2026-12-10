@@ -707,6 +707,19 @@ async function main() {
   await denied("log proportions naming a stranger", () =>
     updateDoc(ledgerRef, { split: splitSettings(alice, { weights: { "not-a-member": 1 } }) }),
   );
+  await allowed("a new ledger that starts splitting costs (create wizard)", () =>
+    setDoc(doc(collection(db, "ledgers")), {
+      title: "trip",
+      max_participants: 3,
+      members: [alice.ref],
+      memberUids: [alice.uid],
+      categories: [],
+      defaultCurrency: "JPY",
+      createdAt: serverTimestamp(),
+      createdBy: alice.uid,
+      split: splitSettings(alice, { since: "2026-12-10" }),
+    }),
+  );
   const mum = "p-mum00001";
   await allowed("adding a person without an account", () =>
     updateDoc(ledgerRef, {
