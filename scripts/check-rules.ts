@@ -38,6 +38,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db, docPath, ownerWrite } from "./emulator";
+import { earliestSplitSince } from "../functions/src/splitPlan";
 
 // Outside the app tsconfig: declare the bit of Node this uses.
 declare const process: { exit(code?: number): never };
@@ -688,9 +689,13 @@ async function main() {
 
   console.log("\nsplit costs (splits, people without an account, payments)");
   // Alice and Bob share ledgerRef. Settings are stamped with who changed them.
+  // "Split from" goes back to the 1st of last month at most (earliestSplitSince).
+  const now = new Date();
+  const earliest = earliestSplitSince(now.toISOString().slice(0, 10));
+  const tooEarly = new Date(Date.parse(earliest) - 86_400_000).toISOString().slice(0, 10);
   const splitSettings = (who: User, extra: Record<string, unknown> = {}) => ({
     on: true,
-    since: "2026-11-01",
+    since: earliest,
     updatedBy: who.uid,
     updatedAt: serverTimestamp(),
     ...extra,
@@ -700,6 +705,24 @@ async function main() {
   );
   await denied("split settings stamped as someone else", () =>
     updateDoc(ledgerRef, { split: splitSettings(bob) }),
+  );
+  await denied("splitting from before the 1st of last month", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: tooEarly }) }),
+  );
+  // A log that started splitting before the cut-off keeps its day through other changes.
+  await ownerWrite(
+    `ledgers/${ledgerRef.id}`,
+    { split: { on: true, since: "2025-06-01", updatedBy: alice.uid, updatedAt: new Date() } },
+    { merge: true },
+  );
+  await allowed("an older start day kept while turning splitting off", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: "2025-06-01", on: false }) }),
+  );
+  await denied("moving an older start day to another one before the cut-off", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: "2025-07-01" }) }),
+  );
+  await allowed("moving it into the window", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice) }),
   );
   await denied("split settings with a bad start day", () =>
     updateDoc(ledgerRef, { split: splitSettings(alice, { since: "Nov 1" }) }),

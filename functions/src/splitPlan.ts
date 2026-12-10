@@ -391,6 +391,19 @@ export const earlierDay = (a: unknown, b: unknown): string | null => {
 };
 
 /**
+ * The earliest "split from" a member may pick when turning splitting on or moving its
+ * start: the 1st of last month. Bounds the backfill (one stamp per entry) to about two
+ * months whatever a log's age; firestore.rules checks the same (earliestSplitSince).
+ * `today` is "YYYY-MM-DD".
+ */
+export const earliestSplitSince = (today: string): string => {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  const [py, pm] = m === 1 ? [y - 1, 12] : [y, m - 1];
+  return `${py}-${String(pm).padStart(2, "0")}-01`;
+};
+
+/**
  * Whether a change to a log's split settings changes which entries count: turning it on
  * or off, or moving `since`. Proportions alone never do (entries keep their stamps).
  */
