@@ -121,6 +121,10 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   const [paymentsShown, setPaymentsShown] = useShowPayments(ledger.id);
   const showPaymentsSwitch = view === "entries" && splitOn(ledger);
   const [aside, setAside] = useState<HTMLDivElement | null>(null);
+  // Where views portal into the aside: a slot after the buddy that's always there, so a
+  // buddy mounted again (the window narrowed past the columns and back) goes in above
+  // what's portalled rather than after it.
+  const [asideSlot, setAsideSlot] = useState<HTMLDivElement | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   // Opened from Manage's "invite people": the sheet offers a way back there.
   const [inviteFromManage, setInviteFromManage] = useState(false);
@@ -373,7 +377,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               setMonth,
               periodNav,
               buddy: wide ? null : buddy,
-              aside: wide ? aside : null,
+              aside: wide ? asideSlot : null,
               openCategories: () => openCategories("entry_picker"),
               manageCategories: () => openCategories("stats"),
               openBudgets: () => openCategories("budget"),
@@ -384,6 +388,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           {/* The right-hand column: the buddy and, on the entries view, the breakdown. */}
           <div ref={setAside} className="Ledger__aside">
             {wide && buddy}
+            <div ref={setAsideSlot} className="Ledger__asideSlot" />
           </div>
         </div>
       </div>
