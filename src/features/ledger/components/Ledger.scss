@@ -108,6 +108,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
+  // What views portal into the aside (LedgerShell): laid out as the aside's own items.
+  &__asideSlot {
+    display: contents;
+  }
+
   &__body {
     display: flex;
     flex-direction: column;

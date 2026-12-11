@@ -800,6 +800,26 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log medium");
   });
 
+  // The buddy goes when the window narrows past the columns and comes back when it
+  // widens; it comes back above the breakdown, not after it.
+  it("wide: the buddy stays above the breakdown after the window narrows and widens", async () => {
+    await v.viewport(WIDE);
+    v.render(screen());
+    await v.settled();
+    const aside = v.container.querySelector(".Ledger__aside")!;
+    const above = () => {
+      const buddy = aside.querySelector(".Ledger__buddy");
+      const breakdown = aside.querySelector(".Disclosure");
+      return !!buddy && !!breakdown && !!(buddy.compareDocumentPosition(breakdown) & 4);
+    };
+    expect(above()).toBe(true);
+    await v.viewport({ width: 900, height: 900 });
+    await v.settled();
+    await v.viewport(WIDE);
+    await v.settled();
+    expect(above()).toBe(true);
+  });
+
   it("wide: stepper, total and meter in one row; row actions on hover", async () => {
     await v.viewport(WIDE);
     v.render(screen());
