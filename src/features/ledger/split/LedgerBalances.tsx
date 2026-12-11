@@ -177,6 +177,7 @@ export const BalancesBody = ({
         author={author}
         candidates={settleCandidates(rows)}
         plan={plan}
+        net={net}
         today={today}
         from="balances"
       />
@@ -279,7 +280,7 @@ const EveryoneTable = ({
               {row.standing === "former" && " · not in the log"}
             </th>
             {currencies.map((c) => (
-              <td key={c}>{signedCell(row.amounts[c])}</td>
+              <td key={c}>{signedCell(row.amounts[c], c)}</td>
             ))}
           </tr>
         ))}

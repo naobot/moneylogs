@@ -79,7 +79,7 @@ const SplitSheetForm = ({
   // (PR #420 review).
   const [touched, setTouched] = useState(false);
   const error = sheetError(state, amount);
-  const shares = sheetShares(state, amount, you);
+  const shares = sheetShares(state, amount, you, currency);
   const hasAmount = Number.isFinite(amount) && amount > 0;
   const included = participants.filter((p) => (state.mine ? p.you : state.included[p.id]));
   const typedSum = included.reduce(

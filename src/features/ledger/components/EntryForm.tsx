@@ -346,7 +346,9 @@ const EntryFormFields = ({
   const defaultSplit = splitting ? defaultParts(splitting.log, asEntry) : {};
   const splitParts = values.split?.parts ?? defaultSplit;
   const shares =
-    showSplit && input.amount > 0 ? entryShares(input.amount, cleanParts(splitParts)) : {};
+    showSplit && input.amount > 0
+      ? entryShares(input.amount, cleanParts(splitParts), input.currency)
+      : {};
   const ownSplit = splitting?.log.split?.byCategory?.[values.categoryId];
   const logLabel = splitting
     ? partsLabel(splitting.log.split?.weights, splitting.participants)

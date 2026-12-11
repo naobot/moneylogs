@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Amount from "@/components/Amount";
 import Button from "@/components/Button";
@@ -15,9 +15,10 @@ import {
   type BalanceRow,
   cashWords,
   directionOf,
+  type Net,
   paymentSides,
   type SettleDirection,
-  suggestedAmount,
+  settleSuggestion,
   suggestWords,
   type Transfer,
 } from "@/utils/balances";
@@ -43,6 +44,8 @@ type SettleSheetProps = {
   candidates: ReadonlyArray<BalanceRow>;
   /** The settle-up plan, for the amount it suggests. */
   plan: ReadonlyArray<Transfer>;
+  /** The balances, for a suggestion when the plan routes a debt through someone else. */
+  net: Net | null | undefined;
   today: string;
   /** Where it was opened from, for analytics. */
   from: "balances" | "entries";
@@ -54,12 +57,17 @@ type SettleSheetProps = {
  * it shows in the list and counts as cash: paying is spending, being paid back comes off
  * it. Opened on a saved one, it edits or deletes it (only its author gets here).
  */
-export const SettleSheet = ({ start, onClose, ...rest }: SettleSheetProps) => (
-  <Modal isOpen={!!start} onClose={onClose} className="SettleSheet">
-    {/* Mounted per opening, so each starts from where it was opened. */}
-    {start && <SettleForm start={start} onClose={onClose} {...rest} />}
-  </Modal>
-);
+export const SettleSheet = ({ start, onClose, ...rest }: SettleSheetProps) => {
+  // A save or delete in flight holds the sheet open (×, Escape, backdrop), as other
+  // sheets that write do. The form reports it: it's mounted per opening, below the modal.
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal isOpen={!!start} onClose={onClose} disabled={busy} className="SettleSheet">
+      {/* Mounted per opening, so each starts from where it was opened. */}
+      {start && <SettleForm start={start} onClose={onClose} onBusy={setBusy} {...rest} />}
+    </Modal>
+  );
+};
 
 const nameOf = (row: BalanceRow | undefined) => row?.name ?? (row ? "someone who left" : "them");
 
@@ -71,9 +79,14 @@ const SettleForm = ({
   author,
   candidates,
   plan,
+  net,
   today,
   from,
-}: Omit<SettleSheetProps, "start"> & { start: SettleStart }) => {
+  onBusy,
+}: Omit<SettleSheetProps, "start"> & {
+  start: SettleStart;
+  onBusy: (busy: boolean) => void;
+}) => {
   const you = author.uid;
   const editing = start.kind === "edit" ? start.entry : null;
   const opened = editing
@@ -89,7 +102,8 @@ const SettleForm = ({
       (start.kind === "new" ? start.currency : undefined) ??
       defaultCurrency,
   );
-  const suggested = suggestedAmount(plan, you, other, currency, direction);
+  const suggestion = settleSuggestion(plan, net, you, other, currency, direction);
+  const suggested = suggestion.amount;
   // Until something is typed, the amount follows what's owed.
   const [typed, setTyped] = useState<string | null>(editing ? String(editing.amount) : null);
   const amountText = typed ?? (suggested > 0 ? String(suggested) : "");
@@ -99,6 +113,11 @@ const SettleForm = ({
   const [failed, setFailed] = useState(false);
   const { addEntry, editEntry, deleteEntry } = useLedgerEntryQuery();
   const saving = addEntry.isLoading || editEntry.isLoading || deleteEntry.isLoading;
+  useEffect(() => {
+    onBusy(saving);
+  }, [saving, onBusy]);
+  // Closed (unmounted) mid-write can't happen while busy, but never leave it held.
+  useEffect(() => () => onBusy(false), [onBusy]);
 
   const amount = parseAmount(amountText);
   const otherRow = candidates.find((c) => c.id === other);
@@ -126,14 +145,13 @@ const SettleForm = ({
     };
     try {
       if (editing) await editEntry.mutate({ ledgerId, entryId: editing.id, input });
-      else {
-        await addEntry.mutate({ ledgerId, input, author });
-        track("payment_recorded", {
-          direction,
-          with: otherRow?.standing ?? "former",
-          from,
-        });
-      }
+      else await addEntry.mutate({ ledgerId, input, author });
+      track("payment_recorded", {
+        direction,
+        with: otherRow?.standing ?? "former",
+        from,
+        edited: !!editing,
+      });
       onClose();
     } catch (error) {
       reportError(error, {
@@ -224,7 +242,7 @@ const SettleForm = ({
           onChange={setTyped}
           onCurrencyChange={(next: Currency) => setCurrency(next)}
           placeholder="0"
-          hint={other ? suggestWords(suggested, otherName, currency, direction) : undefined}
+          hint={other ? suggestWords(suggestion, otherName, currency, direction) : undefined}
         />
         <div className="SettleSheet__row">
           <div className="SettleSheet__date">

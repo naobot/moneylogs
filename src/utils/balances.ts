@@ -6,21 +6,19 @@
 import type { LedgerEntry, LedgerPerson } from "@/types/ledger";
 import type { Currency } from "@/types/user";
 import { formatAmount } from "@/utils/ledgerEntries";
-import { type Participant, openBalance, settleUpPlan } from "@/utils/split";
+import { type Participant, openBalance, roundToUnit, settleUpPlan } from "@/utils/split";
 import type { Transfer } from "../../functions/src/splitPlan";
 
 export type { Transfer };
 
 export type Net = Record<string, Record<string, number>>;
 
-const cents = (n: number) => Math.round(n * 100);
-
 /** The currencies anyone still owes or is owed in, sorted. */
 export const openCurrencies = (net: Net | null | undefined): string[] => {
   const found = new Set<string>();
   for (const amounts of Object.values(net ?? {})) {
     for (const [currency, n] of Object.entries(amounts ?? {})) {
-      if (cents(n) !== 0) found.add(currency);
+      if (roundToUnit(n, currency) !== 0) found.add(currency);
     }
   }
   return [...found].sort();
@@ -115,9 +113,14 @@ export const balanceRows = (
 const nameOrFallback = (name: string | null | undefined) =>
   name === null ? FORMER_MEMBER_NAME : name;
 
-/** "+ 6,200", "− 12.5", or "0": a balance cell, without its currency (the column has it). */
-export const signedCell = (n: number | undefined): string => {
-  if (!n || cents(n) === 0) return "0";
+/**
+ * "+ 6,200", "− 12.5", or "0": a balance cell, without its currency (the column has it),
+ * to the currency's smallest coin.
+ */
+export const signedCell = (n: number | undefined, currency?: string): string => {
+  const coins = n ? roundToUnit(n, currency) : 0;
+  if (!coins) return "0";
+  n = coins;
   const plain = Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
   return `${n > 0 ? "+" : "−"} ${plain}`;
 };
@@ -132,32 +135,51 @@ export const settleUpFor = (net: Net | null | undefined, you: string): Transfer[
 export type SettleDirection = "in" | "out";
 
 /**
- * What the settle-up plan has the other person paying you ("in"), or you paying them
- * ("out"), in `currency`; 0 when it has neither.
+ * Where a settle sheet's suggested amount comes from: the settle-up plan's own payment
+ * between the two of you; else, when the plan routes their debt through someone else but
+ * the payer owes and the payee is owed here, as much as settles part of both; else none.
  */
-export const suggestedAmount = (
+export type Suggestion = { amount: number; source: "plan" | "net" | "none" };
+
+/**
+ * What to suggest for the other person paying you ("in") or you paying them ("out") in
+ * `currency`. The plan's payment comes first. Failing that, a payer who owes and a payee
+ * who's owed still both move toward square by up to the smaller of the two (PR #423
+ * review: it suggested nothing and called the payment a loan).
+ */
+export const settleSuggestion = (
   plan: ReadonlyArray<Transfer>,
+  net: Net | null | undefined,
   you: string,
   other: string,
   currency: string,
   direction: SettleDirection,
-): number => {
+): Suggestion => {
   const [from, to] = direction === "in" ? [other, you] : [you, other];
-  return plan.find((t) => t.currency === currency && t.from === from && t.to === to)?.amount ?? 0;
+  const planned = plan.find((t) => t.currency === currency && t.from === from && t.to === to);
+  if (planned) return { amount: planned.amount, source: "plan" };
+  const owes = -roundToUnit(net?.[from]?.[currency] ?? 0, currency);
+  const owed = roundToUnit(net?.[to]?.[currency] ?? 0, currency);
+  if (owes > 0 && owed > 0) return { amount: Math.min(owes, owed), source: "net" };
+  return { amount: 0, source: "none" };
 };
 
 /** The line under the amount: what's owed, or what a payment would be without a debt. */
 export const suggestWords = (
-  suggested: number,
+  suggestion: Suggestion,
   otherName: string,
   currency: string,
   direction: SettleDirection,
 ): string => {
-  const money = formatAmount(suggested, currency as Currency);
-  if (suggested > 0)
+  const money = formatAmount(suggestion.amount, currency as Currency);
+  if (suggestion.source === "plan")
     return direction === "in"
       ? `${otherName} owes you ${money}. Less is fine: the rest stays owed.`
       : `You owe ${otherName} ${money}. Less is fine: the rest stays owed.`;
+  if (suggestion.source === "net")
+    return direction === "in"
+      ? `${otherName} owes money here and you're owed some: up to ${money} settles part of both.`
+      : `You owe money here and ${otherName} is owed some: up to ${money} settles part of both.`;
   return direction === "in"
     ? `${otherName} doesn't owe you anything in ${currency}: this counts as them lending it to you.`
     : `You don't owe ${otherName} anything in ${currency}: this counts as lending it to them.`;
