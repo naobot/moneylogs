@@ -1,3 +1,4 @@
+@use "@/constants.scss";
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
@@ -288,86 +289,15 @@
   }
 }
 
-// Wide screens (Dec 2026): Manage has grown to as many as seven sections, so it's a
-// 720px box (the second exception to 450, after the share card) with the sections
-// listed down the left (ManageNav). The list stays put while the column beside it
-// scrolls; the header and footer stay put too. Phones keep the one-column sheet, and
+// Manage has grown to as many as seven sections (Dec 2026), so on wider screens it
+// widens in steps, as the categories window does: 600px, then 680px. Still one column;
 // the leave / delete confirms keep the 450px box.
-.Modal__content.LogActions--hub {
-  --modal-width: 720px;
-  width: 100%;
-  overflow: hidden;
-}
-
-.LogActions--hub .LogActions__body {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 0;
-}
-
-.LogActions--hub .LogActions__column {
-  // Sections measure their offsets from here (ManageNav).
-  position: relative;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 18px 20px 24px;
-}
-
-.LogActions__nav {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 18px 0 18px 16px;
-  border-right: var(--border-hairline) solid var(--ink);
-
-  ul {
-    display: flex;
-    flex-direction: column;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: var(--border-hairline) solid var(--ink);
-    margin-right: 16px;
+.Modal__content.LogActions--manage {
+  @media (min-width: constants.$breakpoint-md) {
+    --modal-width: 600px;
   }
 
-  li + li {
-    border-top: var(--border-hairline) solid var(--ink);
-  }
-
-  // Leave / delete: set apart by the danger zone's 3px rule, as in the column.
-  li.LogActions__navDanger {
-    border-top-width: 3px;
-  }
-}
-
-.LogActions__navItem {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: var(--tap-target);
-  padding: ui(6px) ui(10px);
-  box-sizing: border-box;
-  font: inherit;
-  font-size: var(--phone-small);
-  line-height: 1.35;
-  text-align: left;
-  color: var(--ink);
-  background: var(--sheet);
-  border: 0;
-  border-radius: 0;
-  cursor: pointer;
-
-  @include hover("&:focus-visible, &:active") {
-    background: var(--inverse-surface);
-    color: var(--inverse-ink);
-  }
-
-  // The section in view: a state, so inverted.
-  &--on {
-    background: var(--inverse-surface);
-    color: var(--inverse-ink);
-    font-weight: 700;
+  @media (min-width: constants.$breakpoint-xl) {
+    --modal-width: 680px;
   }
 }

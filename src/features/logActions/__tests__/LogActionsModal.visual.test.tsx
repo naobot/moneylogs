@@ -70,14 +70,34 @@ describe("LogActionsModal (visual)", () => {
     await v.sizes("manage log sheet");
   });
 
+  // Manage widens on wider screens (600px medium, 680px wide); the confirm doesn't.
+  it("wider screens: Manage widens in steps, still one column", async () => {
+    const width = () =>
+      document.querySelector(".Modal__content.LogActions")!.getBoundingClientRect().width;
+    await page.viewport(1100, 900);
+    v.render(modal);
+    await v.settled();
+    expect(width()).toBe(600);
+    await page.viewport(1440, 900);
+    await v.settled();
+    expect(width()).toBe(680);
+    await v.snapshot("manage log wide");
+  });
+
   it("wide: the confirm step in a 450px box", async () => {
     await page.viewport(1440, 900);
     v.render(modal);
     await v.settled();
+    expect(
+      document.querySelector(".Modal__content.LogActions")!.getBoundingClientRect().width,
+    ).toBe(680);
     act(() => exitRow("delete").click());
     await v.settled();
     expect(document.querySelector(".Modal__title")?.textContent).toBe("delete financial log");
     expect(document.querySelector(".LogActions__confirm .Field__box")).not.toBeNull();
+    expect(
+      document.querySelector(".Modal__content.LogActions")!.getBoundingClientRect().width,
+    ).toBe(450);
     await v.snapshot("delete log wide");
   });
 
@@ -150,60 +170,6 @@ describe("LogActionsModal (visual)", () => {
     const rows = Array.from(danger.querySelectorAll(".LogActions__exit"));
     expect(rows.map((r) => r.textContent!.split(" this")[0])).toEqual(["leave", "delete"]);
     await v.sizes("manage shared log leave");
-  });
-
-  // Wide screens: a 720px box with the sections listed down the left; the list marks
-  // the one in view and scrolls the column to the one tapped.
-  it("wide: a shared log's sections listed beside a scrolling column", async () => {
-    await page.viewport(1440, 900);
-    const filler = (label: string) => (
-      <section className="LogActions__section">
-        <h4>{label}</h4>
-        <p>
-          A setting this log has. It takes a few lines here, as the real ones do, so the column has
-          something to scroll.
-        </p>
-        <p style={{ height: 120 }} />
-      </section>
-    );
-    v.render(
-      <LogActionsModal
-        isOpen
-        onClose={() => {}}
-        logId="g1"
-        logTitle="household"
-        kind="financial"
-        creatorUid="uid-1"
-        memberIds={["doc-1", "doc-2"]}
-        onInvite={() => {}}
-        settings={
-          <>
-            {filler("currency")}
-            {filler("split costs")}
-            {filler("part of another log")}
-          </>
-        }
-      />,
-    );
-    await v.settled();
-    const box = document.querySelector<HTMLElement>(".Modal__content.LogActions--hub")!;
-    expect(box.getBoundingClientRect().width).toBe(720);
-    const items = () => [...document.querySelectorAll<HTMLElement>(".LogActions__navItem")];
-    expect(items().map((b) => b.textContent)).toEqual([
-      "currency",
-      "split costs",
-      "part of another log",
-      "just for you",
-      "leave or delete",
-    ]);
-    expect(items()[0].getAttribute("aria-current")).toBe("true");
-    await v.snapshot("manage log wide");
-
-    const column = document.querySelector<HTMLElement>(".LogActions__column")!;
-    act(() => items()[4].click());
-    await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
-    await expect.poll(() => items()[4].getAttribute("aria-current")).toBe("true");
-    await v.snapshot("manage log wide scrolled");
   });
 
   it("phone: the leave confirm names who takes over", async () => {

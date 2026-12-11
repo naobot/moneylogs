@@ -171,7 +171,7 @@ Menus, popovers and toasts float above the page without blocking it, so they get
 - Steps `space-1` … `space-7` (0.2em → 2em). Window interior `window-pad` (30px, desktop only); column gap `column-gap` (20px).
 - **(2026-11) Rhythm:** `gap-inside` 4 < `gap-between` 8 < `gap-group` 18 < `gap-section` 28. UI size scales the two inner steps only, so S never runs sections together.
 - **(2026-11) Tap targets:** `tap-target` 44px for anything tappable on a phone, at every UI size. The drawn control can be smaller; its hit area can't.
-- Content column caps at `main-width` (800px), the log menu at `sidebar-width` (420px), modals at `modal-width` (450px). **(2026-11)** Two exceptions: the share card box is 640px on wide screens, so the preview and its options sit side by side; **(2026-12)** Manage a log is 720px on wide screens, its sections listed down the left beside the scrolling column (phones keep the one-column sheet).
+- Content column caps at `main-width` (800px), the log menu at `sidebar-width` (420px), modals at `modal-width` (450px). **(2026-11)** Exceptions: the share card box is 640px on wide screens, so the preview and its options sit side by side; the categories window widens to 820 / 960px for its list and detail; **(2026-12)** Manage a log widens to 600px (medium) and 680px (wide), still one column.
 - Breakpoints `bp-sm` 600px, `bp-md` 1000px, `bp-xl` 1300px. (`bp-md` was 768px; the three columns were too squeezed below about 1000px, so those screens get the smaller layouts.)
 - Each page scrolls its own body; the nav stays put. **(2026-12)** The footer folds away after 3s idle and comes back on a scroll, swipe or key.
 
