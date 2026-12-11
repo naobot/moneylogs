@@ -199,28 +199,70 @@ export const splitLogOf = (
 });
 
 /**
- * An amount shared out by weight, in cents: each share rounds down, then the leftover
- * cents go to the largest remainders (ties to the lowest id), so the shares always add
- * up to the amount exactly.
+ * ISO 4217 currencies with no minor unit (exponent 0): their smallest coin is 1, so a
+ * split never gives anyone a fraction of a yen or won (PR #423 review). Currencies with
+ * three decimals (BHD, KWD, …) stay at cents, as amounts everywhere else in the app do.
  */
-export const entryShares = (amount: number, given: SplitParts): SplitParts => {
+export const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
+  "BIF",
+  "CLP",
+  "DJF",
+  "GNF",
+  "ISK",
+  "JPY",
+  "KMF",
+  "KRW",
+  "PYG",
+  "RWF",
+  "UGX",
+  "UYI",
+  "VND",
+  "VUV",
+  "XAF",
+  "XOF",
+  "XPF",
+]);
+
+/** How many cents make the currency's smallest real coin: 100 for JPY, else 1. */
+export const currencyUnitCents = (currency: unknown): number =>
+  typeof currency === "string" && ZERO_DECIMAL_CURRENCIES.has(currency) ? 100 : 1;
+
+/** An amount to the nearest real coin of its currency (cents, or whole yen). */
+export const roundToUnit = (n: number, currency: unknown): number => {
+  const unit = currencyUnitCents(currency);
+  return (Math.round((n * 100) / unit) * unit) / 100;
+};
+
+/**
+ * An amount shared out by weight, in the currency's smallest coin (cents, or whole yen
+ * for a currency without a minor unit): each share rounds down, then the leftover coins
+ * go to the largest remainders (ties to the lowest id). An amount that isn't a whole
+ * number of coins (a typed ¥100.50) gives its odd cents to the first of those, so the
+ * shares always add up to the amount exactly.
+ */
+export const entryShares = (amount: number, given: SplitParts, currency?: unknown): SplitParts => {
   const parts = cleanParts(given);
   const ids = Object.keys(parts).sort();
   const total = ids.reduce((sum, id) => sum + parts[id], 0);
   if (!ids.length || total <= 0) return {};
+  const unit = currencyUnitCents(currency);
   const cents = Math.round(amount * 100);
-  const raw = ids.map((id) => ({ id, exact: (cents * parts[id]) / total }));
-  const floors = raw.map((r) => ({ ...r, cents: Math.floor(r.exact + 1e-9) }));
-  let left = cents - floors.reduce((sum, r) => sum + r.cents, 0);
+  const coins = Math.floor(cents / unit);
+  const raw = ids.map((id) => ({ id, exact: (coins * parts[id]) / total }));
+  const floors = raw.map((r) => ({ ...r, coins: Math.floor(r.exact + 1e-9) }));
+  let left = coins - floors.reduce((sum, r) => sum + r.coins, 0);
   const order = [...floors].sort(
-    (a, b) => b.exact - b.cents - (a.exact - a.cents) || (a.id < b.id ? -1 : 1),
+    (a, b) => b.exact - b.coins - (a.exact - a.coins) || (a.id < b.id ? -1 : 1),
   );
   for (const r of order) {
     if (left <= 0) break;
-    r.cents += 1;
+    r.coins += 1;
     left -= 1;
   }
-  return Object.fromEntries(floors.map((r) => [r.id, r.cents / 100]));
+  const shares = new Map(floors.map((r) => [r.id, r.coins * unit]));
+  const odd = cents - coins * unit;
+  if (odd) shares.set(order[0].id, shares.get(order[0].id)! + odd);
+  return Object.fromEntries(ids.map((id) => [id, shares.get(id)! / 100]));
 };
 
 /**
@@ -253,7 +295,8 @@ export const entryNet = (log: SplitLog, e: SplitEntry): SplitParts => {
   if (!parts) return {};
   const sign = isCredit(e) ? -1 : 1;
   add(payerOf(e), sign * amount);
-  for (const [id, share] of Object.entries(entryShares(amount, parts))) add(id, -sign * share);
+  for (const [id, share] of Object.entries(entryShares(amount, parts, e.currency)))
+    add(id, -sign * share);
   return Object.fromEntries(Object.entries(out).filter(([, n]) => n !== 0));
 };
 
@@ -262,11 +305,17 @@ const addInto = (net: SplitNet, id: string, currency: string, n: number) => {
   bucket[currency] = round2((bucket[currency] ?? 0) + n);
 };
 
-/** Drop zero balances, and anyone left with none. */
-const tidy = (net: SplitNet): SplitNet => {
+/**
+ * Drop zero balances, and anyone left with none. `coins`: also drop what's less than
+ * half the currency's smallest coin (a fraction of a yen left by splits stored before
+ * they were shared out in whole yen), so a log's balances call that square.
+ */
+const tidy = (net: SplitNet, coins = false): SplitNet => {
   const out: SplitNet = {};
   for (const [id, amounts] of Object.entries(net)) {
-    const kept = Object.entries(amounts).filter(([, n]) => round2(n) !== 0);
+    const kept = Object.entries(amounts).filter(
+      ([currency, n]) => round2(n) !== 0 && (!coins || roundToUnit(n, currency) !== 0),
+    );
     if (kept.length) out[id] = Object.fromEntries(kept);
   }
   return out;
@@ -291,7 +340,7 @@ export const sumSplitNets = (nets: ReadonlyArray<SplitNet | undefined | null>): 
       }
     }
   }
-  return tidy(total);
+  return tidy(total, true);
 };
 
 export type Transfer = { currency: string; from: string; to: string; amount: number };
@@ -376,7 +425,11 @@ export const settleUpPlan = (net: SplitNet): Transfer[] => {
   const transfers: Transfer[] = [];
   for (const currency of [...currencies].sort()) {
     const people = Object.entries(net)
-      .map(([id, amounts]) => ({ id, cents: Math.round((amounts[currency] ?? 0) * 100) }))
+      // In whole coins of the currency, so nobody is asked to pay a fraction of a yen.
+      .map(([id, amounts]) => ({
+        id,
+        cents: Math.round(roundToUnit(amounts[currency] ?? 0, currency) * 100),
+      }))
       .filter((p) => p.cents !== 0)
       .sort((a, b) => (a.id < b.id ? -1 : 1));
     if (people.length <= EXACT_SETTLE_LIMIT) {

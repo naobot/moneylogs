@@ -9,12 +9,15 @@ vi.mock("@/config/firebase-config", () => ({
   functions: {},
   analytics: null,
 }));
+const flight = vi.hoisted(() => ({ saving: false }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/analytics", () => ({ track }));
 const addEntry = vi.fn(async (_args: unknown) => "new-id");
 const editEntry = vi.fn(async (_args: unknown) => true);
 const deleteEntry = vi.fn(async (_args: unknown) => true);
 vi.mock("@/hooks/useLedgerEntryQuery", () => ({
   useLedgerEntryQuery: () => ({
-    addEntry: { mutate: addEntry, isLoading: false },
+    addEntry: { mutate: addEntry, isLoading: flight.saving },
     editEntry: { mutate: editEntry, isLoading: false },
     deleteEntry: { mutate: deleteEntry, isLoading: false },
   }),
@@ -54,6 +57,8 @@ describe("SettleSheet", () => {
     root = createRoot(container);
     onClose = vi.fn(() => {});
     addEntry.mockClear();
+    track.mockClear();
+    flight.saving = false;
     editEntry.mockClear();
     deleteEntry.mockClear();
   });
@@ -74,6 +79,7 @@ describe("SettleSheet", () => {
           author={{ uid: "alice", userDocId: "alice-doc", displayName: "Alice" }}
           candidates={candidates}
           plan={settleUpFor(net, "alice")}
+          net={net}
           today="2026-12-10"
           from="balances"
         />,
@@ -134,6 +140,13 @@ describe("SettleSheet", () => {
     // A person without an account has no inbox.
     expect(text()).not.toContain("gets a notification");
     await act(async () => button("Save")!.click());
+    // Edits count too, marked as such (aggregate only).
+    expect(track).toHaveBeenCalledWith("payment_recorded", {
+      direction: "out",
+      with: "person",
+      from: "balances",
+      edited: true,
+    });
     expect(editEntry).toHaveBeenCalledWith(
       expect.objectContaining({
         entryId: "pay1",
@@ -150,5 +163,20 @@ describe("SettleSheet", () => {
     expect(text()).toContain("The balances go back");
     await act(async () => button("Delete")!.click());
     expect(deleteEntry).toHaveBeenCalledWith({ ledgerId: "trip", entryId: "pay1" });
+  });
+
+  it("holds the sheet open while a payment is being saved (PR #423 review)", () => {
+    flight.saving = true;
+    open({ kind: "new", other: "sam", currency: "JPY", direction: "in" });
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLButtonElement>(".Modal__button--close")!.disabled).toBe(true);
+    flight.saving = false;
+    open({ kind: "new", other: "sam", currency: "JPY", direction: "in" });
+    expect(document.querySelector<HTMLButtonElement>(".Modal__button--close")!.disabled).toBe(
+      false,
+    );
   });
 });

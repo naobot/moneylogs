@@ -8,7 +8,7 @@ import {
   paymentSides,
   settleUpFor,
   signedCell,
-  suggestedAmount,
+  settleSuggestion,
   suggestWords,
 } from "@/utils/balances";
 import type { Participant } from "@/utils/split";
@@ -96,6 +96,14 @@ describe("cells and currencies", () => {
     expect(signedCell(0.004)).toBe("0");
   });
 
+  it("rounds yen and other coinless currencies to whole coins", () => {
+    expect(signedCell(333.33, "JPY")).toBe("+ 333");
+    expect(signedCell(-0.33, "JPY")).toBe("0");
+    expect(signedCell(0.33, "USD")).toBe("+ 0.33");
+    expect(openCurrencies({ a: { JPY: 0.34, USD: 0.34 } })).toEqual(["USD"]);
+    expect(balancesHeadline({ alice: { KRW: -0.4 } }, "alice")).toEqual({ kind: "square" });
+  });
+
   it("lists the currencies anyone isn't square in", () => {
     expect(openCurrencies({ a: { USD: 0, JPY: 1 }, b: { CAD: -2 } })).toEqual(["CAD", "JPY"]);
   });
@@ -105,9 +113,47 @@ describe("settling up", () => {
   const plan = settleUpFor(net, "alice");
 
   it("suggests what the plan has them paying you, or you paying them", () => {
-    expect(suggestedAmount(plan, "alice", "sam", "JPY", "in")).toBe(4100);
-    expect(suggestedAmount(plan, "alice", "kai", "USD", "out")).toBe(12.5);
-    expect(suggestedAmount(plan, "alice", "sam", "USD", "in")).toBe(0);
+    expect(settleSuggestion(plan, net, "alice", "sam", "JPY", "in")).toEqual({
+      amount: 4100,
+      source: "plan",
+    });
+    expect(settleSuggestion(plan, net, "alice", "kai", "USD", "out")).toEqual({
+      amount: 12.5,
+      source: "plan",
+    });
+    expect(settleSuggestion(plan, net, "alice", "sam", "USD", "in")).toEqual({
+      amount: 0,
+      source: "none",
+    });
+  });
+
+  it("falls back to what settles part of both when the plan routes a debt elsewhere", () => {
+    // Sam owes 5,000 and Kai 1,000; Alice is owed 1,000 and Jo 5,000. The plan has
+    // Sam → Jo and Kai → Alice, but Sam paying Alice still moves both toward square.
+    const routed = {
+      alice: { JPY: 1000 },
+      jo: { JPY: 5000 },
+      sam: { JPY: -5000 },
+      kai: { JPY: -1000 },
+    };
+    const plan2 = settleUpFor(routed, "alice");
+    expect(plan2.some((t) => t.from === "sam" && t.to === "alice")).toBe(false);
+    const sam = settleSuggestion(plan2, routed, "alice", "sam", "JPY", "in");
+    expect(sam).toEqual({ amount: 1000, source: "net" });
+    expect(suggestWords(sam, "Sam", "JPY", "in")).toBe(
+      "Sam owes money here and you're owed some: up to 1,000 JPY settles part of both.",
+    );
+    expect(suggestWords(sam, "Sam", "JPY", "in")).not.toContain("lending");
+    // From Sam's side: he owes, Alice is owed.
+    expect(settleSuggestion(plan2, routed, "sam", "alice", "JPY", "out")).toEqual({
+      amount: 1000,
+      source: "net",
+    });
+    // Nobody owing the right way: nothing to suggest, and it reads as a loan.
+    expect(settleSuggestion(plan2, routed, "alice", "jo", "JPY", "in")).toEqual({
+      amount: 0,
+      source: "none",
+    });
   });
 
   it("puts your own payments first", () => {
@@ -116,10 +162,10 @@ describe("settling up", () => {
   });
 
   it("words the suggestion and a payment with nothing owed", () => {
-    expect(suggestWords(4100, "Sam", "JPY", "in")).toBe(
+    expect(suggestWords({ amount: 4100, source: "plan" }, "Sam", "JPY", "in")).toBe(
       "Sam owes you 4,100 JPY. Less is fine: the rest stays owed.",
     );
-    expect(suggestWords(0, "Sam", "USD", "out")).toBe(
+    expect(suggestWords({ amount: 0, source: "none" }, "Sam", "USD", "out")).toBe(
       "You don't owe Sam anything in USD: this counts as lending it to them.",
     );
   });

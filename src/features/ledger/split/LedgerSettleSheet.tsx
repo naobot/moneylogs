@@ -50,6 +50,7 @@ export const LedgerSettleSheet = ({
       author={{ uid: user.userId, userDocId: user.id, displayName: user.displayName }}
       candidates={settleCandidates(rows)}
       plan={plan}
+      net={net}
       today={today}
       from="entries"
     />

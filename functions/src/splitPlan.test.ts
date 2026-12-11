@@ -7,6 +7,7 @@ import {
   mayNeedStamp,
   splitLogOf,
   cleanParts,
+  currencyUnitCents,
   defaultParts,
   entryNet,
   entryShares,
@@ -14,6 +15,7 @@ import {
   monthSplitNet,
   needsStamp,
   resolveSplit,
+  roundToUnit,
   EXACT_SETTLE_LIMIT,
   settleUpPlan,
   splitChangeKind,
@@ -68,6 +70,69 @@ describe("entryShares", () => {
 
   it("returns nothing for no parts", () => {
     expect(entryShares(10, {})).toEqual({});
+  });
+});
+
+describe("entryShares in whole coins (PR #423 review)", () => {
+  it("never gives a fraction of a yen, and still adds up", () => {
+    expect(entryShares(1000, { a: 1, b: 1, c: 1 }, "JPY")).toEqual({ a: 334, b: 333, c: 333 });
+    expect(entryShares(1000, { a: 1, b: 1, c: 1 }, "USD")).toEqual({
+      a: 333.34,
+      b: 333.33,
+      c: 333.33,
+    });
+    expect(entryShares(100, { a: 2, b: 1 }, "KRW")).toEqual({ a: 67, b: 33 });
+  });
+
+  it("gives a typed fraction's odd cents to one share", () => {
+    const shares = entryShares(100.5, { a: 1, b: 1 }, "JPY");
+    expect(shares).toEqual({ a: 50.5, b: 50 });
+    expect(Object.values(shares).reduce((t, n) => t + n, 0)).toBe(100.5);
+  });
+
+  it("is unchanged for currencies with cents, or none given", () => {
+    expect(entryShares(10.01, { x: 3, y: 7, z: 1 }, "EUR")).toEqual(
+      entryShares(10.01, { x: 3, y: 7, z: 1 }),
+    );
+  });
+
+  it("rounds to the currency's coin", () => {
+    expect(currencyUnitCents("JPY")).toBe(100);
+    expect(currencyUnitCents("USD")).toBe(1);
+    expect(currencyUnitCents(undefined)).toBe(1);
+    expect(roundToUnit(333.33, "JPY")).toBe(333);
+    expect(roundToUnit(333.335, "CAD")).toBeCloseTo(333.34, 2);
+  });
+
+  it("nets an expense in whole yen, and the log calls sub-yen leftovers square", () => {
+    const log = { split: { on: true, since: "2026-12-01" }, memberUids: ["a", "b", "c"] };
+    const e = {
+      amount: 1000,
+      currency: "JPY",
+      categoryId: "food",
+      date: "2026-12-05",
+      authorUid: "a",
+      split: { parts: { a: 1, b: 1, c: 1 }, mode: "equal" },
+    };
+    expect(monthSplitNet(log, [e])).toEqual({
+      a: { JPY: 666 },
+      b: { JPY: -333 },
+      c: { JPY: -333 },
+    });
+    // A month saved before whole-yen shares left thirds of a yen behind.
+    expect(
+      sumSplitNets([
+        { a: { JPY: 666.67 }, b: { JPY: -333.33 }, c: { JPY: -333.34 } },
+        { a: { JPY: -666.67 }, b: { JPY: 333 }, c: { JPY: 332 } },
+      ]),
+    ).toEqual({
+      c: { JPY: -1.34 },
+    });
+  });
+
+  it("plans settle-up payments in whole coins", () => {
+    const plan = settleUpPlan({ a: { JPY: 333.33 }, b: { JPY: -166.67 }, c: { JPY: -166.66 } });
+    for (const t of plan) expect(Number.isInteger(t.amount)).toBe(true);
   });
 });
 
