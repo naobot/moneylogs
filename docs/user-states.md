@@ -329,11 +329,11 @@ As: Alice and Bob in two windows (seeded: `bali 2026` splits, and Alice's person
 `empty@test.com` for the first-run case. Spec: `docs/design/screens/S15-split.md`.
 
 - `bali 2026` → balances: Alice is owed USD 80 by Bob. To settle up lists "Bob → you"; "everyone" shows +80 / −80;
-  recent payments has Bob's USD 200 payback. Her inbox has his `payment_recorded`. Bob sees the same from his side.
+  payments has Bob's USD 200 payback. Her inbox has his `payment_recorded`. Bob sees the same from his side.
 - Entries: the surf lesson reads "just mine", the scooter "÷ custom". Bob's payment reads "Bob paid you" in the list.
   The title bar eye (wide) or the ⋯ menu (phone) hides payments on this device only, and the day's total stays the same.
 - Settle up as Bob for the USD 80: the amount is pre-filled. After saving, both see "all square", and the month's total
-  across both of them doesn't change. Delete the payment from recent payments and the balance comes back.
+  across both of them doesn't change. Delete the payment from payments and the balance comes back.
 - Add an entry as Alice: the chip reads "÷ you and Bob · … each". The split sheet's shares and amounts work, "amounts"
   only accepts a sum equal to the entry, and "just mine" is there only because she paid. Changing the log's
   proportions in Manage sends Bob a `split_changed` and leaves older entries as they were.

@@ -61,9 +61,10 @@ the code wins.
 6. **Balances view** (`/l/:id/balances`) is a fourth view beside entries | stats | search, only while splitting is on.
    - Headline: "you're owed USD 80" / "you owe …" / "you're all square", with "split since 1 Dec" under it.
    - "To settle up · fewest payments": one row per transfer, "Bob → you USD 80", with Settle on the rows you're part of.
-   - "Everyone": a table of +/− per person and currency, with former members marked. Above it: "+ is owed money,
-     − owes."
-   - "Recent payments": your own open the settle sheet to edit. With none: "None yet. Record one when someone pays
+   - "Everyone": a table of +/− per person and currency, with former members marked ("· not in the log"). Under it:
+     "+ is owed money, − owes."
+   - "Payments", newest first (ten, then "Show all"; the right-hand column on wide screens): your own open the settle
+     sheet to edit. With none: "None yet. Record one when someone pays
      you back, or you pay them."
    - With splitting off, a note points to Manage.
 7. **Settle sheet** ("record a payment" / "edit payment"):
@@ -75,7 +76,8 @@ the code wins.
 8. **Stats.** A "loans & paybacks" graph switch, `ML__stats_hide_payments`, works like the fixed-costs one.
 9. **Notifications.**
    - `split_changed`: push on, email off. One per log; a new change replaces the earlier one.
-   - `payment_recorded` goes to the other member: push and email on.
+   - `payment_recorded` goes to the other member: push and email on. One per payment, named with the author's own
+     display name, and never to someone who has blocked the author. Edits and deletes don't notify.
 
 ## Empty and first-run
 
