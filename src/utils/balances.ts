@@ -74,15 +74,20 @@ export type BalanceRow = {
   amounts: Record<string, number>;
 };
 
+/** What someone who left is called when no entry of theirs gives a name. */
+export const FORMER_MEMBER_NAME = "someone who left";
+
 /**
  * Everyone in the balances table: the log's members (you first) and people, then anyone
  * else the balances still hold who isn't square (someone who left, a removed person).
+ * `formerName`: a name, undefined while it loads, or null when there's none to find
+ * (they never logged anything there).
  */
 export const balanceRows = (
   net: Net | null | undefined,
   participants: ReadonlyArray<Participant>,
   people: ReadonlyArray<LedgerPerson>,
-  formerName: (id: string) => string | undefined,
+  formerName: (id: string) => string | null | undefined,
 ): BalanceRow[] => {
   const amountsOf = (id: string) => openBalance(net ?? {}, id);
   const rows: BalanceRow[] = participants.map((p) => ({
@@ -98,7 +103,7 @@ export const balanceRows = (
     if (listed.has(id) || !Object.keys(amountsOf(id)).length) continue;
     rows.push({
       id,
-      name: personName.get(id) ?? formerName(id),
+      name: personName.get(id) ?? nameOrFallback(formerName(id)),
       you: false,
       standing: "former",
       amounts: amountsOf(id),
@@ -106,6 +111,9 @@ export const balanceRows = (
   }
   return rows;
 };
+
+const nameOrFallback = (name: string | null | undefined) =>
+  name === null ? FORMER_MEMBER_NAME : name;
 
 /** "+ 6,200", "− 12.5", or "0": a balance cell, without its currency (the column has it). */
 export const signedCell = (n: number | undefined): string => {
