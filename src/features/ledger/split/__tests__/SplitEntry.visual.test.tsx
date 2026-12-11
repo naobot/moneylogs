@@ -93,6 +93,95 @@ describe("splitting an entry (visual)", () => {
     await v.sizes("add form · paid by Mum");
   });
 
+  // A personal log nobody else is in yet: paid by offers someone new…, and the chip asks
+  // "should split?" rather than saying "just mine" (split costs review).
+  const alone: EntrySplitting = {
+    log: { split: { on: true, since: "2026-12-01" }, memberUids: ["uid-me"], peopleIds: [] },
+    participants: [{ id: "uid-me", name: "Alice", kind: "member", you: true }],
+    you: "uid-me",
+    nameOf: () => "you",
+    addPerson: async () => "p-new0000001",
+  };
+  const aloneForm = (
+    <div style={{ minHeight: 420 }}>
+      <EntryForm
+        mode="add"
+        categories={CATEGORIES}
+        initial={{
+          kind: "spend",
+          amount: "1200",
+          currency: "JPY",
+          categoryId: "food",
+          date: "2026-12-10",
+          note: "ramen",
+        }}
+        isSaving={false}
+        onSubmit={async () => {}}
+        splitting={alone}
+      />
+    </div>
+  );
+
+  it("the add form with nobody else yet: should split?", async () => {
+    v.render(aloneForm);
+    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+    if (bar) act(() => bar.click());
+    expect(v.container.querySelector(".SplitChip")?.textContent).toContain("should split?");
+    await v.sizes("add form · should split");
+  });
+
+  it("wide: paid by and the chip on one row, what it means under both", async () => {
+    await v.viewport({ width: 1440, height: 900 });
+    v.render(
+      <div style={{ maxWidth: 800, minHeight: 300 }}>
+        <EntryForm
+          mode="add"
+          categories={CATEGORIES}
+          initial={{
+            kind: "spend",
+            amount: "9000",
+            currency: "JPY",
+            categoryId: "food",
+            date: "2026-12-10",
+            note: "lunch",
+            paidBy: "p-mum0000001",
+          }}
+          isSaving={false}
+          onSubmit={async () => {}}
+          splitting={{ ...personal, addPerson: async () => "p-new0000001" }}
+        />
+      </div>,
+    );
+    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+    if (bar) act(() => bar.click());
+    await v.settled();
+    const paid = v.container.querySelector(".PaidBy")!.getBoundingClientRect();
+    const chip = v.container.querySelector(".SplitChip")!.getBoundingClientRect();
+    const effect = v.container.querySelector(".PaidBy__effect")!.getBoundingClientRect();
+    expect(chip.left).toBeGreaterThan(paid.right);
+    expect(Math.abs(chip.bottom - paid.bottom)).toBeLessThan(2);
+    expect(effect.top).toBeGreaterThanOrEqual(chip.bottom);
+    await v.snapshot("add form wide · paid by beside the split");
+  });
+
+  it("add someone, from paid by", async () => {
+    v.render(aloneForm);
+    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+    if (bar) act(() => bar.click());
+    const paidBy = [...v.container.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
+      (b) => b.value === "",
+    )!;
+    act(() => paidBy.click());
+    act(() =>
+      document.querySelector<HTMLElement>('[role="option"][data-value="__add_person"]')!.click(),
+    );
+    await v.settled();
+    expect(document.querySelector(".AddPersonSheet .Modal__title")?.textContent).toBe(
+      "add someone",
+    );
+    await v.sizes("add someone sheet");
+  });
+
   it("entry rows: just mine, just Bob's, custom", async () => {
     const bali: EntrySplitting = {
       log: { split: { on: true, since: "2026-12-01" }, memberUids: ["uid-me", "uid-bob"] },

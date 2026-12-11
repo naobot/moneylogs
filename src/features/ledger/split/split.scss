@@ -210,6 +210,12 @@
   }
 }
 
+// Still the default, and nobody else pays a share: a question, in the muted ink a
+// placeholder uses, rather than "just mine" (split costs review).
+.SplitChip--ask {
+  color: var(--ink-muted);
+}
+
 .PaidBy {
   display: flex;
   flex-direction: column;

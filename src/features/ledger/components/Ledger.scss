@@ -540,6 +540,32 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       flex-direction: column;
       gap: var(--gap-between);
     }
+
+    // With "paid by": stacked on phones (paid by, the chip, then what it means); wider,
+    // paid by and the chip share a row and the line runs under both (split costs review).
+    &--paidBy {
+      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+          "paid chip"
+          "effect effect";
+        align-items: end;
+        gap: var(--gap-inside) var(--gap-between);
+
+        > .PaidBy {
+          grid-area: paid;
+        }
+
+        > .SplitChip {
+          grid-area: chip;
+        }
+
+        > .PaidBy__effect {
+          grid-area: effect;
+        }
+      }
+    }
   }
 
   &__actions {

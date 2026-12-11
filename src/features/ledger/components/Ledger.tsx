@@ -1,5 +1,5 @@
 import { isTracked } from "@/utils/trackedLogs";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useCurrentUser } from "@/contexts";
 import { LoadingDots } from "@/components/LoadingDots";
 import { Link } from "react-router-dom";
@@ -34,8 +34,9 @@ import LedgerSettleSheet from "@/features/ledger/split/LedgerSettleSheet";
 import type { SettleStart } from "@/features/ledger/split/SettleSheet";
 import { blocksNoSpend } from "../../../../functions/src/noSpendPlan";
 import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
+import { PersonChangeError, useLedgerSplitQuery } from "@/hooks/useLedgerSplitQuery";
 import { useShowPayments } from "@/features/ledger/split/useShowPayments";
-import { splitOn } from "@/utils/split";
+import { PERSON_ERROR_TEXT, splitOn } from "@/utils/split";
 import LedgerShell, { LedgerShellContext } from "./LedgerShell";
 import LedgerSummary from "./LedgerSummary";
 import { sublogPaths } from "@/utils/sublogs";
@@ -87,7 +88,37 @@ const LedgerEntries = ({
   const scheduled = schedules ? schedulesByCategory(schedules) : undefined;
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
-  const splitting = useEntrySplitting(ledger);
+  const logSplitting = useEntrySplitting(ledger);
+  // The add and edit forms can add someone from "paid by" (someone new…).
+  const { addPerson } = useLedgerSplitQuery();
+  const addPersonMutate = addPerson.mutate;
+  const userUid = user?.userId;
+  const splitting = useMemo(
+    () =>
+      logSplitting && userUid
+        ? {
+            ...logSplitting,
+            addPerson: async (name: string) => {
+              try {
+                const id = await addPersonMutate({ ledgerId: ledger.id, uid: userUid, name });
+                track("person_added", {
+                  count: (ledger.people?.length ?? 0) + 1,
+                  from: "entry_form",
+                });
+                return id;
+              } catch (err) {
+                if (err instanceof PersonChangeError)
+                  throw new Error(PERSON_ERROR_TEXT[err.reason]);
+                reportError(err, { feature: "split", action: "add_person", toast: false });
+                throw new Error("Couldn't add them. Please try again.");
+              }
+            },
+          }
+        : logSplitting,
+    // addPerson.mutate is a new function each render; the rest decides what it does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [logSplitting, userUid, ledger.id, ledger.people?.length],
+  );
   // The switch lives in the title bar only while splitting is on, so a paused log always
   // shows its payments: otherwise there'd be no way to bring them back (PR #420 review).
   const [paymentsChoice] = useShowPayments(ledger.id);

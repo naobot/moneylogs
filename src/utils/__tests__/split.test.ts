@@ -13,6 +13,7 @@ import {
   sheetShares,
   sheetSplit,
   splitChipLabel,
+  asksToSplit,
   peopleOf,
   withoutCategorySplits,
   namesIn,
@@ -325,5 +326,21 @@ describe("a removed person whose balance reopened (PR #420 review)", () => {
     expect(withPersonRestored([mum, dana, newMum], mum.id)).toBe("taken");
     // Once the other one is renamed (or removed), they can.
     expect(withPersonRestored([mum, dana, { ...newMum, removed: true }], mum.id)).not.toBe("taken");
+  });
+});
+
+describe("asksToSplit", () => {
+  it("asks while the split is the default and only you pay a share", () => {
+    expect(asksToSplit(null, { me: 1 }, "me", undefined)).toBe(true);
+    expect(asksToSplit({ parts: { me: 1 }, mode: "default" }, { me: 1 }, "me", undefined)).toBe(
+      true,
+    );
+    expect(asksToSplit(undefined, {}, "me", undefined)).toBe(true);
+  });
+
+  it("doesn't once others share, it's picked by hand, or someone else paid", () => {
+    expect(asksToSplit(null, { me: 1, sam: 1 }, "me", undefined)).toBe(false);
+    expect(asksToSplit({ parts: { me: 1 }, mode: "mine" }, { me: 1 }, "me", undefined)).toBe(false);
+    expect(asksToSplit(null, { me: 1 }, "me", "p-mum0000001")).toBe(false);
   });
 });

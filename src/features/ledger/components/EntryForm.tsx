@@ -24,7 +24,9 @@ import Select from "@/components/Select";
 import Switch from "@/components/Switch";
 import NoteInput from "./NoteInput";
 import SplitSheet from "@/features/ledger/split/SplitSheet";
+import AddPersonSheet from "@/features/ledger/split/AddPersonSheet";
 import {
+  asksToSplit,
   cleanParts,
   defaultParts,
   entryShares,
@@ -100,7 +102,15 @@ export type EntrySplitting = {
   /** Anyone's name by participant id, people who were removed and members who left
    * included: "you" for you. */
   nameOf: (id: string) => string;
+  /**
+   * Adds a person without an account and gives back their id (the add and edit forms in
+   * the log; not search or balances). Rejects with a message to show.
+   */
+  addPerson?: (name: string) => Promise<string>;
 };
+
+/** The paid-by select's "someone new…" option: never a person's id. */
+const ADD_PERSON = "__add_person";
 
 /** The picker's "edit categories…" option: never a category id. */
 export const EDIT_CATEGORIES = "__edit_categories";
@@ -238,6 +248,17 @@ const EntryFormFields = ({
     });
   };
   const [splitOpen, setSplitOpen] = useState(false);
+  // "Someone new…": from the paid-by select (they paid), or from the chip while nobody
+  // else is in the log (then the split sheet opens with them in it).
+  const [adding, setAdding] = useState<null | "payer" | "split">(null);
+  const [justAdded, setJustAdded] = useState<Record<string, string>>({});
+  const addPerson = async (name: string) => {
+    if (!splitting?.addPerson) return;
+    const id = await splitting.addPerson(name);
+    setJustAdded((names) => ({ ...names, [id]: name }));
+    if (adding === "payer") set({ paidBy: id });
+    else setSplitOpen(true);
+  };
   const { formatDate } = useDateFormat();
 
   // Back to spending from income: income isn't a spending category, so take the first one.
@@ -319,10 +340,14 @@ const EntryFormFields = ({
   ];
 
   // Split costs, while the log splits them: not for income, which is never split.
+  // A log with nobody else in it yet still shows the row when someone can be added
+  // from here: that's how a first person gets in without a trip to Manage. A full list
+  // is refused by the add itself, with the reason.
+  const canAddPerson = !!splitting?.addPerson;
   const showSplit =
     !!splitting &&
     splitting.log.split?.on === true &&
-    splitting.participants.length > 1 &&
+    (splitting.participants.length > 1 || canAddPerson) &&
     !beforeSplitting &&
     values.categoryId !== INCOME_CATEGORY;
   const people = splitting ? splitting.participants.filter((p) => p.kind === "person") : [];
@@ -332,7 +357,8 @@ const EntryFormFields = ({
     values.paidBy && splitting
       ? (people.find((p) => p.id === values.paidBy) ?? {
           id: values.paidBy,
-          name: splitting.nameOf(values.paidBy),
+          // Someone just added here is named before the log's snapshot brings them.
+          name: justAdded[values.paidBy] ?? splitting.nameOf(values.paidBy),
           kind: "person",
           you: false,
         })
@@ -345,6 +371,12 @@ const EntryFormFields = ({
   };
   const defaultSplit = splitting ? defaultParts(splitting.log, asEntry) : {};
   const splitParts = values.split?.parts ?? defaultSplit;
+  // Who paid: offered once there's anyone else to name, or someone can be added.
+  const showPaidBy = !credit && (payerOptions.length > 0 || canAddPerson);
+  // Nobody but you in the log yet: the chip adds someone first.
+  const alone = !!splitting && splitting.participants.length <= 1;
+  const askToSplit =
+    !!splitting && asksToSplit(values.split, splitParts, splitting.you, values.paidBy);
   const shares =
     showSplit && input.amount > 0
       ? entryShares(input.amount, cleanParts(splitParts), input.currency)
@@ -550,8 +582,12 @@ const EntryFormFields = ({
           )}
         </div>
         {showSplit && (
-          <div className="EntryForm__cell EntryForm__cell--split">
-            {!credit && payerOptions.length > 0 && (
+          <div
+            className={cx("EntryForm__cell EntryForm__cell--split", {
+              "EntryForm__cell--paidBy": showPaidBy,
+            })}
+          >
+            {showPaidBy && (
               <div className="PaidBy">
                 <Select
                   label="paid by"
@@ -559,38 +595,44 @@ const EntryFormFields = ({
                   options={[
                     { value: "", label: "you" },
                     ...payerOptions.map((p) => ({ value: p.id, label: p.name ?? "…" })),
+                    ...(canAddPerson ? [{ value: ADD_PERSON, label: "someone new…" }] : []),
                   ]}
-                  onChange={(paidBy) => set({ paidBy: paidBy || undefined })}
+                  onChange={(paidBy) => {
+                    if (paidBy === ADD_PERSON) setAdding("payer");
+                    else set({ paidBy: paidBy || undefined });
+                  }}
                 />
-                {payer && (
-                  <p className="PaidBy__effect">
-                    {paidByEffect(
-                      payer.name ?? "they",
-                      shares[splitting.you] ?? 0,
-                      input.amount,
-                      values.currency,
-                    )}
-                  </p>
-                )}
               </div>
             )}
             <button
               type="button"
-              className="SplitChip"
+              className={cx("SplitChip", { "SplitChip--ask": askToSplit })}
               aria-haspopup="dialog"
-              onClick={() => setSplitOpen(true)}
+              onClick={() => (alone ? setAdding("split") : setSplitOpen(true))}
             >
               <span>
-                {splitChipLabel(
-                  values.split,
-                  splitParts,
-                  input.amount,
-                  values.currency,
-                  splitting.participants,
-                )}
+                {askToSplit
+                  ? "should split?"
+                  : splitChipLabel(
+                      values.split,
+                      splitParts,
+                      input.amount,
+                      values.currency,
+                      splitting.participants,
+                    )}
               </span>
               <span aria-hidden="true">›</span>
             </button>
+            {payer && !credit && (
+              <p className="PaidBy__effect">
+                {paidByEffect(
+                  payer.name ?? "they",
+                  shares[splitting.you] ?? 0,
+                  input.amount,
+                  values.currency,
+                )}
+              </p>
+            )}
           </div>
         )}
         <div className="EntryForm__actions">
@@ -640,6 +682,13 @@ const EntryFormFields = ({
           categoryName={category.name}
           fixed={isFixedCategory(category)}
           scheduleCount={repeatOptions.scheduleCount(category.id)}
+        />
+      )}
+      {showSplit && splitting.addPerson && (
+        <AddPersonSheet
+          isOpen={adding !== null}
+          onClose={() => setAdding(null)}
+          onAdd={addPerson}
         />
       )}
       {showSplit && (
