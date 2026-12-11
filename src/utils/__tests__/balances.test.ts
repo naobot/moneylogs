@@ -74,6 +74,18 @@ describe("balanceRows", () => {
     expect(rows[3].amounts).toEqual({});
     expect(rows[4].amounts).toEqual({ JPY: 300 });
   });
+
+  it("names someone who left and never logged anything, once that's known", () => {
+    const owing = { alice: { JPY: 300 }, jo: { JPY: -300 } };
+    const named = (found: string | null | undefined) =>
+      balanceRows(owing, participants.slice(0, 1), [], () => found).find((r) => r.id === "jo")
+        ?.name;
+    // Still looking: no name yet (the table shows it loading).
+    expect(named(undefined)).toBeUndefined();
+    // Looked, and they never logged an entry here (PR #423 review: it stayed "…").
+    expect(named(null)).toBe("someone who left");
+    expect(named("Jo")).toBe("Jo");
+  });
 });
 
 describe("cells and currencies", () => {

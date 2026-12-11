@@ -27,6 +27,7 @@ import {
   sumSplitNets,
 } from "./splitPlan";
 import { paymentNotice } from "./paymentNoticePlan";
+import { blockersAmong } from "./blocks";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -191,7 +192,9 @@ export const usersByUid = async (db: Firestore, uids: ReadonlyArray<string>) => 
 /**
  * Tell the other side of a new payment (split costs) about it, when they're a member:
  * "Sam paid you ¥ 4,100", or "Sam recorded a payment from you". One per payment, under
- * its id, so a retried trigger doesn't send it twice.
+ * its id, so a retried trigger doesn't send it twice. The name is the author's own
+ * display name, not the entry's authorName (the client sets that, and the rules don't
+ * check it), and nobody hears from someone they've blocked (PR #423 review).
  */
 export const notifyPayment = async (
   db: Firestore,
@@ -209,8 +212,13 @@ export const notifyPayment = async (
   const memberUids = Array.isArray(ledger.memberUids) ? (ledger.memberUids as string[]) : [];
   const notice = paymentNotice(entry, memberUids);
   if (!notice) return;
-  const [user] = await usersByUid(db, [notice.recipientUid]);
+  const authorUid = entry.authorUid as string;
+  const users = await usersByUid(db, [notice.recipientUid, authorUid]);
+  const user = users.find((u) => u.get("userId") === notice.recipientUid);
+  const actor = users.find((u) => u.get("userId") === authorUid);
   if (!user) return;
+  if (actor && (await blockersAmong(db, actor.id, [user.id])).size) return;
+  const actorName = actor?.get("displayName");
   await inbox(db, user.id)
     .doc(`payment_${entryId}`)
     .create({
@@ -218,7 +226,7 @@ export const notifyPayment = async (
       logKind: "ledger",
       groupId: ledgerId,
       groupName: typeof ledger.title === "string" ? ledger.title : "",
-      actorName: typeof entry.authorName === "string" ? entry.authorName : "someone",
+      actorName: typeof actorName === "string" && actorName ? actorName : "someone",
       direction: notice.direction,
       amount: typeof entry.amount === "number" ? entry.amount : 0,
       currency: typeof entry.currency === "string" ? entry.currency : "",
