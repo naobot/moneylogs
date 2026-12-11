@@ -18,6 +18,7 @@ import {
   MAX_PERSON_NAME,
   cleanParts,
   entryShares,
+  roundToUnit,
 } from "../../functions/src/splitPlan";
 import { isPlaceholder } from "../../functions/src/ledgerAggregate";
 
@@ -29,6 +30,7 @@ export {
   earliestSplitSince,
   entryShares,
   resolveSplit,
+  roundToUnit,
   settleUpPlan,
   splitLogOf,
 } from "../../functions/src/splitPlan";
@@ -305,7 +307,13 @@ export const openBalance = (
   net: Record<string, Record<string, number>> | undefined,
   id: string,
 ): Record<string, number> =>
-  Object.fromEntries(Object.entries(net?.[id] ?? {}).filter(([, n]) => Math.round(n * 100) !== 0));
+  // To the currency's smallest coin: a fraction of a yen left by splits stored before
+  // they were shared out in whole yen reads as square (PR #423 review).
+  Object.fromEntries(
+    Object.entries(net?.[id] ?? {})
+      .map(([currency, n]) => [currency, roundToUnit(n, currency)] as const)
+      .filter(([, n]) => n !== 0),
+  );
 
 /** "owes ¥ 4,500 · is owed $ 12.50", or "square". */
 export const balanceWords = (balance: Record<string, number>): string => {
@@ -388,9 +396,14 @@ export const sheetSplit = (state: SheetState, you: string): EntrySplit => {
 };
 
 /** Each participant's share of `amount` under the sheet as it stands (0 for anyone out). */
-export const sheetShares = (state: SheetState, amount: number, you: string): SplitParts =>
+export const sheetShares = (
+  state: SheetState,
+  amount: number,
+  you: string,
+  currency?: string,
+): SplitParts =>
   Number.isFinite(amount) && amount > 0 && !sheetError(state, amount)
-    ? entryShares(amount, sheetSplit(state, you).parts)
+    ? entryShares(amount, sheetSplit(state, you).parts, currency)
     : {};
 
 /**
@@ -418,7 +431,7 @@ export const splitChipLabel = (
       : `split ${ids.length} ways`;
   const each =
     Number.isFinite(amount) && amount > 0
-      ? ` · ${formatAmount(Math.round((amount / ids.length) * 100) / 100, currency)} each`
+      ? ` · ${formatAmount(roundToUnit(amount / ids.length, currency), currency)} each`
       : "";
   return `÷ ${ways}${each}`;
 };

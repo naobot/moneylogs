@@ -859,6 +859,24 @@ async function main() {
   await denied("sides on an expense", () =>
     addDoc(entries, entryData({ from: alice.uid, to: bob.uid })),
   );
+  // Someone who left with a balance can still be settled with: the balances name them.
+  const leaver = "left-member-uid";
+  await denied("a payment to someone not in the log", () =>
+    addDoc(entries, payment({ from: alice.uid, to: leaver })),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [leaver]: { JPY: 500 }, [alice.uid]: { JPY: -500 } },
+  });
+  await allowed("a payment to a former member the balances still hold", () =>
+    addDoc(entries, payment({ from: alice.uid, to: leaver })),
+  );
+  await denied("an expense split with a former member", () =>
+    addDoc(
+      entries,
+      entryData({ split: { parts: { [alice.uid]: 1, [leaver]: 1 }, mode: "equal" } }),
+    ),
+  );
   const balances = doc(db, "ledgers", ledgerRef.id, "balances", "current");
   await allowed("a member reading the balances", () => getDoc(balances));
   await denied("a member writing the balances", () => setDoc(balances, { net: {} }));

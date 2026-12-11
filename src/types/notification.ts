@@ -19,6 +19,7 @@ export type NotificationType =
   | "log_ended"
   | "sublog_counted"
   | "split_changed"
+  | "payment_recorded"
   | "budget_approaching"
   | "budget_exceeded"
   | "budget_projected"
@@ -100,6 +101,17 @@ export type SplitChangedNotification = Base & {
   type: "split_changed";
   actorName: string;
   change: "on" | "off" | "since" | "proportions";
+};
+
+/** Another member recorded a payment with you (split costs; functions/src/split.ts). */
+export type PaymentRecordedNotification = Base & {
+  type: "payment_recorded";
+  actorName: string;
+  /** "paid_you": they paid you; "you_paid": they say you paid them. */
+  direction: "paid_you" | "you_paid";
+  amount: number;
+  currency: string;
+  entryId: string;
 };
 
 export type LogTimelineNotification = Base & {
@@ -208,6 +220,7 @@ export type AppNotification =
   | LogTimelineNotification
   | SublogCountedNotification
   | SplitChangedNotification
+  | PaymentRecordedNotification
   | BudgetNotification
   | ScheduledLoggedNotification
   | YearReviewNotification;

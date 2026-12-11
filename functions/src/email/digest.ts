@@ -16,6 +16,7 @@ import { dayIn } from "../knickknacks";
 import { wallClockToInstant } from "../logTimeline";
 import { isCategoryScoped, isEmailEnabled, isNotificationEnabled } from "../notificationPrefs";
 import { splitChangeWords } from "../pushCopy";
+import { paymentNoticeWords } from "../paymentNoticePlan";
 
 /** Digests go out at the first hourly run after this local hour. */
 export const DIGEST_HOUR = 19;
@@ -72,6 +73,8 @@ export type DigestNotification = {
   year?: unknown;
   /** split_changed: what changed (on, off, since, proportions). */
   change?: unknown;
+  /** payment_recorded: which way it went, and how much. */
+  direction?: unknown;
   /** sublog_counted: where it counts, and as what. */
   parentTitle?: unknown;
   lineName?: unknown;
@@ -211,6 +214,12 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     section: "logs",
     parts: [someone(n), ` ${splitChangeWords(n.change)} in `, logName(n)],
     href: logHref(n),
+  }),
+  payment_recorded: (n) => ({
+    section: "logs",
+    parts: [someone(n), ` ${paymentNoticeWords(n.direction)} in `, logName(n)],
+    detail: formatMoney(n.amount, n.currency),
+    href: `${logHref(n)}/balances`,
   }),
   log_ending: (n) => ({
     section: "logs",

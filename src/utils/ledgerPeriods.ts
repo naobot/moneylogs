@@ -158,7 +158,8 @@ export const ledgerPeriodPath = (
   currentMonth: string,
 ): string => {
   const base = ledgerViewBase(ledgerId, view);
-  if (view === "search") return base;
+  // Search covers every month, balances all of them at once: neither keeps a period.
+  if (view === "search" || view === "balances") return base;
   const shown: Period =
     view === "entries" && period.kind !== "month"
       ? { kind: "month", key: monthWithin(period, currentMonth) }

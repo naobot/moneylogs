@@ -71,6 +71,8 @@ type EntryListProps = {
   splitting?: EntrySplitting;
   /** List payments (loans and paybacks) among the entries; hidden ones still count in the totals. */
   showPayments?: boolean;
+  /** Edit one of your payments (in its own sheet, not the entry form). Unset: no edit. */
+  onEditPayment?: (entry: LedgerEntry) => void;
 };
 
 export const EntryList = ({
@@ -89,6 +91,7 @@ export const EntryList = ({
   onMove,
   splitting,
   showPayments = true,
+  onEditPayment,
 }: EntryListProps) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   // Phones: the day whose handles are out (⋯ → reorder).
@@ -297,14 +300,16 @@ export const EntryList = ({
                   {mine && (
                     <>
                       {/* Wider screens: icon buttons, shown on the row's hover. */}
-                      {/* A payment is changed in its own sheet (balances), not here. */}
-                      {!payment && (
+                      {/* A payment is changed in its own sheet (the settle sheet). */}
+                      {(!payment || onEditPayment) && (
                         <button
                           type="button"
                           className="EntryList__icon"
                           aria-label={`Edit ${category}`}
                           title="edit"
-                          onClick={() => setEditingId(entry.id)}
+                          onClick={() =>
+                            payment ? onEditPayment?.(entry) : setEditingId(entry.id)
+                          }
                         >
                           <Icon type="pencil" size={20} />
                         </button>
@@ -333,8 +338,13 @@ export const EntryList = ({
                           </button>
                         )}
                       >
-                        {!payment && (
-                          <MenuItem icon="pencil" onSelect={() => setEditingId(entry.id)}>
+                        {(!payment || onEditPayment) && (
+                          <MenuItem
+                            icon="pencil"
+                            onSelect={() =>
+                              payment ? onEditPayment?.(entry) : setEditingId(entry.id)
+                            }
+                          >
                             edit
                           </MenuItem>
                         )}

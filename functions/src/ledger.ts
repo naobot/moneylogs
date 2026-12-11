@@ -17,7 +17,7 @@ import { startsCountingOnDay } from "./noSpendPlan";
 import { userTracksLog } from "./trackedLogs";
 import { reportError, withSentry } from "./sentry";
 import { isStampOnly, mayNeedStamp, SplitEntry } from "./splitPlan";
-import { hasSplit, stampEntry, syncBalances } from "./split";
+import { hasSplit, notifyPayment, stampEntry, syncBalances } from "./split";
 
 /**
  * What logging spending earns its author: today's check-in (and the copper coin for a first
@@ -150,6 +150,14 @@ export const recomputeLedgerMonth = onDocumentWritten(
             await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });
         } catch (error) {
           reportError(error, { action: "void_no_spend_day", level: "warning" });
+        }
+      }
+      // The other side hears about a new one (payment_recorded); edits stay quiet.
+      if (!before) {
+        try {
+          await notifyPayment(db, ledgerId, ledger, event.params.entryId, after);
+        } catch (error) {
+          reportError(error, { action: "payment_notice", level: "warning" });
         }
       }
       return;

@@ -3,6 +3,7 @@ import type { IconType } from "@/components/Icon";
 import { Currency } from "@/types/user";
 import { formatAmount } from "@/utils/ledgerEntries";
 import { postLinkHref } from "@/utils/postLink";
+import { paymentNoticeWords } from "../../functions/src/paymentNoticePlan";
 import {
   isMilestoneAchievementType,
   MILESTONE_ACHIEVEMENTS,
@@ -166,6 +167,19 @@ export const NOTIFICATION_TYPES: Specs = {
         ? "new entries split the new way; what's logged keeps its split"
         : undefined,
     href: (n) => `/l/${n.groupId}`,
+  },
+  payment_recorded: {
+    label: "Members recording a payment with you",
+    defaultEnabled: true,
+    email: "on",
+    icon: "dollar",
+    describe: (n) => [
+      { keep: n.actorName },
+      ` ${paymentNoticeWords(n.direction)} in `,
+      { keep: n.groupName },
+    ],
+    detail: (n) => amount(n.amount, n.currency),
+    href: (n) => `/l/${n.groupId}/balances`,
   },
   log_ending: {
     label: "A log is about to end",

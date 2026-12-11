@@ -51,11 +51,13 @@ import LedgerSummary from "./LedgerSummary";
 import StatsInsights from "./StatsInsights";
 import FixedCostsSwitch from "./FixedCostsSwitch";
 import { useChartFixed } from "./useChartFixed";
-import { fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
+import PaymentsSwitch from "./PaymentsSwitch";
+import { useChartPayments } from "./useChartPayments";
+import { isPayment } from "../../../../functions/src/ledgerAggregate";
+import { chartHiddenIds, fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
 
 const TREND_MONTHS = 6;
 const NO_ROLLUPS: ReadonlyArray<LedgerRollup> = [];
-const NO_IDS: ReadonlySet<string> = new Set();
 
 type LedgerStatsProps = {
   ledger: Ledger;
@@ -103,6 +105,7 @@ export const LedgerStatsPanel = ({
 }: LedgerStatsProps) => {
   const [chartMode, setChartMode] = useState<"bars" | "cumulative">("bars");
   const [fixedShown, setFixedShown] = useChartFixed();
+  const [paymentsShown, setPaymentsShown] = useChartPayments();
   const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
   const { currency, currencies, setPicked } = useStatsCurrency(ledger, month, entries, rollups);
   const sublogLinks = useSublogLinks(ledger.categories ?? []);
@@ -127,9 +130,11 @@ export const LedgerStatsPanel = ({
   const budget = budgetSummary({ month, today, currency, agg, categories, totals });
   const editTotal =
     onEditTotal && canEditTotal(month, today) ? () => onEditTotal(currency) : undefined;
-  // The graphs (day by day, by person, the trend) can leave fixed costs out.
+  // The graphs (day by day, by person, the trend) can leave fixed costs out, and loans
+  // and paybacks (split costs).
   const fixed = fixedIdsOf(categories);
-  const hidden = fixedShown ? NO_IDS : fixed;
+  const hasPayments = entries.some(isPayment);
+  const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
   const hiddenKey = [...hidden].join();
   const chartAgg = useMemo(
     () =>
@@ -267,6 +272,9 @@ export const LedgerStatsPanel = ({
 
           {hasEntries && fixed.size > 0 && (
             <FixedCostsSwitch checked={fixedShown} onChange={setFixedShown} />
+          )}
+          {hasEntries && hasPayments && (
+            <PaymentsSwitch checked={paymentsShown} onChange={setPaymentsShown} />
           )}
 
           {hasEntries && (

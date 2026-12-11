@@ -26,6 +26,8 @@ import {
   SplitSettings,
   sumSplitNets,
 } from "./splitPlan";
+import { paymentNotice } from "./paymentNoticePlan";
+import { blockersAmong } from "./blocks";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -174,7 +176,7 @@ const notifySplitChanged = async (
   await batch.commit();
 };
 
-const usersByUid = async (db: Firestore, uids: ReadonlyArray<string>) => {
+export const usersByUid = async (db: Firestore, uids: ReadonlyArray<string>) => {
   const unique = [...new Set(uids)];
   const found: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   for (let i = 0; i < unique.length; i += 30) {
@@ -185,6 +187,57 @@ const usersByUid = async (db: Firestore, uids: ReadonlyArray<string>) => {
     found.push(...snap.docs);
   }
   return found;
+};
+
+/**
+ * Tell the other side of a new payment (split costs) about it, when they're a member:
+ * "Sam paid you ¥ 4,100", or "Sam recorded a payment from you". One per payment, under
+ * its id, so a retried trigger doesn't send it twice. The name is the author's own
+ * display name, not the entry's authorName (the client sets that, and the rules don't
+ * check it), and nobody hears from someone they've blocked (PR #423 review).
+ */
+export const notifyPayment = async (
+  db: Firestore,
+  ledgerId: string,
+  ledger: FirebaseFirestore.DocumentData,
+  entryId: string,
+  entry: {
+    kind?: unknown;
+    from?: unknown;
+    to?: unknown;
+    authorUid?: unknown;
+    [k: string]: unknown;
+  },
+): Promise<void> => {
+  const memberUids = Array.isArray(ledger.memberUids) ? (ledger.memberUids as string[]) : [];
+  const notice = paymentNotice(entry, memberUids);
+  if (!notice) return;
+  const authorUid = entry.authorUid as string;
+  const users = await usersByUid(db, [notice.recipientUid, authorUid]);
+  const user = users.find((u) => u.get("userId") === notice.recipientUid);
+  const actor = users.find((u) => u.get("userId") === authorUid);
+  if (!user) return;
+  if (actor && (await blockersAmong(db, actor.id, [user.id])).size) return;
+  const actorName = actor?.get("displayName");
+  await inbox(db, user.id)
+    .doc(`payment_${entryId}`)
+    .create({
+      type: "payment_recorded",
+      logKind: "ledger",
+      groupId: ledgerId,
+      groupName: typeof ledger.title === "string" ? ledger.title : "",
+      actorName: typeof actorName === "string" && actorName ? actorName : "someone",
+      direction: notice.direction,
+      amount: typeof entry.amount === "number" ? entry.amount : 0,
+      currency: typeof entry.currency === "string" ? entry.currency : "",
+      entryId,
+      createdAt: FieldValue.serverTimestamp(),
+      readAt: null,
+    })
+    // Already there: an earlier run of this trigger sent it.
+    .catch((error: { code?: number }) => {
+      if (error?.code !== 6) throw error;
+    });
 };
 
 /**
