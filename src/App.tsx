@@ -27,6 +27,7 @@ import UpdateRequired from "@/features/native/UpdateRequired";
 import { useRequiredUpdate } from "@/features/native/useRequiredUpdate";
 import { DefaultCurrencyPrompt } from "@/features/account/DefaultCurrencyPrompt";
 import { CurrenciesIntro } from "@/features/account/CurrenciesIntro";
+import HomeSplitIntro from "@/features/ledger/split/intro/HomeSplitIntro";
 import YearReviewHost from "@/features/yearReview/YearReviewHost";
 
 import { Auth } from "@/pages/auth";
@@ -133,6 +134,7 @@ const App = () => {
       <LastPageTracker />
       <DefaultCurrencyPrompt />
       <CurrenciesIntro />
+      <HomeSplitIntro />
       <YearReviewHost />
       <Layout
         banner={

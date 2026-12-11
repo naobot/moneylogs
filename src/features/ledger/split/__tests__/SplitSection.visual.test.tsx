@@ -15,6 +15,9 @@ vi.mock("@/hooks/useLedgerSplitQuery", () => ({
     restorePerson: { mutate: vi.fn(), isLoading: false },
   }),
 }));
+// The "how splitting works" slides record when they're seen; stubbed so no Firebase app
+// starts (CI has no key).
+vi.mock("@/hooks/useUserQuery", () => ({ updateUserFields: vi.fn(async () => {}) }));
 vi.mock("@/hooks/useToastContext", () => ({ useToastContext: () => ({ showToast: vi.fn() }) }));
 vi.mock("@/hooks/useLedgerBalances", () => ({
   useLedgerBalances: () => ({

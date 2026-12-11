@@ -106,6 +106,8 @@ export type AnalyticsEvents = {
     from: "home" | "wizard" | "link_form" | "visit" | "help" | "categories" | "sidebar";
     result: "finished" | "skipped";
   };
+  /** The "split costs" slides closed: opened by themselves on Home, or from Manage. */
+  split_intro: { from: "home" | "manage"; result: "finished" | "skipped" };
 
   // Social / profile
   update_profile: Record<string, never>;
