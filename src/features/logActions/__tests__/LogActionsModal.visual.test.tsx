@@ -70,14 +70,34 @@ describe("LogActionsModal (visual)", () => {
     await v.sizes("manage log sheet");
   });
 
+  // Manage widens on wider screens (600px medium, 680px wide); the confirm doesn't.
+  it("wider screens: Manage widens in steps, still one column", async () => {
+    const width = () =>
+      document.querySelector(".Modal__content.LogActions")!.getBoundingClientRect().width;
+    await page.viewport(1100, 900);
+    v.render(modal);
+    await v.settled();
+    expect(width()).toBe(600);
+    await page.viewport(1440, 900);
+    await v.settled();
+    expect(width()).toBe(680);
+    await v.snapshot("manage log wide");
+  });
+
   it("wide: the confirm step in a 450px box", async () => {
     await page.viewport(1440, 900);
     v.render(modal);
     await v.settled();
+    expect(
+      document.querySelector(".Modal__content.LogActions")!.getBoundingClientRect().width,
+    ).toBe(680);
     act(() => exitRow("delete").click());
     await v.settled();
     expect(document.querySelector(".Modal__title")?.textContent).toBe("delete financial log");
     expect(document.querySelector(".LogActions__confirm .Field__box")).not.toBeNull();
+    expect(
+      document.querySelector(".Modal__content.LogActions")!.getBoundingClientRect().width,
+    ).toBe(450);
     await v.snapshot("delete log wide");
   });
 

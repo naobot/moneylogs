@@ -1,3 +1,4 @@
+@use "@/constants.scss";
 @use "@/ui-size" as *;
 @use "@/states" as *;
 
@@ -285,5 +286,18 @@
   > h4 {
     padding-bottom: 0;
     border-bottom: 0;
+  }
+}
+
+// Manage has grown to as many as seven sections (Dec 2026), so on wider screens it
+// widens in steps, as the categories window does: 600px, then 680px. Still one column;
+// the leave / delete confirms keep the 450px box.
+.Modal__content.LogActions--manage {
+  @media (min-width: constants.$breakpoint-md) {
+    --modal-width: 600px;
+  }
+
+  @media (min-width: constants.$breakpoint-xl) {
+    --modal-width: 680px;
   }
 }

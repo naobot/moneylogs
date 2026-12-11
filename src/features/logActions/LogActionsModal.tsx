@@ -410,7 +410,13 @@ export const LogActionsModal = ({
         .join(" · ");
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} disabled={pending} className="LogActions">
+    // The main view widens on wide screens (LogActions--manage); the confirms stay 450px.
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      disabled={pending}
+      className="LogActions LogActions--manage"
+    >
       <Modal.Header title={`manage ${noun}`} />
       <Modal.Body>
         <LogIdentity
