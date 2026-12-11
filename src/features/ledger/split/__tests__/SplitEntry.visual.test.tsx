@@ -41,7 +41,42 @@ const personal: EntrySplitting = {
   nameOf: (id) => (id === "uid-me" ? "you" : "Mum"),
 };
 
-/** The entry form's split chip, paid by, and the split sheet (mockups SplitSheet, PaidBy). */
+const sheetDefault = () => ({
+  parts: { "uid-me": 1, "uid-sam": 1, "uid-kai": 1 },
+  note: "Food uses the log's split: equal.",
+});
+
+/** Opens the folded add form, if it's folded. */
+const unfold = (container: HTMLElement) => {
+  const bar = container.querySelector<HTMLButtonElement>(".EntryForm__bar");
+  if (bar) act(() => bar.click());
+};
+
+const addForm = (splitting: EntrySplitting, extra: { paidBy?: string } = {}) => (
+  <div style={{ minHeight: 420 }}>
+    <EntryForm
+      mode="add"
+      categories={CATEGORIES}
+      initial={{
+        kind: "spend",
+        amount: "9000",
+        currency: "JPY",
+        categoryId: "food",
+        date: "2026-12-10",
+        note: "lunch",
+        ...extra,
+      }}
+      isSaving={false}
+      onSubmit={async () => {}}
+      splitting={splitting}
+    />
+  </div>
+);
+
+/**
+ * The entry form's [÷] and chip, and the split sheet with who paid (mockups SplitSheet,
+ * PaidBy). An entry that isn't split looks as it did before split costs (review).
+ */
 describe("splitting an entry (visual)", () => {
   const v = useVisualHarness();
 
@@ -51,9 +86,9 @@ describe("splitting an entry (visual)", () => {
         isOpen
         onClose={() => {}}
         split={{ parts: { "uid-me": 4000, "uid-sam": 5000 }, mode: "exact" }}
-        youPaid
-        defaultParts={{ "uid-me": 1, "uid-sam": 1, "uid-kai": 1 }}
-        defaultNote="Food uses the log's split: equal."
+        paidBy={undefined}
+        payers={[]}
+        defaultFor={sheetDefault}
         participants={trip}
         you="uid-me"
         amount={9000}
@@ -65,110 +100,81 @@ describe("splitting an entry (visual)", () => {
     await v.sizes("split sheet · amounts");
   });
 
+  it("the add form, nothing split: only [÷] beside [↻] [-]", async () => {
+    v.render(addForm({ ...personal, addPerson: async () => "p-new0000001" }));
+    unfold(v.container);
+    expect(v.container.querySelector(".EntryForm__splitButton")).not.toBeNull();
+    expect(v.container.querySelector(".EntryForm__splitChip")).toBeNull();
+    await v.sizes("add form · not split");
+  });
+
   it("the add form in a personal log, paid by Mum", async () => {
-    v.render(
-      <div style={{ minHeight: 420 }}>
-        <EntryForm
-          mode="add"
-          categories={CATEGORIES}
-          initial={{
-            kind: "spend",
-            amount: "9000",
-            currency: "JPY",
-            categoryId: "food",
-            date: "2026-12-10",
-            note: "lunch",
-            paidBy: "p-mum0000001",
-          }}
-          isSaving={false}
-          onSubmit={async () => {}}
-          splitting={personal}
-        />
-      </div>,
+    v.render(addForm(personal, { paidBy: "p-mum0000001" }));
+    unfold(v.container);
+    expect(v.container.querySelector(".EntryForm__splitChip")?.textContent).toContain(
+      "Mum paid · you owe 4,500 JPY",
     );
-    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
-    if (bar) act(() => bar.click());
-    expect(v.container.textContent).toContain("÷ you and Mum · 4,500 JPY each");
-    expect(v.container.textContent).toContain("You owe Mum 4,500 JPY.");
     await v.sizes("add form · paid by Mum");
   });
 
-  // A personal log nobody else is in yet: paid by offers someone new…, and the chip asks
-  // "should split?" rather than saying "just mine" (split costs review).
-  const alone: EntrySplitting = {
-    log: { split: { on: true, since: "2026-12-01" }, memberUids: ["uid-me"], peopleIds: [] },
-    participants: [{ id: "uid-me", name: "Alice", kind: "member", you: true }],
-    you: "uid-me",
-    nameOf: () => "you",
-    addPerson: async () => "p-new0000001",
-  };
-  const aloneForm = (
-    <div style={{ minHeight: 420 }}>
-      <EntryForm
-        mode="add"
-        categories={CATEGORIES}
-        initial={{
-          kind: "spend",
-          amount: "1200",
-          currency: "JPY",
-          categoryId: "food",
-          date: "2026-12-10",
-          note: "ramen",
-        }}
-        isSaving={false}
-        onSubmit={async () => {}}
-        splitting={alone}
-      />
-    </div>
-  );
-
-  it("the add form with nobody else yet: should split?", async () => {
-    v.render(aloneForm);
-    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
-    if (bar) act(() => bar.click());
-    expect(v.container.querySelector(".SplitChip")?.textContent).toContain("should split?");
-    await v.sizes("add form · should split");
-  });
-
-  it("wide: paid by and the chip on one row, what it means under both", async () => {
+  it("wide: the chip between the date and [÷] [-]", async () => {
     await v.viewport({ width: 1440, height: 900 });
-    v.render(
-      <div style={{ maxWidth: 800, minHeight: 300 }}>
-        <EntryForm
-          mode="add"
-          categories={CATEGORIES}
-          initial={{
-            kind: "spend",
-            amount: "9000",
-            currency: "JPY",
-            categoryId: "food",
-            date: "2026-12-10",
-            note: "lunch",
-            paidBy: "p-mum0000001",
-          }}
-          isSaving={false}
-          onSubmit={async () => {}}
-          splitting={{ ...personal, addPerson: async () => "p-new0000001" }}
-        />
-      </div>,
-    );
-    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
-    if (bar) act(() => bar.click());
+    v.render(<div style={{ maxWidth: 800 }}>{addForm(personal, { paidBy: "p-mum0000001" })}</div>);
+    unfold(v.container);
     await v.settled();
-    const paid = v.container.querySelector(".PaidBy")!.getBoundingClientRect();
-    const chip = v.container.querySelector(".SplitChip")!.getBoundingClientRect();
-    const effect = v.container.querySelector(".PaidBy__effect")!.getBoundingClientRect();
-    expect(chip.left).toBeGreaterThan(paid.right);
-    expect(Math.abs(chip.bottom - paid.bottom)).toBeLessThan(2);
-    expect(effect.top).toBeGreaterThanOrEqual(chip.bottom);
-    await v.snapshot("add form wide · paid by beside the split");
+    const date = v.container.querySelector(".EntryForm__cell--date")!.getBoundingClientRect();
+    const chip = v.container.querySelector(".EntryForm__splitChip")!.getBoundingClientRect();
+    const tools = v.container.querySelector(".EntryForm__tools")!.getBoundingClientRect();
+    expect(chip.left).toBeGreaterThanOrEqual(date.right - 1);
+    expect(chip.right).toBeLessThanOrEqual(tools.left + 1);
+    await v.snapshot("add form wide · paid by Mum");
   });
 
-  it("add someone, from paid by", async () => {
-    v.render(aloneForm);
-    const bar = v.container.querySelector<HTMLButtonElement>(".EntryForm__bar");
-    if (bar) act(() => bar.click());
-    const paidBy = [...v.container.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
+  it("the split sheet with paid by Mum", async () => {
+    v.render(
+      <SplitSheet
+        isOpen
+        onClose={() => {}}
+        split={null}
+        paidBy="p-mum0000001"
+        payers={[personal.participants[1]]}
+        defaultFor={() => ({
+          parts: { "uid-me": 1, "p-mum0000001": 1 },
+          note: "Mum paid, so it's split half and half with you.",
+        })}
+        participants={personal.participants}
+        you="uid-me"
+        amount={9000}
+        currency="JPY"
+        onAddPerson={async () => "p-new0000001"}
+        onDone={() => {}}
+      />,
+    );
+    expect(document.body.textContent).toContain("You owe Mum 4,500 JPY.");
+    await v.sizes("split sheet · paid by Mum");
+  });
+
+  it("the split sheet, adding who paid", async () => {
+    v.render(
+      <SplitSheet
+        isOpen
+        onClose={() => {}}
+        split={null}
+        paidBy={undefined}
+        payers={[]}
+        defaultFor={() => ({
+          parts: { "uid-me": 1 },
+          note: "Food uses the log's split: just you.",
+        })}
+        participants={[personal.participants[0]]}
+        you="uid-me"
+        amount={1200}
+        currency="JPY"
+        onAddPerson={async () => "p-new0000001"}
+        onDone={() => {}}
+      />,
+    );
+    const paidBy = [...document.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
       (b) => b.value === "",
     )!;
     act(() => paidBy.click());
@@ -176,10 +182,8 @@ describe("splitting an entry (visual)", () => {
       document.querySelector<HTMLElement>('[role="option"][data-value="__add_person"]')!.click(),
     );
     await v.settled();
-    expect(document.querySelector(".AddPersonSheet .Modal__title")?.textContent).toBe(
-      "add someone",
-    );
-    await v.sizes("add someone sheet");
+    expect(document.querySelector(".SplitSheet__add")?.textContent).toContain("who paid?");
+    await v.sizes("split sheet · someone new paid");
   });
 
   it("entry rows: just mine, just Bob's, custom", async () => {

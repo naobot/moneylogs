@@ -1,4 +1,5 @@
 @use "@/ui-size" as *;
+@use "@/states" as *;
 
 // Split costs in Manage (2026-12, split costs epic; mockups ManageSplit + PeopleManage):
 // the switch, then label-and-value rows (split from, proportions), the proportions editor
@@ -174,6 +175,48 @@
     font-variant-numeric: tabular-nums;
   }
 
+  // Paid by, and what that means for you, above the split.
+  &__paid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+  }
+
+  &__effect {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  // Someone new, by name, in place: a sheet on a sheet would lose the split.
+  &__add {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+  }
+
+  &__addActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--gap-inside);
+  }
+
+  &__addLink {
+    min-height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+
+    @include hover("&:focus-visible") {
+      text-decoration: underline;
+      outline: none;
+    }
+  }
+
   &__foot {
     display: flex;
     justify-content: space-between;
@@ -181,49 +224,5 @@
     margin: 0;
     font-size: var(--phone-small);
     font-weight: 700;
-  }
-}
-
-// The entry form's split chip and paid-by row (mockups Main, PaidBy).
-.SplitChip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap-between);
-  width: 100%;
-  min-height: var(--tap-target);
-  padding: 0 var(--gap-between);
-  box-sizing: border-box;
-  font: inherit;
-  font-size: var(--phone-small);
-  text-align: left;
-  color: var(--ink);
-  background: none;
-  border: var(--border-hairline) dotted var(--ink);
-  border-radius: 0;
-  cursor: pointer;
-
-  @media (hover: hover) {
-    &:hover {
-      border-style: solid;
-    }
-  }
-}
-
-// Still the default, and nobody else pays a share: a question, in the muted ink a
-// placeholder uses, rather than "just mine" (split costs review).
-.SplitChip--ask {
-  color: var(--ink-muted);
-}
-
-.PaidBy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-inside);
-
-  &__effect {
-    margin: 0;
-    font-size: var(--phone-small);
-    color: var(--ink-muted);
   }
 }

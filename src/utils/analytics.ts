@@ -155,8 +155,10 @@ export type AnalyticsEvents = {
   split_toggled: { on: boolean; shared: boolean };
   /** Default proportions saved, for the whole log or one category. */
   split_defaults_changed: { level: "log" | "category"; equal: boolean };
-  /** A person without an account added; count: how many the log has now. */
-  /** From Manage, or from the entry form's paid by → someone new…. */
+  /**
+   * A person without an account added; count: how many the log has now. From Manage, or
+   * from the entry form's split sheet (paid by, or "+ someone new").
+   */
   person_added: { count: number; from: "manage" | "entry_form" };
   person_removed: Record<string, never>;
   /** A removed person put back (their balance reopened). */
