@@ -9,8 +9,9 @@ vi.mock("@/config/firebase-config", () => ({
   analytics: null,
 }));
 import EntryForm, { type EntrySplitting } from "@/features/ledger/components/EntryForm";
+import EntryList from "@/features/ledger/components/EntryList";
 import SplitSheet from "@/features/ledger/split/SplitSheet";
-import { LedgerCategory } from "@/types/ledger";
+import { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { useVisualHarness } from "@/test/visual";
 import type { Participant } from "@/utils/split";
 import "@/features/ledger/components/Ledger.scss";
@@ -90,5 +91,66 @@ describe("splitting an entry (visual)", () => {
     expect(v.container.textContent).toContain("÷ you and Mum · 4,500 JPY each");
     expect(v.container.textContent).toContain("You owe Mum 4,500 JPY.");
     await v.sizes("add form · paid by Mum");
+  });
+
+  it("entry rows: just mine, just Bob's, custom", async () => {
+    const bali: EntrySplitting = {
+      log: { split: { on: true, since: "2026-12-01" }, memberUids: ["uid-me", "uid-bob"] },
+      participants: [
+        { id: "uid-me", name: "Alice", kind: "member", you: true },
+        { id: "uid-bob", name: "Bob", kind: "member", you: false },
+      ],
+      you: "uid-me",
+      nameOf: (id) => (id === "uid-me" ? "you" : "Bob"),
+    };
+    const entry = (id: string, fields: Partial<LedgerEntry>) =>
+      ({
+        id,
+        currency: "USD",
+        categoryId: "food",
+        date: "2026-12-07",
+        month: "2026-12",
+        authorName: fields.authorUid === "uid-bob" ? "Bob" : "Alice",
+        ...fields,
+      }) as LedgerEntry;
+    v.render(
+      <EntryList
+        entries={[
+          entry("a", {
+            amount: 150,
+            authorUid: "uid-bob",
+            note: "Surf lesson",
+            categoryId: "travel",
+            split: { parts: { "uid-bob": 1 }, mode: "mine" },
+          }),
+          entry("b", {
+            amount: 60,
+            authorUid: "uid-bob",
+            note: "Scooter",
+            split: { parts: { "uid-me": 2, "uid-bob": 1 }, mode: "shares" },
+          }),
+          entry("c", {
+            amount: 12,
+            authorUid: "uid-me",
+            note: "Postcards",
+            split: { parts: { "uid-me": 1 }, mode: "mine" },
+          }),
+        ]}
+        categories={CATEGORIES}
+        currentUid="uid-me"
+        today="2026-12-10"
+        showAuthors
+        isSavingEdit={false}
+        isDeleting={false}
+        onEdit={async () => {}}
+        onDelete={async () => {}}
+        splitting={bali}
+      />,
+    );
+    const text = v.container.textContent ?? "";
+    expect(text).toContain("just Bob's");
+    expect(text).toContain("just mine");
+    expect(text).toContain("÷ custom");
+    await v.sizes("entry rows · split marks");
   });
 });

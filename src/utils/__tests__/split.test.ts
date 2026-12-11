@@ -5,6 +5,7 @@ import {
   peopleToShow,
   withPersonRestored,
   entrySplitMark,
+  splitMarkWords,
   paidByEffect,
   paymentWords,
   sheetError,
@@ -242,6 +243,23 @@ describe("entry rows", () => {
     expect(entrySplitMark({ split: { parts: { a: 1 }, mode: "paused" } })).toBeNull();
     expect(entrySplitMark({ split: { parts: { a: 2, b: 1 }, mode: "shares" } })).toBe("custom");
     expect(entrySplitMark({ split: { parts: { a: 1 }, mode: "mine" } })).toBe("mine");
+  });
+
+  it("says whose an entry kept to one person is, from where you stand", () => {
+    const bobs = { authorUid: "bob", split: { parts: { bob: 1 }, mode: "mine" as const } };
+    expect(splitMarkWords(bobs, "bob", "Bob")).toBe("just mine");
+    expect(splitMarkWords(bobs, "alice", "Bob")).toBe("just Bob's");
+    // Their name still loading: nothing wrong shown meanwhile.
+    expect(splitMarkWords(bobs, "alice", undefined)).toBe("just theirs");
+    expect(splitMarkWords(bobs, "alice", "deleted user")).toBe("just deleted user's");
+    expect(
+      splitMarkWords(
+        { authorUid: "bob", split: { parts: { bob: 2, alice: 1 }, mode: "shares" } },
+        "alice",
+        "Bob",
+      ),
+    ).toBe("÷ custom");
+    expect(splitMarkWords({ authorUid: "bob" }, "alice", "Bob")).toBeNull();
   });
 
   it("says a payment from where you stand", () => {
