@@ -47,6 +47,11 @@ export type UserTutorials = {
    * made since (the welcome wizard asks for their currencies), so they never see it.
    */
   currenciesIntro?: Timestamp;
+  /**
+   * When the "split costs" slides first opened (by themselves on Home, or from Manage).
+   * Set at sign-up for accounts made since, so Home never announces it to them.
+   */
+  splitIntro?: Timestamp;
 };
 
 export type UserData = {

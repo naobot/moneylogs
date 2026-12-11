@@ -157,7 +157,11 @@ async function register(persona: Persona) {
     createdAt: serverTimestamp(),
     groups: [],
     onboardingPending: true,
-    tutorials: { categoryEmojiIntro: serverTimestamp(), currenciesIntro: serverTimestamp() },
+    tutorials: {
+      categoryEmojiIntro: serverTimestamp(),
+      currenciesIntro: serverTimestamp(),
+      splitIntro: serverTimestamp(),
+    },
   });
   await updateProfile(user, { displayName: persona.displayName });
   return { uid: user.uid, userDocId: ref.id };
@@ -244,11 +248,12 @@ async function lapse(
     { merge: true },
   );
   await ownerWrite(`ledgers/${ledgerId}`, { createdAt: joined }, { merge: true });
-  // An account from before category emoji and every currency: both one-time
-  // announcements are still to come.
+  // An account from before category emoji, every currency and split costs: the
+  // one-time announcements are still to come.
   await updateDoc(userRef, {
     "tutorials.categoryEmojiIntro": deleteField(),
     "tutorials.currenciesIntro": deleteField(),
+    "tutorials.splitIntro": deleteField(),
   });
 }
 

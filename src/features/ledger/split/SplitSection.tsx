@@ -32,6 +32,7 @@ import {
   earliestSplitSince,
   peopleToShow,
 } from "@/utils/split";
+import SplitIntro from "./intro/SplitIntro";
 import "./split.scss";
 
 const failed = (err: unknown, action: string) => {
@@ -51,6 +52,7 @@ export const SplitSection = ({ ledger }: { ledger: Ledger }) => {
   const { showToast } = useToastContext();
   const { updateSplit } = useLedgerSplitQuery();
   const [error, setError] = useState<string | null>(null);
+  const [introOpen, setIntroOpen] = useState(false);
   const memberDocIds = useMemo(() => (ledger.members ?? []).map((m) => m.id), [ledger.members]);
   const profiles = useProfiles(memberDocIds);
   const participants = splitParticipants(
@@ -102,6 +104,12 @@ export const SplitSection = ({ ledger }: { ledger: Ledger }) => {
         disabled={updateSplit.isLoading}
         onChange={(next) => void toggle(next)}
       />
+      <p className="LogActions__note">
+        <button type="button" className="SublogHelp" onClick={() => setIntroOpen(true)}>
+          how splitting works
+        </button>
+      </p>
+      <SplitIntro isOpen={introOpen} from="manage" onClose={() => setIntroOpen(false)} />
       {on && (
         <>
           <div className="SplitSection__row">

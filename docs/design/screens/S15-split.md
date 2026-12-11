@@ -84,6 +84,12 @@ the code wins.
    - `payment_recorded` goes to the other member: push and email on. One per payment, named with the author's own
      display name, and never to someone who has blocked the author. Edits and deletes don't notify.
 
+10. **Intro slides** ("split costs", the shared Slides window): what's new, turning it on, logging what you paid and
+    the chip, balances, settling up, people without an account, and what counts as spending, drawn from the seeded
+    examples. Home opens them once per account (`tutorials.splitIntro`, set when they open; new accounts have it set
+    at sign-up), with an "introducing split costs!" slide first; Manage → split costs → "how splitting works" opens
+    them any time. A PR preview build shows them on every page load and never records them.
+
 ## Empty and first-run
 
 - **Splitting off** (every existing log, `home` in the seed): nothing changes anywhere, and there's no balances view.
