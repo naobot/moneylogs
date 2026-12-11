@@ -152,6 +152,60 @@ describe("LogActionsModal (visual)", () => {
     await v.sizes("manage shared log leave");
   });
 
+  // Wide screens: a 720px box with the sections listed down the left; the list marks
+  // the one in view and scrolls the column to the one tapped.
+  it("wide: a shared log's sections listed beside a scrolling column", async () => {
+    await page.viewport(1440, 900);
+    const filler = (label: string) => (
+      <section className="LogActions__section">
+        <h4>{label}</h4>
+        <p>
+          A setting this log has. It takes a few lines here, as the real ones do, so the column has
+          something to scroll.
+        </p>
+        <p style={{ height: 120 }} />
+      </section>
+    );
+    v.render(
+      <LogActionsModal
+        isOpen
+        onClose={() => {}}
+        logId="g1"
+        logTitle="household"
+        kind="financial"
+        creatorUid="uid-1"
+        memberIds={["doc-1", "doc-2"]}
+        onInvite={() => {}}
+        settings={
+          <>
+            {filler("currency")}
+            {filler("split costs")}
+            {filler("part of another log")}
+          </>
+        }
+      />,
+    );
+    await v.settled();
+    const box = document.querySelector<HTMLElement>(".Modal__content.LogActions--hub")!;
+    expect(box.getBoundingClientRect().width).toBe(720);
+    const items = () => [...document.querySelectorAll<HTMLElement>(".LogActions__navItem")];
+    expect(items().map((b) => b.textContent)).toEqual([
+      "currency",
+      "split costs",
+      "part of another log",
+      "just for you",
+      "leave or delete",
+    ]);
+    expect(items()[0].getAttribute("aria-current")).toBe("true");
+    await v.snapshot("manage log wide");
+
+    const column = document.querySelector<HTMLElement>(".LogActions__column")!;
+    act(() => items()[4].click());
+    await expect.poll(() => column.scrollTop).toBeGreaterThan(0);
+    await expect.poll(() => items()[4].getAttribute("aria-current")).toBe("true");
+    await v.snapshot("manage log wide scrolled");
+  });
+
   it("phone: the leave confirm names who takes over", async () => {
     await page.viewport(390, 844);
     v.render(shared);

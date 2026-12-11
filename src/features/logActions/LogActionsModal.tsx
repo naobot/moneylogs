@@ -1,5 +1,6 @@
 import { trackingChoice } from "@/utils/trackedLogs";
-import { ReactNode, useState } from "react";
+import cx from "classnames";
+import { ReactNode, useRef, useState } from "react";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useNavigate } from "react-router-dom";
 import { httpsCallable } from "firebase/functions";
@@ -24,6 +25,9 @@ import { personalLedgerId } from "@/utils/personalLedger";
 import LogIdentity from "./LogIdentity";
 import LogVisibilitySection from "./LogVisibilitySection";
 import LogTrackedSwitch from "./LogTrackedSwitch";
+import ManageNav from "./ManageNav";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { MEDIUM_UP_QUERY } from "@/utils/mediaQueries";
 import type { LogVisibility } from "@/utils/logVisibility";
 
 import { canLeaveLog, leaveSuccessorId } from "./leaveLog";
@@ -128,6 +132,9 @@ export const LogActionsModal = ({
 }: LogActionsModalProps) => {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
+  // Wide screens: a wider box with the sections listed down the left (ManageNav).
+  const wide = useMediaQuery(MEDIUM_UP_QUERY);
+  const column = useRef<HTMLDivElement>(null);
   // Deleting and leaving are two steps: the button here, then a confirm modal that takes
   // this one's place (not stacked, so Escape only backs out one step).
   const [confirming, setConfirming] = useState<false | "delete" | "leave">(false);
@@ -410,99 +417,107 @@ export const LogActionsModal = ({
         .join(" · ");
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} disabled={pending} className="LogActions">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      disabled={pending}
+      className={cx("LogActions", { "LogActions--hub": wide })}
+    >
       <Modal.Header title={`manage ${noun}`} />
-      <Modal.Body>
-        <LogIdentity
-          logId={logId}
-          logTitle={logTitle}
-          kind={kind}
-          meta={meta}
-          canRename={isCreator}
-          onInvite={onInvite}
-        />
-
-        {kind === "social" && visibility && (
-          <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
-        )}
-
-        {settings}
-
-        <section className="LogActions__section">
-          <h4>just for you</h4>
-          <Switch
-            className="LogActions__archive"
-            label="hide from my lists"
-            hint={
-              archived
-                ? 'Archived. Find it under "my logs" on your profile.'
-                : kind === "financial"
-                  ? "Archives it for you only, and untracks it. You can still open it."
-                  : "Archives it for you only. You can still open it."
-            }
-            checked={archived}
-            disabled={!user || pending}
-            onChange={() => void toggleArchive()}
+      <Modal.Body className="LogActions__body">
+        {wide && <ManageNav column={column} />}
+        <div ref={column} className="LogActions__column">
+          <LogIdentity
+            logId={logId}
+            logTitle={logTitle}
+            kind={kind}
+            meta={meta}
+            canRename={isCreator}
+            onInvite={onInvite}
           />
-          {failed && <p className="error-message">Couldn't update that. Please try again.</p>}
-          {kind === "financial" && (
-            <LogTrackedSwitch
-              className="LogActions__tracked"
-              logId={logId}
-              logTitle={logTitle}
-              from="manage"
-            />
-          )}
-        </section>
 
-        {(canLeave || isCreator) && (
-          <section className="LogActions__section LogActions__danger">
-            <h4>
-              <span aria-hidden="true">! </span>
-              {canLeave && isCreator ? "leave or delete" : canLeave ? "leave" : "delete"}
-            </h4>
-            <ul className="LogActions__exits">
-              {canLeave && (
-                <li>
-                  <button
-                    type="button"
-                    className="LogActions__exit"
-                    disabled={pending}
-                    onClick={() => setConfirming("leave")}
-                  >
-                    <span className="LogActions__exitText">
-                      <strong>leave this {noun}</strong>
-                      <span>
-                        What you added stays, under your name.
-                        {isCreator && " Someone else becomes its creator."}
-                      </span>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </button>
-                </li>
-              )}
-              {isCreator && (
-                <li>
-                  <button
-                    type="button"
-                    className="LogActions__exit"
-                    disabled={pending}
-                    onClick={() => setConfirming("delete")}
-                  >
-                    <span className="LogActions__exitText">
-                      <strong>delete this {noun}</strong>
-                      <span>
-                        Gone for everyone in it, with all its{" "}
-                        {kind === "financial" ? "entries" : "posts"}. Can't be undone.
-                      </span>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </button>
-                </li>
-              )}
-            </ul>
+          {kind === "social" && visibility && (
+            <LogVisibilitySection logId={logId} visibility={visibility} canEdit={isCreator} />
+          )}
+
+          {settings}
+
+          <section className="LogActions__section">
+            <h4>just for you</h4>
+            <Switch
+              className="LogActions__archive"
+              label="hide from my lists"
+              hint={
+                archived
+                  ? 'Archived. Find it under "my logs" on your profile.'
+                  : kind === "financial"
+                    ? "Archives it for you only, and untracks it. You can still open it."
+                    : "Archives it for you only. You can still open it."
+              }
+              checked={archived}
+              disabled={!user || pending}
+              onChange={() => void toggleArchive()}
+            />
+            {failed && <p className="error-message">Couldn't update that. Please try again.</p>}
+            {kind === "financial" && (
+              <LogTrackedSwitch
+                className="LogActions__tracked"
+                logId={logId}
+                logTitle={logTitle}
+                from="manage"
+              />
+            )}
           </section>
-        )}
+
+          {(canLeave || isCreator) && (
+            <section className="LogActions__section LogActions__danger">
+              <h4>
+                <span aria-hidden="true">! </span>
+                {canLeave && isCreator ? "leave or delete" : canLeave ? "leave" : "delete"}
+              </h4>
+              <ul className="LogActions__exits">
+                {canLeave && (
+                  <li>
+                    <button
+                      type="button"
+                      className="LogActions__exit"
+                      disabled={pending}
+                      onClick={() => setConfirming("leave")}
+                    >
+                      <span className="LogActions__exitText">
+                        <strong>leave this {noun}</strong>
+                        <span>
+                          What you added stays, under your name.
+                          {isCreator && " Someone else becomes its creator."}
+                        </span>
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </li>
+                )}
+                {isCreator && (
+                  <li>
+                    <button
+                      type="button"
+                      className="LogActions__exit"
+                      disabled={pending}
+                      onClick={() => setConfirming("delete")}
+                    >
+                      <span className="LogActions__exitText">
+                        <strong>delete this {noun}</strong>
+                        <span>
+                          Gone for everyone in it, with all its{" "}
+                          {kind === "financial" ? "entries" : "posts"}. Can't be undone.
+                        </span>
+                      </span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </section>
+          )}
+        </div>
       </Modal.Body>
       <Modal.Actions>
         <Modal.CancelButton text="close" />
