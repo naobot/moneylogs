@@ -156,7 +156,8 @@ export type AnalyticsEvents = {
   /** Default proportions saved, for the whole log or one category. */
   split_defaults_changed: { level: "log" | "category"; equal: boolean };
   /** A person without an account added; count: how many the log has now. */
-  person_added: { count: number };
+  /** From Manage, or from the entry form's paid by → someone new…. */
+  person_added: { count: number; from: "manage" | "entry_form" };
   person_removed: Record<string, never>;
   /** A removed person put back (their balance reopened). */
   person_restored: Record<string, never>;

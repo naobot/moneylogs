@@ -2,6 +2,7 @@ import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import type { LedgerPerson } from "@/types/ledger";
 import {
+  newPersonId,
   namesIn,
   nextSplit,
   openBalance,
@@ -72,8 +73,20 @@ export const useLedgerSplitQuery = () => {
     });
   };
 
-  const addPersonFn = ({ ledgerId, uid, name }: { ledgerId: string; uid: string; name: string }) =>
-    changePeople(ledgerId, (people) => withPersonAdded(people, name, uid));
+  /** Adds someone, and gives back their id, so a form can pick them straight away. */
+  const addPersonFn = async ({
+    ledgerId,
+    uid,
+    name,
+  }: {
+    ledgerId: string;
+    uid: string;
+    name: string;
+  }): Promise<string> => {
+    const id = newPersonId();
+    await changePeople(ledgerId, (people) => withPersonAdded(people, name, uid, id));
+    return id;
+  };
 
   const renamePersonFn = ({ ledgerId, id, name }: { ledgerId: string; id: string; name: string }) =>
     changePeople(ledgerId, (people) => withPersonRenamed(people, id, name));

@@ -295,7 +295,7 @@ const PeopleEditor = ({ ledger }: { ledger: Ledger }) => {
     setError(null);
     try {
       await addPerson.mutate({ ledgerId: ledger.id, uid: user.userId, name });
-      track("person_added", { count: people.length + 1 });
+      track("person_added", { count: people.length + 1, from: "manage" });
       setName("");
     } catch (err) {
       setError(failed(err, "add_person"));
