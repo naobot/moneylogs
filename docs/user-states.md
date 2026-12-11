@@ -37,6 +37,10 @@ behind as "deleted user", just as it would in production.
 - Bob has a shelf on his profile.
 - Her drawer header's "N/32 see all" opens the whole collection, which shows what she keeps, plus a ? for everything still out there. Give away both acorns and the acorn stays in the collection, dotted and faded ("had once", from `users.knickKnacksKept`). A new user (`fresh@`) sees "0/N see all" and a sheet of only ?s. Friends' profiles never show the collection, only the shelf.
 
+**Alice's split costs.** `bali 2026` splits with Bob from the 1st of this month, and Bob owes her USD 80. Her
+personal log splits with "Mum", a person without an account, who owes her CAD 77. `Alice + Bob home` splits nothing
+(the "off" case). See F6i.
+
 **Invite links** (the seed prints them; the codes are fixed):
 
 - friend: `http://localhost:5173/invite/alice-0001`
@@ -65,6 +69,7 @@ values in bold. Those are the ones that get missed.
 | This month    | **no entries yet** · under budget · near / over budget · **no budgets set**                                                                                                                                                                                                                                                                                                                                                                                                        | ledger `months/{YYYY-MM}`, category budgets                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Past budgets  | **never edited** (past months use today's budgets) · edited (months up to the edit keep their own)                                                                                                                                                                                                                                                                                                                                                                                 | ledger `budgetSnapshots/{YYYY-MM}`                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Scheduled     | **none** (a fixed category shows only `[+ scheduled payment]` and its help) · own · someone else's (shared log, read-only) · paused                                                                                                                                                                                                                                                                                                                                                | ledger `schedules/{id}` (`nextDue`/`nextDueAt` server-only), entries `scheduleId`, `scheduled_logged` notifications                                                                                                                                                                                                                                                                                                                                                              |
+| Split costs   | **off** (every log until turned on; no balances view, nothing changes) · on, **just turned on** (balances: all square) · owed / owing · **solo log, no people yet** · paid by a person · payments hidden on this device · **a member left owing** ("someone who left" with no entry of theirs to name them)                                                                                                                                                                        | ledger `split` (`on`, `since`, `weights`, `byCategory`), `people` / `peopleIds`, entries `split`, `paidBy`, `kind: "payment"` with `from` / `to`, server-only `balances/current`, `split_changed` / `payment_recorded` notifications                                                                                                                                                                                                                                             |
 | Sublogs       | **none** · parent · sublog · **shared sublog with members outside the parent** · unlinked (past months frozen) · **intro not seen**                                                                                                                                                                                                                                                                                                                                                | `sublogLinks/{linkId}` (server-only), ledger `parentLink` and category `sublog` (link id only), parent `hasRollups` and `rollups/{YYYY-MM}__{linkId}`, `tutorials.sublogIntro`, `sublog_counted` notifications                                                                                                                                                                                                                                                                   |
 | Place         | **no city** (timezone only, or a bare zone: no local lines, no lookups) · city picked · buddy weather/holiday/season lines on (default with a city) / **off** · **city picked before Dec 2026 without coordinates** (until backfill-place-coords)                                                                                                                                                                                                                                  | `users.timezone`, `users.timezonePlace`, `users.placeCoords` (rounded 0.1°) + `users.placeCountry`, all private (not in `profiles/`); `users.buddyLocal`; last answer kept per device in `ML__buddy_local_{userDocId}` (3 h, same day + city; cleared on sign-out)                                                                                                                                                                                                               |
 | Currencies    | **never set** (accounts from before Dec 2026: pickers offer the 11 common ones, and /me lists them as "other currencies" until changed; Home asks once to confirm, `users.tutorials.currenciesIntro`) · **new account, none added** (pickers offer only the default, plus search) · own list (pickers offer it, the default first, plus the log's currency and the current one) · **one added from a picker's search** (kept from then on)                                         | `users.defaultCurrency`, `users.currencies` (every currency they use, default included; set by the welcome wizard, the /me profile and search picks), `ML__lastCurrency` (a new post's first row)                                                                                                                                                                                                                                                                                |
@@ -245,8 +250,8 @@ in her personal log), then Bob, then a new-user persona for the first-run case.
   budget meter, breakdown and charts include them; last month includes business too (it was linked for all months). The entries view has a
   "↳ business · N entries" row on each day it had spending, counted in the day's subtotal, and the add form
   doesn't offer the linked categories (a hint links to them instead).
-- Bali: the footer pinned under the entries says her spending counts as bali in personal. Only Alice's USD 420 counts,
-  not Bob's USD 380. As Bob, the same line doesn't name her personal log, and his entries stay out.
+- Bali: the footer pinned under the entries says her spending counts as bali in personal. Only Alice's own USD 720 counts,
+  not Bob's USD 290 (payments, like Bob's USD 200 payback, never count in a roll-up). As Bob, the same line doesn't name her personal log, and his entries stay out.
 - Home: business and bali hang under personal on a tree line; as Bob, bali is a card of its own.
 - The intro ("what's a sublog?") opens by itself once, on Home, for anyone who has logged before (in a log
   besides their personal one, or an entry in it). As `empty@test.com` it waits until after their first entry.
@@ -317,6 +322,30 @@ As: Alice (seeded with entries from January on), on a dev build, with `?review-d
   review (hello, then that's 2026: the total slide needs something spent).
 - Untracked: untrack Alice's personal log (Manage → "tracked", or /me#tracking), reopen the review: it's rebuilt
   without that log's spending. Track it again and it comes back.
+
+### F6i. Splitting costs
+
+As: Alice and Bob in two windows (seeded: `bali 2026` splits, and Alice's personal log splits with "Mum"), then
+`empty@test.com` for the first-run case. Spec: `docs/design/screens/S15-split.md`.
+
+- `bali 2026` → balances: Alice is owed USD 80 by Bob. To settle up lists "Bob → you"; "everyone" shows +80 / −80;
+  recent payments has Bob's USD 200 payback. Her inbox has his `payment_recorded`. Bob sees the same from his side.
+- Entries: the surf lesson reads "just mine", the scooter "÷ custom". Bob's payment reads "Bob paid you" in the list.
+  The title bar eye (wide) or the ⋯ menu (phone) hides payments on this device only, and the day's total stays the same.
+- Settle up as Bob for the USD 80: the amount is pre-filled. After saving, both see "all square", and the month's total
+  across both of them doesn't change. Delete the payment from recent payments and the balance comes back.
+- Add an entry as Alice: the chip reads "÷ you and Bob · … each". The split sheet's shares and amounts work, "amounts"
+  only accepts a sum equal to the entry, and "just mine" is there only because she paid. Changing the log's
+  proportions in Manage sends Bob a `split_changed` and leaves older entries as they were.
+- Personal log: balances show Mum owing CAD 77. Log a lunch "paid by Mum": the form says what she's owed, and the
+  month's total doesn't move until Alice pays her back. Lend Mum something, then record her paying it back: the two
+  cancel out in the total. In Manage, Mum can't be removed until she's square.
+- Leave `bali 2026` as Bob while he owes: the confirm warns, and leaving still works. Alice's balances keep him as a
+  former member, and she can still record his payment.
+- Stats: "loans & paybacks" in the graph switch hides payments from the graphs (`ML__stats_hide_payments`).
+- Empty case: `home` (splitting off) has no balances view and nothing new in the form. As `empty@test.com`, turn
+  splitting on in the personal log: the people list shows with its empty name field. Balances say all square until
+  someone is added and something is logged.
 
 ### F7. Leaving
 
