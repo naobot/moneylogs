@@ -52,14 +52,19 @@ the code wins.
    - Once the log has people, a "paid by" select appears, with a one-line effect: "You owe Mum CAD 23. Nothing has left
      your hands yet: it counts as spending once you pay them back."
 4. **Entry rows.**
-   - A "÷ custom" or "just mine" mark, and "paid by Mum".
+   - A "÷ custom" mark, or for an entry its author kept to themselves, "just mine" on your own and "just Bob's" on
+     someone else's (their profile name; "just theirs" while it loads; a former member by the name on the entry). And
+     "paid by Mum".
    - Payment rows read "you paid Mum" or "Bob paid you". The amount carries the sign of the cash: paying out adds, being
      paid back comes off.
    - The day's total keeps payments even when they're hidden.
 5. **Show payments.** Payments show in the entries list by default. A per-device switch per log
    (`ML__show_payments_{ledgerId}`) sits in the entries view's ⋯ menu on phones and in the title bar on wide screens.
 6. **Balances view** (`/l/:id/balances`) is a fourth view beside entries | stats | search, only while splitting is on.
-   - Headline: "you're owed USD 80" / "you owe …" / "you're all square", with "split since 1 Dec" under it.
+   - Headline: "you're owed USD 80" / "you owe …" / "you're all square", with "split since …" under it. The date
+     follows the viewer's date-format preference (Display → date order), with the weekday, and the year only when it
+     isn't this year. With the default (day month) it reads "split since tue 1 dec"; month-day gives "tue dec 1", and
+     ISO "tue 12-01".
    - "To settle up · fewest payments": one row per transfer, "Bob → you USD 80", with Settle on the rows you're part of.
    - "Everyone": a table of +/− per person and currency, with former members marked ("· not in the log"). Under it:
      "+ is owed money, − owes."

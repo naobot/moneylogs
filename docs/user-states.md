@@ -330,7 +330,7 @@ As: Alice and Bob in two windows (seeded: `bali 2026` splits, and Alice's person
 
 - `bali 2026` → balances: Alice is owed USD 80 by Bob. To settle up lists "Bob → you"; "everyone" shows +80 / −80;
   payments has Bob's USD 200 payback. Her inbox has his `payment_recorded`. Bob sees the same from his side.
-- Entries: the surf lesson reads "just mine", the scooter "÷ custom". Bob's payment reads "Bob paid you" in the list.
+- Entries: as Alice the surf lesson reads "just Bob's" (as Bob, "just mine"), the scooter "÷ custom". Bob's payment reads "Bob paid you" in the list.
   The title bar eye (wide) or the ⋯ menu (phone) hides payments on this device only, and the day's total stays the same.
 - Settle up as Bob for the USD 80: the amount is pre-filled. After saving, both see "all square", and the month's total
   across both of them doesn't change. Delete the payment from payments and the balance comes back.

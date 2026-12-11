@@ -437,6 +437,24 @@ export const splitChipLabel = (
 };
 
 /** The mark an entry row gets for its split: picked by hand, or just the logger's. */
+/**
+ * An entry row's split mark, from where the viewer stands: "÷ custom", "just mine" on
+ * their own entry kept to themselves, and "just Bob's" on someone else's (PR #424
+ * review: it said "just mine" to everyone). `authorName` is undefined while it loads,
+ * which reads "just theirs" rather than a wrong name.
+ */
+export const splitMarkWords = (
+  entry: Pick<LedgerEntry, "split" | "authorUid">,
+  viewerUid: string | undefined,
+  authorName: string | undefined,
+): string | null => {
+  const mark = entrySplitMark(entry);
+  if (mark === "custom") return "÷ custom";
+  if (mark !== "mine") return null;
+  if (entry.authorUid === viewerUid) return "just mine";
+  return authorName ? `just ${authorName}'s` : "just theirs";
+};
+
 export const entrySplitMark = (entry: Pick<LedgerEntry, "split">): "custom" | "mine" | null => {
   const mode = entry.split?.mode;
   if (mode === "mine") return "mine";

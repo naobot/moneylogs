@@ -36,7 +36,7 @@ import Button from "@/components/Button";
 import SectionLabel from "@/components/SectionLabel";
 import EntryForm, { type EntrySplitting } from "./EntryForm";
 import { isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
-import { entrySplitMark, paymentWords } from "@/utils/split";
+import { paymentWords, splitMarkWords } from "@/utils/split";
 import { reportError } from "@/utils/reportError";
 import { SublogDayRow, SublogPaths, withSublogDays } from "@/utils/sublogs";
 import { SublogName } from "@/features/ledger/sublogs/SublogName";
@@ -205,13 +205,20 @@ export const EntryList = ({
             const category = payment
               ? paymentWords(entry, currentUid, (id) => splitting?.nameOf(id) ?? "someone")
               : resolved.name;
-            const mark = entrySplitMark(entry);
+            // Who kept it to themselves: a member by their profile (undefined while it
+            // loads), anyone else by the name on the entry ("deleted user" once deleted).
+            const author = splitting?.participants.find((p) => p.id === entry.authorUid);
+            const mark = splitMarkWords(
+              entry,
+              currentUid,
+              author ? author.name : entry.authorName || undefined,
+            );
             const paidByName =
               entry.paidBy && splitting ? splitting.nameOf(entry.paidBy) : undefined;
             const marks = [
               payment ? "loans & paybacks" : null,
               paidByName ? `paid by ${paidByName}` : null,
-              mark === "custom" ? "÷ custom" : mark === "mine" ? "just mine" : null,
+              mark,
             ].filter((m): m is string => !!m);
             if (editingId === entry.id) {
               return (
