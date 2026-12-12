@@ -343,7 +343,7 @@ As: Alice and Bob in two windows (seeded: `bali 2026` splits, and Alice's person
 - Add an entry as Alice: the chip reads "÷ you and Bob · … each". The split sheet's shares and amounts work, "amounts"
   only accepts a sum equal to the entry, and "just mine" is there only because she paid. Changing the log's
   proportions in Manage sends Bob a `split_changed` and leaves older entries as they were.
-- Personal log: balances show Mum owing CAD 77. Log a lunch "paid by Mum": the form says what she's owed, and the
+- Personal log: balances show Mum owing CAD 77. Log a lunch "paid by Mum" (from `[÷]`): the chip says what she's owed, and the
   month's total doesn't move until Alice pays her back. Lend Mum something, then record her paying it back: the two
   cancel out in the total. In Manage, Mum can't be removed until she's square.
 - Leave `bali 2026` as Bob while he owes: the confirm warns, and leaving still works. Alice's balances keep him as a

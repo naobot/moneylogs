@@ -379,18 +379,29 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // Set to repeat: pressed is a state, so it stays inverted.
-  &__repeat[aria-pressed="true"] {
+  // Set to repeat, or split / paid by someone else: pressed is a state, so it stays
+  // inverted.
+  &__repeat[aria-pressed="true"],
+  &__splitButton[aria-pressed="true"] {
     background: var(--inverse-surface);
     color: var(--inverse-ink);
   }
 
-  // What Add will do besides logging it ("↻ monthly · 6th ×"), beside the date: waiting,
-  // so a dotted frame.
-  &__repeatChip {
+  // The chips beside the date: a repeat, and who paid or how it's split.
+  &__chips {
     grid-area: repeat;
     justify-self: start;
     align-self: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-inside);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  // What Add will do besides logging it ("↻ monthly · 6th ×"), beside the date: waiting,
+  // so a dotted frame. The split chip ("Mum paid · ÷ you and Mum") wears the same.
+  &__repeatChip {
     display: inline-flex;
     align-items: stretch;
     max-width: 100%;
@@ -461,43 +472,6 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // A log that splits costs: how it's split (and who paid) gets a row above the action
-  // (split costs epic, mockups Main / PaidBy).
-  &__fields--split {
-    grid-template-areas:
-      "date fold"
-      "category amount"
-      "note note"
-      "split split"
-      "actions actions";
-
-    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-      grid-template-areas:
-        "date date fold"
-        "category amount amount"
-        "note note note"
-        "split split actions";
-    }
-
-    &.EntryForm__fields--repeat {
-      grid-template-areas:
-        "date fold"
-        "repeat repeat"
-        "category amount"
-        "note note"
-        "split split"
-        "actions actions";
-
-      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-        grid-template-areas:
-          "date repeat fold"
-          "category amount amount"
-          "note note note"
-          "split split actions";
-      }
-    }
-  }
-
   // Editing an entry in a wide list: one row, like the row it replaces.
   @media (min-width: constants.$breakpoint-xl) {
     &--edit .EntryForm__fields {
@@ -505,10 +479,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       grid-template-areas: "date category amount note actions";
     }
 
-    &--edit .EntryForm__fields--split {
+    // Paid by someone else or split by hand: its chip under the row.
+    &--edit .EntryForm__fields--repeat {
       grid-template-areas:
         "date category amount note actions"
-        "split split split split .";
+        "repeat repeat repeat repeat .";
     }
   }
 
@@ -532,39 +507,6 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 
     &--note {
       grid-area: note;
-    }
-
-    &--split {
-      grid-area: split;
-      display: flex;
-      flex-direction: column;
-      gap: var(--gap-between);
-    }
-
-    // With "paid by": stacked on phones (paid by, the chip, then what it means); wider,
-    // paid by and the chip share a row and the line runs under both (split costs review).
-    &--paidBy {
-      @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-areas:
-          "paid chip"
-          "effect effect";
-        align-items: end;
-        gap: var(--gap-inside) var(--gap-between);
-
-        > .PaidBy {
-          grid-area: paid;
-        }
-
-        > .SplitChip {
-          grid-area: chip;
-        }
-
-        > .PaidBy__effect {
-          grid-area: effect;
-        }
-      }
     }
   }
 

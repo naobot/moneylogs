@@ -89,7 +89,7 @@ const LedgerEntries = ({
 
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
   const logSplitting = useEntrySplitting(ledger);
-  // The add and edit forms can add someone from "paid by" (someone new…).
+  // The add and edit forms can add someone from their split sheet ([÷]).
   const { addPerson } = useLedgerSplitQuery();
   const addPersonMutate = addPerson.mutate;
   const userUid = user?.userId;

@@ -43,7 +43,7 @@ const Down = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-/** The entry form's dotted chip that says how an entry will be split. */
+/** The entry form's [÷], drawn as a dotted chip so it reads as something to tap. */
 const Chip = ({ children }: { children: ReactNode }) => (
   <span className="SplitIntro__chip">{children}</span>
 );
@@ -123,8 +123,8 @@ const SPLIT_SLIDES: ReadonlyArray<Slide> = [
           <span className="IntroArt__caption">seafood dinner</span>
           <span className="MiniEntry__button">add</span>
         </div>
-        <Chip>÷ you and Bob · USD 60 each</Chip>
-        <Down>tap the chip to change it</Down>
+        <Chip>[÷]</Chip>
+        <Down>tap [÷] to split it another way</Down>
         <div className="SplitIntro__options">
           <span className="SplitIntro__option SplitIntro__option--on">equal</span>
           <span className="SplitIntro__option">shares</span>
@@ -133,7 +133,7 @@ const SPLIT_SLIDES: ReadonlyArray<Slide> = [
         </div>
       </Art>
     ),
-    text: "Whoever adds an entry paid for it. A chip under the amount shows how it's split. Tap it to split by shares or exact amounts, leave someone out, or keep the entry just yours.",
+    text: "Log as usual: whoever adds an entry paid for it, and it's split the log's way. Tap [÷] in the form to split by shares or exact amounts, leave someone out, keep it just yours, or say someone else paid.",
     example: (
       <>
         <b>For example:</b> Alice pays USD 120 for dinner and logs it as usual. Split equally, Bob

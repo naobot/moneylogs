@@ -436,23 +436,6 @@ export const splitChipLabel = (
   return `÷ ${ways}${each}`;
 };
 
-/**
- * The entry form's chip asks "should split?" instead of saying "just mine" while the
- * split is still the default and nobody but you would pay a share: "just mine" read like
- * a choice already made (split costs review). A split picked by hand says what it is.
- */
-export const asksToSplit = (
-  split: EntrySplit | null | undefined,
-  parts: SplitParts,
-  you: string,
-  paidBy: string | undefined,
-): boolean => {
-  if (paidBy) return false;
-  if (split && split.mode !== "default") return false;
-  const ids = Object.keys(cleanParts(parts));
-  return ids.length === 0 || (ids.length === 1 && ids[0] === you);
-};
-
 /** The mark an entry row gets for its split: picked by hand, or just the logger's. */
 /**
  * An entry row's split mark, from where the viewer stands: "÷ custom", "just mine" on

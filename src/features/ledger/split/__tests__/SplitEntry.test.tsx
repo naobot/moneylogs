@@ -92,8 +92,9 @@ describe("splitting an entry", () => {
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
   };
-  const openSheet = () =>
-    act(() => container.querySelector<HTMLButtonElement>(".SplitChip")!.click());
+  const splitButton = () => container.querySelector<HTMLButtonElement>(".EntryForm__splitButton");
+  const openSheet = () => act(() => splitButton()!.click());
+  const chip = () => container.querySelector(".EntryForm__splitChip");
   const sheet = () => document.querySelector(".SplitSheet");
   const button = (text: string) =>
     [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -107,7 +108,8 @@ describe("splitting an entry", () => {
       split: { parts: { me: 1, [MUM]: 1 }, mode: "equal" },
     });
     change(container.querySelector<HTMLInputElement>('input[type="date"]')!, "2026-12-01");
-    expect(container.querySelector(".SplitChip")).toBeNull();
+    expect(splitButton()).toBeNull();
+    expect(chip()).toBeNull();
     expect(container.textContent).toContain("isn't split");
     await submit();
     const input = onSubmit.mock.calls[0][0];
@@ -172,7 +174,7 @@ describe("splitting an entry", () => {
   });
 
   const combobox = (value: string) =>
-    [...container.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
+    [...document.querySelectorAll<HTMLButtonElement>('[role="combobox"]')].find(
       (b) => b.value === value,
     )!;
   const pick = (from: string, to: string) => {
@@ -191,7 +193,9 @@ describe("splitting an entry", () => {
 
   it("lets a stamped default split follow a new payer while splitting is on", async () => {
     edit({ ...lunch, split: { parts: { me: 2, sam: 1 }, mode: "default" } });
+    openSheet();
     pick("", MUM);
+    act(() => button("done").click());
     await submit();
     const input = onSubmit.mock.calls[0][0];
     expect(input.paidBy).toBe(MUM);
@@ -210,8 +214,11 @@ describe("splitting an entry", () => {
   it("names a payer who has since been removed from the log", () => {
     const OLD = "p-old0000001";
     edit({ ...lunch, paidBy: OLD }, { ...trip, nameOf: (id) => (id === OLD ? "Gran" : "someone") });
+    expect(chip()?.textContent).toContain("Gran paid");
+    openSheet();
     expect(combobox(OLD).textContent).toContain("Gran");
-    expect(container.querySelector(".PaidBy__effect")?.textContent).toContain("Gran");
+    expect(sheet()?.querySelector(".SplitSheet__effect")?.textContent).toContain("Gran");
+    act(() => button("cancel").click());
   });
 
   it("says a solo log's cost someone else paid is split half and half", () => {
@@ -227,8 +234,8 @@ describe("splitting an entry", () => {
     act(() => button("cancel")?.click());
   });
 
-  // Adding someone from the form (split costs review): paid by → someone new…, or the
-  // chip while nobody else is in the log.
+  // Split controls sit behind [÷], so an entry that isn't split looks as it always did
+  // (split costs review); someone new is added in the sheet.
   const alone = (addPerson?: (name: string) => Promise<string>): EntrySplitting => ({
     log: { split: { on: true, since: "2026-12-05" }, memberUids: ["me"], peopleIds: [] },
     participants: [trip.participants[0]],
@@ -236,69 +243,95 @@ describe("splitting an entry", () => {
     nameOf: (id) => (id === "me" ? "you" : "someone who left"),
     addPerson,
   });
-  const chip = () => container.querySelector<HTMLButtonElement>(".SplitChip");
   const typeName = (name: string) =>
-    change(document.querySelector<HTMLInputElement>(".AddPersonSheet input")!, name);
+    change(document.querySelector<HTMLInputElement>(".SplitSheet__add input")!, name);
 
-  it("asks should split? while the split is the default and just yours", () => {
-    edit(lunch, {
-      ...trip,
-      log: { ...trip.log, split: { on: true, since: "2026-12-05", weights: { me: 1 } } },
-    });
-    expect(chip()?.textContent).toContain("should split?");
-    expect(chip()?.classList.contains("SplitChip--ask")).toBe(true);
+  it("shows only [÷] for an entry on the log's split, and no paid by or chip", () => {
+    edit({ ...lunch, split: { parts: { me: 2, sam: 1 }, mode: "default" } });
+    expect(splitButton()?.getAttribute("aria-pressed")).toBe("false");
+    expect(chip()).toBeNull();
+    expect(container.textContent).not.toContain("paid by");
   });
 
-  it("says just mine once it's picked by hand", () => {
+  it("says a split picked by hand in a chip, and its × goes back to the default", async () => {
     edit({ ...lunch, split: { parts: { me: 1 }, mode: "mine" } });
     expect(chip()?.textContent).toContain("just mine");
-    expect(chip()?.classList.contains("SplitChip--ask")).toBe(false);
-  });
-
-  it("shows no split row in a log with nobody else and no way to add them", () => {
-    edit(lunch, alone());
+    expect(splitButton()?.getAttribute("aria-pressed")).toBe("true");
+    act(() => chip()!.querySelector<HTMLButtonElement>(".EntryForm__repeatChipClear")!.click());
     expect(chip()).toBeNull();
+    await submit();
+    expect(onSubmit.mock.calls[0][0].split ?? null).toBeNull();
   });
 
-  it("adds someone from paid by and makes them the payer", async () => {
+  it("says who paid and what you owe them", () => {
+    edit({ ...lunch, paidBy: MUM });
+    // The log's 2 : 1 between you and Sam: your 60 of the 90.
+    expect(chip()?.textContent).toContain("Mum paid · you owe 60 CAD");
+  });
+
+  it("offers no [÷] in a log with nobody else and no way to add them", () => {
+    edit(lunch, alone());
+    expect(splitButton()).toBeNull();
+  });
+
+  it("adds someone as who paid, from the sheet's paid by", async () => {
     const addPerson = vi.fn(async (_name: string) => "p-gran000001");
     edit(lunch, alone(addPerson));
-    expect(chip()?.textContent).toContain("should split?");
+    openSheet();
     pick("", "__add_person");
-    expect(document.querySelector(".AddPersonSheet")).not.toBeNull();
     typeName("Gran");
     await act(async () => button("add").click());
     expect(addPerson).toHaveBeenCalledWith("Gran");
-    expect(document.querySelector(".AddPersonSheet")).toBeNull();
+    expect(document.querySelector(".SplitSheet__add")).toBeNull();
     // Named straight away, before the log's snapshot has them.
-    expect(container.textContent).toContain("Gran");
+    expect(combobox("p-gran000001").textContent).toContain("Gran");
+    act(() => button("done").click());
+    expect(chip()?.textContent).toContain("Gran paid");
     await submit();
     expect(onSubmit.mock.calls[0][0].paidBy).toBe("p-gran000001");
   });
 
-  it("from the chip, with nobody else yet: adds someone, then opens the split", async () => {
+  it("adds someone to split with, ticked, from + someone new", async () => {
     const addPerson = vi.fn(async (_name: string) => "p-gran000001");
     edit(lunch, alone(addPerson));
-    act(() => chip()!.click());
+    openSheet();
+    act(() => button("+ someone new").click());
     typeName("Gran");
     await act(async () => button("add").click());
-    expect(sheet()).not.toBeNull();
-    act(() => button("cancel")?.click());
+    expect(sheet()?.textContent).toContain("Gran");
+    act(() => button("done").click());
     await submit();
-    expect(onSubmit.mock.calls[0][0].paidBy).toBeUndefined();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.paidBy).toBeUndefined();
+    expect(input.split).toEqual({ parts: { me: 1, "p-gran000001": 1 }, mode: "equal" });
   });
 
-  it("keeps the sheet open with the reason when the add is refused", async () => {
+  it("adds on Enter without saving the entry", async () => {
+    const addPerson = vi.fn(async (_name: string) => "p-gran000001");
+    edit(lunch, alone(addPerson));
+    openSheet();
+    act(() => button("+ someone new").click());
+    typeName("Gran");
+    const input = document.querySelector<HTMLInputElement>(".SplitSheet__add input")!;
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(addPerson).toHaveBeenCalledWith("Gran");
+    expect(onSubmit).not.toHaveBeenCalled();
+    act(() => button("cancel").click());
+  });
+
+  it("keeps the name and says why when the add is refused", async () => {
     const addPerson = vi.fn(async (_name: string): Promise<string> => {
       throw new Error("Someone in this log already has that name.");
     });
     edit(lunch, alone(addPerson));
+    openSheet();
     pick("", "__add_person");
     typeName("Mum");
     await act(async () => button("add").click());
-    expect(document.querySelector(".AddPersonSheet")?.textContent).toContain(
-      "already has that name",
-    );
+    expect(sheet()?.textContent).toContain("already has that name");
+    expect(document.querySelector<HTMLInputElement>(".SplitSheet__add input")?.value).toBe("Mum");
     act(() => button("cancel").click());
   });
 });

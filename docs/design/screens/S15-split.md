@@ -43,19 +43,20 @@ the code wins.
      the list are a name field ("e.g. Grandpa") and Add. The list shows whenever splitting is on or anyone is in it.
 2. **Category default.** Categories → a category → "split": the log's proportions (named), or its own.
 3. **Entry form.**
-   - A dotted chip shows how the entry will be split: "÷ you and Bob · USD 60 each", "÷ split 3 ways", "÷ custom" or
-     "just mine". Tapping it opens the split sheet.
-   - **Split sheet:** equal | shares | amounts (sub-choice segmented). Next comes a check row per participant with
-     their share at the right. With amounts, the foot reads "adds up to USD 120 ✓". If you paid, there's also a
-     "just mine · nobody owes anything for it" check. At the bottom are where the default comes from and "Use the
-     default". Nothing saves until Add or Save.
-   - A "paid by" select (you, the log's people, then "someone new…"), with a one-line effect: "You owe Mum CAD 23.
-     Nothing has left your hands yet: it counts as spending once you pay them back." "Someone new…" opens "add someone"
-     (a name; a taken name or a full list says why), and the new person becomes the payer. On wider screens paid by and
-     the chip share a row, the effect under both.
-   - While the split is still the default and nobody but you pays a share, the chip asks "should split?" in muted ink
-     instead of saying "just mine"; "just mine" is what it says once picked. In a log nobody else is in yet, the row
-     still shows, and the chip adds someone first, then opens the split sheet.
+   - An entry that isn't split looks as it did before split costs (split costs review): the only addition is `[÷]`
+     beside `[↻] [-]` in the add form, and beside Save when editing. It opens the split sheet.
+   - Someone else paid, or a split picked by hand: a dotted chip where a repeat's goes, "Mum paid · you owe CAD 23",
+     "÷ custom" or "just mine", with × back to the log's split, paid by you. `[÷]` stays pressed while it's set. An
+     entry on the log's split (a stamped default included) shows no chip.
+   - **Split sheet:** first "paid by" (you, the log's people, then "someone new…"), with a one-line effect: "You owe
+     Mum CAD 23. Nothing has left your hands yet: it counts as spending once you pay them back." Then equal | shares |
+     amounts (sub-choice segmented), a check row per participant with their share at the right, and "+ someone new"
+     under them. With amounts, the foot reads "adds up to USD 120 ✓". If you paid, there's also a "just mine · nobody
+     owes anything for it" check. At the bottom are where the default comes from and "Use the default". Nothing about
+     the entry saves until Add or Save.
+   - **Someone new** is added in the sheet, by name, in place (a taken name or a full list says why): from paid by
+     they become the payer; from "+ someone new" they're ticked into the split. In a log nobody else is in yet, `[÷]`
+     still shows when someone can be added (the log's own forms; not search or balances): that's the loan flow.
 4. **Entry rows.**
    - A "÷ custom" mark, or for an entry its author kept to themselves, "just mine" on your own and "just Bob's" on
      someone else's (their profile name; "just theirs" while it loads; a former member by the name on the entry). And

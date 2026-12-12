@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { KeyboardEvent, useState } from "react";
 
 import Button from "@/components/Button";
 import Check from "@/components/Check";
+import Field from "@/components/Field";
 import Modal from "@/components/Modal";
 import Segmented from "@/components/Segmented";
+import Select from "@/components/Select";
 import type { EntrySplit, SplitParts } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { formatAmount } from "@/utils/ledgerEntries";
 import {
+  MAX_PERSON_NAME,
+  paidByEffect,
   type Participant,
   type SheetMode,
   type SheetState,
@@ -18,6 +22,14 @@ import {
 } from "@/utils/split";
 import "./split.scss";
 
+/** The default split for the entry with a given payer (undefined: you). */
+export type SplitDefault = {
+  /** The default proportions (its category's, else the log's). */
+  parts: SplitParts;
+  /** Where the default comes from, said at the bottom: "Food uses the log's split: equal." */
+  note: string;
+};
+
 type SplitSheetProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -26,19 +38,27 @@ type SplitSheetProps = {
    * the proportions the entry was logged with); null: today's default, for a new entry.
    */
   split: EntrySplit | null;
-  /** You paid: "just mine" is offered only then (someone else paying is never yours alone). */
-  youPaid: boolean;
-  /** The default proportions for this entry (its category's, else the log's). */
-  defaultParts: SplitParts;
-  /** Where the default comes from, said at the bottom: "Food uses the log's split: equal." */
-  defaultNote: string;
+  /** Who paid: undefined for you. */
+  paidBy: string | undefined;
+  /**
+   * Who else can be named as the payer (the log's people, and a payer since removed). Left
+   * out, the sheet doesn't ask who paid (money in).
+   */
+  payers?: ReadonlyArray<Participant>;
+  /** The default split, for whoever paid. */
+  defaultFor: (paidBy: string | undefined) => SplitDefault;
   participants: ReadonlyArray<Participant>;
   /** Your uid. */
   you: string;
   amount: number;
   currency: Currency;
-  /** Done: the entry's own split, or null to go back to the default. */
-  onDone: (split: EntrySplit | null) => void;
+  /**
+   * Adds a person without an account and gives back their id; rejects with a message to
+   * show. Left out, the sheet offers no "someone new".
+   */
+  onAddPerson?: (name: string) => Promise<string>;
+  /** Done: the entry's own split (null: the default), and who paid. */
+  onDone: (split: EntrySplit | null, paidBy: string | undefined) => void;
 };
 
 const HINTS: Record<SheetMode, string> = {
@@ -47,10 +67,15 @@ const HINTS: Record<SheetMode, string> = {
   amounts: "Type what each person had.",
 };
 
+/** The paid-by select's "someone new…" option: never a person's id. */
+const ADD_PERSON = "__add_person";
+
 /**
- * How one entry is split (2026-12, split costs; mockup SplitSheet): equal between those
- * ticked, by shares, or by amounts that add up to the entry; or just mine. Nothing is
- * saved here: the form keeps it until Add or Save.
+ * Who paid for one entry and how it's split (2026-12, split costs; mockup SplitSheet).
+ * It opens from the entry form's [÷], so an entry that isn't split looks as it always did
+ * (split costs review). Who paid: you, someone in the log, or someone new added here. The
+ * split: equal between those ticked, by shares, or by amounts that add up to the entry;
+ * or just mine. Nothing is saved here: the form keeps it until Add or Save.
  */
 export const SplitSheet = ({ isOpen, onClose, ...rest }: SplitSheetProps) => (
   <Modal isOpen={isOpen} onClose={onClose} className="SplitSheet">
@@ -62,18 +87,23 @@ export const SplitSheet = ({ isOpen, onClose, ...rest }: SplitSheetProps) => (
 const SplitSheetForm = ({
   onClose,
   split,
-  youPaid,
-  defaultParts,
-  defaultNote,
+  paidBy,
+  payers,
+  defaultFor,
   participants,
   you,
   amount,
   currency,
+  onAddPerson,
   onDone,
 }: Omit<SplitSheetProps, "isOpen">) => {
+  const [paid, setPaid] = useState(paidBy);
+  // The split the sheet opened on. A stamped default follows a new payer, as it does in
+  // the form (PR #420 review).
+  const [base, setBase] = useState(split);
   const [state, setState] = useState<SheetState>(() => {
-    const opened = sheetFrom(split, defaultParts, participants);
-    return youPaid ? opened : { ...opened, mine: false };
+    const opened = sheetFrom(split, defaultFor(paidBy).parts, participants);
+    return paidBy ? { ...opened, mine: false } : opened;
   });
   // Done without a change keeps the entry's split as it was, never today's proportions
   // (PR #420 review).
@@ -91,6 +121,59 @@ const SplitSheetForm = ({
     setState((s) => ({ ...s, ...patch }));
   };
   const nameOf = (p: Participant) => (p.you ? "you" : (p.name ?? "…"));
+  const payer = paid ? payers?.find((p) => p.id === paid) : undefined;
+
+  const pay = (id: string | undefined) => {
+    setPaid(id);
+    if (touched) {
+      // Someone else paying is never yours alone.
+      if (id && state.mine) setState((s) => ({ ...s, mine: false }));
+      return;
+    }
+    // Untouched, the sheet shows the default for whoever paid.
+    const next = base?.mode === "default" ? null : base;
+    setBase(next);
+    const opened = sheetFrom(next, defaultFor(id).parts, participants);
+    setState(id ? { ...opened, mine: false } : opened);
+  };
+
+  // "Someone new": as who paid (from the select), or to split with (under the list).
+  const [adding, setAdding] = useState<null | "payer" | "split">(null);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const startAdding = (as: "payer" | "split") => {
+    setAdding(as);
+    setName("");
+    setAddError(null);
+  };
+  const add = async () => {
+    if (!onAddPerson || !name.trim() || saving) return;
+    setSaving(true);
+    setAddError(null);
+    try {
+      const id = await onAddPerson(name.trim());
+      if (adding === "payer") pay(id);
+      else
+        set({
+          included: { ...state.included, [id]: true },
+          values: { ...state.values, [id]: state.mode === "shares" ? "1" : "" },
+          mine: false,
+        });
+      setAdding(null);
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Couldn't add them. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  // Enter adds them and stays in the sheet: it mustn't reach the entry form.
+  const onNameKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    e.stopPropagation();
+    void add();
+  };
 
   return (
     <>
@@ -98,6 +181,61 @@ const SplitSheetForm = ({
         title={hasAmount ? `Split ${formatAmount(amount, currency)}` : "Split this entry"}
       />
       <Modal.Body className="SplitSheet__body">
+        {payers && (
+          <div className="SplitSheet__paid">
+            <Select
+              label="paid by"
+              value={paid ?? ""}
+              options={[
+                { value: "", label: "you" },
+                ...payers.map((p) => ({ value: p.id, label: p.name ?? "…" })),
+                ...(onAddPerson ? [{ value: ADD_PERSON, label: "someone new…" }] : []),
+              ]}
+              onChange={(id) => (id === ADD_PERSON ? startAdding("payer") : pay(id || undefined))}
+            />
+            {payer && (
+              <p className="SplitSheet__effect">
+                {paidByEffect(payer.name ?? "they", shares[you] ?? 0, amount, currency)}
+              </p>
+            )}
+          </div>
+        )}
+        {onAddPerson && adding && (
+          <div className="SplitSheet__add">
+            <Field
+              label={adding === "payer" ? "who paid?" : "add someone"}
+              placeholder="e.g. Mum"
+              value={name}
+              maxLength={MAX_PERSON_NAME}
+              autoFocus
+              autoComplete="off"
+              disabled={saving}
+              error={addError ?? undefined}
+              hint="Someone without an account: family, a flatmate, a friend you lend to. Only this log's members see them."
+              onKeyDown={onNameKey}
+              onChange={(e) => {
+                setName(e.target.value);
+                setAddError(null);
+              }}
+            />
+            <div className="SplitSheet__addActions">
+              <Button
+                text="cancel"
+                size="sm"
+                variant="secondary"
+                disabled={saving}
+                onClick={() => setAdding(null)}
+              />
+              <Button
+                text="Add"
+                size="sm"
+                loading={saving}
+                disabled={!name.trim()}
+                onClick={() => void add()}
+              />
+            </div>
+          </div>
+        )}
         <Segmented
           weight="sub"
           aria-label="split by"
@@ -145,6 +283,17 @@ const SplitSheetForm = ({
               </li>
             );
           })}
+          {onAddPerson && !adding && (
+            <li className="SplitSheet__row SplitSheet__row--add">
+              <button
+                type="button"
+                className="SplitSheet__addLink"
+                onClick={() => startAdding("split")}
+              >
+                + someone new
+              </button>
+            </li>
+          )}
         </ul>
         <p className="SplitSheet__foot">
           <span>
@@ -158,7 +307,7 @@ const SplitSheetForm = ({
           </span>
           {hasAmount && <span>{formatAmount(amount, currency)}</span>}
         </p>
-        {youPaid && (
+        {!paid && (
           <Check checked={state.mine} onChange={(mine) => set({ mine })}>
             just mine · nobody owes anything for it
           </Check>
@@ -167,14 +316,16 @@ const SplitSheetForm = ({
         {error === "bad-number" && (
           <p className="error-message">Use numbers above 0 for everyone ticked.</p>
         )}
-        <p className="SplitSheet__note">{defaultNote} Changing it here only changes this entry.</p>
-        {split && split.mode !== "default" && (
+        <p className="SplitSheet__note">
+          {defaultFor(paid).note} Changing it here only changes this entry.
+        </p>
+        {base && base.mode !== "default" && (
           <Button
             text="Use the default"
             size="sm"
             variant="secondary"
             onClick={() => {
-              onDone(null);
+              onDone(null, paid);
               onClose();
             }}
           />
@@ -185,9 +336,9 @@ const SplitSheetForm = ({
         <Button
           text="Done"
           variant="primary"
-          disabled={touched && !!error}
+          disabled={(touched && !!error) || saving}
           onClick={() => {
-            onDone(touched ? sheetSplit(state, you) : split);
+            onDone(touched ? sheetSplit(state, you) : base, paid);
             onClose();
           }}
         />
