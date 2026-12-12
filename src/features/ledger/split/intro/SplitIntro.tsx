@@ -231,7 +231,7 @@ const SPLIT_SLIDES: ReadonlyArray<Slide> = [
         </div>
       </Art>
     ),
-    text: "Add people who aren't on moneylogs by name, even in your personal log. Lend them money, or log something they paid for you. Only you and the log's members see them.",
+    text: "Add people who aren't on moneylogs by name, even in your personal log: from [÷] when you log something, or in Manage. Lend them money, or log something they paid for you. Only you and the log's members see them.",
     example: (
       <>
         <b>For example:</b> Alice lends Mum CAD 150 and gets CAD 50 back. Mum pays for dim sum, half
