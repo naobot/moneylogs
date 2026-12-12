@@ -16,6 +16,8 @@ export const NOTIFICATION_PREF_DEFAULTS = {
   log_ending: true,
   log_ended: true,
   sublog_counted: true,
+  split_changed: true,
+  payment_recorded: true,
   budget_approaching: true,
   budget_exceeded: true,
   budget_projected: true,
@@ -85,6 +87,9 @@ export const EMAIL_PREF_DEFAULTS = {
   log_ended: true,
   // Your spending showing in another log: worth hearing about even away from the app.
   sublog_counted: true,
+  split_changed: false,
+  // Money changing hands between you and someone: worth an email.
+  payment_recorded: true,
   budget_approaching: false,
   budget_exceeded: true,
   budget_projected: false,

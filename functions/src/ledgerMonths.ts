@@ -5,6 +5,7 @@ import { notifyLedgerBudgets } from "./ledgerBudgetNotify";
 import { freshMonth } from "./ledgerRepair";
 import { RollupDoc } from "./ledgerRollup";
 import { reportError } from "./sentry";
+import { splitLogOf } from "./splitPlan";
 
 /**
  * Rebuild one months/{YYYY-MM} summary from its entries, in a transaction. Deletes the
@@ -32,6 +33,7 @@ export const recomputeMonth = (
     const result = freshMonth(
       snap.docs.map((d) => d.data()),
       rollups,
+      splitLogOf(ledger.data()),
     );
     const rolledUp = "rolledUp" in result ? (result.rolledUp as Record<string, number>) : {};
     const empty = result.entryCount === 0 && Object.keys(rolledUp).length === 0;

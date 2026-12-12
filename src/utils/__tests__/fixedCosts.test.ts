@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { LedgerCategory, LedgerMonth } from "@/types/ledger";
-import { fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
+import { chartHiddenIds, fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
 
 const categories = [
   { id: "housing", name: "housing", order: 0 }, // fixed by default
@@ -32,5 +32,15 @@ describe("fixed costs in stats graphs", () => {
     expect(totalsWithoutFixed(month, fixedIdsOf(categories))).toEqual({ JPY: 25000, CAD: 20.05 });
     expect(totalsWithoutFixed(month, new Set())).toBe(month.totals);
     expect(totalsWithoutFixed(undefined, fixedIdsOf(categories))).toBeUndefined();
+  });
+});
+
+describe("chartHiddenIds", () => {
+  const fixed = new Set(["rent"]);
+  it("hides fixed costs and loans & paybacks, each on its own switch", () => {
+    expect([...chartHiddenIds(fixed, true, true)]).toEqual([]);
+    expect([...chartHiddenIds(fixed, false, true)]).toEqual(["rent"]);
+    expect([...chartHiddenIds(fixed, true, false)]).toEqual(["__payments"]);
+    expect([...chartHiddenIds(fixed, false, false)]).toEqual(["rent", "__payments"]);
   });
 });

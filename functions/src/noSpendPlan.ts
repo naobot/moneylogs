@@ -23,3 +23,29 @@ const isDay = (s: string): boolean => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.valueOf()) && d.toISOString().slice(0, 10) === s;
 };
+
+/**
+ * Whether an entry write puts the author's spending on its day for the first time, so a
+ * no-spend confirmation there no longer holds: logged, moved onto the day, or (split
+ * costs) a cost someone else paid corrected to the author's own (PR #420 review). A cost
+ * a person without an account paid isn't money out of the author's hands.
+ */
+export const startsCountingOnDay = (before: unknown, after: unknown): boolean => {
+  const paidByOther = (e: unknown) =>
+    typeof (e as { paidBy?: unknown } | undefined)?.paidBy === "string";
+  if (!after || paidByOther(after)) return false;
+  const day = (after as { date?: unknown }).date;
+  return !before || (before as { date?: unknown }).date !== day || paidByOther(before);
+};
+
+/**
+ * Whether an entry means `uid` logged spending on its day, so the day can't be confirmed
+ * as no-spend: theirs, and money out of their hands. A cost a person without an account
+ * paid isn't, and nor is a payment someone made them (split costs). The one test for the
+ * confirmation callable and the app's offers (PR #420 review).
+ */
+export const blocksNoSpend = (
+  e: { authorUid?: unknown; paidBy?: unknown; kind?: unknown; from?: unknown },
+  uid: string,
+): boolean =>
+  e.authorUid === uid && typeof e.paidBy !== "string" && !(e.kind === "payment" && e.from !== uid);

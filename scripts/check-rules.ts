@@ -1,7 +1,7 @@
 // scripts/check-rules.ts
 //
 // Checks the social-log Firestore rules (log_groups, log_posts, comments, processing),
-// plus ledger schedules, scheduled entries, budget snapshots, the `deleting` guards, the
+// plus ledger schedules, scheduled entries, budget snapshots, split costs, the `deleting` guards, the
 // server-only buddy caches, and blocks + reports,
 // against the local emulator: each case is a write the app makes, which must be allowed,
 // or a forged one, which must be denied. Run it after changing firestore.rules:
@@ -38,6 +38,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db, docPath, ownerWrite } from "./emulator";
+import { earliestSplitSince } from "../functions/src/splitPlan";
 
 // Outside the app tsconfig: declare the bit of Node this uses.
 declare const process: { exit(code?: number): never };
@@ -685,6 +686,255 @@ async function main() {
     updateDoc(income, { kind: deleteField(), updatedAt: serverTimestamp() }),
   );
   await allowed("the author deleting income", () => deleteDoc(income));
+
+  console.log("\nsplit costs (splits, people without an account, payments)");
+  // Alice and Bob share ledgerRef. Settings are stamped with who changed them.
+  // "Split from" goes back to the 1st of last month at most (earliestSplitSince).
+  const now = new Date();
+  const earliest = earliestSplitSince(now.toISOString().slice(0, 10));
+  const tooEarly = new Date(Date.parse(earliest) - 86_400_000).toISOString().slice(0, 10);
+  const splitSettings = (who: User, extra: Record<string, unknown> = {}) => ({
+    on: true,
+    since: earliest,
+    updatedBy: who.uid,
+    updatedAt: serverTimestamp(),
+    ...extra,
+  });
+  await allowed("a member turning splitting on", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice) }),
+  );
+  await denied("split settings stamped as someone else", () =>
+    updateDoc(ledgerRef, { split: splitSettings(bob) }),
+  );
+  await denied("splitting from before the 1st of last month", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: tooEarly }) }),
+  );
+  // A log that started splitting before the cut-off keeps its day through other changes.
+  await ownerWrite(
+    `ledgers/${ledgerRef.id}`,
+    { split: { on: true, since: "2025-06-01", updatedBy: alice.uid, updatedAt: new Date() } },
+    { merge: true },
+  );
+  await allowed("an older start day kept while turning splitting off", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: "2025-06-01", on: false }) }),
+  );
+  await denied("moving an older start day to another one before the cut-off", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: "2025-07-01" }) }),
+  );
+  await allowed("moving it into the window", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice) }),
+  );
+  await denied("split settings with a bad start day", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { since: "Nov 1" }) }),
+  );
+  await denied("log proportions naming a stranger", () =>
+    updateDoc(ledgerRef, { split: splitSettings(alice, { weights: { "not-a-member": 1 } }) }),
+  );
+  await allowed("a new ledger that starts splitting costs (create wizard)", () =>
+    setDoc(doc(collection(db, "ledgers")), {
+      title: "trip",
+      max_participants: 3,
+      members: [alice.ref],
+      memberUids: [alice.uid],
+      categories: [],
+      defaultCurrency: "JPY",
+      createdAt: serverTimestamp(),
+      createdBy: alice.uid,
+      split: splitSettings(alice, { since: "2026-12-10" }),
+    }),
+  );
+  const mum = "p-mum00001";
+  await allowed("adding a person without an account", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await denied("a person whose id looks like a uid", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: bob.uid, name: "Bob?", addedBy: alice.uid }],
+      peopleIds: [bob.uid],
+    }),
+  );
+  await denied("people out of step with their ids", () =>
+    updateDoc(ledgerRef, { people: [], peopleIds: [mum] }),
+  );
+  await denied("a person whose record isn't theirs (PR #420 review)", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: "p-other0001", name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await denied("a person who isn't a record at all", () =>
+    updateDoc(ledgerRef, { people: ["Mum"], peopleIds: [mum] }),
+  );
+  await denied("a person with no name", () =>
+    updateDoc(ledgerRef, { people: [{ id: mum, name: "", addedBy: alice.uid }], peopleIds: [mum] }),
+  );
+  await denied("deleting a person (past entries keep their names)", () =>
+    updateDoc(ledgerRef, { people: [], peopleIds: [] }),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [mum]: { JPY: -4500 }, [alice.uid]: { JPY: 4500 } },
+  });
+  await denied("removing a person who isn't square", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid, removed: true }],
+      peopleIds: [mum],
+    }),
+  );
+  await allowed("renaming a person who isn't square", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum (Ottawa)", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, { byMonth: {}, net: {} });
+  await allowed("removing a person and their proportions in one write", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid, removed: true }],
+      peopleIds: [mum],
+      split: splitSettings(alice),
+    }),
+  );
+  await allowed("putting them back (for the cases below)", () =>
+    updateDoc(ledgerRef, {
+      people: [{ id: mum, name: "Mum", addedBy: alice.uid }],
+      peopleIds: [mum],
+    }),
+  );
+  await allowed("log proportions naming members and a person", () =>
+    updateDoc(ledgerRef, {
+      split: splitSettings(alice, { weights: { [alice.uid]: 2, [bob.uid]: 1, [mum]: 1 } }),
+    }),
+  );
+  await allowed("an entry split between members and a person", () =>
+    addDoc(
+      entries,
+      entryData({ split: { parts: { [alice.uid]: 1, [bob.uid]: 1, [mum]: 1 }, mode: "equal" } }),
+    ),
+  );
+  await denied("an entry split with a stranger", () =>
+    addDoc(entries, entryData({ split: { parts: { stranger: 1 }, mode: "equal" } })),
+  );
+  await allowed("an entry kept as logged while splitting was paused", () =>
+    addDoc(entries, entryData({ split: { parts: { [alice.uid]: 1 }, mode: "paused" } })),
+  );
+  await denied("an entry split in an unknown mode", () =>
+    addDoc(entries, entryData({ split: { parts: { [alice.uid]: 1 }, mode: "whatever" } })),
+  );
+  await allowed("an entry paid by a person without an account", () =>
+    addDoc(entries, entryData({ paidBy: mum })),
+  );
+  await denied("an entry paid by another member", () =>
+    addDoc(entries, entryData({ paidBy: bob.uid })),
+  );
+  const payment = (extra: Record<string, unknown>) =>
+    entryData({ kind: "payment", categoryId: "__payments", note: "payback", ...extra });
+  await allowed("a payment you made to a member", () =>
+    addDoc(entries, payment({ from: alice.uid, to: bob.uid })),
+  );
+  await allowed("a payment a person made you", () =>
+    addDoc(entries, payment({ from: mum, to: alice.uid })),
+  );
+  await denied("a payment between two others", () =>
+    addDoc(entries, payment({ from: bob.uid, to: mum })),
+  );
+  await denied("a payment to yourself", () =>
+    addDoc(entries, payment({ from: alice.uid, to: alice.uid })),
+  );
+  await denied("a payment outside the payments category", () =>
+    addDoc(entries, payment({ from: alice.uid, to: bob.uid, categoryId: "housing" })),
+  );
+  await denied("spending under the payments category", () =>
+    addDoc(entries, entryData({ categoryId: "__payments" })),
+  );
+  await denied("a payment with a split", () =>
+    addDoc(
+      entries,
+      payment({ from: alice.uid, to: bob.uid, split: { parts: { [bob.uid]: 1 }, mode: "mine" } }),
+    ),
+  );
+  await denied("sides on an expense", () =>
+    addDoc(entries, entryData({ from: alice.uid, to: bob.uid })),
+  );
+  // Someone who left with a balance can still be settled with: the balances name them.
+  const leaver = "left-member-uid";
+  await denied("a payment to someone not in the log", () =>
+    addDoc(entries, payment({ from: alice.uid, to: leaver })),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [leaver]: { JPY: 500 }, [alice.uid]: { JPY: -500 } },
+  });
+  await allowed("a payment to a former member the balances still hold", () =>
+    addDoc(entries, payment({ from: alice.uid, to: leaver })),
+  );
+  await denied("an expense split with a former member", () =>
+    addDoc(
+      entries,
+      entryData({ split: { parts: { [alice.uid]: 1, [leaver]: 1 }, mode: "equal" } }),
+    ),
+  );
+  const balances = doc(db, "ledgers", ledgerRef.id, "balances", "current");
+  await allowed("a member reading the balances", () => getDoc(balances));
+  await denied("a member writing the balances", () => setDoc(balances, { net: {} }));
+  await signInAs(bob);
+  await allowed("another member changing the proportions", () =>
+    updateDoc(ledgerRef, {
+      split: splitSettings(bob, { weights: { [alice.uid]: 1, [bob.uid]: 1 } }),
+    }),
+  );
+  await signInAs(alice);
+  // The most people a log can have: the rules check each one, within the 1000-expression cap.
+  const crowd = Array.from({ length: 19 }, (_, i) => ({
+    id: `p-crowd${String(i).padStart(3, "0")}`,
+    name: `Friend ${i}`,
+    addedBy: alice.uid,
+  }));
+  const full = [{ id: mum, name: "Mum", addedBy: alice.uid }, ...crowd];
+  // One at a time, as addPerson does: each new record is checked in full, so many in one
+  // write would run past the cap.
+  for (let n = 2; n < full.length; n++) {
+    const some = full.slice(0, n);
+    await updateDoc(ledgerRef, { people: some, peopleIds: some.map((p) => p.id) });
+  }
+  await allowed("filling the log with 20 people, one at a time", () =>
+    updateDoc(ledgerRef, { people: full, peopleIds: full.map((p) => p.id) }),
+  );
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [full[19].id]: { JPY: 100 } },
+  });
+  const removing = (at: number) => full.map((p, i) => (i === at ? { ...p, removed: true } : p));
+  await denied("changing two people in one write", () =>
+    updateDoc(ledgerRef, {
+      people: full.map((p, i) => (i < 2 ? { ...p, name: `${p.name}!` } : p)),
+      peopleIds: full.map((p) => p.id),
+    }),
+  );
+  await denied("swapping an owed person's id out from under them", () =>
+    updateDoc(ledgerRef, {
+      people: removing(19),
+      peopleIds: [...full.slice(0, 19).map((p) => p.id), "p-decoy0001"],
+    }),
+  );
+  await denied("removing the 20th person while they're owed", () =>
+    updateDoc(ledgerRef, { people: removing(19), peopleIds: full.map((p) => p.id) }),
+  );
+  await allowed("removing the 19th person, who is square", () =>
+    updateDoc(ledgerRef, { people: removing(18), peopleIds: full.map((p) => p.id) }),
+  );
+  // An entry naming them was changed after they were removed: their balance reopened, and
+  // Manage offers "put back" (PR #420 review).
+  await ownerWrite(`ledgers/${ledgerRef.id}/balances/current`, {
+    byMonth: {},
+    net: { [full[18].id]: { JPY: 250 }, [full[19].id]: { JPY: 100 } },
+  });
+  await allowed("putting back a removed person whose balance reopened", () =>
+    updateDoc(ledgerRef, { people: full, peopleIds: full.map((p) => p.id) }),
+  );
 
   console.log("\nledger entry order (drag within a day)");
   const moved = doc(entries);

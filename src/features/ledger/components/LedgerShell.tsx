@@ -32,6 +32,12 @@ import { budgetChangeNote } from "@/utils/budgetHistory";
 import ImportModal from "@/features/ledger/import/ImportModal";
 import LogActionsModal from "@/features/logActions/LogActionsModal";
 import LedgerCurrencySection from "./LedgerCurrencySection";
+import CategorySplit from "@/features/ledger/split/CategorySplit";
+import SplitSection from "@/features/ledger/split/SplitSection";
+import { splitOn } from "@/utils/split";
+import { useShowPayments } from "@/features/ledger/split/useShowPayments";
+import { useLedgerBalances } from "@/hooks/useLedgerBalances";
+import { leaveWarningWords } from "@/utils/balances";
 import SublogSection from "@/features/ledger/sublogs/SublogSection";
 import SublogIntro, { SublogIntroFrom } from "@/features/ledger/sublogs/SublogIntro";
 import CategoryEmojiIntro from "@/features/ledger/emojiIntro/CategoryEmojiIntro";
@@ -111,6 +117,9 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
   // One buddy, never two (each would ask its own questions): in the right-hand column
   // on wide screens, at the end of the period row below that.
   const wide = useMediaQuery(ASIDE_QUERY);
+  // Split costs: payments in the entries list can be hidden on this device.
+  const [paymentsShown, setPaymentsShown] = useShowPayments(ledger.id);
+  const showPaymentsSwitch = view === "entries" && splitOn(ledger);
   const [aside, setAside] = useState<HTMLDivElement | null>(null);
   // Where views portal into the aside: a slot after the buddy that's always there, so a
   // buddy mounted again (the window narrowed past the columns and back) goes in above
@@ -135,6 +144,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
     });
   const [showManageModal, setShowManageModal] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  // Read while Manage is open, for the leave warning (split costs: money still owed).
+  const { balances: manageBalances } = useLedgerBalances(
+    ledger.id,
+    showManageModal && !!ledger.split,
+  );
   const [showShareToday, setShowShareToday] = useState(false);
   const { saveCategoryOps, isCategoryUsed } = useLedgerCategoryQuery();
   // Read only while the Categories window is open: it's the one place they're shown.
@@ -209,6 +223,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
     period,
     currentMonth,
     today,
+    balances: splitOn(ledger),
   });
 
   const periodNav = (
@@ -260,6 +275,13 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
                   icon="pencil"
                   onClick={() => openCategories("header")}
                 />
+                {showPaymentsSwitch && (
+                  <TitleBar.Action
+                    label={paymentsShown ? "hide payments" : "show payments"}
+                    icon="eye"
+                    onClick={() => setPaymentsShown(!paymentsShown)}
+                  />
+                )}
                 {view === "entries" && (
                   <TitleBar.Action
                     label="import"
@@ -292,6 +314,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
                   <MenuItem icon="pencil" onSelect={() => openCategories("header")}>
                     categories
                   </MenuItem>
+                  {showPaymentsSwitch && (
+                    <MenuItem icon="eye" onSelect={() => setPaymentsShown(!paymentsShown)}>
+                      {paymentsShown ? "hide payments" : "show payments"}
+                    </MenuItem>
+                  )}
                   {view === "entries" && (
                     <MenuItem icon="document" onSelect={() => setShowImport(true)}>
                       import
@@ -304,7 +331,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           </TitleBar>
           {!wide && (
             <div className="Ledger__views">
-              {tip("stats", ".Segmented__option:last-child")}
+              {tip("stats", ".Segmented__option:nth-child(2)")}
               <Segmented
                 flush
                 aria-label="View"
@@ -328,6 +355,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               currentMonth={currentMonth}
               today={today}
               onAddSublog={canHaveSublogs ? () => setIntroAsked("sidebar") : undefined}
+              balances={splitOn(ledger)}
             />
           )}
           <div className="Ledger__body">
@@ -394,6 +422,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         logId={ledger.id}
         logTitle={ledger.title}
         kind="financial"
+        leaveWarning={user ? leaveWarningWords(manageBalances?.net, user.userId) : null}
         creatorUid={creatorUid(ledger, "financial")}
         memberIds={(ledger.members ?? []).map((ref) => ref.id)}
         onInvite={
@@ -408,6 +437,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
         settings={
           <>
             <LedgerCurrencySection ledger={ledger} />
+            {showManageModal && <SplitSection ledger={ledger} />}
             {showManageModal && <SublogSection ledger={ledger} />}
           </>
         }
@@ -439,6 +469,11 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
             defaultCurrency={ledger.defaultCurrency}
           />
         )}
+        renderSplit={
+          splitOn(ledger)
+            ? (category) => <CategorySplit ledger={ledger} category={category} />
+            : undefined
+        }
       />
       <ImportModal isOpen={showImport} ledger={ledger} onClose={() => setShowImport(false)} />
       {showInviteModal && (

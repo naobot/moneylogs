@@ -11,6 +11,7 @@ import {
 import { BuddyMood, FACES, MOOD_SCALE, pick, ScaleMood } from "./faces";
 import { DaySpending, daySpending } from "./buddyCheckIn";
 import { BuddyLocal, Hemisphere, Season, seasonOf } from "./buddyLocal";
+import { withoutPayments } from "../../../../functions/src/ledgerAggregate";
 
 /** The buddy sleeps from 23:00 until 07:00 in the viewer's own timezone. */
 export const BUDDY_SLEEP_FROM = 23;
@@ -155,14 +156,14 @@ export const buddyMood = ({
   ledgerId,
   categories,
   monthlyBudget,
-  current,
-  previous,
   today,
   localHour,
   confirmedNoSpend,
   hemisphere,
   local,
   shared = false,
+  current: currentMonth,
+  previous: previousMonth,
 }: {
   ledgerId: string;
   categories: ReadonlyArray<LedgerCategory>;
@@ -182,6 +183,9 @@ export const buddyMood = ({
   /** The log has other members (see BuddyFacts.shared). */
   shared?: boolean;
 }): BuddyState => {
+  // Loans and paybacks (split costs) are money out, but no habit for the buddy to judge.
+  const current = currentMonth ? withoutPayments(currentMonth) : currentMonth;
+  const previous = previousMonth ? withoutPayments(previousMonth) : previousMonth;
   const month = today.slice(0, 7);
   const seed = daySeed(ledgerId, today);
   const asleep = isBuddyAsleep(localHour);

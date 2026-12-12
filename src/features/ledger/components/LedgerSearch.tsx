@@ -1,3 +1,4 @@
+import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -30,6 +31,8 @@ import {
 } from "@/utils/searchPeriod";
 import { netSpendingByCurrency } from "@/utils/ledgerEntries";
 import EntryList from "./EntryList";
+import LedgerSettleSheet from "@/features/ledger/split/LedgerSettleSheet";
+import type { SettleStart } from "@/features/ledger/split/SettleSheet";
 import SearchPeriodPicker from "./SearchPeriodPicker";
 import LedgerShell from "./LedgerShell";
 import Totals from "./Totals";
@@ -62,7 +65,11 @@ const byMonth = (entries: ReadonlyArray<LedgerEntry>) => {
 };
 
 const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) => {
+  // Edits here follow the log's split settings too (PR #420 review).
+  const splitting = useEntrySplitting(ledger);
   const { user } = useCurrentUser();
+  // One of your payments being edited, in the settle sheet.
+  const [editingPayment, setEditingPayment] = useState<SettleStart | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   // What's typed; the query (in the URL, so back and a shared link keep it) follows it.
@@ -362,6 +369,8 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
                   editEntry.mutate({ ledgerId: ledger.id, entryId, input })
                 }
                 onDelete={(entryId) => deleteEntry.mutate({ ledgerId: ledger.id, entryId })}
+                splitting={splitting}
+                onEditPayment={(entry) => setEditingPayment({ kind: "edit", entry })}
               />
             </section>
           ))}
@@ -371,6 +380,14 @@ const SearchBody = ({ ledger, today }: LedgerSearchProps & { today: string }) =>
             </RowButton>
           )}
         </>
+      )}
+      {editingPayment && (
+        <LedgerSettleSheet
+          ledger={ledger}
+          start={editingPayment}
+          today={today}
+          onClose={() => setEditingPayment(null)}
+        />
       )}
     </div>
   );

@@ -12,7 +12,7 @@ import {
   resolveCategory,
   validateEntry,
 } from "@/utils/ledger";
-import { toEntryInput } from "@/utils/ledgerEntries";
+import { formatAmount, toEntryInput } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
 
@@ -23,6 +23,16 @@ import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import Switch from "@/components/Switch";
 import NoteInput from "./NoteInput";
+import SplitSheet from "@/features/ledger/split/SplitSheet";
+import {
+  cleanParts,
+  defaultParts,
+  entryShares,
+  type Participant,
+  partsLabel,
+  splitChipLabel,
+} from "@/utils/split";
+import type { SplitLog } from "../../../../functions/src/splitPlan";
 import RepeatEntryModal from "./RepeatEntryModal";
 import {
   describeRepeat,
@@ -74,6 +84,26 @@ type EntryFormProps = {
   onNoteSuggestionUsed?: () => void;
   /** Add mode: offers [↻] beside [-], to repeat the entry or make its category fixed. */
   repeatOptions?: EntryRepeatOptions;
+  /** A log that splits costs: how this entry is split, and who paid. */
+  splitting?: EntrySplitting;
+};
+
+/** What the form needs to split an entry (split costs). */
+export type EntrySplitting = {
+  /** The log's settings, members and people (splitLogOf). */
+  log: SplitLog;
+  /** Who can share, you first (splitParticipants). */
+  participants: ReadonlyArray<Participant>;
+  /** Your uid. */
+  you: string;
+  /** Anyone's name by participant id, people who were removed and members who left
+   * included: "you" for you. */
+  nameOf: (id: string) => string;
+  /**
+   * Adds a person without an account and gives back their id (the add and edit forms in
+   * the log; not search or balances). Rejects with a message to show.
+   */
+  addPerson?: (name: string) => Promise<string>;
 };
 
 /** The picker's "edit categories…" option: never a category id. */
@@ -142,6 +172,7 @@ const EntryFormFields = ({
   noteSuggestions,
   onNoteSuggestionUsed,
   repeatOptions,
+  splitting,
   onFold,
   focusAmount,
 }: EntryFormProps & {
@@ -192,14 +223,40 @@ const EntryFormFields = ({
 
   const set = (patch: Partial<EntryFormValues>) => {
     setFailed(false);
-    setValues((v) => ({ ...v, ...patch }));
+    setValues((v) => {
+      const next = { ...v, ...patch };
+      // A split the server stamped from the old category or payer follows the new one: drop
+      // it and the server stamps the new default.
+      const moved =
+        (patch.categoryId !== undefined && patch.categoryId !== v.categoryId) ||
+        ("paidBy" in patch && patch.paidBy !== v.paidBy);
+      // Only while splitting is on and the entry counts: while it's paused the server would
+      // stamp it as the payer's alone, wiping the shares it was logged with (PR #420 review).
+      const on = splitting?.log.split?.on === true;
+      const counts = on && !(splitting.log.split?.since && next.date < splitting.log.split.since);
+      if (moved && counts && next.split?.mode === "default") next.split = null;
+      // "Just mine" means you paid and nobody owes you: someone else paying undoes it
+      // (PR #420 review).
+      if (next.paidBy && next.split?.mode === "mine") next.split = null;
+      return next;
+    });
   };
+  const [splitOpen, setSplitOpen] = useState(false);
+  // People added from the split sheet, named before the log's snapshot brings them.
+  const [justAdded, setJustAdded] = useState<ReadonlyArray<Participant>>([]);
+  const addPerson = async (name: string) => {
+    const id = await splitting!.addPerson!(name);
+    setJustAdded((added) => [...added, { id, name, kind: "person", you: false }]);
+    return id;
+  };
+  const { formatDate } = useDateFormat();
 
   // Back to spending from income: income isn't a spending category, so take the first one.
   const firstCategory = () => entryCategories(categories)[0]?.id ?? "";
   const setKind = (kind: EntryFormValues["kind"]) => {
-    // Scheduled payments are spending: money in drops the repeat.
+    // Scheduled payments are spending: money in drops the repeat, and who paid.
     if (kind === "credit") setRepeat(NO_REPEAT);
+    if (kind === "credit" && values.paidBy) set({ paidBy: undefined });
     set(
       kind === "spend" && values.categoryId === INCOME_CATEGORY
         ? { kind, categoryId: firstCategory() }
@@ -207,8 +264,29 @@ const EntryFormFields = ({
     );
   };
 
-  const input = toEntryInput(values);
+  // Split costs count from the log's start day: an entry dated before it is nobody
+  // else's, so it's saved without a split or another payer (PR #420 review). While
+  // splitting is paused an entry keeps what it has.
+  const splitSince = splitting?.log.split?.on === true ? splitting.log.split.since : undefined;
+  const beforeSplitting =
+    !!splitSince && /^\d{4}-\d{2}-\d{2}$/.test(values.date) && values.date < splitSince;
+  // An entry that was already before the start when it was opened keeps who paid and its
+  // split: editing its note mustn't make a cost Mum paid yours (PR #420 review). Only a new
+  // entry dated there, or one moved there, loses them.
+  const wasBeforeSplitting = mode === "edit" && !!splitSince && initial.date < splitSince;
+  const dropSplit = beforeSplitting && !wasBeforeSplitting;
+  const input = toEntryInput(dropSplit ? { ...values, split: null, paidBy: undefined } : values);
   const errors = validateEntry(input, categories);
+  // Amounts typed in the split sheet must still add up once the total changes: stored,
+  // they'd be read as weights and scaled (PR #420 review).
+  const splitSum =
+    input.split?.mode === "exact"
+      ? Object.values(input.split.parts).reduce((t, n) => t + (Number(n) || 0), 0)
+      : undefined;
+  const splitMismatch =
+    splitSum !== undefined &&
+    Number.isFinite(input.amount) &&
+    Math.round(splitSum * 100) !== Math.round(input.amount * 100);
   const amountTouched = values.amount.trim() !== "";
 
   // Money in can be income, or a refund against one of the categories.
@@ -228,7 +306,8 @@ const EntryFormFields = ({
   const repeatFull = scheduleCount !== undefined && scheduleCount >= MAX_SCHEDULES_PER_CATEGORY;
   // Adds clear instantly, so let the next one go while the previous write is in flight;
   // edits wait for their save.
-  const canSave = errors.length === 0 && !repeatFull && (mode === "add" || !isSaving);
+  const canSave =
+    errors.length === 0 && !repeatFull && !splitMismatch && (mode === "add" || !isSaving);
   const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   const notePlaceholder = credit
     ? "Example: pay, refund, cashback"
@@ -249,6 +328,88 @@ const EntryFormFields = ({
         ]
       : []),
   ];
+
+  // Split costs, while the log splits them: not for income, which is never split. Who
+  // paid and how it's split sit behind [÷], so an entry that isn't split looks as it
+  // always did (split costs review). A log with nobody else in it yet still offers [÷]
+  // when someone can be added there: that's how a first person (a loan) gets in without
+  // a trip to Manage. A full list is refused by the add itself, with the reason.
+  const canAddPerson = !!splitting?.addPerson;
+  const participants: ReadonlyArray<Participant> = splitting
+    ? [
+        ...splitting.participants,
+        ...justAdded.filter((a) => !splitting.participants.some((p) => p.id === a.id)),
+      ]
+    : [];
+  const showSplit =
+    !!splitting &&
+    splitting.log.split?.on === true &&
+    (participants.length > 1 || canAddPerson) &&
+    !beforeSplitting &&
+    values.categoryId !== INCOME_CATEGORY;
+  const people = participants.filter((p) => p.kind === "person");
+  // Someone since removed from the log can still be an entry's payer: keep them pickable
+  // (and named) while it's being edited, or the select reads blank (PR #420 review).
+  const payerOf = (id: string | undefined): Participant | undefined =>
+    id && splitting
+      ? (people.find((p) => p.id === id) ?? {
+          id,
+          name: splitting.nameOf(id),
+          kind: "person",
+          you: false,
+        })
+      : undefined;
+  const payer = payerOf(values.paidBy);
+  const payerOptions = payer && !people.includes(payer) ? [...people, payer] : people;
+  const defaultFor = (paidBy: string | undefined) => {
+    const parts = splitting
+      ? defaultParts(splitting.log, {
+          authorUid: splitting.you,
+          categoryId: values.categoryId,
+          ...(paidBy ? { paidBy } : {}),
+        })
+      : {};
+    const ownSplit = splitting?.log.split?.byCategory?.[values.categoryId];
+    const logLabel = splitting ? partsLabel(splitting.log.split?.weights, participants) : "";
+    const paidName = payerOf(paidBy)?.name;
+    const note = !splitting
+      ? ""
+      : ownSplit
+        ? `${category?.name ?? "This category"} has its own split: ${partsLabel(ownSplit, participants)}.`
+        : // A solo log's "just you" gives way when someone else paid: half theirs (defaultParts).
+          paidBy && logLabel === "just you"
+          ? `${paidName ?? "They"} paid, so it's split half and half with you.`
+          : `${category?.name ?? "This category"} uses the log's split: ${logLabel}.`;
+    return { parts, note };
+  };
+  // Who paid or a split picked by hand: said in a chip beside the date, like a repeat.
+  // A default split (a stamped one included) is how every entry in the log goes.
+  const custom = !!values.split && values.split.mode !== "default";
+  const splitSet = showSplit && (!!payer || custom);
+  const splitParts = values.split?.parts ?? defaultFor(values.paidBy).parts;
+  // Someone else paid: what you owe them, the point of naming them.
+  const yourShare =
+    payer && input.amount > 0
+      ? (entryShares(input.amount, cleanParts(splitParts), input.currency)[splitting!.you] ?? 0)
+      : 0;
+  const splitWords = !splitSet
+    ? ""
+    : payer
+      ? `${payer.name ?? "someone"} paid${yourShare > 0 ? ` · you owe ${formatAmount(yourShare, values.currency)}` : ""}`
+      : splitChipLabel(values.split, splitParts, input.amount, values.currency, participants);
+  const splitButton = showSplit && (
+    <button
+      type="button"
+      className="EntryForm__fold EntryForm__splitButton"
+      aria-label="Split this entry, or say who paid"
+      title="Split this entry, or say who paid"
+      aria-haspopup="dialog"
+      aria-pressed={splitSet}
+      onClick={() => setSplitOpen(true)}
+    >
+      [÷]
+    </button>
+  );
 
   // A past note brings the category it was last logged under, if that's still one to pick;
   // the amount is always yours to type.
@@ -283,6 +444,9 @@ const EntryFormFields = ({
         ...v,
         amount: "",
         note: "",
+        // How one entry was split, or who paid, is for that entry alone.
+        split: null,
+        paidBy: undefined,
         kind: "spend",
         categoryId: v.categoryId === INCOME_CATEGORY ? firstCategory() : v.categoryId,
       }));
@@ -309,11 +473,16 @@ const EntryFormFields = ({
       className={cx("EntryForm", `EntryForm--${mode}`, { "EntryForm--unfolded": onFold })}
       onSubmit={handleSubmit}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && onCancel && !isSaving) onCancel();
+        // Escape in the split sheet closes the sheet, not the edit (PR #420 review).
+        if (e.key === "Escape" && onCancel && !isSaving && !splitOpen) onCancel();
       }}
       noValidate
     >
-      <div className={cx("EntryForm__fields", { "EntryForm__fields--repeat": repeatSet })}>
+      <div
+        className={cx("EntryForm__fields", {
+          "EntryForm__fields--repeat": repeatSet || splitSet,
+        })}
+      >
         {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
             leads the add form, with [-] across from it. */}
         <div className="EntryForm__cell EntryForm__cell--date">
@@ -327,6 +496,7 @@ const EntryFormFields = ({
         </div>
         {onFold && (
           <div className="EntryForm__tools">
+            {splitButton}
             {canRepeat && (
               <button
                 type="button"
@@ -354,28 +524,53 @@ const EntryFormFields = ({
             </button>
           </div>
         )}
-        {repeatSet && (
-          // What Add will do besides logging it, in a dotted (waiting) frame.
-          <div className="EntryForm__repeatChip">
-            <button
-              type="button"
-              className="EntryForm__repeatChipText"
-              aria-haspopup="dialog"
-              onClick={() => {
-                repeatOptions.onOpen();
-                setRepeatOpen(true);
-              }}
-            >
-              {repeats ? `↻ ${describeRepeat(repeats)}` : "→ fixed cost"}
-            </button>
-            <button
-              type="button"
-              className="EntryForm__repeatChipClear"
-              aria-label={repeats ? "Don't repeat" : "Don't make it a fixed cost"}
-              onClick={() => setRepeat(NO_REPEAT)}
-            >
-              ×
-            </button>
+        {(repeatSet || splitSet) && (
+          <div className="EntryForm__chips">
+            {repeatSet && (
+              // What Add will do besides logging it, in a dotted (waiting) frame.
+              <div className="EntryForm__repeatChip">
+                <button
+                  type="button"
+                  className="EntryForm__repeatChipText"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    repeatOptions.onOpen();
+                    setRepeatOpen(true);
+                  }}
+                >
+                  {repeats ? `↻ ${describeRepeat(repeats)}` : "→ fixed cost"}
+                </button>
+                <button
+                  type="button"
+                  className="EntryForm__repeatChipClear"
+                  aria-label={repeats ? "Don't repeat" : "Don't make it a fixed cost"}
+                  onClick={() => setRepeat(NO_REPEAT)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+            {splitSet && (
+              // Who paid, or the split picked for this entry.
+              <div className="EntryForm__repeatChip EntryForm__splitChip">
+                <button
+                  type="button"
+                  className="EntryForm__repeatChipText keep-case"
+                  aria-haspopup="dialog"
+                  onClick={() => setSplitOpen(true)}
+                >
+                  {splitWords}
+                </button>
+                <button
+                  type="button"
+                  className="EntryForm__repeatChipClear"
+                  aria-label="Back to the log's split, paid by you"
+                  onClick={() => set({ paidBy: undefined, split: null })}
+                >
+                  ×
+                </button>
+              </div>
+            )}
           </div>
         )}
         <div className="EntryForm__cell EntryForm__cell--category">
@@ -439,6 +634,8 @@ const EntryFormFields = ({
             checked={credit}
             onChange={(on) => setKind(on ? "credit" : "spend")}
           />
+          {/* Editing has no [↻] [-] row: [÷] sits with the action. */}
+          {!onFold && splitButton}
           <Button
             text={mode === "add" ? "Add" : "Save"}
             variant="primary"
@@ -477,6 +674,22 @@ const EntryFormFields = ({
           scheduleCount={repeatOptions.scheduleCount(category.id)}
         />
       )}
+      {showSplit && (
+        <SplitSheet
+          isOpen={splitOpen}
+          onClose={() => setSplitOpen(false)}
+          split={values.split ?? null}
+          paidBy={values.paidBy}
+          payers={credit ? undefined : payerOptions}
+          defaultFor={defaultFor}
+          participants={participants}
+          you={splitting.you}
+          amount={input.amount}
+          currency={values.currency}
+          onAddPerson={canAddPerson ? addPerson : undefined}
+          onDone={(split, paidBy) => set({ split, paidBy })}
+        />
+      )}
       {repeatFull && (
         <p className="EntryForm__error">
           <span className="keep-case">{category?.name}</span> already has{" "}
@@ -484,6 +697,22 @@ const EntryFormFields = ({
           with its ×.
         </p>
       )}
+      {splitMismatch && (
+        <p className="EntryForm__error">
+          The split&apos;s amounts add up to {formatAmount(splitSum, values.currency)}, not{" "}
+          {formatAmount(input.amount, values.currency)}.{" "}
+          {showSplit ? "Open the split to fix them." : "Change them from the log's entries."}
+        </p>
+      )}
+      {dropSplit &&
+        !credit &&
+        (splitting?.participants.length ?? 0) > 1 &&
+        values.categoryId !== INCOME_CATEGORY && (
+          <p className="EntryForm__note">
+            Splitting starts {formatDate(dayjs(splitSince), { year: false })}: this one isn&apos;t
+            split, and it&apos;s yours alone.
+          </p>
+        )}
       {failed && <p className="EntryForm__error">Couldn't save that entry. Please try again.</p>}
     </form>
   );

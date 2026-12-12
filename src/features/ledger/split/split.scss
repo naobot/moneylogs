@@ -1,0 +1,228 @@
+@use "@/ui-size" as *;
+@use "@/states" as *;
+
+// Split costs in Manage (2026-12, split costs epic; mockups ManageSplit + PeopleManage):
+// the switch, then label-and-value rows (split from, proportions), the proportions editor
+// hanging off a dotted rule, and the people without an account as one-line rows.
+.SplitSection {
+  &__switch,
+  &__proportions,
+  &__people,
+  &__row {
+    align-self: stretch;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    font-size: var(--phone-small);
+  }
+
+  &__toggle {
+    width: 100%;
+    padding: 0;
+    font: inherit;
+    font-size: var(--phone-small);
+    text-align: left;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  &__editor {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gap-between);
+    padding: var(--gap-between) 0 0 var(--gap-between);
+    border-left: var(--border-hairline) dotted var(--ink);
+
+    > .Segmented {
+      align-self: stretch;
+    }
+  }
+
+  ul.SplitSection__weights,
+  ul.SplitSection__personList {
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ul.SplitSection__weights li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+  }
+
+  &__weight {
+    width: 5em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__people {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    margin-top: var(--gap-group);
+  }
+
+  &__peopleHead {
+    font-weight: 700;
+    border-bottom: var(--border-hairline) solid var(--ink);
+  }
+
+  &__count {
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  &__person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    font-size: var(--phone-small);
+
+    & + & {
+      border-top: var(--border-hairline) dashed var(--ink-faint);
+    }
+  }
+
+  &__personName {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__balance {
+    color: var(--ink-muted);
+  }
+
+  &__personActions {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  &__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--gap-between);
+    width: 100%;
+  }
+
+  &__addField {
+    flex: 1;
+    min-width: 10em;
+  }
+}
+
+// The split sheet (mockup SplitSheet): the way to split, a line on what it means, a row
+// per person ([x] name · value · their share), the sum, then "just mine".
+.SplitSheet {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    text-align: left;
+  }
+
+  &__hint,
+  &__note {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  ul.SplitSheet__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: var(--border-hairline) solid var(--ink);
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 1fr auto 7em;
+    align-items: center;
+    gap: var(--gap-between);
+    min-height: var(--tap-target);
+    border-bottom: var(--border-hairline) dashed var(--ink-faint);
+  }
+
+  &__value {
+    width: 6em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__share {
+    grid-column: 3;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Paid by, and what that means for you, above the split.
+  &__paid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+  }
+
+  &__effect {
+    margin: 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
+
+  // Someone new, by name, in place: a sheet on a sheet would lose the split.
+  &__add {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-inside);
+  }
+
+  &__addActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--gap-inside);
+  }
+
+  &__addLink {
+    min-height: var(--tap-target);
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+
+    @include hover("&:focus-visible") {
+      text-decoration: underline;
+      outline: none;
+    }
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--gap-between);
+    margin: 0;
+    font-size: var(--phone-small);
+    font-weight: 700;
+  }
+}

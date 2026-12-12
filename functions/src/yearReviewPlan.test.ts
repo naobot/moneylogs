@@ -125,6 +125,31 @@ describe("buildYearReview", () => {
     expect(mainCurrencyOf(entries, null)).toBe("JPY");
   });
 
+  it("leaves a month or weekday only someone else paid in out of the spending (PR #420 review)", () => {
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ amount: 30, date: "2026-11-03" }), // a Tuesday
+          entry({ amount: 120, date: "2026-12-05", paidBy: "p-mum0000001" }), // a Saturday
+          entry({ amount: 120, date: "2026-12-12", paidBy: "p-mum0000001" }),
+        ],
+      }),
+    );
+    expect(r.quietestMonth).toBeNull();
+    expect(r.biggestMonth).toBe(10);
+    expect(r.busiestWeekday).toBe(1);
+  });
+
+  it("doesn't pick a currency where only someone else paid (PR #420 review)", () => {
+    const entries = [
+      entry({ currency: "CAD", amount: 900, paidBy: "p-mum0000001" }),
+      entry({ currency: "USD", amount: 30 }),
+    ];
+    expect(mainCurrencyOf(entries, "CAD")).toBe("USD");
+    const r = buildYearReview(base({ entries }));
+    expect(r.biggestEntry?.amount).toBe(30);
+  });
+
   it("doesn't pick a currency that only has money coming back in", () => {
     const entries = [
       entry({ currency: "CAD", kind: "credit", amount: 40 }),
@@ -465,5 +490,21 @@ describe("isCacheFresh with untracked logs", () => {
 
   it("compares the set, not its order", () => {
     expect(untrackedKey(["b", "a"])).toBe(untrackedKey(new Set(["a", "b"])));
+  });
+});
+
+// PR #418 review: a cost someone without an account paid isn't the user's spending.
+describe("year review and costs paid by someone else", () => {
+  it("leaves them out of the totals and the biggest entry", () => {
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ amount: 30 }),
+          entry({ amount: 500, note: "booking", paidBy: "p-mum0000001" }),
+        ],
+      }),
+    );
+    expect(r.totals).toEqual([{ currency: "CAD", amount: 30 }]);
+    expect(r.biggestEntry?.amount).toBe(30);
   });
 });

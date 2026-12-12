@@ -12,7 +12,7 @@ import { callerUserRef } from "./checkIn";
 import { dayIn } from "./knickknacks";
 import { refreshLuckTier } from "./knickknackFind";
 import { applyNoSpend, LuckState, NO_SPEND_WINDOW_DAYS, undoNoSpend } from "./luck";
-import { noSpendDayToConfirm } from "./noSpendPlan";
+import { blocksNoSpend, noSpendDayToConfirm } from "./noSpendPlan";
 import { withSentryCall } from "./sentry";
 
 /**
@@ -44,15 +44,12 @@ const loggedOn = async (
   ).docs.filter((l) => l.get("deleting") !== true && !untracked.has(l.id));
   const hits = await Promise.all(
     ledgers.map((l) =>
-      l.ref
-        .collection("entries")
-        .where("authorUid", "==", uid)
-        .where("date", "==", day)
-        .limit(1)
-        .get(),
+      l.ref.collection("entries").where("authorUid", "==", uid).where("date", "==", day).get(),
     ),
   );
-  const hit = hits.findIndex((q) => !q.empty);
+  // A day's own entries are few: read them all, since the first might be one that
+  // doesn't count (paid by someone else).
+  const hit = hits.findIndex((q) => q.docs.some((d) => blocksNoSpend(d.data(), uid)));
   return hit < 0 ? null : String(ledgers[hit].get("title") ?? "");
 };
 

@@ -1,6 +1,11 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getFirestore, DocumentReference, Firestore } from "firebase-admin/firestore";
-import { affectedMonths, aggregateFieldsChanged, AggregatableEntry } from "./ledgerAggregate";
+import {
+  affectedMonths,
+  aggregateFieldsChanged,
+  AggregatableEntry,
+  isPayment,
+} from "./ledgerAggregate";
 import { isImportCreate } from "./ledgerImportPlan";
 import { isScheduledEntry } from "./schedulePlan";
 import { alertBudgetsIfCurrent, recomputeMonth } from "./ledgerMonths";
@@ -8,8 +13,11 @@ import { rollUpMonth } from "./sublogs";
 import { takeDailyChance } from "./knickknackFind";
 import { recordCheckIn } from "./checkIn";
 import { voidNoSpendDay } from "./noSpend";
+import { startsCountingOnDay } from "./noSpendPlan";
 import { userTracksLog } from "./trackedLogs";
 import { reportError, withSentry } from "./sentry";
+import { isStampOnly, mayNeedStamp, SplitEntry } from "./splitPlan";
+import { hasSplit, notifyPayment, stampEntry, syncBalances } from "./split";
 
 /**
  * What logging spending earns its author: today's check-in (and the copper coin for a first
@@ -87,10 +95,27 @@ export const recomputeLedgerMonth = onDocumentWritten(
       | undefined;
 
     if (isImportCreate(before, after)) return;
-    if (!aggregateFieldsChanged(before, after)) return;
+    // The server's own default split stamp (below, or onLedgerSplitChanged): whatever
+    // wrote it has already recomputed with it.
+    if (isStampOnly(before as SplitEntry, after as SplitEntry)) return;
 
     const db = getFirestore();
     const ledgerRef = db.collection("ledgers").doc(ledgerId);
+
+    // Split costs: an expense logged without a split (an older app, a scheduled payment,
+    // or one whose first stamp lost a race with an edit) gets the log's default stamped on
+    // it, so later changes to the proportions or turning splitting off leave it as it
+    // was. Checked on every write, a note edit included (PR #418 review), and before the
+    // months are rebuilt, so they count it as stamped.
+    if (after && event.data?.after && mayNeedStamp(after as SplitEntry)) {
+      try {
+        await stampEntry(db, ledgerRef, event.data.after.ref);
+      } catch (error) {
+        reportError(error, { action: "split_stamp", level: "warning" });
+      }
+    }
+
+    if (!aggregateFieldsChanged(before, after)) return;
 
     // The ledger is being (or has been) deleted by deleteLog: don't rebuild summaries,
     // which would otherwise leave ghost months/ docs under a deleted ledger.
@@ -103,6 +128,7 @@ export const recomputeLedgerMonth = onDocumentWritten(
       const aggregate = await recomputeMonth(db, ledgerRef, month);
       await alertBudgetsIfCurrent({ db, ledgerRef, ledger, month, aggregate });
     }
+    if (hasSplit(ledger)) await syncBalances(db, ledgerRef, months);
     // A sublog: its parent's line follows (see sublogs.ts). The link is read now, after the
     // months are saved, not from the snapshot above: a link made in between backfills only
     // the months that were already saved.
@@ -111,6 +137,31 @@ export const recomputeLedgerMonth = onDocumentWritten(
     }
 
     const authorRef = (after as { author?: DocumentReference } | undefined)?.author;
+
+    // A payment (split costs: a payback or a loan) earns nothing: passing money back and
+    // forth is no logging habit. Only money the author paid out ends a no-spend day.
+    if (after && isPayment(after)) {
+      const day = (after as { date?: unknown }).date;
+      const outgoing = (after as { from?: unknown }).from === after.authorUid;
+      const dayChanged = !before || (before as { date?: unknown }).date !== day;
+      if (outgoing && dayChanged && typeof day === "string" && authorRef?.id) {
+        try {
+          if (await userTracksLog(db, authorRef.id, ledgerId))
+            await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });
+        } catch (error) {
+          reportError(error, { action: "void_no_spend_day", level: "warning" });
+        }
+      }
+      // The other side hears about a new one (payment_recorded); edits stay quiet.
+      if (!before) {
+        try {
+          await notifyPayment(db, ledgerId, ledger, event.params.entryId, after);
+        } catch (error) {
+          reportError(error, { action: "payment_notice", level: "warning" });
+        }
+      }
+      return;
+    }
 
     // A scheduled payment's entry (logScheduledEntries), being logged or edited later:
     // nobody logged it by hand, so it's no check-in, no roll, and it leaves a confirmed
@@ -121,8 +172,12 @@ export const recomputeLedgerMonth = onDocumentWritten(
     // the day no longer counts. Imports returned above, so history never undoes a day.
     // Nor does a log its author untracked (trackedLogs.ts): the buddy isn't watching it.
     const day = (after as { date?: unknown } | undefined)?.date;
-    const dayChanged = !before || (before as { date?: unknown }).date !== day;
-    if (dayChanged && typeof day === "string" && authorRef && typeof authorRef.id === "string") {
+    if (
+      startsCountingOnDay(before, after) &&
+      typeof day === "string" &&
+      authorRef &&
+      typeof authorRef.id === "string"
+    ) {
       try {
         if (await userTracksLog(db, authorRef.id, ledgerId))
           await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });

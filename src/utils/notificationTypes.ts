@@ -3,6 +3,7 @@ import type { IconType } from "@/components/Icon";
 import { Currency } from "@/types/user";
 import { formatAmount } from "@/utils/ledgerEntries";
 import { postLinkHref } from "@/utils/postLink";
+import { paymentNoticeWords } from "../../functions/src/paymentNoticePlan";
 import {
   isMilestoneAchievementType,
   MILESTONE_ACHIEVEMENTS,
@@ -20,6 +21,16 @@ import {
   NotificationPrefs,
   NotificationType,
 } from "@/types/notification";
+
+/** What someone did to a log's split costs (functions/src/pushCopy.ts says the same). */
+export const splitChangeWords = (change: string): string =>
+  change === "on"
+    ? "started splitting costs"
+    : change === "off"
+      ? "stopped splitting costs"
+      : change === "since"
+        ? "changed the day splitting starts"
+        : "changed how costs are split";
 
 /**
  * A line of notification copy. Plain strings follow the app's lowercase type rules.
@@ -140,6 +151,35 @@ export const NOTIFICATION_TYPES: Specs = {
     detail: (n) =>
       `it shows there as one line, ${n.lineName}, which everyone in ${n.parentTitle} can see`,
     href: (n) => `/l/${n.groupId}`,
+  },
+  split_changed: {
+    label: "Members changing how a log splits costs",
+    defaultEnabled: true,
+    email: "off",
+    icon: "dollar",
+    describe: (n) => [
+      { keep: n.actorName },
+      ` ${splitChangeWords(n.change)} in `,
+      { keep: n.groupName },
+    ],
+    detail: (n) =>
+      n.change === "proportions" || n.change === "on"
+        ? "new entries split the new way; what's logged keeps its split"
+        : undefined,
+    href: (n) => `/l/${n.groupId}`,
+  },
+  payment_recorded: {
+    label: "Members recording a payment with you",
+    defaultEnabled: true,
+    email: "on",
+    icon: "dollar",
+    describe: (n) => [
+      { keep: n.actorName },
+      ` ${paymentNoticeWords(n.direction)} in `,
+      { keep: n.groupName },
+    ],
+    detail: (n) => amount(n.amount, n.currency),
+    href: (n) => `/l/${n.groupId}/balances`,
   },
   log_ending: {
     label: "A log is about to end",

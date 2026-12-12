@@ -34,7 +34,9 @@ import Menu, { MenuItem } from "@/components/Menu";
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
 import SectionLabel from "@/components/SectionLabel";
-import EntryForm from "./EntryForm";
+import EntryForm, { type EntrySplitting } from "./EntryForm";
+import { isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
+import { paymentWords, splitMarkWords } from "@/utils/split";
 import { reportError } from "@/utils/reportError";
 import { SublogDayRow, SublogPaths, withSublogDays } from "@/utils/sublogs";
 import { SublogName } from "@/features/ledger/sublogs/SublogName";
@@ -65,6 +67,12 @@ type EntryListProps = {
    * (search results, the landing preview).
    */
   onMove?: (positions: ReadonlyMap<string, number>) => Promise<unknown>;
+  /** A log that splits costs: rows say how they were split, and payments read as such. */
+  splitting?: EntrySplitting;
+  /** List payments (loans and paybacks) among the entries; hidden ones still count in the totals. */
+  showPayments?: boolean;
+  /** Edit one of your payments (in its own sheet, not the entry form). Unset: no edit. */
+  onEditPayment?: (entry: LedgerEntry) => void;
 };
 
 export const EntryList = ({
@@ -81,6 +89,9 @@ export const EntryList = ({
   onEdit,
   onDelete,
   onMove,
+  splitting,
+  showPayments = true,
+  onEditPayment,
 }: EntryListProps) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   // Phones: the day whose handles are out (⋯ → reorder).
@@ -176,12 +187,39 @@ export const EntryList = ({
         {days.map((day) => {
           const isToday = day.date === today;
           const note = dayNotes?.notes.get(day.date);
-          const reorderable = canReorder(day.entries);
+          // Hidden payments still count in the day's total (a loan is money out), so the
+          // day stays, with a line saying how many are hidden (PR #420 review).
+          const dayEntries = showPayments ? day.entries : day.entries.filter((e) => !isPayment(e));
+          const hidden = showPayments ? [] : day.entries.filter(isPayment);
+          const hiddenPayments = hidden.length;
+          // Only a payment to or from a placeholder person moves the total; one between two
+          // members doesn't (PR #420 review).
+          const hiddenCount = hidden.some((e) => spendingEffect(e) !== 0);
+          const reorderable = canReorder(dayEntries);
           const reordering = reorderable && reorderingDay === day.date;
-          const rows = day.entries.map((entry) => {
+          const rows = dayEntries.map((entry) => {
             const mine = isMine(entry);
+            const payment = isPayment(entry);
             const resolved = resolveCategory(entry.categoryId, categories);
-            const category = resolved.name;
+            // A payment reads as who paid whom; the category line says what it is.
+            const category = payment
+              ? paymentWords(entry, currentUid, (id) => splitting?.nameOf(id) ?? "someone")
+              : resolved.name;
+            // Who kept it to themselves: a member by their profile (undefined while it
+            // loads), anyone else by the name on the entry ("deleted user" once deleted).
+            const author = splitting?.participants.find((p) => p.id === entry.authorUid);
+            const mark = splitMarkWords(
+              entry,
+              currentUid,
+              author ? author.name : entry.authorName || undefined,
+            );
+            const paidByName =
+              entry.paidBy && splitting ? splitting.nameOf(entry.paidBy) : undefined;
+            const marks = [
+              payment ? "loans & paybacks" : null,
+              paidByName ? `paid by ${paidByName}` : null,
+              mark,
+            ].filter((m): m is string => !!m);
             if (editingId === entry.id) {
               return (
                 <li
@@ -200,7 +238,10 @@ export const EntryList = ({
                       categoryId: entry.categoryId,
                       date: entry.date,
                       note: entry.note ?? "",
+                      split: entry.split ?? null,
+                      paidBy: entry.paidBy,
                     }}
+                    splitting={splitting}
                     onSubmit={async (input) => {
                       await onEdit(entry.id, input);
                       setEditingId(null);
@@ -210,7 +251,7 @@ export const EntryList = ({
                 </li>
               );
             }
-            const hasNote = !!entry.note || !!entry.scheduleId || showAuthors;
+            const hasNote = !!entry.note || !!entry.scheduleId || showAuthors || marks.length > 0;
             return (
               <EntryRow
                 key={entry.id}
@@ -243,30 +284,43 @@ export const EntryList = ({
                           {entry.authorName}
                         </span>
                       )}
+                      {marks.map((m, i) => (
+                        <span key={m} className="EntryList__splitMark">
+                          {entry.note || showAuthors || i > 0 ? " · " : ""}
+                          {m}
+                        </span>
+                      ))}
                     </span>
                   )}
                 </span>
                 <strong
                   className={cx("EntryList__amount", {
-                    "EntryList__amount--credit": entry.kind === "credit",
+                    "EntryList__amount--credit":
+                      entry.kind === "credit" || (payment && entry.to === currentUid),
                   })}
                   title={entry.kind === "credit" ? "money in" : undefined}
                 >
+                  {payment && entry.to === currentUid ? "+" : ""}
                   {formatEntryAmount(entry)}
                 </strong>
                 <span className="EntryList__actions">
                   {mine && (
                     <>
                       {/* Wider screens: icon buttons, shown on the row's hover. */}
-                      <button
-                        type="button"
-                        className="EntryList__icon"
-                        aria-label={`Edit ${category}`}
-                        title="edit"
-                        onClick={() => setEditingId(entry.id)}
-                      >
-                        <Icon type="pencil" size={20} />
-                      </button>
+                      {/* A payment is changed in its own sheet (the settle sheet). */}
+                      {(!payment || onEditPayment) && (
+                        <button
+                          type="button"
+                          className="EntryList__icon"
+                          aria-label={`Edit ${category}`}
+                          title="edit"
+                          onClick={() =>
+                            payment ? onEditPayment?.(entry) : setEditingId(entry.id)
+                          }
+                        >
+                          <Icon type="pencil" size={20} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="EntryList__icon"
@@ -291,9 +345,16 @@ export const EntryList = ({
                           </button>
                         )}
                       >
-                        <MenuItem icon="pencil" onSelect={() => setEditingId(entry.id)}>
-                          edit
-                        </MenuItem>
+                        {(!payment || onEditPayment) && (
+                          <MenuItem
+                            icon="pencil"
+                            onSelect={() =>
+                              payment ? onEditPayment?.(entry) : setEditingId(entry.id)
+                            }
+                          >
+                            edit
+                          </MenuItem>
+                        )}
                         {reorderable && (
                           <MenuItem onSelect={() => setReorderingDay(day.date)}>
                             {/* In the icons' 24px slot, so the words line up. */}
@@ -340,10 +401,10 @@ export const EntryList = ({
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
-                  onDragEnd={(event) => moveEntry(day.entries, event)}
+                  onDragEnd={(event) => moveEntry(dayEntries, event)}
                 >
                   <SortableContext
-                    items={day.entries.map((e) => e.id)}
+                    items={dayEntries.map((e) => e.id)}
                     strategy={verticalListSortingStrategy}
                   >
                     <ul>{rows}</ul>
@@ -351,6 +412,12 @@ export const EntryList = ({
                 </DndContext>
               ) : (
                 <ul>{rows}</ul>
+              )}
+              {hiddenPayments > 0 && (
+                <p className="EntryList__hiddenPayments">
+                  {hiddenPayments === 1 ? "1 payment" : `${hiddenPayments} payments`} hidden
+                  {hiddenCount && " · counted in the total"}
+                </p>
               )}
               {day.sublogs.map((row) => (
                 <SublogRow

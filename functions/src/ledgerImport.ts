@@ -2,7 +2,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { rewardLoggedEntry } from "./ledger";
-import { isCredit } from "./ledgerAggregate";
+import { isCredit, isPayment } from "./ledgerAggregate";
 import { alertBudgetsIfCurrent, recomputeMonth } from "./ledgerMonths";
 import { isActiveSublog, LinkableCategory } from "./ledgerRollup";
 import { rollUpMonth } from "./sublogs";
@@ -16,6 +16,8 @@ import {
   parseImportRows,
 } from "./ledgerImportPlan";
 import { reportError, withSentryCall } from "./sentry";
+import { hasSplit, syncBalances } from "./split";
+import { splitLogOf, splitStamp } from "./splitPlan";
 
 /** gRPC status for a create() on a document that already exists. */
 const ALREADY_EXISTS = 6;
@@ -67,8 +69,8 @@ export const checkLedgerImport = onCall(
       const snap = await entries.where("month", "in", months.slice(i, i + IN_LIMIT)).get();
       for (const doc of snap.docs) {
         const d = doc.data();
-        // Imports are spending only, so a refund or income can't be a copy of a row.
-        if (isCredit(d)) continue;
+        // Imports are spending only, so a refund, income or payment can't be a copy of a row.
+        if (isCredit(d) || isPayment(d)) continue;
         existing.push({
           id: doc.id,
           date: d.date,
@@ -139,6 +141,7 @@ export const importLedgerEntries = onCall(
     const authorName = (user.get("displayName") as string | undefined) ?? "";
 
     const importBatchId = randomUUID();
+    const splitLog = splitLogOf(ledger.data());
     const entries = ledgerRef.collection("entries");
     let created = 0;
     let skippedDuplicates = 0;
@@ -158,6 +161,8 @@ export const importLedgerEntries = onCall(
           date: row.date,
           month: row.date.slice(0, 7),
           ...(row.note ? { note: row.note } : {}),
+          // Split costs: the log's default split, as the entry trigger would stamp it.
+          ...splitStamp(splitLog, { ...row, authorUid: uid }),
           author: user.ref,
           authorUid: uid,
           authorName,
@@ -196,6 +201,7 @@ export const importLedgerEntries = onCall(
         // taken before the rows were written: it may have been replaced since.
         if ((await ledgerRef.get()).get("parentLink")) await rollUpMonth(db, ledgerRef.id, month);
       }
+      if (hasSplit(ledger.data())) await syncBalances(db, ledgerRef, importMonths(rows));
       // Importing counts as logging: check-in (copper coin) and the knick-knack roll.
       await rewardLoggedEntry({
         db,

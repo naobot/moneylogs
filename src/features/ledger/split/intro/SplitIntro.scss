@@ -1,0 +1,98 @@
+// Pictures in the split costs slides (SplitIntro.tsx), beside the sublog slides' miniature
+// logs and rows (sublogs.scss): the entry form's dotted chip, segmented choices, a
+// balances headline and a settle-up row, all in the real screens' frames.
+
+@use "@/ui-size" as *;
+
+.SplitIntro {
+  // The announcement's mark: the chip's ÷, large, framed like the sublog mark.
+  &__mark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25em;
+    height: 2.25em;
+    border: var(--border-rule) solid var(--ink);
+    background: var(--sheet);
+    font-size: 2em;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__chip {
+    align-self: flex-start;
+    padding: ui(0.25em) ui(0.5em);
+    border: var(--border-hairline) dotted var(--ink);
+    background: var(--sheet);
+  }
+
+  &__options {
+    display: flex;
+    flex-wrap: wrap;
+    align-self: flex-start;
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+  }
+
+  &__option {
+    padding: ui(0.1em) ui(0.5em);
+
+    & + & {
+      border-left: var(--border-hairline) solid var(--ink);
+    }
+
+    &--on {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      font-weight: 700;
+    }
+  }
+
+  &__switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 1.8em;
+    height: 0.9em;
+    border: var(--border-hairline) solid var(--ink);
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: calc(0.9em - 4px);
+      height: calc(0.9em - 4px);
+      background: var(--ink);
+    }
+
+    &--on {
+      background: var(--inverse-surface);
+
+      &::after {
+        left: auto;
+        right: 1px;
+        background: var(--inverse-ink);
+      }
+    }
+  }
+
+  &__headline {
+    display: flex;
+    flex-direction: column;
+    gap: ui(0.1em);
+
+    strong {
+      font-size: 1.3em;
+    }
+  }
+
+  &__transfer {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: ui(0.5em);
+    padding: ui(0.25em) ui(0.5em);
+    border: var(--border-rule) solid var(--ink);
+    background: var(--sheet);
+  }
+}

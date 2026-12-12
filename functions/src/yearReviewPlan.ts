@@ -9,7 +9,7 @@
  * pure helpers it imports, so the web app can import its types.
  */
 
-import { INCOME_CATEGORY, isCredit, isIncome, spendingEffect } from "./ledgerAggregate";
+import { INCOME_CATEGORY, isCredit, isIncome, isPayment, spendingEffect } from "./ledgerAggregate";
 import { DEFAULT_FIXED_IDS } from "./ledgerBudget";
 import { NoteHabit, topHabits } from "./noteKeywords";
 
@@ -72,6 +72,8 @@ export type ReviewEntry = {
   kind?: string;
   date: string; // YYYY-MM-DD
   note?: string;
+  /** Split costs: a person without an account paid it, so it isn't the user's spending. */
+  paidBy?: string;
 };
 
 export type ReviewFind = {
@@ -255,7 +257,8 @@ export const mainCurrencyOf = (
 ): string | null => {
   const counts = new Map<string, number>();
   for (const e of entries) {
-    if (isIncome(e) || isCredit(e)) continue;
+    // Only what was theirs to spend: a cost someone else paid picks no currency (PR #420).
+    if (isIncome(e) || isCredit(e) || spendingEffect(e) === 0) continue;
     counts.set(e.currency, (counts.get(e.currency) ?? 0) + 1);
   }
   if (defaultCurrency && counts.has(defaultCurrency)) return defaultCurrency;
@@ -276,7 +279,9 @@ const isValidEntry = (e: ReviewEntry, year: number): boolean =>
 
 export const buildYearReview = (input: YearReviewInput): YearReview => {
   const { year } = input;
-  const entries = input.entries.filter((e) => isValidEntry(e, year));
+  // Payments (split costs: loans and paybacks) move money between people; the review is
+  // about spending habits, so it leaves them out.
+  const entries = input.entries.filter((e) => isValidEntry(e, year) && !isPayment(e));
   const ledgers = new Map(input.ledgers.map((l) => [l.id, l]));
   const main = mainCurrencyOf(entries, input.defaultCurrency);
 
@@ -304,7 +309,9 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   for (const e of entries) {
     const m = Number(e.date.slice(5, 7)) - 1;
     monthEntryCounts[m] += 1;
-    if (isIncome(e)) continue;
+    // A cost someone else paid is logging, not spending: it counts above, not below
+    // (PR #420 review).
+    if (isIncome(e) || typeof e.paidBy === "string") continue;
     weekdayCounts[weekdayOf(e.date)] += 1;
     if (e.currency !== main) continue;
     monthSpendCounts[m] += 1;
@@ -393,7 +400,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   // The biggest single spend.
   let biggest: YearReview["biggestEntry"] = null;
   for (const e of entries) {
-    if (e.currency !== main || isCredit(e)) continue;
+    if (e.currency !== main || isCredit(e) || spendingEffect(e) === 0) continue;
     if (biggest && e.amount <= biggest.amount) continue;
     const category = ledgers.get(e.ledgerId)?.categories.find((c) => c.id === e.categoryId);
     biggest = {

@@ -21,6 +21,7 @@ import {
   Amounts,
   isAggregatable,
   isIncome,
+  isPayment,
   MonthAggregate,
 } from "./ledgerAggregate";
 
@@ -126,10 +127,11 @@ export const rollupFor = (
   categoryId: string,
 ): RollupAggregate => {
   const members = new Set(parentMemberUids);
-  // A sublog's income is its own: only its spending (refunds netted) rolls up.
+  // A sublog's income and its payments (split costs: loans and paybacks) are its own:
+  // only its spending (refunds netted) rolls up.
   const counted = entries
     .filter((e) => typeof e.authorUid === "string" && members.has(e.authorUid))
-    .filter((e) => !isIncome(e))
+    .filter((e) => !isIncome(e) && !isPayment(e))
     .map((e) => ({ ...e, categoryId }));
   const countByDay: { [day: string]: number } = {};
   const names: { [uid: string]: string } = {};
@@ -182,6 +184,8 @@ export const mergeRollups = (
     byDay: Object.fromEntries(Object.entries(own.byDay).map(([k, v]) => [k, { ...v }])),
     // Income stays the parent's own: roll-ups carry spending only (see rollupFor).
     ...(own.income ? { income: { ...own.income } } : {}),
+    // Payments stay the parent's own too, as roll-ups never carry any.
+    ...(own.paymentsByDay ? { paymentsByDay: own.paymentsByDay } : {}),
     rolledUp: {},
   };
   for (const r of rollups) {

@@ -15,6 +15,9 @@ import { budgetsChanged, snapshotOf, totalsChanged } from "@/utils/budgetHistory
 import { applyTotalOps, TotalOp } from "@/utils/monthlyBudget";
 import { shiftMonth } from "@/utils/ledger";
 import { useMutation } from "./useFirebase";
+import { auth } from "@/config/firebase-config";
+import { nextSplit, sharingIds, withoutCategorySplits } from "@/utils/split";
+import type { LedgerSplit } from "@/types/ledger";
 
 export const useLedgerCategoryQuery = () => {
   /**
@@ -57,9 +60,25 @@ export const useLedgerCategoryQuery = () => {
         const { budgets, names, monthlyBudget } = snapshotOf(previous, latest, latestTotals);
         tx.set(snapshotRef, { budgets, names, monthlyBudget, snapshotAt: serverTimestamp() });
       }
+      // A deleted category's own split goes with it: a new category of the same name
+      // gets the same id, and mustn't inherit it (PR #420 review). Archived ones keep theirs.
+      const split = snap.data().split as LedgerSplit | undefined;
+      const dropped =
+        split &&
+        withoutCategorySplits(
+          split,
+          next.map((c) => c.id),
+        );
+      // Through nextSplit, so the write passes the rules' participant check even if
+      // someone named in the weights has left since.
+      const keptSplit = dropped && nextSplit(dropped, {}, sharingIds(snap.data()));
+      const uid = auth.currentUser?.uid;
       tx.update(ledgerRef, {
         categories: next,
         ...(changedTotals ? { monthlyBudget: nextTotals } : {}),
+        ...(keptSplit && uid
+          ? { split: { ...keptSplit, updatedBy: uid, updatedAt: serverTimestamp() } }
+          : {}),
       });
       return { categories: next, budgetsChanged: changedBudgets };
     });

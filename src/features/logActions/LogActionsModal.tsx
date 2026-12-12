@@ -58,6 +58,8 @@ type LogActionsModalProps = {
   memberIds?: ReadonlyArray<string>;
   /** Called after leaving. Defaults to going to the dashboard, like onDeleted. */
   onLeft?: () => void;
+  /** A warning above the rest when leaving (split costs: you still owe or are owed money). */
+  leaveWarning?: ReactNode;
   /**
    * Opens the log's invite sheet (from inside the log), as "invite people" under its name.
    * Pass it only while the log has room for more members.
@@ -118,6 +120,7 @@ export const LogActionsModal = ({
   creatorUid,
   onDeleted,
   settings,
+  leaveWarning,
   visibility,
   memberIds,
   onLeft,
@@ -272,6 +275,12 @@ export const LogActionsModal = ({
               Leave <strong className="keep-case">{logTitle}</strong>? It's gone from your lists,
               and you'll need a new invite to rejoin.
             </p>
+            {leaveWarning && (
+              <p className="LogActions__warning">
+                <strong aria-hidden="true">! </strong>
+                {leaveWarning}
+              </p>
+            )}
             <ul>
               <li>{stillSees}</li>
               <li>
@@ -401,7 +410,13 @@ export const LogActionsModal = ({
         .join(" · ");
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} disabled={pending} className="LogActions">
+    // The main view widens on wide screens (LogActions--manage); the confirms stay 450px.
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      disabled={pending}
+      className="LogActions LogActions--manage"
+    >
       <Modal.Header title={`manage ${noun}`} />
       <Modal.Body>
         <LogIdentity

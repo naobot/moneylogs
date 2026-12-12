@@ -1,4 +1,5 @@
 import { engagementTitle } from "./engagement";
+import { paymentNoticeWords } from "./paymentNoticePlan";
 
 /**
  * The title and body of a push notification for an inbox notification.
@@ -25,6 +26,20 @@ const budgetSubject = (data: Data) =>
 
 const spentOfBudget = (data: Data) =>
   `${money(num(data.spent), str(data.currency))} of ${money(num(data.budget), str(data.currency))}`;
+
+/** What someone did to a log's split costs, after their name (keep in step with the app's). */
+export const splitChangeWords = (change: unknown): string => {
+  switch (change) {
+    case "on":
+      return "started splitting costs";
+    case "off":
+      return "stopped splitting costs";
+    case "since":
+      return "changed the day splitting starts";
+    default:
+      return "changed how costs are split";
+  }
+};
 
 /**
  * Push copy for one notification, or null when it shouldn't be pushed: notes about the
@@ -60,6 +75,13 @@ export const pushCopy = (data: Data): PushCopy | null => {
       return { title, body: `On track to go over ${budgetSubject(data)} this month.` };
     case "log_invite":
       return { title, body: `${actor} invited you to join` };
+    case "split_changed":
+      return { title, body: `${actor} ${splitChangeWords(data.change)}` };
+    case "payment_recorded":
+      return {
+        title,
+        body: `${actor} ${paymentNoticeWords(data.direction)}: ${money(num(data.amount), str(data.currency))}`,
+      };
     case "sublog_counted":
       return {
         title,
@@ -115,3 +137,15 @@ export const deadDevices = (
     const result = results[i];
     return !!result && !result.success && DEAD_TOKEN_CODES.has(result.error?.code ?? "");
   });
+
+/**
+ * Where a tap goes if the notification is gone by then. A split change replaces the
+ * log's earlier one in the inbox, so an older push for it still opens the log
+ * (PR #419 review).
+ */
+export const fallbackPath = (data: Record<string, unknown>): { path?: string } =>
+  data.type === "split_changed" &&
+  typeof data.groupId === "string" &&
+  /^[A-Za-z0-9_-]{1,128}$/.test(data.groupId)
+    ? { path: `/l/${data.groupId}` }
+    : {};

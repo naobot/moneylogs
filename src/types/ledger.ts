@@ -1,6 +1,9 @@
 import { DocumentReference, Timestamp } from "firebase/firestore";
 import { Currency } from "./user";
 import type { ScheduleRepeat } from "../../functions/src/schedulePlan";
+import type { EntrySplit, SplitSettings } from "../../functions/src/splitPlan";
+
+export type { EntrySplit, SplitMode, SplitParts } from "../../functions/src/splitPlan";
 
 /**
  * Financial-mode ("ledger") types.
@@ -67,9 +70,39 @@ export type Ledger = {
   };
   /** Has (or had) sublogs, so its months take in rollups/. Written only by functions. */
   hasRollups?: boolean;
+  /**
+   * Split costs (functions/src/splitPlan.ts): whether it's on, from which day, and the
+   * log's and categories' proportions. Any member can change it. Absent: never set up.
+   */
+  split?: LedgerSplit;
+  /** People without an account, added by name (split costs). Ids start "p-". */
+  people?: LedgerPerson[];
+  /** The ids in `people`, for the rules (like memberUids beside members). */
+  peopleIds?: string[];
 };
 
-export type EntryKind = "credit";
+export type LedgerSplit = SplitSettings & {
+  on: boolean;
+  since: string;
+  updatedBy: string;
+  updatedAt: Timestamp;
+};
+
+/** Someone without a moneylogs account who shares costs or money in a log. */
+export type LedgerPerson = {
+  id: string;
+  name: string;
+  /** Who added them (a member's uid). */
+  addedBy: string;
+  /** Hidden from pickers; kept while anything still names them. */
+  removed?: boolean;
+};
+
+/**
+ * "credit": money in, the amount still positive. "payment": money between two people
+ * (split costs), under PAYMENTS_CATEGORY with `from` and `to`.
+ */
+export type EntryKind = "credit" | "payment";
 
 // ledgers/{ledgerId}/entries/{entryId}
 export type LedgerEntry = {
@@ -100,6 +133,13 @@ export type LedgerEntry = {
    * by createdAt. See entryRank in utils/ledgerEntries.ts.
    */
   position?: number;
+  /** Split costs: who shares it and in what proportion, as it was logged. */
+  split?: EntrySplit;
+  /** Split costs: a person without an account paid for it, not the author. */
+  paidBy?: string;
+  /** A payment's two sides (kind "payment"): a member's uid or a person's id. */
+  from?: string;
+  to?: string;
 };
 
 /**
@@ -136,6 +176,18 @@ export type LedgerMonth = {
   rolledUp?: Record<string, number>;
   /** Income per currency, kept apart from the (net) spending above. Absent: none. */
   income?: CurrencyAmounts;
+  /** Payments per day, already inside byDay and totals (see withoutPayments). */
+  paymentsByDay?: Record<string, CurrencyAmounts>;
+  /** Split costs: balances this month, per participant (+ owed, − owes). */
+  splitNet?: Record<string, CurrencyAmounts>;
+  computedAt: Timestamp;
+};
+
+// ledgers/{ledgerId}/balances/current — derived, backend-written (split costs)
+export type LedgerBalances = {
+  /** Everyone's balance per currency: + is owed money, − owes. */
+  net: Record<string, CurrencyAmounts>;
+  byMonth: Record<string, Record<string, CurrencyAmounts>>;
   computedAt: Timestamp;
 };
 
@@ -157,6 +209,13 @@ export type LedgerEntryInput = {
   kind?: EntryKind;
   date: string;
   note?: string;
+  /** Split costs: the entry's own split; absent, the log's default (the server stamps it). */
+  split?: EntrySplit;
+  /** Split costs: a person without an account who paid; absent, the author paid. */
+  paidBy?: string;
+  /** A payment's two sides (kind "payment"; one of them the author). */
+  from?: string;
+  to?: string;
 };
 
 /**

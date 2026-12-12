@@ -6,8 +6,11 @@ import { LedgerList } from "@/features/ledger/components/LedgerList";
 import { ArchivedLogsList } from "@/features/logActions/ArchivedLogsList";
 import LogActionsModal from "@/features/logActions/LogActionsModal";
 import { ManageTarget } from "@/features/logActions/manageTarget";
+import { useCurrentUser } from "@/contexts";
+import { useLedgerBalances } from "@/hooks/useLedgerBalances";
 import { Group } from "@/types/user";
 import { Ledger } from "@/types/ledger";
+import { leaveWarningWords } from "@/utils/balances";
 import { bySoonestEnding, bySoonestStarting } from "@/utils/groupBoundaries";
 import { logVisibility } from "@/utils/logVisibility";
 
@@ -39,6 +42,14 @@ export const MyLogsSection = ({
   const liveGroup = managing
     ? [...ongoing, ...upcoming, ...past, ...archivedGroups].find((g) => g.id === managing.id)
     : undefined;
+  // Leaving a log that splits costs while money is still owed warns here too, as in the
+  // log's own Manage (split costs, PR #424 review): its balances are read only while open.
+  const { user } = useCurrentUser();
+  const liveLedger =
+    managing?.kind === "financial"
+      ? [...ledgers, ...archivedLedgers].find((l) => l.id === managing.id)
+      : undefined;
+  const { balances } = useLedgerBalances(liveLedger?.id, !!liveLedger?.split);
 
   return (
     <>
@@ -101,6 +112,9 @@ export const MyLogsSection = ({
           kind={managing.kind}
           creatorUid={managing.creatorUid}
           visibility={liveGroup ? logVisibility(liveGroup) : managing.visibility}
+          leaveWarning={
+            liveLedger?.split && user ? leaveWarningWords(balances?.net, user.userId) : null
+          }
         />
       )}
     </>

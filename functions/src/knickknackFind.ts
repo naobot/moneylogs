@@ -30,6 +30,7 @@ import {
   spendingScore,
 } from "./luck";
 import { untrackedLogIds } from "./trackedLogs";
+import { withoutPayments } from "./ledgerAggregate";
 
 type MonthDoc = {
   totals?: Record<string, number>;
@@ -85,7 +86,8 @@ const spendingAcrossLogs = async ({
     ledgers.map((ledger, i) => {
       const [current, ...history] = snaps
         .slice(i * span, (i + 1) * span)
-        .map((s) => (s.data() ?? {}) as MonthDoc);
+        // Loans and paybacks (split costs) are money out, but no spending habit to grade.
+        .map((s) => withoutPayments((s.data() ?? {}) as MonthDoc));
       const categories = (ledger.get("categories") ?? []) as BudgetCategory[];
       const totals = (ledger.get("monthlyBudget") ?? undefined) as MonthlyTotals | undefined;
       return {

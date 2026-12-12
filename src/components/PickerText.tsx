@@ -13,6 +13,8 @@ type PickerTextProps = {
   "aria-label": string;
   disabled?: boolean;
   className?: string;
+  /** Dates only: the earliest day allowed (YYYY-MM-DD). Anything earlier becomes it. */
+  min?: string;
 };
 
 /**
@@ -28,7 +30,10 @@ const PickerText = ({
   "aria-label": ariaLabel,
   disabled,
   className,
+  min,
 }: PickerTextProps) => {
+  // The picker greys out earlier days, but typing or a stepped day can still reach one.
+  const pick = (next: string) => onChange(type === "date" && min && next < min ? min : next);
   const { formatDate, formatTime } = useDateFormat();
   const moment = type === "date" ? dayjs(value) : dayjs(`2000-01-01T${value}`);
   const shown = !moment.isValid()
@@ -38,7 +43,7 @@ const PickerText = ({
       : formatTime(moment);
   // The pointer behind the next click: click events don't say so in every browser.
   const lastPointer = useRef<string | null>(null);
-  const step = (by: number) => onChange(moment.add(by, "day").format("YYYY-MM-DD"));
+  const step = (by: number) => pick(moment.add(by, "day").format("YYYY-MM-DD"));
 
   return (
     <span className={cx("PickerText", `PickerText--${type}`, className)}>
@@ -50,11 +55,12 @@ const PickerText = ({
         className="PickerText__native"
         aria-label={ariaLabel}
         value={value}
+        min={type === "date" ? min : undefined}
         disabled={disabled}
         // Safari reports an empty value while a part is mid-edit (and some pickers offer
         // "clear"): this always holds a value, so keep the last whole one.
         onChange={(e) => {
-          if (e.target.value) onChange(e.target.value);
+          if (e.target.value) pick(e.target.value);
         }}
         // A date's parts are invisible here, so the arrows can't edit one you can't see:
         // ↑ and ↓ step a day.

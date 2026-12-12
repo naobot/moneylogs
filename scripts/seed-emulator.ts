@@ -546,7 +546,14 @@ type LedgerSeed = {
   categories?: string[];
   /** Its default currency, if not the owner's. */
   currency?: string;
+  /** Split costs on from the 1st of this month (the earliest the rules allow is last month's). */
+  split?: boolean;
+  /** People without an account (split costs), at fixed ids so entries can name them. */
+  people?: { id: string; name: string }[];
 };
+
+/** Alice's mum, a person without an account in her personal log. */
+const MUM = "p-mum0000000";
 
 const testLedgers: LedgerSeed[] = [
   ...testUsers.map((u): LedgerSeed => ({
@@ -561,6 +568,9 @@ const testLedgers: LedgerSeed[] = [
       u.key === "alice"
         ? { food: 300, groceries: 250, transport: 120, entertainment: 100 }
         : undefined,
+    // Alice splits costs with her mum, who has no account: a loan, part paid back, and a
+    // lunch Mum paid for (split costs, docs/design/screens/S15-split.md).
+    ...(u.key === "alice" ? { split: true, people: [{ id: MUM, name: "Mum" }] } : {}),
   })),
   {
     key: "home",
@@ -583,6 +593,8 @@ const testLedgers: LedgerSeed[] = [
     categories: ["Software", "Travel", "Supplies"],
     budgets: { software: 300, travel: 200 },
   },
+  // Splits costs with Bob: equal by default, a lesson just Bob's, a scooter in shares, and
+  // a payback from Bob, which leaves him owing Alice USD 80.
   {
     key: "bali",
     owner: "alice",
@@ -590,6 +602,7 @@ const testLedgers: LedgerSeed[] = [
     maxParticipants: 4,
     joiners: ["bob"],
     currency: "USD",
+    split: true,
   },
 ];
 
@@ -603,6 +616,12 @@ type EntrySeed = {
   currency: string;
   categoryId: string;
   note?: string;
+  /** Split costs: its own split, by user key or person id (absent: the log's default). */
+  split?: { parts: Record<string, number>; mode: "equal" | "shares" | "exact" | "mine" };
+  /** Split costs: a person without an account paid for it. */
+  paidBy?: string;
+  /** Split costs: a payment between two participants (user keys or person ids). */
+  payment?: { from: string; to: string };
 };
 
 /**
@@ -828,27 +847,81 @@ const sampleEntries: EntrySeed[] = [
     categoryId: "software",
     note: "Design tool, yearly",
   },
-  // bali 2026, Alice + Bob (a sublog of Alice's personal log: only her entries count)
+  // bali 2026, Alice + Bob (a sublog of Alice's personal log: only her entries count).
+  // Splitting is on: Alice is owed 60 + 300, owes 40 + 40, and Bob paid back 200, so Bob
+  // owes her USD 80.
   { ledger: "bali", author: "alice", day: 2, amount: 120, currency: "USD", categoryId: "food" },
   {
     ledger: "bali",
     author: "alice",
     day: 2,
-    amount: 300,
+    amount: 600,
     currency: "USD",
     categoryId: "travel",
-    note: "Villa, her half",
+    note: "Villa",
+  },
+  { ledger: "bali", author: "bob", day: 5, amount: 80, currency: "USD", categoryId: "food" },
+  {
+    ledger: "bali",
+    author: "bob",
+    day: 6,
+    amount: 150,
+    currency: "USD",
+    categoryId: "entertainment",
+    note: "Surf lesson",
+    split: { parts: { bob: 1 }, mode: "mine" },
   },
   {
     ledger: "bali",
     author: "bob",
-    day: 2,
-    amount: 300,
+    day: 7,
+    amount: 60,
     currency: "USD",
-    categoryId: "travel",
-    note: "Villa, his half",
+    categoryId: "transport",
+    note: "Scooter, mostly Alice",
+    split: { parts: { alice: 2, bob: 1 }, mode: "shares" },
   },
-  { ledger: "bali", author: "bob", day: 5, amount: 80, currency: "USD", categoryId: "food" },
+  {
+    ledger: "bali",
+    author: "bob",
+    day: 8,
+    amount: 200,
+    currency: "USD",
+    categoryId: "__payments",
+    note: "villa",
+    payment: { from: "bob", to: "alice" },
+  },
+  // Alice's personal log, splitting with Mum: lent her 150, Mum paid back 50, and Mum paid
+  // for lunch (half each by default), so Mum owes Alice CAD 77.
+  {
+    ledger: "personal:alice",
+    author: "alice",
+    day: 3,
+    amount: 150,
+    currency: "CAD",
+    categoryId: "__payments",
+    note: "phone bill",
+    payment: { from: "alice", to: MUM },
+  },
+  {
+    ledger: "personal:alice",
+    author: "alice",
+    day: 6,
+    amount: 46,
+    currency: "CAD",
+    categoryId: "food",
+    note: "Dim sum with Mum",
+    paidBy: MUM,
+  },
+  {
+    ledger: "personal:alice",
+    author: "alice",
+    day: 9,
+    amount: 50,
+    currency: "CAD",
+    categoryId: "__payments",
+    payment: { from: MUM, to: "alice" },
+  },
   // Shared home ledger
   {
     ledger: "home",
@@ -1036,6 +1109,9 @@ async function createPosts(groupIds: Record<string, string>) {
   return ids;
 }
 
+/** A split participant: a user key becomes its uid; a person's id stays as it is. */
+const participantId = (key: string) => (key in users ? users[key as UserKey].uid : key);
+
 async function createLedgers() {
   const ids: Record<string, string> = {};
   for (const ledger of testLedgers) {
@@ -1054,6 +1130,22 @@ async function createLedgers() {
         ledger.categories,
       ),
       createdAt: serverTimestamp(),
+      ...(ledger.split
+        ? {
+            split: {
+              on: true,
+              since: `${dateKeyIn(owner.timezone, NOW).slice(0, 7)}-01`,
+              updatedBy: owner.uid,
+              updatedAt: serverTimestamp(),
+            },
+          }
+        : {}),
+      ...(ledger.people
+        ? {
+            people: ledger.people.map((p) => ({ ...p, addedBy: owner.uid })),
+            peopleIds: ledger.people.map((p) => p.id),
+          }
+        : {}),
     };
     let ref: DocumentReference;
     if (ledger.personal) {
@@ -1073,7 +1165,7 @@ async function createLedgers() {
     ids[ledger.key] = ref.id;
   }
   console.log(
-    `✅ ${testLedgers.length} financial logs (one personal log each, a shared one, two sublogs)`,
+    `✅ ${testLedgers.length} financial logs (one personal log each, a shared one, two sublogs; bali and Alice's personal log split costs)`,
   );
 
   for (const entry of sampleEntries) {
@@ -1092,6 +1184,24 @@ async function createLedgers() {
       date: `${month}-${day}`,
       month,
       ...(entry.note ? { note: entry.note } : {}),
+      ...(entry.split
+        ? {
+            split: {
+              parts: Object.fromEntries(
+                Object.entries(entry.split.parts).map(([k, n]) => [participantId(k), n]),
+              ),
+              mode: entry.split.mode,
+            },
+          }
+        : {}),
+      ...(entry.paidBy ? { paidBy: entry.paidBy } : {}),
+      ...(entry.payment
+        ? {
+            kind: "payment",
+            from: participantId(entry.payment.from),
+            to: participantId(entry.payment.to),
+          }
+        : {}),
       author: userRef(entry.author),
       authorUid: author.uid,
       authorName: author.displayName,
@@ -1461,6 +1571,8 @@ async function seedEmulator() {
     console.log(
       "   - sublogs: business and bali 2026 (shared with Bob) as lines in her personal log",
     );
+    console.log("   - split costs: bali 2026 (Bob owes her USD 80, a payback from him in the");
+    console.log("     inbox) and her personal log with Mum (owes her CAD 77); home splits nothing");
     console.log(
       "   - knick-knacks: a drawer to give from, a chestnut to reveal, Bob's gift to unwrap",
     );

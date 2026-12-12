@@ -50,6 +50,8 @@ type CategoryManagerProps = {
   scheduleCounts?: ReadonlyMap<string, number>;
   /** A fixed category's scheduled payments section, shown in its detail. */
   renderSchedules?: (category: LedgerCategory) => ReactNode;
+  /** The selected category's own split, for a log that splits costs. */
+  renderSplit?: (category: LedgerCategory) => ReactNode;
   /**
    * Adds a "Make it a sublog" line under the list, for logs that can have sublogs. The
    * window closes (saving any budget being typed) before this is called.
@@ -94,6 +96,7 @@ const CategoryManagerDialog = ({
   checkInUse,
   scheduleCounts,
   renderSchedules,
+  renderSplit,
   onSublogHelp,
   totals,
   focusTotal,
@@ -334,6 +337,7 @@ const CategoryManagerDialog = ({
                 onArchive={() => setConfirming({ kind: "archive", id: selected.id })}
                 onDelete={() => void askDelete(selected.id)}
                 scheduled={renderSchedules?.(selected)}
+                split={renderSplit?.(selected)}
                 lastMonth={lastMonth}
               />
             )

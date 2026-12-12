@@ -379,18 +379,29 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // Set to repeat: pressed is a state, so it stays inverted.
-  &__repeat[aria-pressed="true"] {
+  // Set to repeat, or split / paid by someone else: pressed is a state, so it stays
+  // inverted.
+  &__repeat[aria-pressed="true"],
+  &__splitButton[aria-pressed="true"] {
     background: var(--inverse-surface);
     color: var(--inverse-ink);
   }
 
-  // What Add will do besides logging it ("↻ monthly · 6th ×"), beside the date: waiting,
-  // so a dotted frame.
-  &__repeatChip {
+  // The chips beside the date: a repeat, and who paid or how it's split.
+  &__chips {
     grid-area: repeat;
     justify-self: start;
     align-self: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-inside);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  // What Add will do besides logging it ("↻ monthly · 6th ×"), beside the date: waiting,
+  // so a dotted frame. The split chip ("Mum paid · ÷ you and Mum") wears the same.
+  &__repeatChip {
     display: inline-flex;
     align-items: stretch;
     max-width: 100%;
@@ -466,6 +477,13 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     &--edit .EntryForm__fields {
       grid-template-columns: auto 9.5em 10.5em minmax(8em, 1fr) auto;
       grid-template-areas: "date category amount note actions";
+    }
+
+    // Paid by someone else or split by hand: its chip under the row.
+    &--edit .EntryForm__fields--repeat {
+      grid-template-areas:
+        "date category amount note actions"
+        "repeat repeat repeat repeat .";
     }
   }
 
@@ -582,9 +600,14 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     pointer-events: none;
   }
 
-  &__error {
+  &__error,
+  &__note {
     margin: 0;
     font-size: var(--phone-caption);
+  }
+
+  &__note {
+    color: var(--ink-muted);
   }
 }
 
@@ -594,6 +617,14 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   display: flex;
   flex-direction: column;
   gap: var(--gap-group);
+
+  // Payments hidden on this device: the day keeps its total and says what's left out.
+  &__hiddenPayments {
+    margin: 0;
+    padding: var(--gap-inside) 0;
+    font-size: var(--phone-small);
+    color: var(--ink-muted);
+  }
 
   // Dims the whole screen while an entry is being edited.
   &__scrim {

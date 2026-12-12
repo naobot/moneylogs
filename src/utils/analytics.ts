@@ -106,6 +106,8 @@ export type AnalyticsEvents = {
     from: "home" | "wizard" | "link_form" | "visit" | "help" | "categories" | "sidebar";
     result: "finished" | "skipped";
   };
+  /** The "split costs" slides closed: opened by themselves on Home, or from Manage. */
+  split_intro: { from: "home" | "manage"; result: "finished" | "skipped" };
 
   // Social / profile
   update_profile: Record<string, never>;
@@ -147,6 +149,42 @@ export type AnalyticsEvents = {
   year_review:
     | { action: "open"; from: YearReviewFrom; slides: number }
     | { action: "finish" | "leave"; slides: number };
+
+  // Split costs (shared costs, people without an account)
+  /** Split costs turned on or off in a log's Manage; shared: the log has other members. */
+  split_toggled: { on: boolean; shared: boolean };
+  /** Default proportions saved, for the whole log or one category. */
+  split_defaults_changed: { level: "log" | "category"; equal: boolean };
+  /**
+   * A person without an account added; count: how many the log has now. From Manage, or
+   * from the entry form's split sheet (paid by, or "+ someone new").
+   */
+  person_added: { count: number; from: "manage" | "entry_form" };
+  person_removed: Record<string, never>;
+  /** A removed person put back (their balance reopened). */
+  person_restored: Record<string, never>;
+  /** An entry logged with its own split, or paid by a person without an account. */
+  split_custom_entry: {
+    mode: "equal" | "shares" | "exact" | "mine" | "default" | "paused";
+    paid_by_person: boolean;
+  };
+  /** Payments shown or hidden in a log's entries list (this device). */
+  payments_visibility: { shown: boolean };
+  /**
+   * A payment recorded (a payback or a loan) or edited: "in" someone paid you, "out" you
+   * paid them; with whom (a member, a person without an account, someone no longer in the
+   * log); where the sheet was opened; and whether it was an edit of a saved one.
+   */
+  payment_recorded: {
+    direction: "in" | "out";
+    with: "member" | "person" | "former";
+    from: "balances" | "entries";
+    edited: boolean;
+  };
+  /** The balances view opened (once a visit); shared: the log has other members. */
+  balances_opened: { shared: boolean; square: boolean };
+  /** Loans and paybacks shown or left out of the stats graphs (this device). */
+  stats_payments: { shown: boolean };
 
   // Display
   chart_colours: { charts: "colour" | "mono" };
@@ -255,6 +293,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/g/:groupId", title: "social log" },
   { pattern: "/l/:ledgerId/stats", title: "financial log stats" },
   { pattern: "/l/:ledgerId/search", title: "financial log search" },
+  { pattern: "/l/:ledgerId/balances", title: "financial log balances" },
   { pattern: "/l/:ledgerId/invite", title: "financial log invite" },
   { pattern: "/l/:ledgerId", title: "financial log" },
 ];

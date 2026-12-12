@@ -3,7 +3,7 @@ import { collection, doc, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import { Ledger, LedgerEntry } from "@/types/ledger";
 import { sortEntries } from "@/utils/ledgerEntries";
-import { PullGroup, pulledIdsIn, toPullGroup } from "@/utils/pullLines";
+import { isPullable, PullGroup, pulledIdsIn, toPullGroup } from "@/utils/pullLines";
 import { chunk } from "@/utils/chunk";
 import { reportError } from "@/utils/reportError";
 
@@ -68,8 +68,8 @@ export const useMyEntriesOnDay = ({
             );
             const mine = snap.docs
               .map((d) => ({ id: d.id, ...d.data() }) as LedgerEntry)
-              // A post's amounts are spending: money in (refunds, income) stays behind.
-              .filter((e) => e.authorUid === uid && e.kind !== "credit");
+              // A post's amounts are the author's own spending.
+              .filter((e) => isPullable(e, uid));
             return toPullGroup(ledger, sortEntries(mine).reverse());
           }),
       );

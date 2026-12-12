@@ -1,5 +1,6 @@
 import { CurrencyAmounts, LedgerCategory, LedgerMonth } from "@/types/ledger";
 import { isFixedCategory } from "@/utils/ledgerCategories";
+import { PAYMENTS_CATEGORY } from "../../functions/src/ledgerAggregate";
 
 /**
  * Leaving fixed costs (rent, bills: paid in one go) out of the stats graphs, so a rent day
@@ -36,3 +37,18 @@ export const totalsWithoutFixed = (
   }
   return totals;
 };
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/**
+ * The category ids the stats graphs leave out: fixed ones while fixed costs are hidden,
+ * and loans & paybacks (split costs) while those are.
+ */
+export const chartHiddenIds = (
+  fixed: ReadonlySet<string>,
+  fixedShown: boolean,
+  paymentsShown: boolean,
+): ReadonlySet<string> =>
+  fixedShown && paymentsShown
+    ? NO_IDS
+    : new Set([...(fixedShown ? [] : fixed), ...(paymentsShown ? [] : [PAYMENTS_CATEGORY])]);
