@@ -180,6 +180,37 @@ describe("EntryForm: repeat this entry", () => {
     expect(onSubmit.mock.calls[0]).toHaveLength(1);
   });
 
+  it("won't repeat an entry someone else paid, but can still make its category fixed (#421)", async () => {
+    const { onSubmit } = render({ initial: { ...INITIAL, paidBy: "mum" } });
+    openAndPick("monthly");
+    done();
+    setValue("amount", "80000");
+    expect(container.textContent).toContain("A repeat logs every copy as paid by you");
+    await act(async () => button("Add", container)!.click());
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    act(() => button("Don't repeat", container)!.click());
+    act(() => repeatButton()!.click());
+    act(() => fixedSwitch().click());
+    done();
+    expect(container.textContent).not.toContain("A repeat logs every copy");
+    await act(async () => button("Add", container)!.click());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paidBy: "mum" }), {
+      makeFixed: true,
+    });
+  });
+
+  it("won't repeat an entry with a split picked by hand", async () => {
+    const { onSubmit } = render({
+      initial: { ...INITIAL, split: { mode: "mine", parts: { me: 1 } } },
+    });
+    openAndPick("monthly");
+    done();
+    setValue("amount", "500");
+    await act(async () => button("Add", container)!.click());
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("can't repeat in a category that's full of scheduled payments", () => {
     render({}, { scheduleCount: () => 20 });
     openAndPick("monthly");

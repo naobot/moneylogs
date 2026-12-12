@@ -8,6 +8,7 @@ import {
   noSpendLine,
   percentLabels,
   pickShareKnickKnack,
+  shareCurrency,
   shareLines,
   shareDayOf,
   shareMonths,
@@ -464,5 +465,23 @@ describe("percentLabels", () => {
   it("gives one slice 100% and nothing for an empty pie", () => {
     expect(percentLabels([1])).toEqual(["100%"]);
     expect(percentLabels([0])).toEqual([""]);
+  });
+});
+
+describe("shareCurrency", () => {
+  it("picks the currency I spend in most, not where someone else paid (#422)", () => {
+    const entries = [
+      e("2026-11-01", 10),
+      e("2026-11-02", 10),
+      e("2026-11-01", 900, { currency: "JPY", paidBy: "p-mum0000001" }),
+      e("2026-11-02", 900, { currency: "JPY", paidBy: "p-mum0000001" }),
+      e("2026-11-03", 900, { currency: "JPY", paidBy: "p-mum0000001" }),
+    ];
+    expect(shareCurrency(entries, "USD")).toBe("CAD");
+  });
+
+  it("falls back to the log's default when only someone else paid", () => {
+    const entries = [e("2026-11-01", 900, { currency: "JPY", paidBy: "p-mum0000001" })];
+    expect(shareCurrency(entries, "USD")).toBe("USD");
   });
 });

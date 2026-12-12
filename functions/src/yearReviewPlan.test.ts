@@ -507,4 +507,18 @@ describe("year review and costs paid by someone else", () => {
     expect(r.totals).toEqual([{ currency: "CAD", amount: 30 }]);
     expect(r.biggestEntry?.amount).toBe(30);
   });
+
+  it("leaves them out of a category's entry count, as from its amount (#422)", () => {
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ categoryId: "food", amount: 30 }),
+          entry({ categoryId: "food", amount: 500, paidBy: "p-mum0000001" }),
+        ],
+      }),
+    );
+    const food = r.topCategories.find((c) => c.name === "Food");
+    expect(food?.amount).toBe(30);
+    expect(food?.entryCount).toBe(1);
+  });
 });
