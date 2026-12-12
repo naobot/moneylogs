@@ -304,10 +304,19 @@ const EntryFormFields = ({
   // to a full one since. Add waits until it's another category or the repeat is dropped.
   const scheduleCount = repeatSet && repeats ? repeatOptions.scheduleCount(category.id) : undefined;
   const repeatFull = scheduleCount !== undefined && scheduleCount >= MAX_SCHEDULES_PER_CATEGORY;
+  // A schedule logs each copy as paid by you, split the log's way: it doesn't carry who
+  // paid or a split picked by hand (#421). Add waits until one of them is dropped; making
+  // the category fixed alone is fine.
+  const repeatNotOwn =
+    repeatSet && !!repeats && (!!input.paidBy || (!!input.split && input.split.mode !== "default"));
   // Adds clear instantly, so let the next one go while the previous write is in flight;
   // edits wait for their save.
   const canSave =
-    errors.length === 0 && !repeatFull && !splitMismatch && (mode === "add" || !isSaving);
+    errors.length === 0 &&
+    !repeatFull &&
+    !repeatNotOwn &&
+    !splitMismatch &&
+    (mode === "add" || !isSaving);
   const options = [...(credit ? [INCOME] : []), ...entryCategories(categories)];
   const notePlaceholder = credit
     ? "Example: pay, refund, cashback"
@@ -695,6 +704,12 @@ const EntryFormFields = ({
           <span className="keep-case">{category?.name}</span> already has{" "}
           {MAX_SCHEDULES_PER_CATEGORY} scheduled payments. Pick another category, or drop the repeat
           with its ×.
+        </p>
+      )}
+      {repeatNotOwn && (
+        <p className="EntryForm__error">
+          A repeat logs every copy as paid by you, split the log&apos;s way. Drop the repeat or who
+          paid with its ×.
         </p>
       )}
       {splitMismatch && (

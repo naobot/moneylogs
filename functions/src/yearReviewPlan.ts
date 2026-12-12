@@ -352,7 +352,8 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
       fixed,
     };
     row.amount = round2(row.amount + spendingEffect(e));
-    if (!isCredit(e)) row.entryCount += 1;
+    // Counted as the amount is: a cost someone else paid is in neither (#422).
+    if (!isCredit(e) && spendingEffect(e) !== 0) row.entryCount += 1;
     categories.set(key, row);
     if (fixed) fixedSpend += spendingEffect(e);
   }

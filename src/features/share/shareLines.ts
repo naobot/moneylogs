@@ -8,11 +8,31 @@ import {
   aggregateEntries,
   budgetSummary,
   categoryShares,
+  currenciesByUse,
   spentThroughDay,
 } from "@/utils/ledgerStats";
 import { BUDDY_WAKE_AT, confirmedNoSpendStreak } from "@/features/ledger/buddy/buddyMood";
 import { KNICK_KNACK_IDS, KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
 import type { KnickKnackFind } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
+
+/**
+ * The card's currency: the one I spend in most here, else the one my sublog spending is
+ * in, else the log's default. A cost someone else paid isn't my spending, so it picks no
+ * currency (#422, as the year review's mainCurrencyOf).
+ */
+export const shareCurrency = (
+  mine: ReadonlyArray<LedgerEntry>,
+  fallback: Currency,
+  myRollups: ReadonlyArray<Pick<LedgerRollup, "byMember">> = [],
+  myUid = "",
+): Currency =>
+  currenciesByUse(mine.filter((e) => spendingEffect(e) !== 0))[0] ??
+  myRollups
+    .flatMap((r) =>
+      Object.entries(r.byMember?.[myUid] ?? {}).flatMap(([c, n]) => ((n ?? 0) > 0 ? [c] : [])),
+    )
+    .map((c) => c as Currency)[0] ??
+  fallback;
 
 /**
  * What a share card says. Brags only, and never an amount: ratios, percentages and counts.
@@ -230,6 +250,8 @@ export const shareLines = ({
   dayWord?: ShareDayWord;
 }): ShareLine[] => {
   const mine = entries.filter((e) => e.authorUid === myUid && e.date <= today);
+  // Entries someone else paid still count as days logged (firstDate, loggedToday): logging
+  // them is activity. Their amounts are nobody's spending here (spendingEffect, #422).
   const firstDate = mine.reduce<string | null>(
     (first, e) => (first === null || e.date < first ? e.date : first),
     null,

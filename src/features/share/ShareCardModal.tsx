@@ -14,13 +14,12 @@ import { useLedgerRollups } from "@/hooks/useLedgerRollups";
 import { useNoSpendDays } from "@/hooks/useNoSpendDays";
 import { useToastContext } from "@/hooks/useToastContext";
 import { canShareImages, downloadBlob, shareImage } from "@/platform";
-import { Ledger, LedgerEntry, LedgerRollup } from "@/types/ledger";
+import { Ledger } from "@/types/ledger";
 import { Currency } from "@/types/user";
 import { ShareCardName, ShareCardResult, track } from "@/utils/analytics";
 import { initialAvatarGrid, normaliseAvatar } from "@/utils/avatar";
 import { hourInTz } from "@/utils/ledger";
 import { formatAmount } from "@/utils/ledgerEntries";
-import { currenciesByUse } from "@/utils/ledgerStats";
 import { reportError } from "@/utils/reportError";
 import { restingFace } from "@/features/ledger/buddy/buddyMood";
 import { useBuddyMood } from "@/features/ledger/buddy/useBuddyMood";
@@ -39,6 +38,7 @@ import {
   pickShareKnickKnack,
   ShareDayWord,
   shareDayOf,
+  shareCurrency,
   shareLines,
   shareMonths,
 } from "./shareLines";
@@ -64,21 +64,6 @@ type ShareCardModalProps = {
  */
 export const ShareCardModal = (props: ShareCardModalProps) =>
   props.card === "daily" ? <DailyShare {...props} /> : <BreakdownShare {...props} />;
-
-/** The currency I use most here, else the one my sublog spending is in, else the log's default. */
-const myCurrency = (
-  mine: ReadonlyArray<LedgerEntry>,
-  fallback: Currency,
-  myRollups: ReadonlyArray<Pick<LedgerRollup, "byMember">> = [],
-  myUid = "",
-): Currency =>
-  currenciesByUse(mine)[0] ??
-  myRollups
-    .flatMap((r) =>
-      Object.entries(r.byMember?.[myUid] ?? {}).flatMap(([c, n]) => ((n ?? 0) > 0 ? [c] : [])),
-    )
-    .map((c) => c as Currency)[0] ??
-  fallback;
 
 /** The sharer's ID (avatar, name, place) and a random kept knick-knack, with a re-roll. */
 const useKeepsakes = (ledger: ShareCardModalProps["ledger"]) => {
@@ -141,7 +126,7 @@ const DailyShare = ({
     [q0.entries, q1.entries, q2.entries, sublogs.entries],
   );
   const mine = useMemo(() => entries.filter((e) => e.authorUid === myUid), [entries, myUid]);
-  const currency = myCurrency(mine, ledger.defaultCurrency);
+  const currency = shareCurrency(mine, ledger.defaultCurrency);
   const categories = ledger.categories ?? [];
   const lines = shareLines({
     entries,
@@ -258,7 +243,7 @@ const BreakdownShare = ({
 
   const myUid = user?.userId ?? "";
   const mine = useMemo(() => entries.filter((e) => e.authorUid === myUid), [entries, myUid]);
-  const currency = myCurrency(mine, ledger.defaultCurrency, rollupsQuery.rollups, myUid);
+  const currency = shareCurrency(mine, ledger.defaultCurrency, rollupsQuery.rollups, myUid);
   const slices = breakdownSlices({
     entries,
     myUid,
