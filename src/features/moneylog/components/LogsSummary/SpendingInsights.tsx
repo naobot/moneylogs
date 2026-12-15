@@ -8,6 +8,7 @@ import { postAmountIn, postAmounts } from "@/utils/postAmounts";
 import { formatDate } from "@/utils/dateFormat";
 import { isBeforeLogEnd } from "@/utils/groupBoundaries";
 import { inZone } from "@/utils/timezone";
+import { countNoSpendDays, DayPost, formatDayCount, NoSpendDays } from "./noSpendDays";
 
 interface SpendingData {
   totalSpent: Map<Currency, number>;
@@ -20,7 +21,8 @@ interface SpendingData {
     Currency,
     { weekendAvg: number; weekdayAvg: number; difference: number }
   >;
-  noSpendDays: number;
+  /** Every currency together, each author's days on their own (noSpendDays.ts). */
+  noSpend: NoSpendDays;
   totalDaysInPeriod: number;
   group: Group;
   // When set, currency-specific cards show only this currency (the toggled one).
@@ -86,6 +88,7 @@ const SpendingInsights = ({ user, logPosts, group, currency, children }: Spendin
     // New: Weekend vs weekday tracking
     const weekendTotals = new Map<Currency, { totalAmount: number; dayCount: number }>();
     const weekdayTotals = new Map<Currency, { totalAmount: number; dayCount: number }>();
+    const dayPosts: DayPost[] = [];
 
     legitimatePosts.forEach((log) => {
       let postDate: dayjs.Dayjs;
@@ -106,6 +109,11 @@ const SpendingInsights = ({ user, logPosts, group, currency, children }: Spendin
       const mondayOfWeek = postDate.subtract(dayOfWeek, "day");
       const weekKey = mondayOfWeek.format("YYYY-MM-DD"); // Use Monday's date as week key
       const dayKey = postDate.format("YYYY-MM-DD");
+      dayPosts.push({
+        authorId: log.author?.id ?? "",
+        dayKey,
+        amounts: Object.fromEntries(amounts),
+      });
 
       if (!weeklyTotals.has(weekKey)) {
         weeklyTotals.set(weekKey, {
@@ -219,14 +227,7 @@ const SpendingInsights = ({ user, logPosts, group, currency, children }: Spendin
       }
     });
 
-    // Count days with spending (any currency, any amount > 0)
-    const daysWithSpending = Array.from(dailyTotals.values()).filter((day) => {
-      return Array.from(day.currencyMap.values()).some((amount) => amount > 0);
-    }).length;
-    // const noSpendDays = totalDaysInPeriod - daysWithSpending
-    const noSpendDays = Array.from(dailyTotals.values()).filter((day) => {
-      return Array.from(day.currencyMap.values()).every((amount) => amount === 0);
-    }).length;
+    const noSpend = countNoSpendDays(dayPosts, totalDaysInPeriod);
 
     return {
       totalSpent,
@@ -235,8 +236,7 @@ const SpendingInsights = ({ user, logPosts, group, currency, children }: Spendin
       weeklyAverages,
       dailyAverages,
       weekendVsWeekdayDiff,
-      daysWithSpending,
-      noSpendDays,
+      noSpend,
       totalDaysInPeriod,
       group,
     };
@@ -627,23 +627,30 @@ const LowSpenderAlert = ({
   );
 };
 
-const NoSpendDaysText = ({ children }: { children: ReactNode }) => {
-  const { noSpendDays, totalDaysInPeriod } = useSpendingData();
-
-  const noSpendPercentage = ((noSpendDays / totalDaysInPeriod) * 100).toFixed(1);
+/**
+ * No-spend days, every currency together, so the card doesn't follow the currency
+ * toggle. One person's days as they are; a group's as the average member's.
+ */
+const NoSpendDaysText = ({ subject }: { subject: string }) => {
+  const { noSpend, totalDaysInPeriod } = useSpendingData();
+  const { noSpend: none, spent, noPost, members } = noSpend;
+  const average = members > 1;
+  const percentage = ((none / totalDaysInPeriod) * 100).toFixed(1);
 
   return (
     <div className="LogsSummary__bubble">
       <div>
-        {children}{" "}
+        {average ? "Members" : subject} had <strong>no spending</strong> (in any currency) on{" "}
         <span className="LogsSummary__highlight">
-          {noSpendDays} out of {totalDaysInPeriod} days ({noSpendPercentage}%)
+          {formatDayCount(none)} of {totalDaysInPeriod} days ({percentage}%)
         </span>
-        {noSpendDays > 0 && (
-          <span>
-            {noSpendDays === 1 ? " - great self-control!" : " - excellent spending discipline!"}
-          </span>
+        {average && " on average"}
+        {none > 0 && (
+          <span>{none === 1 ? " - great self-control!" : " - excellent spending discipline!"}</span>
         )}
+      </div>
+      <div>
+        spent on {formatDayCount(spent)} · no post on {formatDayCount(noPost)}
       </div>
     </div>
   );
