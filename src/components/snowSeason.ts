@@ -43,8 +43,11 @@ export const deviceTimezone = (): string | undefined => {
   }
 };
 
-/** Old-school ASCII flakes: mostly dots and stars, the odd bigger one. */
-const CHARS = [".", "*", ".", "+", "'", "*", ".", "o"];
+/**
+ * Old-school flakes: mostly small ones (dots, stars), the odd bigger one. ASCII and
+ * Latin-1 only, all in Hack, so no phone turns one into an emoji (no ❄).
+ */
+const CHARS = [".", ".", "·", "*", "*", "+", "'", "`", ",", ":", "°", "o", "x", "×"];
 const FLAKE_COUNT = 36;
 
 /** A fixed shuffle (not Math.random), so the flakes are the same on every render. */

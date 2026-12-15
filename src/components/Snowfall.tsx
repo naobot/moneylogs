@@ -8,7 +8,7 @@ import "./Snowfall.scss";
 
 /**
  * ASCII snow drifting down over the app in a northern winter (isSnowSeason), on unless switched off
- * in Display (ML__display.snow). It falls in steps, like a terminal redrawing, never
+ * in Display (ML__display.snow). It falls smoothly, swaying as it goes, never
  * catches a tap, and stays still for anyone who asks for reduced motion (it's hidden
  * then: a frozen flurry over the page is just noise). PR preview builds snow all year,
  * anywhere, so it can be looked at; the Display switch still turns it off there.
@@ -29,17 +29,25 @@ const Snowfall = () => {
         <span
           key={i}
           className="Snowfall__flake"
-          style={
-            {
-              left: `${flake.left}vw`,
-              opacity: flake.opacity,
-              animationDuration: `${flake.duration}s`,
-              animationDelay: `-${flake.offset}s`,
-              "--drift": `${flake.drift}em`,
-            } as CSSProperties
-          }
+          style={{
+            left: `${flake.left}vw`,
+            opacity: flake.opacity,
+            animationDuration: `${flake.duration}s`,
+            animationDelay: `-${flake.offset}s`,
+          }}
         >
-          {flake.char}
+          <span
+            className="Snowfall__sway"
+            style={
+              {
+                animationDuration: `${flake.duration / 4}s`,
+                animationDelay: `-${flake.offset}s`,
+                "--drift": `${flake.drift}em`,
+              } as CSSProperties
+            }
+          >
+            {flake.char}
+          </span>
         </span>
       ))}
     </div>
