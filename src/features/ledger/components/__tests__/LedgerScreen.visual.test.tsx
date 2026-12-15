@@ -640,24 +640,30 @@ describe("financial log screen (visual)", () => {
     await v.sizes("financial log stats phone");
   });
 
-  it("on a phone's stats view: fixed costs can leave the graphs", async () => {
+  it("on a phone's stats view: fixed costs are left out of the graphs until opted in", async () => {
+    // A device that opted out under the old default: the stale key is cleared on a pick.
+    localStorage.setItem("ML__stats_hide_fixed", "1");
     await v.viewport(PHONE);
     v.render(screen("stats", RENT_LEDGER));
     const c = v.container;
     const fixedSwitch = c.querySelector<HTMLButtonElement>(".LedgerStats__fixed [role=switch]")!;
-    expect(fixedSwitch.getAttribute("aria-checked")).toBe("true");
+    expect(fixedSwitch.getAttribute("aria-checked")).toBe("false");
     const dayByDay = () =>
       c.querySelector('[aria-label="Day by day"] .SpendingChart__ytick')!.textContent;
-    const withRent = dayByDay();
-    await click(fixedSwitch);
-    expect(fixedSwitch.getAttribute("aria-checked")).toBe("false");
-    expect(localStorage.getItem("ML__stats_hide_fixed")).toBe("1");
-    // The rent day no longer sets the scale; the total above still counts it.
-    expect(dayByDay()).not.toBe(withRent);
+    // Left out by default; the total above still counts the rent.
+    const withoutRent = dayByDay();
     expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("135,890");
     await v.snapshot("financial log stats phone · fixed costs left out");
     await click(fixedSwitch);
+    expect(fixedSwitch.getAttribute("aria-checked")).toBe("true");
+    expect(localStorage.getItem("ML__stats_show_fixed")).toBe("1");
     expect(localStorage.getItem("ML__stats_hide_fixed")).toBeNull();
+    // The rent day now sets the scale.
+    expect(dayByDay()).not.toBe(withoutRent);
+    await v.snapshot("financial log stats phone · fixed costs in graphs");
+    await click(fixedSwitch);
+    expect(fixedSwitch.getAttribute("aria-checked")).toBe("false");
+    expect(localStorage.getItem("ML__stats_show_fixed")).toBeNull();
   });
 
   it("stats at medium width: insights open in the aside", async () => {
