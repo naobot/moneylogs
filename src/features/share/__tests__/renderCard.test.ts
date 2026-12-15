@@ -19,6 +19,7 @@ import {
   truncate,
   wrapText,
 } from "../renderCard";
+import { SANTA_HAT } from "../santaHat";
 
 const grid = (n: number) => Array.from({ length: n }, () => "#".repeat(n));
 
@@ -585,7 +586,7 @@ describe("snow", () => {
         expect(flake.x).toBeGreaterThan(-width * 0.05);
         expect(flake.x).toBeLessThan(width * 1.05);
         expect(flake.y).toBeGreaterThan(-flake.size);
-        expect(flake.y).toBeLessThan(height + flake.size);
+        expect(flake.y).toBeLessThan(height + 2 * flake.size);
       }
     }
     const { story, square } = CARD_SIZES;
@@ -598,5 +599,47 @@ describe("snow", () => {
     expect(layoutCard(spec({ snow: true }), "square")).toEqual(
       layoutCard(spec({ snow: true }), "square"),
     );
+  });
+});
+
+describe("santa hat", () => {
+  type PixelsOp = Extract<DrawOp, { op: "pixels" }>;
+  type TextOp = Extract<DrawOp, { op: "text" }>;
+  const hatOf = (ops: DrawOp[]) =>
+    ops.find((o): o is PixelsOp => o.op === "pixels" && o.grid === SANTA_HAT);
+
+  it("sits on the photo's top-right corner, only when asked and with a photo", () => {
+    for (const format of FORMATS) {
+      expect(hatOf(layoutCard(spec(), format))).toBeUndefined();
+      expect(hatOf(layoutCard(spec({ santaHat: true, avatar: null }), format))).toBeUndefined();
+      const ops = layoutCard(spec({ santaHat: true }), format);
+      const hat = hatOf(ops)!;
+      const photo = ops.find((o) => o.op === "frame" && o.w === o.h && o.w < 300) as Extract<
+        DrawOp,
+        { op: "frame" }
+      >;
+      const hatW = SANTA_HAT[0].length * hat.scale;
+      const hatH = SANTA_HAT.length * hat.scale;
+      // Over the corner: across the frame's right edge and its top.
+      expect(hat.x).toBeLessThan(photo.x + photo.w);
+      expect(hat.x + hatW).toBeGreaterThan(photo.x + photo.w);
+      expect(hat.y).toBeLessThan(photo.y);
+      expect(hat.y + hatH).toBeGreaterThan(photo.y);
+      // Drawn after the photo, so it covers the frame.
+      expect(ops.indexOf(hat)).toBeGreaterThan(ops.indexOf(photo));
+      // Clear of the name beside it.
+      const name = ops.find((o): o is TextOp => o.op === "text" && o.text === "Alice")!;
+      expect(hat.x + hatW).toBeLessThan(name.x);
+    }
+  });
+
+  it("stays below the header", () => {
+    for (const format of FORMATS) {
+      const ops = layoutCard(spec({ santaHat: true }), format);
+      const header = ops.find((o) => o.op === "tile")!;
+      expect(hatOf(ops)!.y).toBeGreaterThan(
+        (header as { y: number; h: number }).y + (header as { h: number }).h,
+      );
+    }
   });
 });

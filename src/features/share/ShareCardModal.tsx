@@ -30,6 +30,7 @@ import { ART } from "@/features/ledger/buddy/knickknacks/art";
 import { useKnickKnackFinds } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
 
 import { CardFormat, CardSpec, drawCard, encodeCard, MAX_CARD_PHOTOS } from "./renderCard";
+import { isSantaHatDay } from "./santaHat";
 import { SharePhoto, useSharePhotos } from "./sharePhotos";
 import { useSublogShareEntries } from "./useSublogShareEntries";
 import {
@@ -512,8 +513,17 @@ export const ShareCardFrame = ({
   // Winter snow behind the card while it's falling in the app (and switched on there).
   const snowSeason = useSnowSeason();
   const snow = useDisplayPrefs().snow === "on" && snowSeason;
+  // A Santa hat on the photo from 1 to 21 December (read once a visit, like the snow).
+  const santaHat = useMemo(() => isSantaHatDay(dayjs()), []);
   // Re-render only when what's on the card changes, not on every snapshot.
-  const specKey = spec && !isLoading ? JSON.stringify(snow ? { ...spec, snow } : spec) : null;
+  const specKey =
+    spec && !isLoading
+      ? JSON.stringify({
+          ...spec,
+          ...(snow ? { snow } : {}),
+          ...(santaHat ? { santaHat } : {}),
+        })
+      : null;
   // The pixels for spec.photos (which names the same photos by id, so the key follows them).
   const sources = useMemo(() => photos.map((p) => p.source), [photos]);
   useEffect(() => {

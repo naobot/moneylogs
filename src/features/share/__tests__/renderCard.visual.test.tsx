@@ -168,11 +168,11 @@ describe("share cards (visual)", () => {
     await v.snapshot("share cards mono", { phoneRules: false });
   });
 
-  it("snows behind everything in winter, in both formats", async () => {
+  it("snows behind everything in winter, in both formats, with the santa hat", async () => {
     const imgs = await showCards(v, [
       [{ ...daily, snow: true }, "story"],
-      [{ ...daily, snow: true }, "square"],
-      [{ ...withPhotos, snow: true }, "story"],
+      [{ ...daily, snow: true, santaHat: true }, "square"],
+      [{ ...withPhotos, snow: true, santaHat: true }, "story"],
     ]);
     expect(imgs).toHaveLength(3);
     await v.snapshot("share cards with snow", { phoneRules: false });
@@ -180,7 +180,7 @@ describe("share cards (visual)", () => {
 
   it("snows in night shift's inks too", async () => {
     v.night();
-    await showCards(v, [[{ ...breakdown, snow: true }, "square"]]);
+    await showCards(v, [[{ ...breakdown, snow: true, santaHat: true }, "square"]]);
     await v.snapshot("share card with snow, night shift", { phoneRules: false });
   });
 
