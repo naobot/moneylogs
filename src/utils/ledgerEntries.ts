@@ -220,6 +220,8 @@ export type EntryFormValues = {
   split?: EntrySplit | null;
   /** Split costs: a person without an account who paid; absent, you did. */
   paidBy?: string;
+  /** "Don't count in my budget" (LedgerEntry.oneOff). */
+  oneOff?: boolean;
 };
 
 /** Convert form strings to an entry input; the amount is NaN when it doesn't parse. */
@@ -233,4 +235,20 @@ export const toEntryInput = (values: EntryFormValues): LedgerEntryInput => ({
   // Income is never split, and only spending can be paid by someone else.
   ...(values.split && values.categoryId !== INCOME_CATEGORY ? { split: values.split } : {}),
   ...(values.paidBy && values.kind !== "credit" ? { paidBy: values.paidBy } : {}),
+  // Income is never in a budget to begin with.
+  ...(values.oneOff && values.categoryId !== INCOME_CATEGORY ? { oneOff: true } : {}),
 });
+
+/** What sets an entry apart from everyday spending, as its badge says (EntryBadge). */
+export type EntryBadgeKind = "oneOff" | "fixed" | "scheduled";
+
+/** The badge an entry wears, if any: a one-off or a scheduled one over a plain fixed cost. */
+export const entryBadgeKind = ({
+  oneOff,
+  scheduled,
+  fixed,
+}: {
+  oneOff?: boolean;
+  scheduled?: boolean;
+  fixed?: boolean;
+}): EntryBadgeKind | null => (oneOff ? "oneOff" : scheduled ? "scheduled" : fixed ? "fixed" : null);

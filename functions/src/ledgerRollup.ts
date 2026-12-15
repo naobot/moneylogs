@@ -21,8 +21,11 @@ import {
   Amounts,
   isAggregatable,
   isIncome,
+  isOneOff,
   isPayment,
+  memberEffects,
   MonthAggregate,
+  ONE_OFF_LINE,
 } from "./ledgerAggregate";
 
 /** Same cap as MAX_CATEGORIES in src/utils/ledgerCategories.ts (and firestore.rules). */
@@ -83,6 +86,10 @@ export type LinkableLedger = {
  */
 export type RollupAggregate = MonthAggregate & {
   countByDay: { [day: string]: number };
+  /** One-offs per day ("DD"), already in byDay; absent when there are none (see mergeRollups). */
+  oneOffByDay?: { [day: string]: Amounts };
+  /** One-offs per member, already in byMember, so graphs can leave them out by person too. */
+  oneOffByMember?: { [uid: string]: Amounts };
   names: { [uid: string]: string };
 };
 
@@ -143,9 +150,26 @@ export const rollupFor = (
     if (typeof authorName === "string" && authorName) names[e.authorUid] = authorName;
   }
   // Every entry is under the one category, so byDayCategory would only repeat byDay: the
-  // parent's merge files byDay under it (mergeRollups).
-  const { byDayCategory: _unused, ...aggregate } = aggregateMonth(counted);
-  return { ...aggregate, countByDay, names };
+  // parent's merge files byDay under it (mergeRollups), less the one-offs, kept apart.
+  const { byDayCategory, ...aggregate } = aggregateMonth(counted);
+  const oneOffByDay: { [day: string]: Amounts } = {};
+  for (const [day, lines] of Object.entries(byDayCategory ?? {})) {
+    if (lines[ONE_OFF_LINE]) oneOffByDay[day] = lines[ONE_OFF_LINE];
+  }
+  const oneOffByMember: { [uid: string]: Amounts } = {};
+  for (const e of counted) {
+    if (!isAggregatable(e) || !isOneOff(e)) continue;
+    for (const [uid, n] of memberEffects(e)) {
+      addAmounts((oneOffByMember[uid] = oneOffByMember[uid] ?? {}), { [e.currency]: n });
+    }
+  }
+  return {
+    ...aggregate,
+    countByDay,
+    names,
+    ...(Object.keys(oneOffByDay).length ? { oneOffByDay } : {}),
+    ...(Object.keys(oneOffByMember).length ? { oneOffByMember } : {}),
+  };
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -189,6 +213,13 @@ export const mergeRollups = (
     ...(own.income ? { income: { ...own.income } } : {}),
     // Payments stay the parent's own too, as roll-ups never carry any.
     ...(own.paymentsByDay ? { paymentsByDay: own.paymentsByDay } : {}),
+    ...(own.oneOffByCategory
+      ? {
+          oneOffByCategory: Object.fromEntries(
+            Object.entries(own.oneOffByCategory).map(([k, v]) => [k, { ...v }]),
+          ),
+        }
+      : {}),
     rolledUp: {},
   };
   const byDayCategory = Object.fromEntries(
@@ -203,9 +234,20 @@ export const mergeRollups = (
     addBuckets(merged.byCategory, r.byCategory);
     addBuckets(merged.byMember, r.byMember);
     addBuckets(merged.byDay, r.byDay);
-    // Each roll-up's days go under its line in the parent.
+    // Each roll-up's days go under its line in the parent, its one-offs under theirs.
+    if (r.oneOffByCategory) {
+      addBuckets((merged.oneOffByCategory = merged.oneOffByCategory ?? {}), r.oneOffByCategory);
+    }
     for (const [day, amounts] of Object.entries(r.byDay ?? {})) {
-      addBuckets((byDayCategory[day] = byDayCategory[day] ?? {}), { [r.categoryId]: amounts });
+      const oneOff = r.oneOffByDay?.[day];
+      const everyday: Amounts = { ...amounts };
+      for (const [currency, n] of Object.entries(oneOff ?? {})) {
+        everyday[currency] = round2((everyday[currency] ?? 0) - n);
+      }
+      addBuckets((byDayCategory[day] = byDayCategory[day] ?? {}), {
+        [r.categoryId]: everyday,
+        ...(oneOff ? { [ONE_OFF_LINE]: oneOff } : {}),
+      });
     }
     merged.rolledUp[r.categoryId] = (merged.rolledUp[r.categoryId] ?? 0) + r.entryCount;
   }

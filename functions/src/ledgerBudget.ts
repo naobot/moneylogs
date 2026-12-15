@@ -15,6 +15,8 @@
  * Dependency-free so it can be unit tested from the root Vitest run.
  */
 
+import { everydayByCategory, oneOffsIn } from "./ledgerAggregate";
+
 export const APPROACHING_AT = 0.8;
 export const PROJECTION_FROM_DAY = 7;
 export const SECOND_PROJECTION_FROM_DAY = 16;
@@ -53,23 +55,30 @@ type ByCategory = {
 };
 
 /**
- * Per-currency totals less the spending in fixed categories: what was spent on everyday
- * things (the find chance's history and anything else that judges habits).
+ * Per-currency totals less the spending in fixed categories and one-offs: what was spent
+ * on everyday things (the find chance's history and anything else that judges habits).
  */
 export const totalsLessFixed = (
   totals: { [currency: string]: number | undefined } | undefined,
   byCategory: ByCategory | undefined,
   fixedIds: ReadonlySet<string>,
+  /** The month's one-offs (MonthAggregate.oneOffByCategory). */
+  oneOffByCategory?: ByCategory,
 ): { [currency: string]: number } => {
   const out: { [currency: string]: number } = {};
   for (const [currency, amount] of Object.entries(totals ?? {})) {
     if (typeof amount === "number") out[currency] = amount;
   }
-  for (const id of fixedIds) {
-    for (const [currency, amount] of Object.entries(byCategory?.[id] ?? {})) {
+  const take = (amounts: ByCategory[string]) => {
+    for (const [currency, amount] of Object.entries(amounts ?? {})) {
       if (out[currency] === undefined || typeof amount !== "number") continue;
       out[currency] = Math.max(0, r2(out[currency] - amount));
     }
+  };
+  for (const id of fixedIds) take(byCategory?.[id]);
+  // A one-off in a fixed category is already out with the rest of it.
+  for (const [id, amounts] of Object.entries(oneOffByCategory ?? {})) {
+    if (!fixedIds.has(id)) take(amounts);
   }
   return out;
 };
@@ -189,40 +198,60 @@ export const totalIn = (totals: MonthlyTotals | undefined, currency: string): nu
  * line of its own, set aside at last month's spending in it (`previousByCategory`), and
  * budgetPace commits the larger of that and what's been spent (so with no history, what
  * it has cost so far).
+ *
+ * One-offs (isOneOff) come out of their categories (everydayByCategory) and onto no
+ * line: like a fixed cost set aside at exactly what it cost, they never count against a
+ * category's budget, the total or what's left for everyday spending.
  */
 export const budgetLines = ({
   budgets,
   total,
-  byCategory,
+  byCategory: spending,
+  oneOffByCategory,
   currency,
   fixedIds,
   previousByCategory,
+  previousOneOffByCategory,
 }: {
   /** Budgeted category id → monthly budget, in this currency. */
   budgets: Iterable<[string, number]>;
   total: number | null;
+  /** The month's spending per category (MonthAggregate.byCategory), one-offs included. */
   byCategory: ByCategory;
+  /** The month's one-offs (MonthAggregate.oneOffByCategory). */
+  oneOffByCategory?: ByCategory;
   currency: string;
   /** The log's fixed categories (fixedCategoryIds). */
   fixedIds?: ReadonlySet<string>;
   /** Last month's spending per category, for unbudgeted fixed costs' set-asides. */
   previousByCategory?: ByCategory;
+  previousOneOffByCategory?: ByCategory;
 }): {
   lines: Map<string, number>;
   spentIn: (id: string) => number;
   /** What spending is measured against: the total if set, else the categories' sum. */
   budget: number;
+  /** What the month's one-offs came to, counted on no line. */
+  oneOff: number;
 } => {
   const lines = new Map(budgets);
+  const byCategory = everydayByCategory({ byCategory: spending, oneOffByCategory });
+  const oneOff = oneOffsIn({ oneOffByCategory }, currency);
   const spentInCategory = (id: string) => byCategory[id]?.[currency] ?? 0;
   if (total === null) {
     const allocated = r2([...lines.values()].reduce((s, n) => s + n, 0));
-    return { lines, spentIn: spentInCategory, budget: allocated };
+    return { lines, spentIn: spentInCategory, budget: allocated, oneOff };
   }
 
+  const previous = previousByCategory
+    ? everydayByCategory({
+        byCategory: previousByCategory,
+        oneOffByCategory: previousOneOffByCategory,
+      })
+    : undefined;
   for (const id of fixedIds ?? []) {
     if (lines.has(id)) continue;
-    const lastMonth = previousByCategory?.[id]?.[currency] ?? 0;
+    const lastMonth = previous?.[id]?.[currency] ?? 0;
     if (lastMonth > 0 || spentInCategory(id) > 0) lines.set(id, r2(lastMonth));
   }
   const allocated = r2([...lines.values()].reduce((s, n) => s + n, 0));
@@ -236,6 +265,7 @@ export const budgetLines = ({
     lines,
     spentIn: (id) => (id === UNALLOCATED ? unbudgeted : spentInCategory(id)),
     budget: total,
+    oneOff,
   };
 };
 
@@ -335,7 +365,9 @@ export const budgetAlerts = ({
   categories,
   totals,
   byCategory,
+  oneOffByCategory,
   previousByCategory,
+  previousOneOffByCategory,
   now,
 }: {
   ledgerId: string;
@@ -346,8 +378,11 @@ export const budgetAlerts = ({
   totals?: MonthlyTotals;
   /** From the month aggregate: spending per category, per currency. */
   byCategory: { [categoryId: string]: { [currency: string]: number } };
+  /** From the month aggregate: its one-offs, which no budget counts. */
+  oneOffByCategory?: ByCategory;
   /** Last month's, when needsLastMonth says so (unbudgeted fixed costs' set-asides). */
   previousByCategory?: ByCategory;
+  previousOneOffByCategory?: ByCategory;
   now: number;
 }): BudgetAlert[] => {
   if (!isCurrentMonth(month, now)) return [];
@@ -385,11 +420,12 @@ export const budgetAlerts = ({
   };
 
   const fixed = fixedCategoryIds(categories);
+  const everyday = everydayByCategory({ byCategory, oneOffByCategory });
 
   for (const [currency, budgets] of budgetedCurrencies(categories, totals)) {
     for (const [categoryId, budget] of budgets) {
       threshold(
-        byCategory[categoryId]?.[currency] ?? 0,
+        everyday[categoryId]?.[currency] ?? 0,
         budget,
         currency,
         categories.find((c) => c.id === categoryId),
@@ -403,9 +439,11 @@ export const budgetAlerts = ({
       budgets,
       total: totalIn(totals, currency),
       byCategory,
+      oneOffByCategory,
       currency,
       fixedIds: fixed,
       previousByCategory,
+      previousOneOffByCategory,
     });
     const { spent, projected } = budgetPace({
       budgets: lines,
@@ -443,15 +481,20 @@ export const budgetPaceRatio = ({
   categories,
   totals,
   byCategory,
+  oneOffByCategory,
   previousByCategory,
+  previousOneOffByCategory,
   month,
   now,
 }: {
   categories: ReadonlyArray<BudgetCategory>;
   totals?: MonthlyTotals;
   byCategory: { [categoryId: string]: { [currency: string]: number } };
+  /** The month's one-offs, which say nothing about pace. */
+  oneOffByCategory?: ByCategory;
   /** Last month's spending per category (unbudgeted fixed costs' set-asides). */
   previousByCategory?: ByCategory;
+  previousOneOffByCategory?: ByCategory;
   month: string;
   now: number;
 }): number | null => {
@@ -469,9 +512,11 @@ export const budgetPaceRatio = ({
       budgets,
       total: totalIn(totals, currency),
       byCategory,
+      oneOffByCategory,
       currency,
       fixedIds: fixed,
       previousByCategory,
+      previousOneOffByCategory,
     });
     const { pace } = budgetPace({
       budgets: lines,

@@ -952,6 +952,28 @@ async function main() {
   await signInAs(alice);
   await allowed("the author deleting the moved entry", () => deleteDoc(moved));
 
+  console.log("\nledger one-offs (don't count in my budget)");
+  const oneOff = doc(entries);
+  await allowed("logging a one-off", () =>
+    setDoc(oneOff, entryData({ categoryId: "food", note: "laptop", oneOff: true })),
+  );
+  await allowed("a one-off refund", () =>
+    addDoc(entries, entryData({ kind: "credit", oneOff: true })),
+  );
+  await denied("one-off income", () =>
+    addDoc(entries, entryData({ kind: "credit", categoryId: "__income", oneOff: true })),
+  );
+  await denied("oneOff stored as false", () => addDoc(entries, entryData({ oneOff: false })));
+  await allowed("the author unmarking it", () =>
+    updateDoc(oneOff, { oneOff: deleteField(), updatedAt: serverTimestamp() }),
+  );
+  await signInAs(bob);
+  await denied("another member marking it", () =>
+    updateDoc(oneOff, { oneOff: true, updatedAt: serverTimestamp() }),
+  );
+  await signInAs(alice);
+  await allowed("the author deleting the one-off", () => deleteDoc(oneOff));
+
   console.log("\nledger budget snapshots");
   const snapshotData = () => ({
     budgets: { housing: { CAD: 1200 } },

@@ -26,7 +26,7 @@ vi.mock("@/contexts", () => ({
       displayName: "Momo",
       timezone: "UTC",
       tutorials: {
-        ledgerTours: { l1: true, l2: true, credits: true },
+        ledgerTours: { l1: true, l2: true, credits: true, oneoff: true },
         sublogIntro: true,
         categoryEmojiIntro: true,
       },
@@ -49,7 +49,9 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
           ? RENT_ENTRIES
           : ledgerId === "credits"
             ? CREDIT_ENTRIES
-            : [],
+            : ledgerId === "oneoff"
+              ? ONE_OFF_ENTRIES
+              : [],
     isLoading: false,
     isError: false,
   }),
@@ -79,7 +81,26 @@ vi.mock("@/hooks/useLedgerRollups", () => ({
               names: { u1: "Momo" },
             },
           ]
-        : [],
+        : ledger.id === "oneoff" && month === "2026-11"
+          ? [
+              // The coffee fund's month was one espresso machine, marked one-off.
+              {
+                month: "2026-11",
+                linkId: "k1",
+                categoryId: "coffee",
+                entryCount: 1,
+                totals: { JPY: 25000 },
+                byCategory: { coffee: { JPY: 25000 } },
+                byMember: { u1: { JPY: 25000 } },
+                byDay: { "24": { JPY: 25000 } },
+                oneOffByCategory: { coffee: { JPY: 25000 } },
+                oneOffByDay: { "24": { JPY: 25000 } },
+                oneOffByMember: { u1: { JPY: 25000 } },
+                countByDay: { "24": 1 },
+                names: { u1: "Momo" },
+              },
+            ]
+          : [],
     isLoading: false,
     isError: false,
   }),
@@ -248,6 +269,13 @@ const RENT_TOTAL_LEDGER = {
 const RENT_ENTRIES = [
   ...ENTRIES,
   entry("e10", "housing", 95000, "2026-11-01", "november rent"),
+] as unknown as LedgerEntry[];
+
+// Rent under the total, and a new laptop marked one-off: counted in no budget.
+const ONE_OFF_LEDGER = { ...RENT_TOTAL_LEDGER, id: "oneoff" } as unknown as LedgerType;
+const ONE_OFF_ENTRIES = [
+  ...RENT_ENTRIES,
+  { ...entry("x1", "home", 180000, "2026-11-26", "new laptop"), oneOff: true },
 ] as unknown as LedgerEntry[];
 
 // The same log with an emoji on most categories (the sublog's too; not on transit).
@@ -724,6 +752,122 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("phone stats, rent set aside");
   });
 
+  it("phone: a one-off counts in the total, in no budget", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", ONE_OFF_LEDGER));
+    const c = v.container;
+    const summary = c.querySelector(".LedgerSummary")!;
+    // The total counts the laptop and the sublog's espresso machine; the meter's caption
+    // is as it was without them.
+    expect(summary.querySelector(".LedgerSummary__amount")!.textContent).toContain("340,890");
+    expect(summary.querySelector(".LedgerSummary__budget")!.textContent).toContain(
+      "74% of 55,000 JPY to spend",
+    );
+    // Its row says so beside the note.
+    const row = [...c.querySelectorAll(".EntryList__row")].find((r) =>
+      r.textContent?.includes("new laptop"),
+    )!;
+    // Its icon right after the note, which explains itself.
+    const note = row.querySelector(".EntryList__note")!;
+    expect(note.firstElementChild).toHaveClass("EntryBadge--oneOff");
+    expect(note.textContent).toMatch(/^new laptop 1× · /);
+    expect(note.querySelector(".EntryBadge")).toHaveAccessibleName("one-off");
+
+    // The add form: [1×] beside [↻] [-]; pressed, a badge right after the date: on a
+    // phone just its icon, as in the list.
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    const button = form.querySelector<HTMLElement>(".EntryForm__oneOff")!;
+    expect(button.textContent).toBe("[1×]");
+    click(button);
+    await v.settled();
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    const badge = form.querySelector<HTMLElement>(".EntryBadge--oneOff")!;
+    expect(badge.closest(".EntryForm__cell--date")).not.toBeNull();
+    expect(badge).toHaveClass("EntryBadge--icon");
+    expect(badge.textContent).toBe("1×");
+    expect(badge).toHaveAccessibleName("one-off");
+    expect(form.querySelector(".EntryForm__chips")).toBeNull();
+    // A one-off isn't repeated: [↻] steps aside while it's set.
+    expect(form.querySelector('[aria-label="Repeat this entry"]')).toBeNull();
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("financial log phone · one-off");
+    // Tapped, it says what a one-off means, and to use it wisely.
+    click(badge);
+    await v.settled();
+    expect(document.querySelector('[role="tooltip"]')!.textContent).toContain("Use it wisely");
+    await v.snapshot("financial log phone · one-off, what it means");
+    // In the list, a fixed cost's pin after its note explains itself the same way.
+    const rent = [...c.querySelectorAll(".EntryList__row")].find((r) =>
+      r.textContent?.includes("november rent"),
+    )!;
+    // Escape closes the form's tip first.
+    act(() => {
+      badge.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await v.settled();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    click(rent.querySelector('.EntryList__note [aria-label="fixed cost"]'));
+    await v.settled();
+    expect(document.querySelector('[role="tooltip"]')!.textContent).toMatch(/^fixed cost\./);
+    await v.snapshot("financial log phone · a fixed cost's pin, what it means");
+  });
+
+  it("wide: a one-off's badge sits right after the date, in words", async () => {
+    await v.viewport(WIDE);
+    v.render(screen("entries", ONE_OFF_LEDGER));
+    const c = v.container;
+    await v.settled();
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    click(form.querySelector(".EntryForm__oneOff"));
+    await v.settled();
+    const badge = form.querySelector<HTMLElement>(".EntryBadge--oneOff")!;
+    expect(badge.textContent).toBe("one-off");
+    const date = form.querySelector<HTMLElement>(".EntryForm__cell--date .PickerText")!;
+    const gap = badge.getBoundingClientRect().left - date.getBoundingClientRect().right;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(16);
+    await v.snapshot("financial log wide · one-off");
+  });
+
+  it("phone stats: a one-off beside its category and under the meter", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("stats", ONE_OFF_LEDGER));
+    const c = v.container;
+    const budget = c.querySelector('[aria-label="Budget"]')!;
+    expect(budget.querySelector(".LedgerStats__budgetCaption")!.textContent).toContain(
+      "74% of 55,000 JPY to spend",
+    );
+    const lines = budget.querySelector(".LedgerStats__lines")!.textContent;
+    expect(lines).toContain("14,110 JPY left to spend.");
+    expect(lines).toContain("One-offs: 205,000 JPY, not in the budget.");
+    const home = [...c.querySelectorAll('[aria-label="Spending by category"] li')].find((li) =>
+      li.textContent?.includes("household"),
+    )!;
+    expect(home.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("1,300 JPY");
+    expect(home.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+180,000 JPY one-off",
+    );
+    // A sublog whose month was all one-off keeps its row, saying so beside its note.
+    const coffee = [...c.querySelectorAll('[aria-label="Spending by category"] li')].find((li) =>
+      li.querySelector(".LedgerStats__shares__note"),
+    )!;
+    expect(coffee.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("0 JPY");
+    expect(coffee.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+25,000 JPY one-off",
+    );
+    // With one-offs out of the graphs, by person leaves the sublog's out too.
+    const byPerson = c.querySelector('[aria-label="Spending by person"]');
+    expect(byPerson?.textContent).toContain("34,850 JPY");
+    expect(c.querySelector(".LedgerStats__fixed")!.textContent).toContain(
+      "fixed costs & one-offs in graphs",
+    );
+    await v.sizes("phone stats, one-off");
+  });
+
   it("stats at medium width: insights open in the aside", async () => {
     await v.viewport(MEDIUM);
     v.render(screen("stats"));
@@ -779,6 +923,30 @@ describe("financial log screen (visual)", () => {
     // Budgets are monthly: no budget section, and no "no budget" on rows.
     expect(c.querySelector(".LedgerStats__shares--unbudgeted")).toBeNull();
     await v.snapshot("financial log stats phone · week");
+  });
+
+  it("a week with a one-off: its row counts everyday spending, the one-off beside it", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter initialEntries={["/l/oneoff/stats?week=2026-11-23"]}>
+        <LedgerStatsView ledger={ONE_OFF_LEDGER} />
+      </MemoryRouter>,
+    );
+    const c = v.container;
+    // Mon 23 – Thu 26: 10,040 of everyday spending, the 180,000 laptop, and the coffee
+    // fund's 25,000 espresso machine: all in the week's total.
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("215,040");
+    const rows = [...c.querySelectorAll('[aria-label="Spending by category"] li')];
+    const household = rows.find((li) => li.textContent?.includes("household"))!;
+    expect(household.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("1,300 JPY");
+    expect(household.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+180,000 JPY one-off",
+    );
+    const coffee = rows.find((li) => li.querySelector(".LedgerStats__shares__note"))!;
+    expect(coffee.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+25,000 JPY one-off",
+    );
+    await v.sizes("financial log stats phone · week with a one-off");
   });
 
   it("an old ?quarter= link still opens its quarter", async () => {

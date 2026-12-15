@@ -4,17 +4,22 @@ import { CurrencyAmounts, LedgerCategory, LedgerMonth } from "@/types/ledger";
 import { currenciesByCount } from "@/utils/currency";
 import { BudgetSnapshot, categoriesForMonth, totalsForMonth } from "@/utils/budgetHistory";
 import { budgetsFor, elapsedDays } from "@/utils/ledgerStats";
+import { everydayByCategory, oneOffsIn } from "../../functions/src/ledgerAggregate";
 
 /**
  * Quarter and year stats, summed on the client from the derived month docs
  * (ledgers/{id}/months). Each month is judged by the budgets it had (budgetHistory).
  */
 
-type MonthDocs = Readonly<Record<string, Pick<LedgerMonth, "totals" | "byCategory"> | undefined>>;
+type MonthDocs = Readonly<
+  Record<string, Pick<LedgerMonth, "totals" | "byCategory" | "oneOffByCategory"> | undefined>
+>;
 
 export type PeriodAggregate = {
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
+  /** One-offs, already in byCategory; absent when there are none. */
+  oneOffByCategory?: Record<string, CurrencyAmounts>;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -32,6 +37,7 @@ export const aggregatePeriod = (
 ): PeriodAggregate => {
   const totals: CurrencyAmounts = {};
   const byCategory: Record<string, CurrencyAmounts> = {};
+  const oneOffByCategory: Record<string, CurrencyAmounts> = {};
   for (const m of months) {
     const doc = byMonth[m];
     if (!doc) continue;
@@ -39,8 +45,13 @@ export const aggregatePeriod = (
     for (const [id, amounts] of Object.entries(doc.byCategory ?? {})) {
       addInto((byCategory[id] ??= {}), amounts);
     }
+    for (const [id, amounts] of Object.entries(doc.oneOffByCategory ?? {})) {
+      addInto((oneOffByCategory[id] ??= {}), amounts);
+    }
   }
-  return { totals, byCategory };
+  return Object.keys(oneOffByCategory).length
+    ? { totals, byCategory, oneOffByCategory }
+    : { totals, byCategory };
 };
 
 /**
@@ -127,9 +138,12 @@ export const periodBudget = ({
     const monthTotal = totalsForMonth(month, totals, snapshots)[currency] ?? 0;
     const total = monthTotal > 0 ? monthTotal : allocated;
     if (total <= 0) continue;
-    let spent = monthTotal > 0 ? (byMonth[month]?.totals?.[currency] ?? 0) : 0;
+    // One-offs never count against a budget (budgetLines).
+    const doc = byMonth[month];
+    const everyday = doc ? everydayByCategory(doc) : {};
+    let spent = monthTotal > 0 ? (doc?.totals?.[currency] ?? 0) - oneOffsIn(doc, currency) : 0;
     for (const [id, amount] of Object.entries(byCategory)) {
-      if (monthTotal <= 0) spent += byMonth[month]?.byCategory?.[id]?.[currency] ?? 0;
+      if (monthTotal <= 0) spent += everyday[id]?.[currency] ?? 0;
       const prev = summed.get(id);
       const category = cats.find((c) => c.id === id)!;
       summed.set(id, {

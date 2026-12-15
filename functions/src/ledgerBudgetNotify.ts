@@ -22,6 +22,7 @@ export const notifyLedgerBudgets = async ({
   ledger,
   month,
   byCategory,
+  oneOffByCategory,
   now = Date.now(),
 }: {
   db: Firestore;
@@ -29,16 +30,17 @@ export const notifyLedgerBudgets = async ({
   ledger: DocumentData;
   month: string;
   byCategory: { [categoryId: string]: { [currency: string]: number } };
+  /** The month's one-offs, which no budget counts. */
+  oneOffByCategory?: { [categoryId: string]: { [currency: string]: number } };
   now?: number;
 }) => {
   const categories = (ledger.categories ?? []) as BudgetCategory[];
   const totals = (ledger.monthlyBudget ?? undefined) as MonthlyTotals | undefined;
   // An unbudgeted fixed cost under a monthly total is set aside at last month's spend:
   // one more read, only for logs that have one.
-  const previousByCategory = needsLastMonth(categories, totals)
-    ? (((await ledgerRef.collection("months").doc(previousMonthOf(month)).get()).get(
-        "byCategory",
-      ) ?? undefined) as { [id: string]: { [currency: string]: number } } | undefined)
+  type ByCategory = { [id: string]: { [currency: string]: number } };
+  const previous = needsLastMonth(categories, totals)
+    ? (await ledgerRef.collection("months").doc(previousMonthOf(month)).get()).data()
     : undefined;
   const alerts = budgetAlerts({
     ledgerId: ledgerRef.id,
@@ -47,7 +49,9 @@ export const notifyLedgerBudgets = async ({
     categories,
     totals,
     byCategory,
-    previousByCategory,
+    oneOffByCategory,
+    previousByCategory: (previous?.byCategory ?? undefined) as ByCategory | undefined,
+    previousOneOffByCategory: (previous?.oneOffByCategory ?? undefined) as ByCategory | undefined,
     now,
   });
   if (!alerts.length) return;

@@ -379,10 +379,18 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
-  // Set to repeat, or split / paid by someone else: pressed is a state, so it stays
-  // inverted.
+  // [1×] is a character wider than [↻] and [÷]: it keeps their height and grows sideways.
+  &__oneOff {
+    width: auto;
+    min-width: var(--tap-target);
+    padding: 0 ui(0.25em);
+  }
+
+  // Set to repeat, split / paid by someone else, or a one-off: pressed is a state, so it
+  // stays inverted.
   &__repeat[aria-pressed="true"],
-  &__splitButton[aria-pressed="true"] {
+  &__splitButton[aria-pressed="true"],
+  &__oneOff[aria-pressed="true"] {
     background: var(--inverse-surface);
     color: var(--inverse-ink);
   }
@@ -428,6 +436,13 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 
   &__repeatChipClear {
     font-weight: 700;
+  }
+
+  // A one-off, scheduled or fixed entry: its badge right after the date (EntryBadge).
+  &__cell--date .EntryBadge {
+    align-self: center;
+    flex-shrink: 0;
+    margin-left: ui(0.5em);
   }
 
   // The date (and [-]), category | amount, the note across, then the action (with the
@@ -2038,13 +2053,16 @@ $budget-pinned-top: 10px;
     }
 
     // No budget of its own, in a log that budgets: the table says so where the bar would
-    // be. Phones keep the share bar.
+    // be. Phones keep the share bar, and only a one-off's note under it.
     &--unbudgeted {
-      .LedgerStats__shares__budget {
+      .LedgerStats__shares__noBudget,
+      .LedgerStats__shares__sep {
         @media (max-width: constants.$breakpoint-sm) {
           display: none;
         }
+      }
 
+      .LedgerStats__shares__budget {
         @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
           grid-column: 5 / -1;
           justify-self: start;

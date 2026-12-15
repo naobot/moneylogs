@@ -3,8 +3,12 @@ import {
   affectedMonths,
   aggregateFieldsChanged,
   aggregateMonth,
+  everydayByCategory,
   hasDayCategories,
   INCOME_CATEGORY,
+  isOneOff,
+  ONE_OFF_LINE,
+  oneOffsIn,
   PAYMENTS_CATEGORY,
   spendingEffect,
   withoutFixedCosts,
@@ -259,5 +263,80 @@ describe("withoutFixedCosts", () => {
     expect(hasDayCategories(before)).toBe(false);
     expect(hasDayCategories(undefined)).toBe(true);
     expect(hasDayCategories(aggregateMonth([]))).toBe(true);
+  });
+});
+
+describe("one-offs", () => {
+  const oneOff = (amount: number, categoryId: string, date: string, extra = {}) => ({
+    ...e(amount, "JPY", categoryId, "alice", date),
+    oneOff: true,
+    ...extra,
+  });
+
+  it("count in every total, and are kept apart per category and under their own day line", () => {
+    const agg = aggregateMonth([
+      e(1200, "JPY", "shopping", "alice", "2026-11-02"),
+      oneOff(150000, "shopping", "2026-11-02"),
+    ]);
+    expect(agg.totals).toEqual({ JPY: 151200 });
+    expect(agg.byCategory).toEqual({ shopping: { JPY: 151200 } });
+    expect(agg.byDay).toEqual({ "02": { JPY: 151200 } });
+    expect(agg.oneOffByCategory).toEqual({ shopping: { JPY: 150000 } });
+    expect(agg.byDayCategory).toEqual({
+      "02": { shopping: { JPY: 1200 }, [ONE_OFF_LINE]: { JPY: 150000 } },
+    });
+  });
+
+  it("are spending or refunds only, never income or a payment", () => {
+    expect(isOneOff({ oneOff: true })).toBe(true);
+    expect(isOneOff({ oneOff: true, kind: "credit", categoryId: "shopping" })).toBe(true);
+    expect(isOneOff({ oneOff: true, kind: "credit", categoryId: INCOME_CATEGORY })).toBe(false);
+    expect(isOneOff({ oneOff: true, kind: "payment" })).toBe(false);
+    expect(isOneOff({ oneOff: "yes" })).toBe(false);
+    const agg = aggregateMonth([
+      oneOff(300, INCOME_CATEGORY, "2026-11-02", { kind: "credit" }),
+      oneOff(50000, "shopping", "2026-11-02"),
+      oneOff(2000, "shopping", "2026-11-03", { kind: "credit" }),
+    ]);
+    expect(agg.oneOffByCategory).toEqual({ shopping: { JPY: 48000 } });
+  });
+
+  it("leave no trace on a month without any", () => {
+    const agg = aggregateMonth([e(1200, "JPY", "food", "alice", "2026-11-02")]);
+    expect(agg.oneOffByCategory).toBeUndefined();
+  });
+
+  it("come out of their categories for budgets, and add up per currency", () => {
+    const agg = aggregateMonth([
+      e(1200, "JPY", "shopping", "alice", "2026-11-02"),
+      oneOff(150000, "shopping", "2026-11-02"),
+      oneOff(9000, "fun", "2026-11-04"),
+    ]);
+    expect(everydayByCategory(agg)).toEqual({ shopping: { JPY: 1200 }, fun: { JPY: 0 } });
+    expect(oneOffsIn(agg, "JPY")).toBe(159000);
+    expect(oneOffsIn(agg, "CAD")).toBe(0);
+    expect(oneOffsIn(null, "JPY")).toBe(0);
+  });
+
+  it("leave the buddy's days and totals, like fixed costs, even in a log with none fixed", () => {
+    const agg = aggregateMonth([
+      e(1200, "JPY", "food", "alice", "2026-11-02"),
+      oneOff(150000, "shopping", "2026-11-02"),
+      oneOff(9000, "fun", "2026-11-04"),
+    ]);
+    const everyday = withoutFixedCosts(agg, new Set());
+    expect(everyday.totals).toEqual({ JPY: 1200 });
+    expect(everyday.byDay).toEqual({ "02": { JPY: 1200 }, "04": { JPY: 0 } });
+    // A day with only a one-off was still logged.
+    expect(everyday.fixedByDay).toEqual({ "02": { JPY: 150000 }, "04": { JPY: 9000 } });
+  });
+
+  it("recompute the month when an entry is marked or unmarked", () => {
+    const before = e(150000, "JPY", "shopping", "alice", "2026-11-02");
+    expect(aggregateFieldsChanged(before, { ...before, oneOff: true })).toBe(true);
+    expect(aggregateFieldsChanged({ ...before, oneOff: true }, before)).toBe(true);
+    expect(aggregateFieldsChanged({ ...before, oneOff: true }, { ...before, oneOff: true })).toBe(
+      false,
+    );
   });
 });

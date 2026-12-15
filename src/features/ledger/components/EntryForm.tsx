@@ -12,7 +12,7 @@ import {
   resolveCategory,
   validateEntry,
 } from "@/utils/ledger";
-import { formatAmount, toEntryInput } from "@/utils/ledgerEntries";
+import { entryBadgeKind, formatAmount, toEntryInput } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
 
@@ -23,6 +23,7 @@ import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import Switch from "@/components/Switch";
 import NoteInput from "./NoteInput";
+import EntryBadge from "./EntryBadge";
 import SplitSheet from "@/features/ledger/split/SplitSheet";
 import {
   cleanParts,
@@ -45,7 +46,8 @@ import {
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
-import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
+import { track } from "@/utils/analytics";
+import { PHONE_QUERY, WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import type { LedgerTourTarget } from "@/features/ledger/tour/tourRules";
 
@@ -86,6 +88,8 @@ type EntryFormProps = {
   repeatOptions?: EntryRepeatOptions;
   /** A log that splits costs: how this entry is split, and who paid. */
   splitting?: EntrySplitting;
+  /** Edit mode: a scheduled payment logged this entry (its badge says so). */
+  scheduled?: boolean;
 };
 
 /** What the form needs to split an entry (split costs). */
@@ -173,6 +177,7 @@ const EntryFormFields = ({
   onNoteSuggestionUsed,
   repeatOptions,
   splitting,
+  scheduled,
   onFold,
   focusAmount,
 }: EntryFormProps & {
@@ -187,6 +192,8 @@ const EntryFormFields = ({
   const [repeatOpen, setRepeatOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const wideMouse = useMediaQuery(WIDE_MOUSE_QUERY);
+  // Phones: the badge beside the date is just its icon, as in the list.
+  const phone = useMediaQuery(PHONE_QUERY);
   const tour = useLedgerTour();
   // The first-run tour only walks through the add form.
   const tip = (target: LedgerTourTarget, pointAt?: string) =>
@@ -293,13 +300,24 @@ const EntryFormFields = ({
   const credit = values.kind === "credit";
   const category = categories.find((c) => c.id === values.categoryId);
   // In the open add form (not while the tour walks it), for spending.
-  const canRepeat = !!repeatOptions && !!onFold && !credit && !!category;
+  // A one-off is an exception, a repeat the opposite: one or the other.
+  const canRepeat = !!repeatOptions && !!onFold && !credit && !!category && !values.oneOff;
   // A repeat falls on the entry's date until a day is picked for it.
   const repeats =
     repeat.repeat && !repeat.dayPicked && /^\d{4}-\d{2}-\d{2}$/.test(values.date)
       ? repeatOnDate(repeat.repeat.every, values.date)
       : repeat.repeat;
   const repeatSet = canRepeat && (!!repeats || repeat.makeFixed);
+  // "Don't count in my budget": spending and refunds, never income (in no budget anyway).
+  const canOneOff = values.categoryId !== INCOME_CATEGORY && !repeatSet;
+  const oneOffSet = canOneOff && values.oneOff === true;
+  const badge = repeatSet
+    ? null
+    : entryBadgeKind({
+        oneOff: oneOffSet,
+        scheduled: scheduled && !credit,
+        fixed: !credit && !!category && isFixedCategory(category),
+      });
   // The sheet checked the cap for the category it was opened on: the entry may have moved
   // to a full one since. Add waits until it's another category or the repeat is dropped.
   const scheduleCount = repeatSet && repeats ? repeatOptions.scheduleCount(category.id) : undefined;
@@ -406,6 +424,18 @@ const EntryFormFields = ({
     : payer
       ? `${payer.name ?? "someone"} paid${yourShare > 0 ? ` · you owe ${formatAmount(yourShare, values.currency)}` : ""}`
       : splitChipLabel(values.split, splitParts, input.amount, values.currency, participants);
+  const oneOffButton = canOneOff && (
+    <button
+      type="button"
+      className="EntryForm__fold EntryForm__oneOff"
+      aria-label="One-off: don't count it in my budget"
+      title="One-off: don't count it in my budget"
+      aria-pressed={oneOffSet}
+      onClick={() => set({ oneOff: !oneOffSet })}
+    >
+      [1×]
+    </button>
+  );
   const splitButton = showSplit && (
     <button
       type="button"
@@ -453,9 +483,10 @@ const EntryFormFields = ({
         ...v,
         amount: "",
         note: "",
-        // How one entry was split, or who paid, is for that entry alone.
+        // How one entry was split, or who paid, is for that entry alone, as is a one-off.
         split: null,
         paidBy: undefined,
+        oneOff: false,
         kind: "spend",
         categoryId: v.categoryId === INCOME_CATEGORY ? firstCategory() : v.categoryId,
       }));
@@ -463,6 +494,10 @@ const EntryFormFields = ({
     }
     try {
       await (extras ? onSubmit(input, extras) : onSubmit(input));
+      // Counted once an entry becomes a one-off, not on every toggle.
+      if (input.oneOff && !(mode === "edit" && initial.oneOff)) {
+        track("entry_one_off", { mode });
+      }
     } catch (err) {
       reportError(err, {
         feature: "ledger_entry",
@@ -502,9 +537,15 @@ const EntryFormFields = ({
             value={values.date}
             onChange={(date) => set({ date })}
           />
+          {badge && (
+            // A one-off, scheduled or fixed: a small badge right after the date (on phones
+            // just its icon). A set repeat has its own chip instead.
+            <EntryBadge kind={badge} iconOnly={phone} />
+          )}
         </div>
         {onFold && (
           <div className="EntryForm__tools">
+            {oneOffButton}
             {splitButton}
             {canRepeat && (
               <button
@@ -643,7 +684,8 @@ const EntryFormFields = ({
             checked={credit}
             onChange={(on) => setKind(on ? "credit" : "spend")}
           />
-          {/* Editing has no [↻] [-] row: [÷] sits with the action. */}
+          {/* Editing has no [↻] [-] row: [1×] and [÷] sit with the action. */}
+          {!onFold && oneOffButton}
           {!onFold && splitButton}
           <Button
             text={mode === "add" ? "Add" : "Save"}

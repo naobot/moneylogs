@@ -103,7 +103,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
             month,
             today,
             ...summary,
-            previousByCategory: previousSummaries[ledger.id]?.byCategory,
+            previous: previousSummaries[ledger.id],
           })
         : null;
     const { amount, also } = spendingOf(ledger);

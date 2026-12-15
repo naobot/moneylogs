@@ -21,7 +21,7 @@ import { budgetSummary } from "./ledgerStats";
 import { formatAmount, orderedCurrencies } from "./ledgerEntries";
 import { fixedCategoryIds, totalsLessFixed } from "../../functions/src/ledgerBudget";
 import type { Currency, Group } from "@/types/user";
-import type { CurrencyAmounts, Ledger } from "@/types/ledger";
+import type { CurrencyAmounts, Ledger, LedgerMonth } from "@/types/ledger";
 
 export const RECENT_LIMIT = 3;
 
@@ -164,7 +164,7 @@ export const mainCurrency = (
  * The fact beside a financial log's month total on Home: "62% of budget", "over budget",
  * or null without a budget in the month's main currency (mainCurrency). Like the log's
  * meter, it's the discretionary budget (fixed costs set aside, an unbudgeted one at last
- * month's cost: pass `previousByCategory` when needsLastMonth says so).
+ * month's cost: pass `previous` when needsLastMonth says so; one-offs never count).
  */
 export const budgetFact = ({
   ledger,
@@ -172,25 +172,28 @@ export const budgetFact = ({
   today,
   totals,
   byCategory,
-  previousByCategory,
+  oneOffByCategory,
+  previous,
 }: {
   ledger: Pick<Ledger, "categories" | "monthlyBudget" | "defaultCurrency">;
   month: string;
   today: string;
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
-  /** Last month's, when needsLastMonth says the budget needs it. */
-  previousByCategory?: Record<string, CurrencyAmounts>;
+  /** One-offs, which no budget counts. */
+  oneOffByCategory?: Record<string, CurrencyAmounts>;
+  /** Last month's summary, when needsLastMonth says the budget needs it. */
+  previous?: Pick<LedgerMonth, "byCategory" | "oneOffByCategory"> | null;
 }): string | null => {
   const currency = mainCurrency(ledger, totals);
   const budget = budgetSummary({
     month,
     today,
     currency,
-    agg: { byCategory },
+    agg: { byCategory, oneOffByCategory },
     categories: ledger.categories ?? [],
     totals: ledger.monthlyBudget,
-    previous: previousByCategory ? { byCategory: previousByCategory } : null,
+    previous,
   });
   if (!budget) return null;
   // As the log's own meter: the discretionary budget, fixed costs set aside.
@@ -200,25 +203,32 @@ export const budgetFact = ({
 
 /**
  * The smaller line under a financial log's month total on Home: what was spent outside
- * fixed costs (rent, bills) so far, in the main currency (mainCurrency): "45,210 JPY
- * without fixed costs". Null when fixed costs took none of it, so the line would only
- * repeat the total.
+ * fixed costs (rent, bills) and one-offs so far, in the main currency (mainCurrency):
+ * "45,210 JPY without fixed costs". Null when those took none of it, so the line would
+ * only repeat the total.
  */
 export const everydaySpent = ({
   ledger,
   totals,
   byCategory,
+  oneOffByCategory,
 }: {
   ledger: Pick<Ledger, "categories" | "defaultCurrency">;
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
+  oneOffByCategory?: Record<string, CurrencyAmounts>;
 }): string | null => {
   const main = mainCurrency(ledger, totals);
   const spent = totals[main];
   if (spent === undefined) return null;
-  const everyday =
-    totalsLessFixed(totals, byCategory, fixedCategoryIds(ledger.categories ?? []))[main] ?? 0;
-  return everyday === spent ? null : `${formatAmount(everyday, main)} without fixed costs`;
+  const fixed = fixedCategoryIds(ledger.categories ?? []);
+  const everyday = totalsLessFixed(totals, byCategory, fixed, oneOffByCategory)[main] ?? 0;
+  if (everyday === spent) return null;
+  const hadFixed = [...fixed].some((id) => (byCategory[id]?.[main] ?? 0) !== 0);
+  const hadOneOff = Object.values(oneOffByCategory ?? {}).some((a) => (a?.[main] ?? 0) !== 0);
+  const without =
+    hadFixed && hadOneOff ? "fixed costs and one-offs" : hadOneOff ? "one-offs" : "fixed costs";
+  return `${formatAmount(everyday, main)} without ${without}`;
 };
 
 export const memberLabel = (count: number): string =>

@@ -35,6 +35,7 @@ export const entryFields = (input: LedgerEntryInput) => {
       : {}),
     ...(input.split ? { split: { parts: { ...input.split.parts }, mode: input.split.mode } } : {}),
     ...(input.paidBy ? { paidBy: input.paidBy } : {}),
+    ...(input.oneOff && input.kind !== "payment" ? { oneOff: true as const } : {}),
   };
 };
 
@@ -78,6 +79,8 @@ export const useLedgerEntryQuery = () => {
       // Back to the log's default (the server stamps it again), or paid by you after all.
       ...("split" in fields ? {} : { split: deleteField() }),
       ...("paidBy" in fields ? {} : { paidBy: deleteField() }),
+      // Counted in the budget again.
+      ...("oneOff" in fields ? {} : { oneOff: deleteField() }),
       updatedAt: serverTimestamp(),
     });
     return true;

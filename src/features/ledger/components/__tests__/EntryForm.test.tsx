@@ -131,6 +131,75 @@ describe("EntryForm", () => {
 
   const moneyIn = () => container.querySelector<HTMLButtonElement>('[role="switch"]')!;
 
+  const oneOff = () => container.querySelector<HTMLButtonElement>(".EntryForm__oneOff");
+
+  it("logs a one-off, says so beside the date, and starts the next entry counted", async () => {
+    const onSubmit = render();
+    expect(container.querySelector(".EntryBadge--oneOff")).toBeNull();
+    act(() => oneOff()!.click());
+    expect(oneOff()!.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".EntryBadge--oneOff")!.textContent).toContain("one-off");
+    expect(container.querySelector('[aria-label="What\'s a one-off?"]')).not.toBeNull();
+    setValue(field("Amount"), "180000");
+    await act(async () => addButton().click());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ oneOff: true }));
+    expect(oneOff()!.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector(".EntryBadge--oneOff")).toBeNull();
+  });
+
+  it("drops a one-off with [1×] again, and never offers one for income", () => {
+    render();
+    act(() => oneOff()!.click());
+    act(() => oneOff()!.click());
+    expect(oneOff()!.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector(".EntryBadge--oneOff")).toBeNull();
+    act(() => moneyIn().click());
+    setValue(field("Category"), INCOME_CATEGORY);
+    expect(oneOff()).toBeNull();
+  });
+
+  it("says a fixed cost or a scheduled one beside the date; a one-off says only that", () => {
+    const fixed = [...CATEGORIES, { id: "housing", name: "Housing", order: 3 }];
+    render({ categories: fixed });
+    expect(container.querySelector(".EntryBadge")).toBeNull();
+    setValue(field("Category"), "housing");
+    expect(container.querySelector(".EntryBadge--fixed")!.textContent).toBe("fixed cost");
+    expect(container.querySelector('[aria-label="What\'s a fixed cost?"]')).not.toBeNull();
+    act(() => oneOff()!.click());
+    expect(container.querySelectorAll(".EntryBadge")).toHaveLength(1);
+    expect(container.querySelector(".EntryBadge--oneOff")).not.toBeNull();
+  });
+
+  it("says an entry a scheduled payment logged is scheduled, while editing it", () => {
+    const fixed = [...CATEGORIES, { id: "housing", name: "Housing", order: 3 }];
+    render({
+      mode: "edit",
+      categories: fixed,
+      scheduled: true,
+      onCancel: () => {},
+      initial: { ...INITIAL, categoryId: "housing", amount: "95000" },
+    });
+    expect(container.querySelector(".EntryBadge--scheduled")!.textContent).toBe("scheduled");
+    expect(container.querySelector(".EntryBadge--fixed")).toBeNull();
+  });
+
+  it("unmarks a one-off being edited, beside Save", async () => {
+    const onSubmit = render({
+      mode: "edit",
+      onCancel: () => {},
+      initial: { ...INITIAL, amount: "180000", oneOff: true },
+    });
+    const button = oneOff()!;
+    expect(button.closest(".EntryForm__actions")).not.toBeNull();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    act(() => button.click());
+    const save = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "Save",
+    )!;
+    await act(async () => save.click());
+    expect(onSubmit).toHaveBeenCalledWith(expect.not.objectContaining({ oneOff: true }));
+  });
+
   it("offers income only for money in, and logs a refund against a category", async () => {
     const onSubmit = render();
     const values = () => optionsOf(field("Category")).map((o) => o.value);
@@ -389,7 +458,9 @@ describe("EntryForm on phones", () => {
     expect(container.querySelector("form")).not.toBeNull();
     expect(document.activeElement).toBe(container.querySelector(".Amount__input"));
 
-    act(() => container.querySelector<HTMLButtonElement>(".EntryForm__fold")!.click());
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[aria-label="Close entry form"]')!.click(),
+    );
     expect(bar()).not.toBeNull();
   });
 

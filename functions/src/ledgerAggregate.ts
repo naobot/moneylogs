@@ -49,6 +49,23 @@ export const isPayment = (e: { kind?: unknown }): boolean => e.kind === PAYMENT;
 export const isPlaceholder = (id: unknown): boolean =>
   typeof id === "string" && id.startsWith("p-");
 
+/**
+ * A one-off ("don't count in my budget"): an exceptional purchase its author keeps out of
+ * their spending habits. Treated like a fixed cost that was never expected: it still
+ * counts in the totals, every category's spending and the stats, but budgets set it apart
+ * from its category at exactly what it cost (budgetLines), and the buddy, luck and pace
+ * leave it out as they do fixed costs. Spending and refunds only: income and payments
+ * are never one-offs.
+ */
+export const isOneOff = (e: { oneOff?: unknown; kind?: unknown; categoryId?: unknown }): boolean =>
+  e.oneOff === true && !isIncome(e) && !isPayment(e);
+
+/**
+ * The line one-offs are filed under in a month's byDayCategory and in budgets. Category
+ * ids made from names are only [a-z0-9-] (newCategoryId), so it can never clash.
+ */
+export const ONE_OFF_LINE = "__oneoff";
+
 type EffectEntry = {
   amount: number;
   kind?: unknown;
@@ -99,6 +116,8 @@ export type AggregatableEntry = {
   /** A payment's two sides (kind "payment"). */
   from?: string;
   to?: string;
+  /** Kept out of budgets and habits (isOneOff). */
+  oneOff?: boolean;
 };
 
 export type MonthAggregate = {
@@ -124,9 +143,15 @@ export type MonthAggregate = {
    * sublog's line. Absent when nothing was spent. Lets the buddy leave fixed costs out
    * of its day-level signals (withoutFixedCosts) without storing which categories are
    * fixed, which a log can change at any time. Months summarised before Dec 2026 lack it
-   * (hasDayCategories).
+   * (hasDayCategories). One-offs are under ONE_OFF_LINE here, not their category.
    */
   byDayCategory?: { [day: string]: { [categoryId: string]: Amounts } };
+  /**
+   * One-offs (isOneOff) per category, already inside byCategory, byDay and totals.
+   * Absent when there are none. Budgets take them out of their categories
+   * (everydayByCategory) and set them apart on a line of their own.
+   */
+  oneOffByCategory?: { [categoryId: string]: Amounts };
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -180,9 +205,15 @@ export const aggregateMonth = (
     add(result.totals, currency, amount);
     add((result.byCategory[categoryId] = result.byCategory[categoryId] || {}), currency, amount);
     add((result.byDay[day] = result.byDay[day] || {}), currency, amount);
+    const oneOff = isOneOff(entry);
+    if (oneOff) {
+      const byCategory = (result.oneOffByCategory = result.oneOffByCategory || {});
+      add((byCategory[categoryId] = byCategory[categoryId] || {}), currency, amount);
+    }
+    const line = oneOff ? ONE_OFF_LINE : categoryId;
     const dayCategories = ((result.byDayCategory = result.byDayCategory || {})[day] =
       result.byDayCategory[day] || {});
-    add((dayCategories[categoryId] = dayCategories[categoryId] || {}), currency, amount);
+    add((dayCategories[line] = dayCategories[line] || {}), currency, amount);
   }
   return result;
 };
@@ -220,6 +251,43 @@ export const withoutPayments = <T extends Partial<MonthAggregate>>(agg: T): T =>
 export const hasDayCategories = (agg: Partial<MonthAggregate> | null | undefined): boolean =>
   !agg || !!agg.byDayCategory || Object.keys(agg.byDay ?? {}).length === 0;
 
+type ByCategoryLike = {
+  [categoryId: string]: { [currency: string]: number | undefined } | undefined;
+};
+
+/**
+ * A month's spending per category without its one-offs: what budgets measure each
+ * category by. The one-offs themselves are oneOffsIn's.
+ */
+export const everydayByCategory = (agg: {
+  byCategory?: ByCategoryLike;
+  oneOffByCategory?: ByCategoryLike;
+}): { [categoryId: string]: { [currency: string]: number } } => {
+  const out: { [categoryId: string]: { [currency: string]: number } } = {};
+  for (const [id, amounts] of Object.entries(agg.byCategory ?? {})) {
+    const row: { [currency: string]: number } = {};
+    for (const [currency, n] of Object.entries(amounts ?? {})) {
+      if (typeof n !== "number") continue;
+      const oneOff = agg.oneOffByCategory?.[id]?.[currency];
+      row[currency] = typeof oneOff === "number" ? round2(n - oneOff) : n;
+    }
+    out[id] = row;
+  }
+  return out;
+};
+
+/** What a month's one-offs came to in one currency, all categories together. */
+export const oneOffsIn = (
+  agg: { oneOffByCategory?: ByCategoryLike } | null | undefined,
+  currency: string,
+): number =>
+  round2(
+    Object.values(agg?.oneOffByCategory ?? {}).reduce(
+      (sum, amounts) => sum + (amounts?.[currency] ?? 0),
+      0,
+    ),
+  );
+
 /** A month with fixed costs out of its days and totals (withoutFixedCosts). */
 export type EverydayMonth<T> = T & {
   /** What fixed costs took per day ("DD"): a day with only those was still logged. */
@@ -227,22 +295,23 @@ export type EverydayMonth<T> = T & {
 };
 
 /**
- * A month without its fixed costs (rent, bills) in byDay and totals, for the buddy's
- * day-level signals (heavy and light days, this month against last): paying rent isn't a
- * spending habit. byCategory is left whole: budgets set fixed costs aside from it
- * (budgetSummary). Needs byDayCategory; without it (hasDayCategories) days stay as they are.
+ * A month without its fixed costs (rent, bills) and one-offs in byDay and totals, for the
+ * buddy's day-level signals (heavy and light days, this month against last): paying rent
+ * isn't a spending habit, nor is a once-in-a-while purchase. byCategory is left whole:
+ * budgets set fixed costs aside from it (budgetSummary). Needs byDayCategory; without it
+ * (hasDayCategories) days stay as they are.
  */
 export const withoutFixedCosts = <T extends Partial<MonthAggregate>>(
   agg: T,
   fixedIds: ReadonlySet<string>,
 ): EverydayMonth<T> => {
   const fixedByDay: { [day: string]: Amounts } = {};
-  if (!fixedIds.size || !agg.byDayCategory) return { ...agg, fixedByDay };
+  if (!agg.byDayCategory) return { ...agg, fixedByDay };
   const byDay = { ...agg.byDay };
   const fixedTotal: Amounts = {};
   for (const [day, categories] of Object.entries(agg.byDayCategory)) {
     for (const [categoryId, amounts] of Object.entries(categories ?? {})) {
-      if (!fixedIds.has(categoryId)) continue;
+      if (categoryId !== ONE_OFF_LINE && !fixedIds.has(categoryId)) continue;
       for (const [currency, n] of Object.entries(amounts ?? {})) {
         add((fixedByDay[day] = fixedByDay[day] || {}), currency, n);
         add(fixedTotal, currency, n);
@@ -286,6 +355,7 @@ export const aggregateFieldsChanged = (
     before.paidBy !== after.paidBy ||
     before.from !== after.from ||
     before.to !== after.to ||
+    isOneOff(before) !== isOneOff(after) ||
     !sameSplit((before as { split?: unknown }).split, (after as { split?: unknown }).split)
   );
 };

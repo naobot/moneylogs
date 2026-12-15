@@ -5,7 +5,11 @@ import { currenciesByCount } from "@/utils/currency";
 import { formatMonth, resolveCategory, shiftMonth } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
 // Single source of truth for monthly aggregation, shared with the Cloud Function.
-import { aggregateMonth, MonthAggregate } from "../../functions/src/ledgerAggregate";
+import {
+  aggregateMonth,
+  everydayByCategory,
+  MonthAggregate,
+} from "../../functions/src/ledgerAggregate";
 import {
   budgetLines,
   budgetPace,
@@ -233,32 +237,49 @@ export const budgetsFor = (
   return { total: Math.round(total * 100) / 100, byCategory };
 };
 
-export type BudgetRow = Share & { budget?: number; over: boolean };
+export type BudgetRow = Share & {
+  budget?: number;
+  over: boolean;
+  /** One-offs in it: not in `amount`, which is what counts against the budget. */
+  oneOff?: number;
+};
 
 /**
  * Category shares with budgets merged in. Budgeted categories with nothing spent yet are
- * included (at 0) so you can see what's left in them.
+ * included (at 0) so you can see what's left in them. Amounts are everyday spending: a
+ * category's one-offs ride along in `oneOff` (a category with only those, at 0).
  */
 export const categoryBudgetRows = (
-  agg: Pick<MonthAggregate, "byCategory">,
+  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory">,
   currency: Currency,
   categories: ReadonlyArray<LedgerCategory>,
 ): BudgetRow[] => {
   const { byCategory: budgets } = budgetsFor(categories, currency);
-  const rows: BudgetRow[] = categoryShares(agg, currency, categories).map((s) => ({
+  const oneOffIn = (id: string) => {
+    const n = agg.oneOffByCategory?.[id]?.[currency] ?? 0;
+    return n > 0 ? { oneOff: n } : {};
+  };
+  const everyday = agg.oneOffByCategory ? { byCategory: everydayByCategory(agg) } : agg;
+  const rows: BudgetRow[] = categoryShares(everyday, currency, categories).map((s) => ({
     ...s,
     budget: budgets[s.id],
     over: budgets[s.id] !== undefined && s.amount > budgets[s.id],
+    ...oneOffIn(s.id),
   }));
-  for (const [id, budget] of Object.entries(budgets)) {
+  const ids = new Set([
+    ...Object.keys(budgets),
+    ...Object.keys(agg.oneOffByCategory ?? {}).filter((id) => "oneOff" in oneOffIn(id)),
+  ]);
+  for (const id of ids) {
     if (!rows.some((r) => r.id === id)) {
       rows.push({
         id,
         name: resolveCategory(id, categories).name,
         amount: 0,
         share: 0,
-        budget,
+        budget: budgets[id],
         over: false,
+        ...oneOffIn(id),
       });
     }
   }
@@ -381,6 +402,11 @@ export type BudgetSummary = {
   /** What fixed costs have actually cost so far (within fixedSetAside unless one ran over). */
   fixedSpent: number;
   /**
+   * What the month's one-offs came to (isOneOff): in no figure above, as if set aside at
+   * exactly their cost. 0 when there are none.
+   */
+  oneOff: number;
+  /**
    * The discretionary budget: everything but fixed costs. What the budget meter's caption,
    * the buddy and luck judge; the total above is still what the month cost.
    */
@@ -413,7 +439,7 @@ export const budgetSummary = ({
   month: string;
   today: string;
   currency: Currency;
-  agg: Pick<MonthAggregate, "byCategory">;
+  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory">;
   categories: ReadonlyArray<LedgerCategory>;
   /** The log's monthly totals (Ledger.monthlyBudget), as they stood in `month`. */
   totals?: CurrencyAmounts;
@@ -421,7 +447,7 @@ export const budgetSummary = ({
    * The month before, for setting aside unbudgeted fixed costs at what they cost then
    * (budgetLines; needed only when needsLastMonth). Without it, what they've cost so far.
    */
-  previous?: Pick<MonthAggregate, "byCategory"> | null;
+  previous?: Pick<MonthAggregate, "byCategory" | "oneOffByCategory"> | null;
 }): BudgetSummary | null => {
   const { total: allocated, byCategory } = budgetsFor(categories, currency);
   const monthlyTotal = totalIn(totals, currency);
@@ -430,13 +456,16 @@ export const budgetSummary = ({
     lines,
     spentIn,
     budget: total,
+    oneOff,
   } = budgetLines({
     budgets: Object.entries(byCategory),
     total: monthlyTotal,
     byCategory: agg.byCategory,
+    oneOffByCategory: agg.oneOffByCategory,
     currency,
     fixedIds: fixed,
     previousByCategory: previous?.byCategory,
+    previousOneOffByCategory: previous?.oneOffByCategory,
   });
   if (total <= 0) return null;
 
@@ -476,6 +505,7 @@ export const budgetSummary = ({
     pace: elapsed > 0 ? pace.pace : null,
     fixedSetAside: pace.committed,
     fixedSpent: r2(pace.spent - pace.flexibleSpent),
+    oneOff,
     discretionary: {
       budget: pace.discretionaryBudget,
       spent: pace.flexibleSpent,
@@ -493,12 +523,15 @@ export const budgetSummary = ({
   };
 };
 
-/** The biggest category that isn't a fixed cost (what the buddy calls "our favourite"). */
+/**
+ * The biggest category that isn't a fixed cost (what the buddy calls "our favourite"),
+ * one-offs left out.
+ */
 export const topFlexibleCategory = (
-  agg: Pick<MonthAggregate, "byCategory">,
+  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory">,
   currency: Currency,
   categories: ReadonlyArray<LedgerCategory>,
 ): Share | undefined =>
-  categoryShares(agg, currency, categories).find(
+  categoryShares({ byCategory: everydayByCategory(agg) }, currency, categories).find(
     (s) => !isFixedCategory(categories.find((c) => c.id === s.id) ?? { id: s.id }),
   );

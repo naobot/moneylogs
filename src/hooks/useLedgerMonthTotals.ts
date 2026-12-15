@@ -8,6 +8,8 @@ import { reportError } from "@/utils/reportError";
 export type LedgerMonthSummary = {
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
+  /** One-offs, which budgets leave out (isOneOff). */
+  oneOffByCategory?: Record<string, CurrencyAmounts>;
 };
 
 /**
@@ -32,6 +34,9 @@ export const useLedgerMonthSummaries = (ledgerIds: ReadonlyArray<string>, month:
             {
               totals: (data.totals as CurrencyAmounts) ?? {},
               byCategory: (data.byCategory as Record<string, CurrencyAmounts>) ?? {},
+              ...(data.oneOffByCategory
+                ? { oneOffByCategory: data.oneOffByCategory as Record<string, CurrencyAmounts> }
+                : {}),
             },
           ] as const;
         } catch (err) {

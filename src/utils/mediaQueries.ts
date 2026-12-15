@@ -18,3 +18,6 @@ export const MEDIUM_UP_QUERY = `(min-width: ${BREAKPOINT_MD}px)`;
  * page at `max-width: md` (the two would both match at exactly md).
  */
 export const COLUMNS_QUERY = `(min-width: ${BREAKPOINT_MD + 1}px)`;
+
+/** A phone: up to sm. Mirrors `$breakpoint-sm` in src/constants.scss; keep the two in step. */
+export const PHONE_QUERY = "(max-width: 600px)";

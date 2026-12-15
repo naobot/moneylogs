@@ -65,7 +65,14 @@ export const alertBudgetsIfCurrent = async ({
 }): Promise<void> => {
   if (!isCurrentMonth(month, Date.now())) return;
   try {
-    await notifyLedgerBudgets({ db, ledgerRef, ledger, month, byCategory: aggregate.byCategory });
+    await notifyLedgerBudgets({
+      db,
+      ledgerRef,
+      ledger,
+      month,
+      byCategory: aggregate.byCategory,
+      oneOffByCategory: aggregate.oneOffByCategory,
+    });
   } catch (error) {
     reportError(error, { action: "budget_alerts", level: "warning", extra: { month } });
   }

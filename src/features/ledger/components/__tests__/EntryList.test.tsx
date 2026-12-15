@@ -401,3 +401,56 @@ describe("EntryList payments", () => {
     );
   });
 });
+
+describe("EntryList badges", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("puts a one-off, scheduled or fixed entry's icon right after its note", () => {
+    const entry = (id: string, extra: Partial<LedgerEntry>) =>
+      ({ ...ENTRIES[0], id, ...extra }) as LedgerEntry;
+    act(() =>
+      root.render(
+        <EntryList
+          entries={[
+            entry("plain", {}),
+            entry("laptop", { note: "laptop", oneOff: true }),
+            entry("rent", { note: "rent", categoryId: "housing", scheduleId: "s1" }),
+            entry("water", { note: "water", categoryId: "housing" }),
+          ]}
+          categories={[...CATEGORIES, { id: "housing", name: "Housing", order: 1 }]}
+          currentUid="u1"
+          today="2026-11-03"
+          showAuthors
+          isSavingEdit={false}
+          isDeleting={false}
+          onEdit={async () => {}}
+          onDelete={async () => {}}
+        />,
+      ),
+    );
+    const note = (text: string) =>
+      [...container.querySelectorAll(".EntryList__note")].find((n) =>
+        n.textContent?.startsWith(text),
+      )!;
+    const badges = (text: string) =>
+      [...note(text).querySelectorAll(".EntryBadge")].map((b) => b.getAttribute("aria-label"));
+    expect(badges("lunch")).toEqual([]);
+    expect(badges("laptop")).toEqual(["one-off"]);
+    expect(badges("rent")).toEqual(["scheduled"]);
+    expect(badges("water")).toEqual(["fixed cost"]);
+    // Inline, before the author.
+    expect(note("laptop").textContent).toBe("laptop 1× · Me");
+  });
+});

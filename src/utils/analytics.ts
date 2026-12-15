@@ -88,6 +88,8 @@ export type AnalyticsEvents = {
   stats_sort: { sort: "order" | "amount" | "pace" };
   /** Fixed costs (rent, bills) put back into, or left out of, the stats graphs. */
   stats_fixed: { shown: boolean };
+  /** An entry logged as, or changed to, a one-off ("don't count in my budget"). */
+  entry_one_off: { mode: "add" | "edit" };
   month_review: { action: "start" | "snooze" | "dismiss" | "adjust" | "keep" };
   /** The buddy banner acted on: a find opened, or a month review answered. */
   buddy_alert: { kind: "find" | "review"; from: "home" | "log" };

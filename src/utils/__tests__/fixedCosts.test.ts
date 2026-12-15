@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { LedgerCategory, LedgerMonth } from "@/types/ledger";
-import { chartHiddenIds, fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
+import { LedgerCategory, LedgerMonth, LedgerRollup } from "@/types/ledger";
+import {
+  chartHiddenIds,
+  fixedIdsOf,
+  rollupsWithoutFixed,
+  totalsWithoutFixed,
+  withoutFixed,
+} from "@/utils/fixedCosts";
+import { ONE_OFF_LINE } from "../../../functions/src/ledgerAggregate";
 
 const categories = [
   { id: "housing", name: "housing", order: 0 }, // fixed by default
@@ -39,8 +46,50 @@ describe("chartHiddenIds", () => {
   const fixed = new Set(["rent"]);
   it("hides fixed costs and loans & paybacks, each on its own switch", () => {
     expect([...chartHiddenIds(fixed, true, true)]).toEqual([]);
-    expect([...chartHiddenIds(fixed, false, true)]).toEqual(["rent"]);
+    // One-offs go with fixed costs.
+    expect([...chartHiddenIds(fixed, false, true)]).toEqual(["rent", ONE_OFF_LINE]);
     expect([...chartHiddenIds(fixed, true, false)]).toEqual(["__payments"]);
-    expect([...chartHiddenIds(fixed, false, false)]).toEqual(["rent", "__payments"]);
+    expect([...chartHiddenIds(fixed, false, false)]).toEqual(["rent", ONE_OFF_LINE, "__payments"]);
+  });
+});
+
+describe("one-offs in stats graphs", () => {
+  const hidden = chartHiddenIds(new Set(["housing"]), false, true);
+  const entry = (categoryId: string, extra = {}) => ({ categoryId, amount: 1, ...extra });
+
+  it("leave the graphs with fixed costs, and come back with them", () => {
+    const list = [entry("food"), entry("food", { oneOff: true }), entry("housing")];
+    expect(withoutFixed(list, hidden)).toEqual([entry("food")]);
+    expect(withoutFixed(list, chartHiddenIds(new Set(["housing"]), true, true))).toEqual(list);
+  });
+
+  it("come off a past month's totals once, even in a hidden category", () => {
+    const month = {
+      totals: { JPY: 251200 },
+      byCategory: { housing: { JPY: 100000 }, food: { JPY: 151200 } },
+      oneOffByCategory: { housing: { JPY: 20000 }, food: { JPY: 150000 } },
+    } as unknown as LedgerMonth;
+    expect(totalsWithoutFixed(month, hidden)).toEqual({ JPY: 1200 });
+  });
+
+  it("come out of a sublog's roll-up, day and line", () => {
+    const rollup = {
+      categoryId: "sublog-x",
+      totals: { JPY: 151200 },
+      byCategory: { "sublog-x": { JPY: 151200 } },
+      byDay: { "02": { JPY: 151200 } },
+      oneOffByCategory: { "sublog-x": { JPY: 150000 } },
+      oneOffByDay: { "02": { JPY: 150000 } },
+      byMember: { u1: { JPY: 151200 } },
+      oneOffByMember: { u1: { JPY: 150000 } },
+    } as unknown as LedgerRollup;
+    const [out] = rollupsWithoutFixed([rollup], hidden);
+    expect(out).toMatchObject({
+      totals: { JPY: 1200 },
+      byCategory: { "sublog-x": { JPY: 1200 } },
+      byDay: { "02": { JPY: 1200 } },
+      byMember: { u1: { JPY: 1200 } },
+    });
+    expect(rollupsWithoutFixed([rollup], new Set())[0]).toBe(rollup);
   });
 });

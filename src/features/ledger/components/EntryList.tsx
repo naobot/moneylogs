@@ -26,7 +26,12 @@ import { Currency } from "@/types/user";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
 import Marquee from "@/components/Marquee";
-import { formatEntryAmount, groupEntriesByDay, planMove } from "@/utils/ledgerEntries";
+import {
+  entryBadgeKind,
+  formatEntryAmount,
+  groupEntriesByDay,
+  planMove,
+} from "@/utils/ledgerEntries";
 import Totals from "./Totals";
 
 import Icon from "@/components/Icon";
@@ -35,6 +40,8 @@ import Modal from "@/components/Modal";
 import Button from "@/components/Button";
 import SectionLabel from "@/components/SectionLabel";
 import EntryForm, { type EntrySplitting } from "./EntryForm";
+import EntryBadge from "./EntryBadge";
+import { isFixedCategory } from "@/utils/ledgerCategories";
 import { isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
 import { paymentWords, splitMarkWords } from "@/utils/split";
 import { reportError } from "@/utils/reportError";
@@ -240,8 +247,10 @@ export const EntryList = ({
                       note: entry.note ?? "",
                       split: entry.split ?? null,
                       paidBy: entry.paidBy,
+                      oneOff: entry.oneOff === true,
                     }}
                     splitting={splitting}
+                    scheduled={!!entry.scheduleId}
                     onSubmit={async (input) => {
                       await onEdit(entry.id, input);
                       setEditingId(null);
@@ -251,7 +260,15 @@ export const EntryList = ({
                 </li>
               );
             }
-            const hasNote = !!entry.note || !!entry.scheduleId || showAuthors || marks.length > 0;
+            // A one-off, scheduled or fixed: its icon right after the note.
+            const badge = payment
+              ? null
+              : entryBadgeKind({
+                  oneOff: entry.oneOff,
+                  scheduled: !!entry.scheduleId,
+                  fixed: entry.kind !== "credit" && isFixedCategory(resolved),
+                });
+            const hasNote = !!entry.note || !!badge || showAuthors || marks.length > 0;
             return (
               <EntryRow
                 key={entry.id}
@@ -267,17 +284,13 @@ export const EntryList = ({
                   </strong>
                   {hasNote && (
                     <span className="EntryList__note">
-                      {entry.scheduleId && (
-                        <span
-                          className="EntryList__scheduled"
-                          role="img"
-                          aria-label="scheduled"
-                          title="logged by a scheduled payment"
-                        >
-                          ↻{" "}
-                        </span>
-                      )}
                       {entry.note}
+                      {badge && (
+                        <>
+                          {entry.note ? " " : ""}
+                          <EntryBadge kind={badge} iconOnly />
+                        </>
+                      )}
                       {showAuthors && (
                         <span className="EntryList__author">
                           {entry.note ? " · " : ""}

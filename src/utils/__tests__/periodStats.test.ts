@@ -38,6 +38,15 @@ const cats: LedgerCategory[] = [
 ];
 
 describe("aggregatePeriod", () => {
+  it("sums one-offs beside the categories, and leaves them out when there are none", () => {
+    const withOneOff = {
+      ...byMonth,
+      "2026-11": { ...doc({ food: { CAD: 1050 } }), oneOffByCategory: { food: { CAD: 900 } } },
+    };
+    expect(aggregatePeriod(Q4, withOneOff).oneOffByCategory).toEqual({ food: { CAD: 900 } });
+    expect(aggregatePeriod(Q4, byMonth).oneOffByCategory).toBeUndefined();
+  });
+
   it("sums totals and categories over the months, skipping missing docs", () => {
     const agg = aggregatePeriod(Q4, byMonth);
     expect(agg.totals).toEqual({ CAD: 550, USD: 20 });
@@ -98,6 +107,29 @@ describe("periodBudget", () => {
       { month: "2026-10", budget: 300, spent: 350, over: true },
       { month: "2026-11", budget: 600, spent: 650, over: true },
     ]);
+  });
+
+  it("leaves one-offs out of every month's spending, with a total or without", () => {
+    const snapshots: BudgetSnapshot[] = [
+      { month: "2026-10", budgets: { food: { CAD: 300 } }, names: { food: "Food" } },
+    ];
+    // November: 150 of food, plus a 900 one-off in food and a 200 one-off in fun.
+    const november = {
+      ...doc({ food: { CAD: 1050 }, fun: { CAD: 200 } }),
+      oneOffByCategory: { food: { CAD: 900 }, fun: { CAD: 200 } },
+    };
+    for (const totals of [undefined, { CAD: 600 }]) {
+      const result = periodBudget({
+        months: Q4,
+        currentMonth: "2026-11",
+        byMonth: { ...byMonth, "2026-11": november },
+        categories: cats,
+        totals,
+        snapshots,
+        currency: "CAD",
+      })!;
+      expect(result.months[1]).toMatchObject({ month: "2026-11", spent: 150, over: false });
+    }
   });
 
   it("is null when no begun month had a budget in the currency", () => {
