@@ -238,3 +238,17 @@ export const toEntryInput = (values: EntryFormValues): LedgerEntryInput => ({
   // Income is never in a budget to begin with.
   ...(values.oneOff && values.categoryId !== INCOME_CATEGORY ? { oneOff: true } : {}),
 });
+
+/** What sets an entry apart from everyday spending, as its badge says (EntryBadge). */
+export type EntryBadgeKind = "oneOff" | "fixed" | "scheduled";
+
+/** The badge an entry wears, if any: a one-off or a scheduled one over a plain fixed cost. */
+export const entryBadgeKind = ({
+  oneOff,
+  scheduled,
+  fixed,
+}: {
+  oneOff?: boolean;
+  scheduled?: boolean;
+  fixed?: boolean;
+}): EntryBadgeKind | null => (oneOff ? "oneOff" : scheduled ? "scheduled" : fixed ? "fixed" : null);

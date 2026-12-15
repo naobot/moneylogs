@@ -1,0 +1,42 @@
+@use "@/ui-size" as *;
+
+// A one-off, fixed or scheduled entry. With words (the entry form): "one-off ?" in a thin
+// frame. Icon only (the entry list, after the note): its icon in the same frame, which
+// explains itself on hover, focus or tap.
+.EntryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: ui(0.2em);
+  padding: 0 ui(0.15em) 0 ui(0.4em);
+  border: var(--border-hairline) solid var(--ink);
+  font-size: var(--phone-caption);
+  line-height: 1.4;
+  color: var(--ink);
+  white-space: nowrap;
+
+  &--icon {
+    position: relative;
+    justify-content: center;
+    min-width: 1.6em;
+    padding: 0 ui(0.25em);
+    font: inherit;
+    font-size: 0.85em;
+    font-weight: 700;
+    line-height: 1.3;
+    vertical-align: 0.05em;
+    background: none;
+    cursor: help;
+
+    // A bigger tap area than it looks, without moving the note around it.
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -8px -6px;
+    }
+
+    &:focus-visible {
+      outline: var(--border-hairline) dashed var(--ink);
+      outline-offset: 2px;
+    }
+  }
+}

@@ -12,18 +12,18 @@ import {
   resolveCategory,
   validateEntry,
 } from "@/utils/ledger";
-import { formatAmount, toEntryInput } from "@/utils/ledgerEntries";
+import { entryBadgeKind, formatAmount, toEntryInput } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { useDateFormat } from "@/utils/dateFormat";
 
 import Amount from "@/components/Amount";
 import Button from "@/components/Button";
 import Field from "@/components/Field";
-import HelpTip from "@/components/HelpTip";
 import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import Switch from "@/components/Switch";
 import NoteInput from "./NoteInput";
+import EntryBadge from "./EntryBadge";
 import SplitSheet from "@/features/ledger/split/SplitSheet";
 import {
   cleanParts,
@@ -88,6 +88,8 @@ type EntryFormProps = {
   repeatOptions?: EntryRepeatOptions;
   /** A log that splits costs: how this entry is split, and who paid. */
   splitting?: EntrySplitting;
+  /** Edit mode: a scheduled payment logged this entry (its badge says so). */
+  scheduled?: boolean;
 };
 
 /** What the form needs to split an entry (split costs). */
@@ -175,6 +177,7 @@ const EntryFormFields = ({
   onNoteSuggestionUsed,
   repeatOptions,
   splitting,
+  scheduled,
   onFold,
   focusAmount,
 }: EntryFormProps & {
@@ -306,6 +309,13 @@ const EntryFormFields = ({
   // "Don't count in my budget": spending and refunds, never income (in no budget anyway).
   const canOneOff = values.categoryId !== INCOME_CATEGORY && !repeatSet;
   const oneOffSet = canOneOff && values.oneOff === true;
+  const badge = repeatSet
+    ? null
+    : entryBadgeKind({
+        oneOff: oneOffSet,
+        scheduled: scheduled && !credit,
+        fixed: !credit && !!category && isFixedCategory(category),
+      });
   // The sheet checked the cap for the category it was opened on: the entry may have moved
   // to a full one since. Add waits until it's another category or the repeat is dropped.
   const scheduleCount = repeatSet && repeats ? repeatOptions.scheduleCount(category.id) : undefined;
@@ -525,15 +535,10 @@ const EntryFormFields = ({
             value={values.date}
             onChange={(date) => set({ date })}
           />
-          {oneOffSet && (
-            // Kept out of the budget: a small badge right after the date; [1×] undoes it.
-            <span className="EntryForm__oneOffBadge">
-              one-off
-              <HelpTip label="What's a one-off?">
-                A one-off still counts in your totals, but not in your budget or its alerts: for a
-                truly exceptional buy that says nothing about your habits. Use it wisely.
-              </HelpTip>
-            </span>
+          {badge && (
+            // A one-off, scheduled or fixed: a small badge right after the date. A set
+            // repeat has its own chip instead.
+            <EntryBadge kind={badge} />
           )}
         </div>
         {onFold && (

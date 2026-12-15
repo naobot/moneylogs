@@ -767,9 +767,11 @@ describe("financial log screen (visual)", () => {
     const row = [...c.querySelectorAll(".EntryList__row")].find((r) =>
       r.textContent?.includes("new laptop"),
     )!;
-    expect(row.querySelector(".EntryList__note")!.textContent).toMatch(
-      /^new laptop · .* · one-off$/,
-    );
+    // Its icon right after the note, which explains itself.
+    const note = row.querySelector(".EntryList__note")!;
+    expect(note.firstElementChild).toHaveClass("EntryBadge--oneOff");
+    expect(note.textContent).toMatch(/^new laptop 1× · /);
+    expect(note.querySelector(".EntryBadge")).toHaveAccessibleName("one-off");
 
     // The add form: [1×] beside [↻] [-]; pressed, a badge right after the date.
     click(c.querySelector(".EntryForm__bar"));
@@ -780,7 +782,7 @@ describe("financial log screen (visual)", () => {
     click(button);
     await v.settled();
     expect(button).toHaveAttribute("aria-pressed", "true");
-    const badge = form.querySelector(".EntryForm__oneOffBadge")!;
+    const badge = form.querySelector(".EntryBadge--oneOff")!;
     expect(badge.closest(".EntryForm__cell--date")).not.toBeNull();
     expect(badge.textContent).toBe("one-off");
     expect(form.querySelector(".EntryForm__chips")).toBeNull();
@@ -793,6 +795,22 @@ describe("financial log screen (visual)", () => {
     await v.settled();
     expect(document.querySelector('[role="tooltip"]')!.textContent).toContain("Use it wisely");
     await v.snapshot("financial log phone · one-off, what it means");
+    // In the list, a fixed cost's pin after its note explains itself the same way.
+    const rent = [...c.querySelectorAll(".EntryList__row")].find((r) =>
+      r.textContent?.includes("november rent"),
+    )!;
+    // Escape closes the form's tip first.
+    act(() => {
+      badge
+        .querySelector("button")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await v.settled();
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    click(rent.querySelector('.EntryList__note [aria-label="fixed cost"]'));
+    await v.settled();
+    expect(document.querySelector('[role="tooltip"]')!.textContent).toMatch(/^fixed cost\./);
+    await v.snapshot("financial log phone · a fixed cost's pin, what it means");
   });
 
   it("wide: a one-off's badge sits right after the date", async () => {
@@ -805,7 +823,7 @@ describe("financial log screen (visual)", () => {
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
     click(form.querySelector(".EntryForm__oneOff"));
     await v.settled();
-    const badge = form.querySelector<HTMLElement>(".EntryForm__oneOffBadge")!;
+    const badge = form.querySelector<HTMLElement>(".EntryBadge--oneOff")!;
     const date = form.querySelector<HTMLElement>(".EntryForm__cell--date .PickerText")!;
     const gap = badge.getBoundingClientRect().left - date.getBoundingClientRect().right;
     expect(gap).toBeGreaterThanOrEqual(0);
