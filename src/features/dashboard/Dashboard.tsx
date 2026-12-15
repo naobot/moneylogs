@@ -36,7 +36,8 @@ type DashboardProps = {
 /**
  * Home (2026-11 audit, S5): what's busy. Logs happening now are cards whose number is this
  * month's spending; new activity since your last visit gives a card its 4px frame and a
- * tag. Coming up and recently ended are list rows. Friends are one row of avatars, and the
+ * tag. A social log stays a card for a few days after it ends, its summary freshly open
+ * (JUST_ENDED_DAYS). Coming up and recently ended are list rows. Friends are one row of avatars, and the
  * knick-knack drawer is a [-] disclosure on phones (open until folded). On wide screens it's
  * two rows of two columns: the logs (cards three to a row | coming up and recently ended),
  * then the drawer (open) | friends. In the markup the drawer comes last, so phones read
@@ -157,7 +158,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
                   title={item.group.title}
                   size="large"
                   kind={socialCardKind(item.group, user?.timezone)}
-                  when={groupTiming(item.group, "ongoing", user?.timezone)}
+                  when={groupTiming(item.group, item.ended ? "past" : "ongoing", user?.timezone)}
                   fact={memberLabel(item.group.members?.length ?? 0)}
                   badge={badgeFor(item.id, "social")}
                 />
@@ -192,7 +193,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
         )}
       </section>
 
-      {(upcoming.length > 0 || recent.length > 0) && (
+      {(upcoming.length > 0 || pastCount > 0) && (
         <div className="Dashboard__lists">
           {upcoming.length > 0 && (
             <section className="Dashboard__section" aria-labelledby="dashboard-upcoming">
@@ -210,7 +211,9 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
             </section>
           )}
 
-          {recent.length > 0 && (
+          {/* Whenever anything has ended, even if it's all still up in "now" as just
+              ended: the section keeps the way to the full history on /me. */}
+          {pastCount > 0 && (
             <section className="Dashboard__section" aria-labelledby="dashboard-recent">
               <SectionLabel
                 id="dashboard-recent"
@@ -226,17 +229,21 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
               >
                 recently ended
               </SectionLabel>
-              <div className="Dashboard__rows">
-                {recent.map((group) => (
-                  <LogRow
-                    key={group.id}
-                    to={`/g/${group.id}`}
-                    title={group.title}
-                    detail={groupTiming(group, "past", user?.timezone)}
-                    past
-                  />
-                ))}
-              </div>
+              {recent.length > 0 ? (
+                <div className="Dashboard__rows">
+                  {recent.map((group) => (
+                    <LogRow
+                      key={group.id}
+                      to={`/g/${group.id}`}
+                      title={group.title}
+                      detail={groupTiming(group, "past", user?.timezone)}
+                      past
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="Dashboard__empty">Nothing else ended lately.</p>
+              )}
             </section>
           )}
         </div>

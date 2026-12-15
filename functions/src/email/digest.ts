@@ -232,6 +232,12 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     parts: [logName(n), " has ended"],
     href: logHref(n),
   }),
+  log_summary_ready: (n) => ({
+    section: "logs",
+    parts: ["the summary of ", logName(n), " is ready"],
+    detail: "everyone's posting window has closed",
+    href: logHref(n),
+  }),
   budget_approaching: (n) => ({
     section: "budgets",
     parts: [
