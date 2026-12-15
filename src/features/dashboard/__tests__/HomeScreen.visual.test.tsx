@@ -39,10 +39,18 @@ vi.mock("@/hooks/useLogActivity", () => ({
   useLogActivity: () => ({ activity: fixtures.activity, isLoading: false }),
 }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
+  useLastMonthSummaries: () => ({
+    home: { totals: { JPY: 95000 }, byCategory: { housing: { JPY: 95000 } } },
+  }),
   useLedgerMonthSummaries: () => ({
     household: { totals: { JPY: 48210 }, byCategory: { food: { JPY: 48210 } } },
     coffee: { totals: { JPY: 1900 }, byCategory: {} },
     bills: { totals: { JPY: 112000 }, byCategory: { rent: { JPY: 112000 } } },
+    // Only in the fixed-costs scene: rent paid, the rest everyday.
+    home: {
+      totals: { JPY: 140210 },
+      byCategory: { housing: { JPY: 95000 }, food: { JPY: 45210 } },
+    },
   }),
 }));
 vi.mock("@/features/dashboard/useFriendsByActivity", () => ({
@@ -152,11 +160,20 @@ const PHONE = { width: 390, height: 844 };
 const MEDIUM = { width: 1024, height: 900 };
 const WIDE = { width: 1440, height: 900 };
 
-const screen = () => (
+const screen = (ledgers = LEDGERS) => (
   <MemoryRouter initialEntries={["/"]}>
-    <Dashboard groups={GROUPS} ledgers={LEDGERS} />
+    <Dashboard groups={GROUPS} ledgers={ledgers} />
   </MemoryRouter>
 );
+
+// A log with rent (housing: fixed by default) and a monthly total.
+const HOME_LEDGER = ledger("home", "home", {
+  categories: [
+    { id: "food", name: "food", order: 0 },
+    { id: "housing", name: "housing", order: 1 },
+  ],
+  monthlyBudget: { JPY: 150000 },
+} as Partial<Ledger>);
 
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, " ").trim();
 
@@ -240,6 +257,29 @@ describe("home screen (visual)", () => {
     expect(c.querySelectorAll(".KnickKnackDrawer__items li")).toHaveLength(8);
 
     await v.sizes("home phone");
+  });
+
+  it("phone card: total, then spent without fixed costs", async () => {
+    await v.viewport(PHONE);
+    v.render(screen([HOME_LEDGER]));
+    await v.settled();
+    const card = [...v.container.querySelectorAll<HTMLElement>(".LogCard")].find(
+      (el) => text(el.querySelector(".LogCard__title")) === "home",
+    )!;
+    expect(text(card.querySelector(".LogCard__amount"))).toBe("140,210 JPY");
+    expect(text(card.querySelector(".LogCard__everyday"))).toBe("45,210 JPY without fixed costs");
+    // Smaller than the number, right under it.
+    const amount = card.querySelector(".LogCard__amount")!;
+    const everyday = card.querySelector(".LogCard__everyday")!;
+    expect(parseFloat(getComputedStyle(everyday).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(amount).fontSize),
+    );
+    expect(everyday.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      amount.getBoundingClientRect().bottom - 1,
+    );
+    // The budget fact beside the total is the discretionary one: 45,210 of 55,000.
+    expect(text(card.querySelector(".LogCard__fact"))).toBe("82% of budget");
+    await v.sizes("phone card, without fixed costs");
   });
 
   it("on a phone: mika's ! opens what she sent, in a bubble", async () => {

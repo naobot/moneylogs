@@ -9,9 +9,8 @@ import {
   topFlexibleCategory,
 } from "@/utils/ledgerStats";
 import { BuddyMood, FACES, MOOD_SCALE, pick, ScaleMood } from "./faces";
-import { DaySpending, daySpending } from "./buddyCheckIn";
+import { DaySpending, daySpending, everydayMonths } from "./buddyCheckIn";
 import { BuddyLocal, Hemisphere, Season, seasonOf } from "./buddyLocal";
-import { withoutPayments } from "../../../../functions/src/ledgerAggregate";
 
 /** The buddy sleeps from 23:00 until 07:00 in the viewer's own timezone. */
 export const BUDDY_SLEEP_FROM = 23;
@@ -183,9 +182,13 @@ export const buddyMood = ({
   /** The log has other members (see BuddyFacts.shared). */
   shared?: boolean;
 }): BuddyState => {
-  // Loans and paybacks (split costs) are money out, but no habit for the buddy to judge.
-  const current = currentMonth ? withoutPayments(currentMonth) : currentMonth;
-  const previous = previousMonth ? withoutPayments(previousMonth) : previousMonth;
+  // Loans and paybacks (split costs) and fixed costs (rent, bills) are money out, but no
+  // habit for the buddy to judge: they're out of the days and totals (everydayMonths).
+  // byCategory stays whole, for the budget, which sets fixed costs aside itself.
+  const { current, previous } = everydayMonths(
+    { current: currentMonth, previous: previousMonth },
+    categories,
+  );
   const month = today.slice(0, 7);
   const seed = daySeed(ledgerId, today);
   const asleep = isBuddyAsleep(localHour);
@@ -196,8 +199,9 @@ export const buddyMood = ({
   const totals = current?.totals ?? {};
   const agg = current ?? { entryCount: 0, totals: {}, byCategory: {}, byMember: {}, byDay: {} };
 
-  // Every budgeted currency, worst pace first. Pace is everyday spending only: fixed
-  // costs paid in a lump (rent on the 1st) aren't a sign of going too fast.
+  // Every budgeted currency, worst pace first. The buddy judges the discretionary budget
+  // only: fixed costs paid in a lump (rent on the 1st) aren't a sign of going too fast,
+  // nor, when they fill a monthly total, of being over it.
   const budgetedIn = orderCurrencies([
     ...Object.keys(monthlyBudget ?? {}),
     ...categories.flatMap((c) => Object.keys(c.budget ?? {})),
@@ -211,12 +215,15 @@ export const buddyMood = ({
         agg,
         categories,
         totals: monthlyBudget,
+        previous,
       });
       if (!summary) return [];
       return [{ currency, summary, pace: summary.pace }];
     })
     .sort(
-      (a, b) => Number(b.summary.over) - Number(a.summary.over) || (b.pace ?? 0) - (a.pace ?? 0),
+      (a, b) =>
+        Number(b.summary.discretionary.over) - Number(a.summary.discretionary.over) ||
+        (b.pace ?? 0) - (a.pace ?? 0),
     );
 
   const focus = budgeted[0]?.currency ?? largest(totals);
@@ -259,15 +266,16 @@ export const buddyMood = ({
   let mood: ScaleMood;
   if (budgeted.length) {
     const { summary, pace } = budgeted[0];
+    const { discretionary } = summary;
     Object.assign(facts, {
-      used: summary.used,
-      budget: summary.budget,
-      spent: summary.spent,
-      projected: summary.projected,
+      used: discretionary.used,
+      budget: discretionary.budget,
+      spent: discretionary.spent,
+      projected: discretionary.projected,
     });
     if (shared) {
       mood = "content";
-    } else if (summary.over) {
+    } else if (discretionary.over) {
       return { mood: "alarmed", asleep, facts, seed };
     } else {
       // Only fixed costs budgeted: nothing to judge the pace by.

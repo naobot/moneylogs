@@ -8,7 +8,10 @@ import {
   historyPaceRatio,
   isFixedCategory,
   budgetLines,
+  fixedCategoryIds,
   isBudgetAmount,
+  needsLastMonth,
+  totalsLessFixed,
   totalIn,
   UNALLOCATED,
 } from "./ledgerBudget";
@@ -231,8 +234,12 @@ describe("fixed costs", () => {
       flexibleSpent: 300,
       // 1500 (rent not paid yet) + 120 (phone ran over) + 300 × 3.
       projected: 2520,
+      committed: 1620,
+      // The phone's overrun leaves less for everything else: 2200 − 1620.
+      discretionaryBudget: 580,
     });
-    expect(pace.pace).toBeCloseTo(1.5);
+    // 300 spent against a third of 580.
+    expect(pace.pace).toBeCloseTo(300 / (580 / 3));
   });
 
   it("leaves fixed costs out of the find pace, and is null with only those budgeted", () => {
@@ -332,5 +339,92 @@ describe("monthly totals", () => {
       now: at("2026-11-10T12:00:00Z"),
     });
     expect(ratio).toBeCloseTo(1000 / (3000 * (10 / 30)));
+  });
+});
+
+describe("unbudgeted fixed costs under a monthly total", () => {
+  const fixedIds = new Set(["housing"]);
+  const lines = (
+    byCategory: Record<string, Record<string, number>>,
+    previousByCategory?: Record<string, Record<string, number>>,
+  ) =>
+    budgetLines({
+      budgets: [["food", 400]],
+      total: 3000,
+      byCategory,
+      currency: "CAD",
+      fixedIds,
+      previousByCategory,
+    });
+
+  it("sets rent aside at last month's spend, out of the everyday line", () => {
+    const { lines: l, spentIn } = lines(
+      { housing: { CAD: 1500 }, food: { CAD: 100 }, misc: { CAD: 50 } },
+      { housing: { CAD: 1500 } },
+    );
+    expect(l.get("housing")).toBe(1500);
+    // 3000 − 400 − 1500: rent never lands in the everyday line.
+    expect(l.get(UNALLOCATED)).toBe(1100);
+    expect(spentIn(UNALLOCATED)).toBe(50);
+  });
+
+  it("sets it aside before it's paid, and at what it cost without history", () => {
+    expect(lines({ food: { CAD: 100 } }, { housing: { CAD: 1500 } }).lines.get("housing")).toBe(
+      1500,
+    );
+    const { lines: l, spentIn } = lines({ housing: { CAD: 1450 } });
+    expect(l.get("housing")).toBe(0);
+    expect(spentIn(UNALLOCATED)).toBe(0);
+    const pace = budgetPace({
+      budgets: l,
+      total: 3000,
+      isFixed: (id) => fixedIds.has(id),
+      spentIn,
+      elapsed: 1,
+      days: 30,
+    });
+    expect(pace).toMatchObject({ committed: 1450, discretionaryBudget: 1550, pace: 0 });
+  });
+
+  it("adds nothing for a fixed category with no spending now or last month", () => {
+    expect(lines({ food: { CAD: 100 } }).lines.has("housing")).toBe(false);
+  });
+
+  it("knows when last month is needed", () => {
+    const rent = [{ id: "housing" }, { id: "food", budget: { CAD: 400 } }];
+    expect(needsLastMonth(rent, { CAD: 3000 })).toBe(true);
+    expect(needsLastMonth(rent, { CAD: 3000 }, "JPY")).toBe(false);
+    expect(needsLastMonth(rent, undefined)).toBe(false);
+    expect(needsLastMonth([{ id: "housing", budget: { CAD: 1500 } }], { CAD: 3000 })).toBe(false);
+    expect(needsLastMonth([{ id: "housing", fixed: false }], { CAD: 3000 })).toBe(false);
+  });
+
+  it("alerts project rent at last month's, not as everyday spending", () => {
+    const run = (previousByCategory?: Record<string, Record<string, number>>) =>
+      budgetAlerts({
+        ledgerId: "l1",
+        ledgerName: "Home",
+        month: "2026-11",
+        categories: [{ id: "housing" }, { id: "food", budget: { CAD: 400 } }],
+        totals: { CAD: 3000 },
+        byCategory: { housing: { CAD: 1500 }, food: { CAD: 100 } },
+        previousByCategory,
+        now: at("2026-11-08T12:00:00Z"),
+      }).map((a) => a.data.type);
+    // Before: rent extrapolated with the everyday spending (1,600 by day 8 → 6,000).
+    expect(run({ housing: { CAD: 1500 } })).not.toContain("budget_projected");
+  });
+});
+
+describe("totalsLessFixed", () => {
+  it("takes fixed categories' spending off each currency, never below zero", () => {
+    expect(
+      totalsLessFixed(
+        { CAD: 2000, JPY: 500 },
+        { housing: { CAD: 1500, JPY: 900 }, food: { CAD: 500 } },
+        fixedCategoryIds([{ id: "housing" }, { id: "food" }]),
+      ),
+    ).toEqual({ CAD: 500, JPY: 0 });
+    expect(totalsLessFixed(undefined, undefined, new Set(["housing"]))).toEqual({});
   });
 });

@@ -45,7 +45,7 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
     entries:
       ledgerId === "l1"
         ? ENTRIES
-        : ledgerId === "rent"
+        : ledgerId === "rent" || ledgerId === "rent-total"
           ? RENT_ENTRIES
           : ledgerId === "credits"
             ? CREDIT_ENTRIES
@@ -238,6 +238,12 @@ const RENT_LEDGER = {
   ...LEDGER,
   id: "rent",
   categories: [...LEDGER.categories, { id: "housing", name: "housing", order: 6 }],
+} as unknown as LedgerType;
+// Rent under a roomier monthly total: 95,000 set aside, 55,000 to spend.
+const RENT_TOTAL_LEDGER = {
+  ...RENT_LEDGER,
+  id: "rent-total",
+  monthlyBudget: { JPY: 150000 },
 } as unknown as LedgerType;
 const RENT_ENTRIES = [
   ...ENTRIES,
@@ -664,6 +670,58 @@ describe("financial log screen (visual)", () => {
     await click(fixedSwitch);
     expect(fixedSwitch.getAttribute("aria-checked")).toBe("false");
     expect(localStorage.getItem("ML__stats_show_fixed")).toBeNull();
+  });
+
+  // Short names: Chromatic's archive file names join test and scene names (255-byte cap on Linux).
+  it("phone meter: rent set aside", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", RENT_TOTAL_LEDGER));
+    const c = v.container;
+    const summary = c.querySelector(".LedgerSummary")!;
+    // One hatched block first, then the everyday categories.
+    const track = summary.querySelector(".Meter__track")!;
+    expect(track.firstElementChild!.classList).toContain("Meter__setAside");
+    expect(track.firstElementChild!.getAttribute("aria-label")).toBe(
+      "fixed costs: 95,000 JPY set aside, 95,000 JPY paid",
+    );
+    expect(track.querySelectorAll(".Meter__setAside")).toHaveLength(1);
+    // The caption is about what's left after rent: 40,890 of 55,000.
+    const caption = summary.querySelector(".LedgerSummary__budget")!.textContent;
+    expect(caption).toContain("74% of 55,000 JPY to spend");
+    expect(caption).not.toContain("over");
+    // The total above still counts rent.
+    expect(summary.querySelector(".LedgerSummary__amount")!.textContent).toContain("135,890");
+    await v.sizes("phone meter, rent set aside");
+  });
+
+  it("phone meter: the set-aside tooltip fits", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", RENT_TOTAL_LEDGER));
+    const block = v.container.querySelector<HTMLButtonElement>(".LedgerSummary .Meter__setAside")!;
+    act(() => block.focus());
+    const tip = document.querySelector<HTMLElement>(".Meter__tip--fixed")!;
+    expect(tip.textContent).toBe("fixed costs95,000 JPY set aside95,000 JPY paid");
+    // Nothing runs past the tooltip's edge.
+    expect(tip.scrollWidth).toBeLessThanOrEqual(tip.clientWidth);
+    const right = tip.getBoundingClientRect().right;
+    for (const line of tip.querySelectorAll(".Meter__tipLine, .Meter__tipName")) {
+      expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(right);
+    }
+    await v.snapshot("phone meter, set-aside tooltip");
+  });
+
+  it("phone stats: rent set aside", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("stats", RENT_TOTAL_LEDGER));
+    const budget = v.container.querySelector('[aria-label="Budget"]')!;
+    expect(budget.querySelector(".Meter__setAside")).not.toBeNull();
+    expect(budget.querySelector(".LedgerStats__budgetCaption")!.textContent).toContain(
+      "74% of 55,000 JPY to spend",
+    );
+    const lines = budget.querySelector(".LedgerStats__lines")!.textContent;
+    expect(lines).toContain("14,110 JPY left to spend.");
+    expect(lines).toContain("Fixed costs: 95,000 JPY set aside of the 150,000 JPY budget");
+    await v.snapshot("phone stats, rent set aside");
   });
 
   it("stats at medium width: insights open in the aside", async () => {

@@ -11,6 +11,7 @@ import {
   partOfDay,
 } from "../buddyMood";
 import { FACES, MOOD_SCALE } from "../faces";
+import { aggregateMonth } from "../../../../../functions/src/ledgerAggregate";
 
 const TODAY = "2026-11-15"; // halfway through a 30-day month
 const budgeted: LedgerCategory[] = [
@@ -337,13 +338,47 @@ describe("buddyMood with fixed costs", () => {
     expect(stateOn({ housing: { CAD: 1500 } }).facts.topCategory).toBeUndefined();
   });
 
-  it("is content when only fixed costs have budgets, and still alarmed over budget", () => {
+  it("judges a monthly total after rent, not with it", () => {
+    // 2,000 total, rent 1,500 paid: everyday spending of 100 on the 2nd is on pace
+    // against what's left (500), though the total is 80% gone.
+    const state = buddyMood({
+      ledgerId: "l1",
+      categories: [
+        { id: "food", name: "Food", order: 0 },
+        { id: "housing", name: "Housing", order: 1 },
+      ],
+      monthlyBudget: { CAD: 2000 },
+      current: monthDoc("2026-11", { housing: { CAD: 1500 }, food: { CAD: 30 } }, ["01"]),
+      previous: monthDoc("2026-10", { housing: { CAD: 1500 } }, ["01"]),
+      today: "2026-11-02",
+      localHour: 12,
+    });
+    expect(state.facts).toMatchObject({ budget: 500, spent: 30 });
+    expect(["delighted", "happy", "content"]).toContain(state.mood);
+    // Everyday spending past what's left after rent is over budget.
+    expect(
+      buddyMood({
+        ledgerId: "l1",
+        categories: [
+          { id: "food", name: "Food", order: 0 },
+          { id: "housing", name: "Housing", order: 1 },
+        ],
+        monthlyBudget: { CAD: 2000 },
+        current: monthDoc("2026-11", { housing: { CAD: 1500 }, food: { CAD: 600 } }, ["01"]),
+        today: "2026-11-02",
+        localHour: 12,
+      }).mood,
+    ).toBe("alarmed");
+  });
+
+  it("is content when only fixed costs have budgets, even when one runs over", () => {
     const onlyRent: LedgerCategory[] = [
       { id: "food", name: "Food", order: 0 },
       { id: "housing", name: "Housing", order: 1, budget: { CAD: 1500 } },
     ];
     expect(stateOn({ food: { CAD: 5000 } }, "2026-11-01", onlyRent).mood).toBe("content");
-    expect(stateOn({ housing: { CAD: 1600 } }, "2026-11-01", onlyRent).mood).toBe("alarmed");
+    // Fixed costs never move the buddy: rent running over is the bill, not a habit.
+    expect(stateOn({ housing: { CAD: 1600 } }, "2026-11-01", onlyRent).mood).toBe("content");
   });
 });
 
@@ -400,5 +435,45 @@ describe("restingFace", () => {
     expect(restingFace({ mood: "happy", asleep: false, seed: 3 })).toBe(
       restingFace({ mood: "happy", asleep: false, seed: 3 }),
     );
+  });
+});
+
+describe("buddyMood without a budget: this month against last", () => {
+  const categories: LedgerCategory[] = [
+    { id: "food", name: "Food", order: 0 },
+    { id: "housing", name: "Housing", order: 1 },
+  ];
+  const month = (m: string, rows: Array<[string, string, number]>): LedgerMonth => ({
+    month: m,
+    computedAt: null as never,
+    ...aggregateMonth(
+      rows.map(([date, categoryId, amount]) => ({
+        amount,
+        currency: "CAD",
+        categoryId,
+        authorUid: "u",
+        date,
+      })),
+    ),
+  });
+
+  it("doesn't count rent paid earlier this month than last as spending more", () => {
+    // Rent on the 1st this month, the 5th last month; the same food both months.
+    const state = buddyMood({
+      ledgerId: "l1",
+      categories,
+      current: month("2026-11", [
+        ["2026-11-01", "housing", 1500],
+        ["2026-11-02", "food", 100],
+      ]),
+      previous: month("2026-10", [
+        ["2026-10-02", "food", 100],
+        ["2026-10-05", "housing", 1500],
+      ]),
+      today: "2026-11-03",
+      localHour: 12,
+    });
+    expect(state.facts.change).toBe(0);
+    expect(state.facts.spent).toBe(100);
   });
 });

@@ -127,7 +127,15 @@ export const LedgerStatsPanel = ({
   const totals = totalsForMonth(month, ledger.monthlyBudget, snapshots);
   const catShares = categoryShares(agg, currency, categories);
   const catRows = categoryBudgetRows(agg, currency, categories);
-  const budget = budgetSummary({ month, today, currency, agg, categories, totals });
+  const budget = budgetSummary({
+    month,
+    today,
+    currency,
+    agg,
+    categories,
+    totals,
+    previous: byMonth[shiftMonth(month, -1)],
+  });
   const editTotal =
     onEditTotal && canEditTotal(month, today) ? () => onEditTotal(currency) : undefined;
   // The graphs (day by day, by person, the trend) can leave fixed costs out, and loans
@@ -215,7 +223,12 @@ export const LedgerStatsPanel = ({
             <BudgetSection
               budget={budget}
               currency={currency}
-              segments={budgetMeterSegments(catRows, segmentOf, budget.isTotal)}
+              // With fixed costs set aside, the meter's segments are the rest.
+              segments={budgetMeterSegments(
+                budget.fixedSetAside > 0 ? catRows.filter((r) => !fixed.has(r.id)) : catRows,
+                segmentOf,
+                budget.isTotal,
+              )}
               onEdit={onEditBudget}
               onEditTotal={editTotal}
             />
@@ -553,34 +566,51 @@ const BudgetSection = ({
   /** Makes the budget amount a button that opens the monthly total (current month). */
   onEditTotal?: () => void;
 }) => {
+  // With fixed costs set aside, the meter, the share and what's left are about the
+  // discretionary budget (what the buddy judges); a line says what the fixed costs took.
+  const setAside = budget.fixedSetAside > 0;
+  const d = budget.discretionary;
+  const format = (n: number) => formatAmount(n, currency);
   const lines: string[] = [];
-  if (budget.over) {
-    lines.push(`Over budget by ${formatAmount(-budget.remaining, currency)}.`);
+  if (d.over) {
+    lines.push(`Over budget by ${format(-d.remaining)}.`);
   } else {
-    lines.push(`${formatAmount(budget.remaining, currency)} left.`);
+    lines.push(`${format(d.remaining)} left${setAside ? " to spend" : ""}.`);
     if (budget.perDayLeft !== null && budget.daysLeft) {
       lines.push(
-        `About ${formatAmount(budget.perDayLeft, currency)} a day for the remaining ${budget.daysLeft} day${budget.daysLeft === 1 ? "" : "s"}.`,
+        `About ${format(budget.perDayLeft)} a day for the remaining ${budget.daysLeft} day${budget.daysLeft === 1 ? "" : "s"}.`,
       );
     }
   }
-  if (budget.projected !== null) {
-    const diff = budget.projected - budget.budget;
+  if (d.projected !== null) {
+    const diff = d.projected - d.budget;
     lines.push(
-      `At this pace: about ${formatAmount(budget.projected, currency)} by month end${
+      `At this pace: about ${format(d.projected)} ${setAside ? "of everyday spending " : ""}by month end${
         Math.abs(diff) < 0.01
           ? ", right on budget."
           : diff > 0
-            ? ` (${formatAmount(diff, currency)} over).`
-            : ` (${formatAmount(-diff, currency)} under).`
+            ? ` (${format(diff)} over).`
+            : ` (${format(-diff)} under).`
       }`,
     );
   }
-  const total = formatAmount(budget.budget, currency);
+  const total = format(budget.budget);
+  const totalAmount = onEditTotal ? (
+    <button
+      type="button"
+      className="LedgerStats__budget__total"
+      aria-label={`edit the monthly total (${total})`}
+      onClick={onEditTotal}
+    >
+      {total}
+    </button>
+  ) : (
+    total
+  );
   return (
     <section
       className={cx("LedgerStats__section LedgerStats__budget", {
-        "LedgerStats__budget--over": budget.over,
+        "LedgerStats__budget--over": d.over,
       })}
       aria-label="Budget"
     >
@@ -592,28 +622,18 @@ const BudgetSection = ({
       </SectionLabel>
       {/* On wide screens the summary row above carries the meter and this line. */}
       <BudgetMeter
-        budget={budget.budget}
-        spent={budget.spent}
+        budget={d.budget}
+        spent={d.spent}
+        setAside={setAside ? { amount: budget.fixedSetAside, spent: budget.fixedSpent } : undefined}
         segments={segments}
-        format={(n) => formatAmount(n, currency)}
+        format={format}
         label={`${currency} budget used`}
         className="LedgerStats__budgetMeter"
       />
       <div className="LedgerStats__budgetCaption">
         <span>
-          <strong>{pct(budget.used)}</strong> of{" "}
-          {onEditTotal ? (
-            <button
-              type="button"
-              className="LedgerStats__budget__total"
-              aria-label={`edit the monthly total (${total})`}
-              onClick={onEditTotal}
-            >
-              {total}
-            </button>
-          ) : (
-            total
-          )}
+          <strong>{pct(d.used)}</strong> of{" "}
+          {setAside ? `${format(d.budget)} to spend` : totalAmount}
         </span>
         {budget.daysLeft !== null && (
           <span className="LedgerStats__days">
@@ -625,11 +645,22 @@ const BudgetSection = ({
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
+        {setAside && (
+          // One span: the bullets are a grid, and a bare button would be a cell of its own.
+          <li>
+            <span>
+              Fixed costs: {format(budget.fixedSetAside)} set aside of the {totalAmount} budget,{" "}
+              {format(budget.fixedSpent)} paid.
+            </span>
+          </li>
+        )}
       </ul>
       <p className="LedgerStats__note">
         {budget.isTotal
           ? `Counts all ${currency} spending against the month's total.`
           : `Counts spending in categories that have a ${currency} budget.`}
+        {setAside &&
+          " Fixed costs are set aside first, at their budget (or last month's cost), and the rest is what there is to spend."}
         {onEditTotal && " Tap the budget to change the month's total."}
       </p>
     </section>

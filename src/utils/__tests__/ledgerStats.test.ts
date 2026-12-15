@@ -263,6 +263,58 @@ describe("budgets", () => {
     expect(s.perDayLeft).toBe(Math.round((50000 / 21) * 100) / 100);
   });
 
+  it("splits a monthly total into fixed costs set aside and what's left to spend", () => {
+    // 150,000 total, rent unbudgeted (fixed by default): set aside at last month's.
+    const categories: LedgerCategory[] = [
+      { id: "food", name: "Food", order: 0, budget: { JPY: 30000 } },
+      { id: "housing", name: "Housing", order: 1 },
+    ];
+    const summary = (paid: boolean) =>
+      budgetSummary({
+        month: "2026-11",
+        today: "2026-11-10",
+        currency: "JPY",
+        agg: aggregateEntries([
+          ...(paid ? [e(95000, "JPY", "housing", "2026-11-01")] : []),
+          e(10000, "JPY", "food", "2026-11-05"),
+          e(5000, "JPY", "fun", "2026-11-06"),
+        ]),
+        categories,
+        totals: { JPY: 150000 },
+        previous: aggregateEntries([e(95000, "JPY", "housing", "2026-10-01")]),
+      })!;
+    for (const paid of [false, true]) {
+      const s = summary(paid);
+      expect(s).toMatchObject({ fixedSetAside: 95000, fixedSpent: paid ? 95000 : 0 });
+      expect(s.discretionary).toMatchObject({
+        budget: 55000,
+        spent: 15000,
+        remaining: 40000,
+        over: false,
+      });
+      expect(s.discretionary.used).toBeCloseTo(15000 / 55000);
+      expect(s.discretionary.projected).toBe(45000); // 15,000 over 10 days
+    }
+    // The total still counts rent.
+    expect(summary(true)).toMatchObject({ budget: 150000, spent: 110000 });
+  });
+
+  it("is over the discretionary budget when everyday spending passes what's left", () => {
+    const s = budgetSummary({
+      month: "2026-11",
+      today: "2026-11-10",
+      currency: "JPY",
+      agg: aggregateEntries([
+        e(95000, "JPY", "housing", "2026-11-01"),
+        e(60000, "JPY", "fun", "2026-11-06"),
+      ]),
+      categories: [{ id: "housing", name: "Housing", order: 0 }],
+      totals: { JPY: 150000 },
+    })!;
+    expect(s.over).toBe(true);
+    expect(s.discretionary).toMatchObject({ budget: 55000, remaining: -5000, over: true });
+  });
+
   it("keeps the everyday allowance to what's left of everyday budgets", () => {
     const categories: LedgerCategory[] = [
       { id: "food", name: "Food", order: 0, budget: { JPY: 60000 } },

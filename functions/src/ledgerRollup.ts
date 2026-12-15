@@ -142,7 +142,10 @@ export const rollupFor = (
     countByDay[day] = (countByDay[day] ?? 0) + 1;
     if (typeof authorName === "string" && authorName) names[e.authorUid] = authorName;
   }
-  return { ...aggregateMonth(counted), countByDay, names };
+  // Every entry is under the one category, so byDayCategory would only repeat byDay: the
+  // parent's merge files byDay under it (mergeRollups).
+  const { byDayCategory: _unused, ...aggregate } = aggregateMonth(counted);
+  return { ...aggregate, countByDay, names };
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -188,14 +191,25 @@ export const mergeRollups = (
     ...(own.paymentsByDay ? { paymentsByDay: own.paymentsByDay } : {}),
     rolledUp: {},
   };
+  const byDayCategory = Object.fromEntries(
+    Object.entries(own.byDayCategory ?? {}).map(([day, cats]) => [
+      day,
+      Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, { ...v }])),
+    ]),
+  );
   for (const r of rollups) {
     if (!r.categoryId || !r.entryCount) continue;
     addAmounts(merged.totals, r.totals);
     addBuckets(merged.byCategory, r.byCategory);
     addBuckets(merged.byMember, r.byMember);
     addBuckets(merged.byDay, r.byDay);
+    // Each roll-up's days go under its line in the parent.
+    for (const [day, amounts] of Object.entries(r.byDay ?? {})) {
+      addBuckets((byDayCategory[day] = byDayCategory[day] ?? {}), { [r.categoryId]: amounts });
+    }
     merged.rolledUp[r.categoryId] = (merged.rolledUp[r.categoryId] ?? 0) + r.entryCount;
   }
+  if (Object.keys(byDayCategory).length) merged.byDayCategory = byDayCategory;
   return merged;
 };
 

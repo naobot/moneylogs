@@ -1,8 +1,16 @@
 import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
-import { CurrencyAmounts, LedgerMonth } from "@/types/ledger";
+import { CurrencyAmounts, LedgerCategory, LedgerMonth } from "@/types/ledger";
 import { monthKeyOf } from "@/utils/ledger";
 import { storage } from "@/platform";
+import {
+  EverydayMonth,
+  hasDayCategories,
+  MonthAggregate,
+  withoutFixedCosts,
+  withoutPayments,
+} from "../../../../functions/src/ledgerAggregate";
+import { fixedCategoryIds } from "../../../../functions/src/ledgerBudget";
 
 /** The buddy checks in on its own from 17:00 in the viewer's timezone. */
 export const CHECK_IN_FROM_HOUR = 17;
@@ -29,16 +37,49 @@ export type CheckIn = "quiet" | "light";
  */
 export type DaySpending = "none" | "unknown" | "light" | "usual" | "heavy";
 
+type MonthDoc = Pick<LedgerMonth, "month" | "byDay"> & {
+  /** Set by everydayMonths: what fixed costs took that day (already out of byDay). */
+  fixedByDay?: Record<string, CurrencyAmounts>;
+};
+
 type MonthDocs = {
-  current?: Pick<LedgerMonth, "month" | "byDay"> | null;
-  previous?: Pick<LedgerMonth, "month" | "byDay"> | null;
+  current?: MonthDoc | null;
+  previous?: MonthDoc | null;
+};
+
+const docFor = (date: string, { current, previous }: MonthDocs) => {
+  const month = monthKeyOf(date);
+  return current?.month === month ? current : previous?.month === month ? previous : null;
 };
 
 /** One day's spending, from whichever of the two month docs holds it. */
-export const dayAmounts = (date: string, { current, previous }: MonthDocs): CurrencyAmounts => {
-  const month = monthKeyOf(date);
-  const doc = current?.month === month ? current : previous?.month === month ? previous : null;
-  return doc?.byDay?.[date.slice(8, 10)] ?? {};
+export const dayAmounts = (date: string, docs: MonthDocs): CurrencyAmounts =>
+  docFor(date, docs)?.byDay?.[date.slice(8, 10)] ?? {};
+
+/** Whether fixed costs (rent, bills) were logged that day (everydayMonths). */
+const hadFixedCosts = (date: string, docs: MonthDocs): boolean =>
+  Object.values(docFor(date, docs)?.fixedByDay?.[date.slice(8, 10)] ?? {}).some(
+    (n) => (n ?? 0) > 0,
+  );
+
+/**
+ * The two months as the buddy judges them: loans and paybacks out (withoutPayments), and
+ * fixed costs out of the days and totals (withoutFixedCosts), so rent day is neither a
+ * heavy day nor a jump on last month. Both or neither: a month summarised before days
+ * were split by category (hasDayCategories) keeps its fixed costs, and so does the other,
+ * so this month is never compared with last month on different terms.
+ */
+export const everydayMonths = <T extends Partial<MonthAggregate>>(
+  { current, previous }: { current?: T | null; previous?: T | null },
+  categories: ReadonlyArray<Pick<LedgerCategory, "id" | "fixed">>,
+): { current?: EverydayMonth<T> | null; previous?: EverydayMonth<T> | null } => {
+  const fixed =
+    hasDayCategories(current) && hasDayCategories(previous)
+      ? fixedCategoryIds(categories)
+      : new Set<string>();
+  const everyday = (doc: T | null | undefined) =>
+    doc ? withoutFixedCosts(withoutPayments(doc), fixed) : doc;
+  return { current: everyday(current), previous: everyday(previous) };
 };
 
 const spentIn = (amounts: CurrencyAmounts): Currency[] =>
@@ -52,13 +93,15 @@ const spentIn = (amounts: CurrencyAmounts): Currency[] =>
 export const daySpending = (date: string, docs: MonthDocs): DaySpending => {
   const todays = dayAmounts(date, docs);
   const spentToday = spentIn(todays);
-  if (!spentToday.length) return "none";
+  // Only rent or bills: something was spent, but nothing everyday to judge.
+  if (!spentToday.length) return hadFixedCosts(date, docs) ? "usual" : "none";
 
   const sums: CurrencyAmounts = {};
   const spendDays: Record<Currency, number> = {};
   let loggedDays = 0;
   for (let back = 1; back <= CHECK_IN_WINDOW_DAYS; back++) {
     const amounts = dayAmounts(dayjs(date).subtract(back, "day").format("YYYY-MM-DD"), docs);
+    // A rent-only day has no everyday spending: it says nothing about a typical day.
     const spent = spentIn(amounts);
     if (spent.length) loggedDays++;
     for (const c of spent) {
@@ -91,8 +134,11 @@ export const eveningCheckIn = ({
   localHour,
   current,
   previous,
+  categories = [],
   shared = false,
 }: MonthDocs & {
+  /** The log's categories: fixed costs don't make a day heavy, light or empty (everydayMonths). */
+  categories?: ReadonlyArray<Pick<LedgerCategory, "id" | "fixed">>;
   /** "YYYY-MM-DD" in the viewer's timezone. */
   today: string;
   localHour: number;
@@ -104,7 +150,7 @@ export const eveningCheckIn = ({
   shared?: boolean;
 }): CheckIn | null => {
   if (shared || localHour < CHECK_IN_FROM_HOUR) return null;
-  const spending = daySpending(today, { current, previous });
+  const spending = daySpending(today, everydayMonths({ current, previous }, categories));
   if (spending === "none") return "quiet";
   return spending === "light" ? "light" : null;
 };

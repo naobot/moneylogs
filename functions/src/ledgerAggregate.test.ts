@@ -3,9 +3,11 @@ import {
   affectedMonths,
   aggregateFieldsChanged,
   aggregateMonth,
+  hasDayCategories,
   INCOME_CATEGORY,
   PAYMENTS_CATEGORY,
   spendingEffect,
+  withoutFixedCosts,
   withoutPayments,
 } from "./ledgerAggregate";
 
@@ -36,6 +38,7 @@ describe("aggregateMonth", () => {
       byCategory: { food: { JPY: 2000 }, transport: { CAD: 3.5 } },
       byMember: { alice: { JPY: 1200, CAD: 3.5 }, bob: { JPY: 800 } },
       byDay: { "01": { JPY: 2000 }, "08": { CAD: 3.5 } },
+      byDayCategory: { "01": { food: { JPY: 2000 } }, "08": { transport: { CAD: 3.5 } } },
     });
   });
 
@@ -70,6 +73,7 @@ describe("aggregateMonth", () => {
       byCategory: { food: { JPY: 1000 }, shopping: { JPY: -500 } },
       byMember: { alice: { JPY: 1000 }, bob: { JPY: -500 } },
       byDay: { "01": { JPY: 1000 }, "02": { JPY: -500 } },
+      byDayCategory: { "01": { food: { JPY: 1000 } }, "02": { shopping: { JPY: -500 } } },
       income: { JPY: 300000 },
     });
   });
@@ -223,5 +227,37 @@ describe("payments and paid by", () => {
     expect(
       aggregateFieldsChanged(x, { ...x, split: { parts: { a: 1 }, mode: "mine" } } as typeof x),
     ).toBe(true);
+  });
+});
+
+describe("withoutFixedCosts", () => {
+  const month = aggregateMonth([
+    e(95000, "JPY", "housing", "alice", "2026-11-01"),
+    e(1200, "JPY", "food", "alice", "2026-11-01"),
+    e(8000, "JPY", "utilities", "alice", "2026-11-05"),
+    e(10, "CAD", "food", "alice", "2026-11-05"),
+  ]);
+  const fixed = new Set(["housing", "utilities"]);
+
+  it("takes fixed costs out of the days and totals, and keeps categories whole", () => {
+    const everyday = withoutFixedCosts(month, fixed);
+    expect(everyday.byDay).toEqual({ "01": { JPY: 1200 }, "05": { JPY: 0, CAD: 10 } });
+    expect(everyday.totals).toEqual({ JPY: 1200, CAD: 10 });
+    expect(everyday.byCategory).toEqual(month.byCategory);
+    expect(everyday.fixedByDay).toEqual({ "01": { JPY: 95000 }, "05": { JPY: 8000 } });
+  });
+
+  it("leaves a month alone with no fixed categories, or no day split", () => {
+    expect(withoutFixedCosts(month, new Set()).byDay).toEqual(month.byDay);
+    const { byDayCategory: _old, ...before } = month;
+    expect(withoutFixedCosts(before, fixed)).toEqual({ ...before, fixedByDay: {} });
+  });
+
+  it("knows which months have their days split by category", () => {
+    expect(hasDayCategories(month)).toBe(true);
+    const { byDayCategory: _old, ...before } = month;
+    expect(hasDayCategories(before)).toBe(false);
+    expect(hasDayCategories(undefined)).toBe(true);
+    expect(hasDayCategories(aggregateMonth([]))).toBe(true);
   });
 });

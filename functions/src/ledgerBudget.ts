@@ -43,6 +43,37 @@ export const DEFAULT_FIXED_IDS: ReadonlyArray<string> = ["housing", "utilities"]
 export const isFixedCategory = (c: Pick<BudgetCategory, "id" | "fixed">): boolean =>
   c.fixed ?? DEFAULT_FIXED_IDS.includes(c.id);
 
+/** The ids of a log's fixed categories (archived ones too: their spending is still fixed). */
+export const fixedCategoryIds = (
+  categories: ReadonlyArray<Pick<BudgetCategory, "id" | "fixed">>,
+): ReadonlySet<string> => new Set(categories.filter(isFixedCategory).map((c) => c.id));
+
+type ByCategory = {
+  [categoryId: string]: { [currency: string]: number | undefined } | undefined;
+};
+
+/**
+ * Per-currency totals less the spending in fixed categories: what was spent on everyday
+ * things (the find chance's history and anything else that judges habits).
+ */
+export const totalsLessFixed = (
+  totals: { [currency: string]: number | undefined } | undefined,
+  byCategory: ByCategory | undefined,
+  fixedIds: ReadonlySet<string>,
+): { [currency: string]: number } => {
+  const out: { [currency: string]: number } = {};
+  for (const [currency, amount] of Object.entries(totals ?? {})) {
+    if (typeof amount === "number") out[currency] = amount;
+  }
+  for (const id of fixedIds) {
+    for (const [currency, amount] of Object.entries(byCategory?.[id] ?? {})) {
+      if (out[currency] === undefined || typeof amount !== "number") continue;
+      out[currency] = Math.max(0, r2(out[currency] - amount));
+    }
+  }
+  return out;
+};
+
 export type BudgetPace = {
   /** All budgeted categories. */
   budget: number;
@@ -50,9 +81,16 @@ export type BudgetPace = {
   /** Budgeted flexible (non-fixed) categories only. */
   flexibleBudget: number;
   flexibleSpent: number;
+  /** Set aside for fixed costs: each fixed line at the larger of its amount and what was spent. */
+  committed: number;
+  /**
+   * The discretionary budget: the whole budget less what fixed costs take (so a fixed cost
+   * that runs over leaves less for everything else). Flexible spending is measured by it.
+   */
+  discretionaryBudget: number;
   /** End-of-month spend: fixed categories at the larger of budget and spent, the rest at pace. */
   projected: number;
-  /** Flexible spending against the flexible budget's share for the days elapsed (1 = on pace). Null with no flexible budget. */
+  /** Flexible spending against the discretionary budget's share for the days elapsed (1 = on pace). Null with no discretionary budget. */
   pace: number | null;
 };
 
@@ -62,6 +100,7 @@ export type BudgetPace = {
  */
 export const budgetPace = ({
   budgets,
+  total,
   isFixed,
   spentIn,
   elapsed,
@@ -69,6 +108,8 @@ export const budgetPace = ({
 }: {
   /** Budgeted category id → monthly budget, in one currency. */
   budgets: Iterable<[string, number]>;
+  /** What spending is measured against (budgetLines' budget); defaults to the lines' sum. */
+  total?: number;
   isFixed: (categoryId: string) => boolean;
   spentIn: (categoryId: string) => number;
   /** Days elapsed, including today (at least 1). */
@@ -92,17 +133,20 @@ export const budgetPace = ({
     }
   }
   const e = Math.max(1, elapsed);
+  const discretionaryBudget = Math.max(0, r2((total ?? budget) - committed));
   return {
     budget: r2(budget),
     spent: r2(spent),
     flexibleBudget: r2(flexibleBudget),
     flexibleSpent: r2(flexibleSpent),
+    committed: r2(committed),
+    discretionaryBudget,
     projected: r2(committed + (flexibleSpent / e) * days),
     // No everyday allowance: nothing to judge by, unless something was spent anyway (a
     // monthly total that fixed costs already use up), which is over any pace.
     pace:
-      flexibleBudget > 0
-        ? r2(flexibleSpent) / (flexibleBudget * (e / days))
+      discretionaryBudget > 0
+        ? r2(flexibleSpent) / (discretionaryBudget * (e / days))
         : flexibleSpent > 0
           ? Infinity
           : null,
@@ -140,18 +184,29 @@ export const totalIn = (totals: MonthlyTotals | undefined, currency: string): nu
  * total is the budget: whatever the categories don't claim becomes one more everyday
  * line (UNALLOCATED) that collects spending in categories without a budget, so all
  * spending counts against the total.
+ *
+ * A fixed category without a budget is never everyday spending: with a total, it gets a
+ * line of its own, set aside at last month's spending in it (`previousByCategory`), and
+ * budgetPace commits the larger of that and what's been spent (so with no history, what
+ * it has cost so far).
  */
 export const budgetLines = ({
   budgets,
   total,
   byCategory,
   currency,
+  fixedIds,
+  previousByCategory,
 }: {
   /** Budgeted category id → monthly budget, in this currency. */
   budgets: Iterable<[string, number]>;
   total: number | null;
-  byCategory: { [categoryId: string]: { [currency: string]: number | undefined } | undefined };
+  byCategory: ByCategory;
   currency: string;
+  /** The log's fixed categories (fixedCategoryIds). */
+  fixedIds?: ReadonlySet<string>;
+  /** Last month's spending per category, for unbudgeted fixed costs' set-asides. */
+  previousByCategory?: ByCategory;
 }): {
   lines: Map<string, number>;
   spentIn: (id: string) => number;
@@ -159,10 +214,18 @@ export const budgetLines = ({
   budget: number;
 } => {
   const lines = new Map(budgets);
-  const allocated = r2([...lines.values()].reduce((s, n) => s + n, 0));
   const spentInCategory = (id: string) => byCategory[id]?.[currency] ?? 0;
-  if (total === null) return { lines, spentIn: spentInCategory, budget: allocated };
+  if (total === null) {
+    const allocated = r2([...lines.values()].reduce((s, n) => s + n, 0));
+    return { lines, spentIn: spentInCategory, budget: allocated };
+  }
 
+  for (const id of fixedIds ?? []) {
+    if (lines.has(id)) continue;
+    const lastMonth = previousByCategory?.[id]?.[currency] ?? 0;
+    if (lastMonth > 0 || spentInCategory(id) > 0) lines.set(id, r2(lastMonth));
+  }
+  const allocated = r2([...lines.values()].reduce((s, n) => s + n, 0));
   lines.set(UNALLOCATED, r2(Math.max(0, total - allocated)));
   const unbudgeted = r2(
     Object.keys(byCategory)
@@ -175,6 +238,23 @@ export const budgetLines = ({
     budget: total,
   };
 };
+
+/**
+ * Whether working out `currency`'s budget needs last month's spending: a monthly total is
+ * set and some fixed category has no budget of its own in it (budgetLines sets it aside
+ * at last month's spend). Lets callers skip reading last month otherwise.
+ */
+export const needsLastMonth = (
+  categories: ReadonlyArray<BudgetCategory>,
+  totals: MonthlyTotals | undefined,
+  currency?: string,
+): boolean =>
+  Object.keys(totals ?? {}).some(
+    (c) =>
+      (currency === undefined || c === currency) &&
+      totalIn(totals, c) !== null &&
+      categories.some((cat) => isFixedCategory(cat) && !isBudgetAmount(cat.budget?.[c])),
+  );
 
 export type BudgetAlertType = "budget_approaching" | "budget_exceeded" | "budget_projected";
 
@@ -255,6 +335,7 @@ export const budgetAlerts = ({
   categories,
   totals,
   byCategory,
+  previousByCategory,
   now,
 }: {
   ledgerId: string;
@@ -265,6 +346,8 @@ export const budgetAlerts = ({
   totals?: MonthlyTotals;
   /** From the month aggregate: spending per category, per currency. */
   byCategory: { [categoryId: string]: { [currency: string]: number } };
+  /** Last month's, when needsLastMonth says so (unbudgeted fixed costs' set-asides). */
+  previousByCategory?: ByCategory;
   now: number;
 }): BudgetAlert[] => {
   if (!isCurrentMonth(month, now)) return [];
@@ -301,7 +384,7 @@ export const budgetAlerts = ({
     });
   };
 
-  const fixed = new Set(categories.filter(isFixedCategory).map((c) => c.id));
+  const fixed = fixedCategoryIds(categories);
 
   for (const [currency, budgets] of budgetedCurrencies(categories, totals)) {
     for (const [categoryId, budget] of budgets) {
@@ -321,9 +404,12 @@ export const budgetAlerts = ({
       total: totalIn(totals, currency),
       byCategory,
       currency,
+      fixedIds: fixed,
+      previousByCategory,
     });
     const { spent, projected } = budgetPace({
       budgets: lines,
+      total,
       isFixed: (id) => fixed.has(id),
       spentIn,
       elapsed,
@@ -357,29 +443,39 @@ export const budgetPaceRatio = ({
   categories,
   totals,
   byCategory,
+  previousByCategory,
   month,
   now,
 }: {
   categories: ReadonlyArray<BudgetCategory>;
   totals?: MonthlyTotals;
   byCategory: { [categoryId: string]: { [currency: string]: number } };
+  /** Last month's spending per category (unbudgeted fixed costs' set-asides). */
+  previousByCategory?: ByCategory;
   month: string;
   now: number;
 }): number | null => {
-  const fixed = new Set(categories.filter(isFixedCategory).map((c) => c.id));
+  const fixed = fixedCategoryIds(categories);
   const elapsed = elapsedDays(month, now);
   const days = daysIn(month);
   let worst: number | null = null;
   for (const [currency, budgets] of budgetedCurrencies(categories, totals)) {
     // Fixed costs don't say anything about pace; currencies with only those are skipped.
-    const { lines, spentIn } = budgetLines({
+    const {
+      lines,
+      spentIn,
+      budget: total,
+    } = budgetLines({
       budgets,
       total: totalIn(totals, currency),
       byCategory,
       currency,
+      fixedIds: fixed,
+      previousByCategory,
     });
     const { pace } = budgetPace({
       budgets: lines,
+      total,
       isFixed: (id) => fixed.has(id),
       spentIn,
       elapsed,
@@ -399,7 +495,8 @@ export const MIN_HISTORY_MONTHS = 2;
  * For logs without budgets: this month's spending so far against an average month
  * from the last few, scaled to the days elapsed. 1 is spending like usual, under 1 is
  * lighter than usual. The worst currency with history counts; currencies with no
- * history are left out. Null until there are enough months to go on.
+ * history are left out. Null until there are enough months to go on. Pass totals less
+ * fixed costs (totalsLessFixed): rent on the 1st says nothing about habits.
  */
 export const historyPaceRatio = ({
   totals,

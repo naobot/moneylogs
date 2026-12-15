@@ -37,6 +37,16 @@
     }
   }
 
+  // Fixed costs set aside: hatched ("not counted"), first, closed by a 2px rule so it
+  // reads apart from the categories (in mono, one of them may be hatched too).
+  &__setAside {
+    background: var(--paper);
+  }
+
+  .Meter__track > &__setAside {
+    box-shadow: inset calc(-1 * var(--border-rule)) 0 0 var(--ink);
+  }
+
   &__pct {
     flex-shrink: 0;
     font-size: var(--phone-small);
@@ -68,6 +78,19 @@
     font-size: var(--phone-small);
     white-space: nowrap;
     background: var(--sheet);
+  }
+
+  // Fixed costs: swatch and name, then "set aside" and "paid" each on a line under the name.
+  &__tip--fixed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+
+  &__tipLine {
+    grid-column: 2;
   }
 
   &__swatch {

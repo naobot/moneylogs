@@ -3,9 +3,11 @@ import { awardEngagementQuietly } from "./awardEngagement";
 import {
   BudgetCategory,
   budgetPaceRatio,
+  fixedCategoryIds,
   HISTORY_MONTHS,
   historyPaceRatio,
   MonthlyTotals,
+  totalsLessFixed,
 } from "./ledgerBudget";
 import {
   dayIn,
@@ -90,6 +92,9 @@ const spendingAcrossLogs = async ({
         .map((s) => withoutPayments((s.data() ?? {}) as MonthDoc));
       const categories = (ledger.get("categories") ?? []) as BudgetCategory[];
       const totals = (ledger.get("monthlyBudget") ?? undefined) as MonthlyTotals | undefined;
+      // Judged on everyday spending only: fixed costs (rent, bills) say nothing about habits.
+      const fixed = fixedCategoryIds(categories);
+      const everyday = (m: MonthDoc) => totalsLessFixed(m.totals, m.byCategory, fixed);
       return {
         loggedDays: loggedDaysBefore(today, { [month]: current, [monthsBack(1)]: history[0] }),
         grade: spendingGrade(
@@ -97,12 +102,13 @@ const spendingAcrossLogs = async ({
             categories,
             totals,
             byCategory: current.byCategory ?? {},
+            previousByCategory: history[0]?.byCategory,
             month,
             now,
           }) ??
             historyPaceRatio({
-              totals: current.totals ?? {},
-              history: history.map((h) => h.totals),
+              totals: everyday(current),
+              history: history.map((h) => (h.totals ? everyday(h) : undefined)),
               month,
               now,
             }),

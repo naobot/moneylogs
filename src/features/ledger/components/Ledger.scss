@@ -1907,6 +1907,9 @@ $budget-pinned-top: 10px;
       text-decoration: underline dotted;
       text-decoration-thickness: var(--border-hairline);
       text-underline-offset: 0.25em;
+      // An amount never breaks across lines (it also sits mid-sentence, in the fixed
+      // costs line).
+      white-space: nowrap;
 
       @include hover("&:focus-visible") {
         text-decoration-style: solid;

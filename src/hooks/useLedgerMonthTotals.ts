@@ -70,3 +70,40 @@ export const useLedgerMonthTotals = (ledgerIds: ReadonlyArray<string>, month: st
     [summaries],
   );
 };
+
+/**
+ * Most logs Home reads last month for (useLastMonthSummaries). Past this many, a log's
+ * budget fact is left off rather than shown on different terms from its own meter.
+ */
+export const LAST_MONTH_READ_LIMIT = 20;
+
+// Last month's summaries, kept for the session: a finished month rarely changes, so Home
+// reads each one once, not on every visit. Failed reads aren't kept, so they're retried.
+const lastMonthCache = new Map<string, LedgerMonthSummary>();
+const cacheKey = (ledgerId: string, month: string) => `${ledgerId}/${month}`;
+
+/** Clears the session cache (tests). */
+export const clearLastMonthCache = () => lastMonthCache.clear();
+
+/**
+ * useLedgerMonthSummaries for last month, for Home's budget facts: at most
+ * LAST_MONTH_READ_LIMIT logs (the rest are left out of the result, as unread), each read
+ * once a session. Same result shape: absent while loading, null when unreadable.
+ */
+export const useLastMonthSummaries = (ledgerIds: ReadonlyArray<string>, month: string) => {
+  const ids = ledgerIds.slice(0, LAST_MONTH_READ_LIMIT);
+  const missing = ids.filter((id) => !lastMonthCache.has(cacheKey(id, month)));
+  const fetched = useLedgerMonthSummaries(missing, month);
+  useEffect(() => {
+    for (const [id, summary] of Object.entries(fetched)) {
+      if (summary) lastMonthCache.set(cacheKey(id, month), summary);
+    }
+  }, [fetched, month]);
+  const out: Record<string, LedgerMonthSummary | null> = {};
+  for (const id of ids) {
+    const cached = lastMonthCache.get(cacheKey(id, month));
+    if (cached) out[id] = cached;
+    else if (id in fetched) out[id] = fetched[id];
+  }
+  return out;
+};

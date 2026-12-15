@@ -3,18 +3,20 @@ import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
 import { useLogActivity } from "@/hooks/useLogActivity";
-import { useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
+import { useLastMonthSummaries, useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
 import { Group } from "@/types/user";
 import { Ledger } from "@/types/ledger";
 import {
   arrangeDashboard,
   budgetFact,
+  everydaySpent,
   groupTiming,
   mainCurrency,
   memberLabel,
   socialCardKind,
 } from "@/utils/dashboard";
-import { monthKeyOf, todayInTz } from "@/utils/ledger";
+import { monthKeyOf, shiftMonth, todayInTz } from "@/utils/ledger";
+import { needsLastMonth } from "@/utils/ledgerStats";
 import { formatAmount, formatTotals } from "@/utils/ledgerEntries";
 import { formatNewCount } from "@/utils/logActivity";
 import BuddyAlerts from "@/features/ledger/buddy/BuddyAlerts";
@@ -54,6 +56,13 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
     currentLedgers.map((l) => l.id),
     month,
   );
+  // Last month too, but only for logs that set an unbudgeted fixed cost aside at what it
+  // cost then (needsLastMonth), so Home's budget fact matches the log's own meter. Read
+  // once a session, for at most LAST_MONTH_READ_LIMIT logs (useLastMonthSummaries).
+  const needLastMonth = currentLedgers
+    .filter((l) => needsLastMonth(l.categories ?? [], l.monthlyBudget))
+    .map((l) => l.id);
+  const previousSummaries = useLastMonthSummaries(needLastMonth, shiftMonth(month, -1));
 
   const badgeFor = (id: string, kind: "social" | "financial"): LogCardBadge | undefined => {
     const count = activity[id];
@@ -83,7 +92,20 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
   const ledgerCard = (ledger: Ledger) => {
     const members = ledger.memberUids?.length ?? 0;
     const summary = summaries[ledger.id];
-    const budget = summary ? budgetFact({ ledger, month, today, ...summary }) : null;
+    // Waiting on last month, as on this month: no figure rather than one that changes.
+    // Past the read limit it never comes, so no figure at all rather than a different one.
+    const previousLoading =
+      needLastMonth.includes(ledger.id) && previousSummaries[ledger.id] === undefined;
+    const budget =
+      summary && !previousLoading
+        ? budgetFact({
+            ledger,
+            month,
+            today,
+            ...summary,
+            previousByCategory: previousSummaries[ledger.id]?.byCategory,
+          })
+        : null;
     const { amount, also } = spendingOf(ledger);
     return (
       <LogCard
@@ -95,6 +117,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
         amount={amount}
         also={also}
         fact={budget ?? memberLabel(members)}
+        everyday={summary ? everydaySpent({ ledger, ...summary }) : null}
         badge={badgeFor(ledger.id, "financial")}
       />
     );

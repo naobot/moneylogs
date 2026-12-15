@@ -346,11 +346,17 @@
     font-size: var(--phone-small);
   }
 
+  // Under the number: what wasn't fixed costs, then other currencies. Both hug it.
+  &__everyday,
   &__also {
     margin-top: calc(-1 * var(--gap-inside));
     font-size: var(--phone-caption);
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  &__everyday + &__also {
+    margin-top: 0;
   }
 
   &__fact {

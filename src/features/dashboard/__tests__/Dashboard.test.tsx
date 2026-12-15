@@ -16,6 +16,7 @@ vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
 }));
 vi.mock("@/features/dashboard/DashboardFriends", () => ({ DashboardFriends: () => null }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
+  useLastMonthSummaries: () => ({}),
   useLedgerMonthSummaries: () => ({
     l1: { totals: { JPY: 12000 }, byCategory: { food: { JPY: 12000 } } },
     l2: { totals: { JPY: 6200, CAD: 40 }, byCategory: { food: { JPY: 6200, CAD: 40 } } },
