@@ -3,6 +3,7 @@
  * Kept free of firebase imports so they run in the root Vitest suite.
  */
 import { createHash } from "node:crypto";
+import { CREDIT, INCOME_CATEGORY, PAYMENT, PAYMENTS_CATEGORY } from "./ledgerAggregate";
 import { EntrySplit, needsStamp, resolveSplit, SplitEntry, SplitLog } from "./splitPlan";
 
 export const IMPORT_SOURCES = ["moneyforward", "ynab"] as const;
@@ -19,6 +20,13 @@ const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 const DATE_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
+/**
+ * One row to import. What it becomes:
+ * - a ledger category: spending (money out) or a refund (`flow: "in"`, kind "credit");
+ * - INCOME_CATEGORY: income (money in only);
+ * - PAYMENTS_CATEGORY with `with`: a payment (split costs), from the importer to `with`
+ *   for money out (a loan, or paying them back), from `with` to the importer for money in.
+ */
 export type ImportEntryRow = {
   externalId: string;
   date: string; // YYYY-MM-DD
@@ -26,6 +34,10 @@ export type ImportEntryRow = {
   currency: string;
   categoryId: string;
   note?: string;
+  /** "in": money that came in. Absent: money out. */
+  flow?: "in";
+  /** A payment's other side: a member's uid or a person's id. */
+  with?: string;
   /**
    * Split costs: the importer's alone ("just mine"), not the log's default split. A bank
    * export is mostly personal spending, so the import asks which categories are shared.
@@ -50,11 +62,14 @@ const isRealDate = (date: string): boolean => {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The fields every row needs, whether it's being checked or imported. */
-export type ImportCheckRow = Pick<ImportEntryRow, "externalId" | "date" | "amount" | "currency">;
+export type ImportCheckRow = Pick<
+  ImportEntryRow,
+  "externalId" | "date" | "amount" | "currency" | "flow"
+>;
 
 const parseCheckRow = (raw: unknown): ImportCheckRow | null => {
   if (!raw || typeof raw !== "object") return null;
-  const { externalId, date, amount, currency } = raw as Record<string, unknown>;
+  const { externalId, date, amount, currency, flow } = raw as Record<string, unknown>;
   if (
     typeof externalId !== "string" ||
     externalId.length === 0 ||
@@ -65,14 +80,38 @@ const parseCheckRow = (raw: unknown): ImportCheckRow | null => {
   if (typeof date !== "string" || !isRealDate(date)) return null;
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) return null;
   if (typeof currency !== "string" || !CURRENCY_RE.test(currency)) return null;
-  return { externalId, date, amount: round2(amount), currency };
+  if (flow !== undefined && flow !== "in") return null;
+  return {
+    externalId,
+    date,
+    amount: round2(amount),
+    currency,
+    ...(flow === "in" ? { flow: "in" as const } : {}),
+  };
 };
 
-const parseRow = (raw: unknown, categoryIds: ReadonlySet<string>): ImportEntryRow | null => {
+/**
+ * Who an import may name besides the log's categories: `categoryIds` (active, not linked
+ * sublog lines) and `counterparts`, the people a payment can be with (the log's other
+ * members and its people, only while it has splitting set up; empty otherwise).
+ */
+export type ImportTargets = {
+  categoryIds: ReadonlySet<string>;
+  counterparts: ReadonlySet<string>;
+};
+
+const parseRow = (raw: unknown, targets: ImportTargets): ImportEntryRow | null => {
   const base = parseCheckRow(raw);
   if (!base) return null;
-  const { categoryId, note, mine } = raw as Record<string, unknown>;
-  if (typeof categoryId !== "string" || !categoryIds.has(categoryId)) return null;
+  const { categoryId, note, mine, with: other } = raw as Record<string, unknown>;
+  if (typeof categoryId !== "string") return null;
+  if (categoryId === PAYMENTS_CATEGORY) {
+    if (typeof other !== "string" || !targets.counterparts.has(other)) return null;
+  } else {
+    if (other !== undefined) return null;
+    if (categoryId === INCOME_CATEGORY ? base.flow !== "in" : !targets.categoryIds.has(categoryId))
+      return null;
+  }
   if (note !== undefined && (typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) {
     return null;
   }
@@ -82,6 +121,7 @@ const parseRow = (raw: unknown, categoryIds: ReadonlySet<string>): ImportEntryRo
     ...base,
     categoryId,
     ...(trimmed ? { note: trimmed } : {}),
+    ...(typeof other === "string" ? { with: other } : {}),
     ...(mine === true ? { mine: true as const } : {}),
   };
 };
@@ -101,16 +141,17 @@ export const parseImportRequest = (data: unknown): ImportRequest | string => {
 };
 
 /**
- * Validate rows against the ledger's category ids. All-or-nothing: the client already parsed
- * and previewed the file, so a bad row means a bug, and a partial import would be confusing.
+ * Validate rows against the ledger's categories and people. All-or-nothing: the client
+ * already parsed and previewed the file, so a bad row means a bug, and a partial import
+ * would be confusing.
  */
 export const parseImportRows = (
   rows: ReadonlyArray<unknown>,
-  categoryIds: ReadonlySet<string>,
+  targets: ImportTargets,
 ): ImportEntryRow[] | string => {
   const parsed: ImportEntryRow[] = [];
   for (const [i, raw] of rows.entries()) {
-    const row = parseRow(raw, categoryIds);
+    const row = parseRow(raw, targets);
     if (!row) return `Row ${i + 1} is invalid.`;
     parsed.push(row);
   }
@@ -135,11 +176,65 @@ export const importSplitStamp = (
   log: SplitLog,
   row: Pick<ImportEntryRow, "mine"> & SplitEntry & { authorUid: string },
 ): { split?: EntrySplit } => {
+  // Payments and income never split (needsStamp says so too, given their kind).
   if (!needsStamp(log, row)) return {};
   if (row.mine && log.split?.on === true) {
     return { split: { parts: { [row.authorUid]: 1 }, mode: "mine" } };
   }
   return { split: resolveSplit(log, row) };
+};
+
+/**
+ * The people a payment in this log may be with: its other members and its people (not
+ * removed), only while it has splitting set up (balances follow payments only then).
+ */
+export const importCounterparts = (
+  ledger: { split?: unknown; memberUids?: unknown; people?: unknown } | undefined,
+  uid: string,
+): Set<string> => {
+  if (!ledger?.split || typeof ledger.split !== "object") return new Set();
+  const members = Array.isArray(ledger.memberUids)
+    ? (ledger.memberUids as unknown[]).filter((u): u is string => typeof u === "string")
+    : [];
+  const people = Array.isArray(ledger.people)
+    ? (ledger.people as Array<{ id?: unknown; removed?: unknown }>)
+        .filter((p) => p && typeof p.id === "string" && p.removed !== true)
+        .map((p) => p.id as string)
+    : [];
+  return new Set([...members, ...people].filter((id) => id && id !== uid));
+};
+
+/**
+ * What a row adds to its entry besides the common fields: its kind, a payment's two
+ * sides, and the split it's stamped with (spending and refunds only).
+ */
+export const importEntryFields = (
+  log: SplitLog,
+  row: ImportEntryRow,
+  uid: string,
+): {
+  categoryId: string;
+  kind?: typeof CREDIT | typeof PAYMENT;
+  from?: string;
+  to?: string;
+  split?: EntrySplit;
+} => {
+  if (row.categoryId === PAYMENTS_CATEGORY && row.with) {
+    const [from, to] = row.flow === "in" ? [row.with, uid] : [uid, row.with];
+    return { categoryId: PAYMENTS_CATEGORY, kind: PAYMENT as typeof PAYMENT, from, to };
+  }
+  const kind = row.flow === "in" ? { kind: CREDIT as typeof CREDIT } : {};
+  const entry = {
+    amount: row.amount,
+    currency: row.currency,
+    categoryId: row.categoryId,
+    date: row.date,
+    month: row.date.slice(0, 7),
+    ...kind,
+    authorUid: uid,
+    mine: row.mine,
+  };
+  return { categoryId: row.categoryId, ...kind, ...importSplitStamp(log, entry) };
 };
 
 /** YYYY-MM months touched by a batch, sorted. */
@@ -167,24 +262,46 @@ export const parseCheckRows = (rows: ReadonlyArray<unknown>): ImportCheckRow[] |
   return parsed;
 };
 
-/** An existing ledger entry, as far as duplicate matching needs it. */
+/**
+ * An existing ledger entry, as far as duplicate matching needs it. `flow`: which way the
+ * money went for the importer: "out" for spending (anyone's) and payments from them,
+ * "in" for refunds and income (anyone's) and payments to them.
+ */
 export type ExistingEntry = {
   id: string;
   date: string;
   amount: number;
   currency: string;
+  flow: "in" | "out";
   note?: string;
   authorName?: string;
+};
+
+/**
+ * Which way an existing entry's money went, for the importer `uid`; null for a payment
+ * between two other people, which no row of theirs can be a copy of.
+ */
+export const existingFlow = (
+  entry: { kind?: unknown; from?: unknown; to?: unknown },
+  uid: string,
+): "in" | "out" | null => {
+  if (entry.kind === PAYMENT) {
+    if (entry.from === uid) return "out";
+    if (entry.to === uid) return "in";
+    return null;
+  }
+  return entry.kind === CREDIT ? "in" : "out";
 };
 
 /** What the import preview shows for a row that may already be in the ledger. */
 export type DuplicateMatch = { entryId: string; note?: string; authorName?: string };
 
 /**
- * Rows that look like spending already in the ledger: same day, currency and amount as an
- * existing entry that isn't this row's own earlier import (those are matched by id and
- * skipped outright). Catches a hand-logged copy of a bank row, another member's import of
- * the same receipt, and a YNAB row whose payee or memo was edited after it was imported.
+ * Rows that look like entries already in the ledger: same day, currency, amount and way
+ * the money went as an existing entry that isn't this row's own earlier import (those are
+ * matched by id and skipped outright). Catches a hand-logged copy of a bank row, another
+ * member's import of the same receipt, a payback the other person already recorded, and
+ * a YNAB row whose payee or memo was edited after it was imported.
  *
  * One-to-one, in file order: two coffees in the file against one logged coffee flags only
  * the first, so a genuine second purchase isn't hidden.
@@ -194,8 +311,8 @@ export const findPossibleDuplicates = (
   existing: ReadonlyArray<ExistingEntry>,
   ownEntryIds: ReadonlySet<string>,
 ): Record<string, DuplicateMatch> => {
-  const key = (e: { date: string; currency: string; amount: number }) =>
-    `${e.date}|${e.currency}|${round2(e.amount)}`;
+  const key = (e: { date: string; currency: string; amount: number; flow?: string }) =>
+    `${e.date}|${e.currency}|${round2(e.amount)}|${e.flow === "in" ? "in" : "out"}`;
   const pool = new Map<string, ExistingEntry[]>();
   for (const entry of existing) {
     if (ownEntryIds.has(entry.id)) continue;

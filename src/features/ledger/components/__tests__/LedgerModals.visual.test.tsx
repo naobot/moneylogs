@@ -11,6 +11,14 @@ vi.mock("@/config/firebase-config", () => ({
   analytics: null,
 }));
 vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => ({ ledgers: [] }) }));
+// Loans and paybacks name the log's people (useEntrySplitting).
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({ user: { id: "doc-1", userId: "uid-1" } }),
+}));
+vi.mock("@/hooks/useProfiles", () => ({
+  useProfiles: () => ({ profiles: new Map(), isLoading: false }),
+  profileName: (_: unknown, id: string) => ({ "doc-1": "Alice", "doc-2": "Bo" })[id],
+}));
 vi.mock("firebase/functions", () => ({
   httpsCallable: (_functions: unknown, name: string) =>
     name === "checkLedgerImport"
@@ -300,6 +308,49 @@ describe("ledger modals (visual)", () => {
     await v.settled();
     expect(document.querySelectorAll('[aria-label="Split with the log"] .Check')).toHaveLength(2);
     await v.snapshot("import split phone");
+    window.localStorage.clear();
+  });
+
+  it("import money in, transfers as loans and paybacks with someone in the log", async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    const MONEY = [
+      "計算対象,日付,内容,金額（円）,保有金融機関,大項目,中項目,メモ,振替,ID",
+      "1,2024/11/03,ローソン,-1280,カード,食費,食料品,,0,b1",
+      "1,2024/11/05,ローソン返品,300,カード,食費,,,0,b2",
+      "1,2024/11/06,給与,200000,銀行,収入,給与,,0,b3",
+      "1,2024/11/07,ボーへ,-5000,銀行,未分類,,,1,b4",
+      "1,2024/11/20,ボーから,5000,銀行,未分類,,,1,b5",
+    ].join("\n");
+    const shared = {
+      ...LEDGER,
+      memberUids: ["uid-1", "uid-2"],
+      members: [{ id: "doc-1" }, { id: "doc-2" }],
+      split: { on: true, since: "2024-11-01" },
+    } as unknown as Ledger;
+    window.localStorage.setItem(
+      "ML__importMapping_L1_moneyforward",
+      JSON.stringify({
+        収入: "__income",
+        "振替 · ボーへ": "__payments:uid-2",
+        "振替 · ボーから": "__payments:uid-2",
+      }),
+    );
+    v.render(
+      <ToastProvider>
+        <ImportModal isOpen ledger={shared} onClose={() => {}} />
+      </ToastProvider>,
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([MONEY], "moneyforward-nov.csv", { type: "text/csv" }));
+    input.files = transfer.files;
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Also coming in"));
+    await v.settled();
+    expect(button("import 5 entries")).toBeDefined();
+    await v.snapshot("import money in phone");
     window.localStorage.clear();
   });
 });

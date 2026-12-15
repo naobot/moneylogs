@@ -16,6 +16,7 @@ import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
 import { formatAmount, formatTotals } from "@/utils/ledgerEntries";
 import { splitOn } from "@/utils/split";
+import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { reportError, trackStep } from "@/utils/reportError";
 import { parseCsv } from "./csv";
 import { DateOrder } from "./dates";
@@ -24,10 +25,14 @@ import { ImportProgress, checkImport, importEntries } from "./importEntries";
 import { ParsedImportFile, detectSource, parseImportFile } from "./parseImportFile";
 import {
   CategoryMapping,
+  INCOME,
   ImportCheck,
   SKIP,
+  SourceCategory,
   initialMapping,
+  loanTarget,
   mapRows,
+  mappedKinds,
   previewByMonth,
   readSavedMapping,
   readSavedShared,
@@ -59,11 +64,16 @@ const ERROR_MESSAGES: Record<Exclude<ParseError, "ambiguous-dates">, string> = {
 };
 
 const SKIP_LABELS: Record<SkipReason, string> = {
-  transfer: "transfers",
-  income: "income",
+  zero: "zero amounts",
   excluded: "excluded",
   invalid: "unreadable",
 };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "(12)", or "(12 · 3 in)" when some of a source category's rows are money in. */
+const countLabel = ({ count, moneyIn }: SourceCategory) =>
+  moneyIn === 0 ? `(${count})` : moneyIn === count ? `(${count} in)` : `(${count} · ${moneyIn} in)`;
 
 type ImportModalProps = {
   isOpen: boolean;
@@ -109,6 +119,11 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
   const categories = useMemo(() => ledger.categories ?? [], [ledger.categories]);
   const active = entryCategories(categories);
   const splits = splitOn(ledger);
+  // Loans and paybacks: with the log's other members and people, once it has splitting
+  // set up (on or paused), as the server allows (importCounterparts).
+  const splitting = useEntrySplitting(ledger);
+  const others = useMemo(() => (splitting?.participants ?? []).filter((p) => !p.you), [splitting]);
+  const loanWithIds = useMemo(() => others.map((p) => p.id), [others]);
   const isImporting = progress !== undefined && !importFailed;
 
   const parsed = useMemo<Parsed | undefined>(() => {
@@ -206,11 +221,16 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
     () =>
       file
         ? {
-            ...initialMapping(sources, categories, readSavedMapping(ledger.id, file.source)),
+            ...initialMapping(
+              sources,
+              categories,
+              readSavedMapping(ledger.id, file.source),
+              loanWithIds,
+            ),
             ...picked,
           }
         : {},
-    [file, sources, categories, ledger.id, picked],
+    [file, sources, categories, ledger.id, picked, loanWithIds],
   );
   const splittable = useMemo(
     () =>
@@ -236,6 +256,24 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
     [split, mapping, shared],
   );
   const months = useMemo(() => previewByMonth(rows), [rows]);
+  const kinds = useMemo(() => mappedKinds(rows), [rows]);
+  const kindsSummary = [
+    kinds.refunds > 0 && plural(kinds.refunds, "refund", "refunds"),
+    kinds.income > 0 && `${kinds.income} income`,
+    kinds.payments > 0 && plural(kinds.payments, "loan or payback", "loans and paybacks"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const targetOptions = (source: SourceCategory) => [
+    { value: SKIP, label: "skip" },
+    ...active.map((c) => ({ value: c.id, label: c.name })),
+    ...(source.moneyIn === source.count ? [{ value: INCOME, label: "income" }] : []),
+    ...others.map((p) => ({
+      value: loanTarget(p.id),
+      // The name first: a narrow select cuts the end off.
+      label: `${p.name ?? "…"} · loans & paybacks`,
+    })),
+  ];
   const skippedByMapping = (split?.toImport.length ?? 0) - rows.length;
 
   const toggleIncluded = (externalId: string) =>
@@ -286,6 +324,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
       duplicatesIncluded: included.size,
       mappedCategories,
       skippedCategories: sources.length - mappedCategories,
+      ...kinds,
       ...(splits ? { sharedRows: rows.filter((r) => !r.mine).length } : {}),
     });
     const reached: ImportProgress = { done: 0, total: rows.length };
@@ -330,8 +369,9 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
       <Modal.Header title="import spending" />
       <Modal.Body>
         <p className="ImportModal__hint">
-          Bring in spending from a MoneyForward ME or YNAB CSV export. Entries are added as yours;
-          importing the same file again skips rows that are already here.
+          Bring in spending and refunds from a MoneyForward ME or YNAB CSV export
+          {others.length > 0 && ", and loans and paybacks with people in this log"}. Entries are
+          added as yours; importing the same file again skips rows that are already here.
         </p>
 
         <label className={cx("ImportModal__file", { "ImportModal__file--chosen": !!fileName })}>
@@ -372,8 +412,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
         {file && (
           <>
             <p className="ImportModal__summary" role="status">
-              {file.rows.length} spending row{file.rows.length === 1 ? "" : "s"} from{" "}
-              {SOURCE_LABELS[file.source]}
+              {plural(file.rows.length, "row", "rows")} from {SOURCE_LABELS[file.source]}
               {skippedSummary && ` (left out: ${skippedSummary})`}.
             </p>
             {isChecking && (
@@ -462,21 +501,18 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                   categories
                 </SectionLabel>
                 <ul className="ImportModal__list" aria-label="Category mapping">
-                  {sources.map(({ name, count }) => (
-                    <li key={name} className="ImportModal__row ImportModal__row--map">
+                  {sources.map((source) => (
+                    <li key={source.name} className="ImportModal__row ImportModal__row--map">
                       <span className="ImportModal__name keep-case">
-                        {name} <small>({count})</small>
+                        {source.name} <small>{countLabel(source)}</small>
                       </span>
                       <span aria-hidden="true">→</span>
                       <InlineSelect
-                        aria-label={`Ledger category for ${name}`}
-                        value={mapping[name] ?? SKIP}
+                        aria-label={`Ledger category for ${source.name}`}
+                        value={mapping[source.name] ?? SKIP}
                         disabled={isImporting}
-                        onChange={(value) => setPicked((p) => ({ ...p, [name]: value }))}
-                        options={[
-                          { value: SKIP, label: "skip" },
-                          ...active.map((c) => ({ value: c.id, label: c.name })),
-                        ]}
+                        onChange={(value) => setPicked((p) => ({ ...p, [source.name]: value }))}
+                        options={targetOptions(source)}
                       />
                     </li>
                   ))}
@@ -502,7 +538,8 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                   it) unless you tick its category: those split the log&apos;s usual way.
                 </p>
                 <div className="ImportModal__list" role="group" aria-label="Split with the log">
-                  {splittable.map(({ name, count }) => {
+                  {splittable.map((source) => {
+                    const { name } = source;
                     const target = active.find((c) => c.id === mapping[name]);
                     return (
                       <Check
@@ -514,7 +551,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                       >
                         <span className="ImportModal__dupe keep-case">
                           <span>
-                            {name} <small>({count})</small>
+                            {name} <small>{countLabel(source)}</small>
                           </span>
                           {target && <small>into {target.name}</small>}
                         </span>
@@ -544,6 +581,11 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                   ))}
                 </ul>
               </>
+            )}
+            {kindsSummary && (
+              <p className="ImportModal__hint">
+                Totals are spending only. Also coming in: {kindsSummary}.
+              </p>
             )}
             {skippedByMapping > 0 && (
               <p className="ImportModal__hint">

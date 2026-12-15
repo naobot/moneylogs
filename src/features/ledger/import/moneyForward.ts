@@ -29,9 +29,18 @@ export const isMoneyForwardHeader = (header: ReadonlyArray<string>): boolean => 
 };
 
 /**
- * Keep counted, non-transfer spending rows. The source category is the top-level 大項目
- * only: its ~18 groups are about the granularity of a ledger's categories, where 中項目
- * would mean mapping dozens of rows.
+ * The source category a transfer (振替) is grouped under, whatever its 大項目: by its
+ * description, which for a bank transfer names the other side ("振込 ヤマダタロウ"), so
+ * a friend's loans and paybacks can map to them while card payments stay skipped.
+ */
+export const mfTransferCategory = (description: string) =>
+  description ? `振替 · ${description}` : "振替";
+
+/**
+ * Keep counted rows, money out (negative) and in (positive). The source category is the
+ * top-level 大項目 only: its ~18 groups are about the granularity of a ledger's
+ * categories, where 中項目 would mean mapping dozens of rows. Transfers are grouped by
+ * description instead (mfTransferCategory).
  */
 export const parseMoneyForward = (table: ReadonlyArray<ReadonlyArray<string>>): ParseResult => {
   const [header, ...body] = table;
@@ -52,11 +61,10 @@ export const parseMoneyForward = (table: ReadonlyArray<ReadonlyArray<string>>): 
   for (const cells of body) {
     const cell = (i: number) => (cells[i] ?? "").trim();
 
-    if (cell(col.transfer) === "1") {
-      skipped.transfer++;
-      continue;
-    }
-    if (cell(col.included) === "0") {
+    const transfer = cell(col.transfer) === "1";
+    // A transfer stays a row whatever 計算対象 says: it may be a loan or a payback, which
+    // MoneyForward leaves out of its totals. Its category starts as "skip" in the mapping.
+    if (!transfer && cell(col.included) === "0") {
       skipped.excluded++;
       continue;
     }
@@ -68,8 +76,8 @@ export const parseMoneyForward = (table: ReadonlyArray<ReadonlyArray<string>>): 
       skipped.invalid++;
       continue;
     }
-    if (amount >= 0) {
-      skipped.income++;
+    if (amount === 0) {
+      skipped.zero++;
       continue;
     }
 
@@ -77,10 +85,13 @@ export const parseMoneyForward = (table: ReadonlyArray<ReadonlyArray<string>>): 
     rows.push({
       externalId: `mf:${id}`,
       date,
-      amount: roundAmount(-amount),
+      amount: roundAmount(Math.abs(amount)),
       currency: "JPY",
-      sourceCategory: cell(col.category) || "未分類",
+      sourceCategory: transfer
+        ? mfTransferCategory(cell(col.description))
+        : cell(col.category) || "未分類",
       ...(note ? { note } : {}),
+      ...(amount > 0 ? { flow: "in" as const } : {}),
     });
   }
 

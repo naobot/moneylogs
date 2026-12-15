@@ -38,7 +38,7 @@ export const importEntries = async (
   return result;
 };
 
-type CheckRow = Pick<ImportRow, "externalId" | "date" | "amount" | "currency">;
+type CheckRow = Pick<ImportRow, "externalId" | "date" | "amount" | "currency" | "flow">;
 type CheckRequest = { ledgerId: string; source: ImportSource; rows: CheckRow[] };
 type CheckResponse = {
   alreadyImported: string[];
@@ -67,11 +67,12 @@ export const checkImport = async ({
     const { data } = await checkCallable({
       ledgerId,
       source,
-      rows: part.map(({ externalId, date, amount, currency }) => ({
+      rows: part.map(({ externalId, date, amount, currency, flow }) => ({
         externalId,
         date,
         amount,
         currency,
+        ...(flow ? { flow } : {}),
       })),
     });
     for (const id of data.alreadyImported) alreadyImported.add(id);

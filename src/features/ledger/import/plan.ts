@@ -1,4 +1,5 @@
 import { CurrencyAmounts, LedgerCategory } from "@/types/ledger";
+import { INCOME_CATEGORY, PAYMENTS_CATEGORY } from "@/utils/ledger";
 import { entryCategories } from "@/utils/ledger";
 import { sumByCurrency } from "@/utils/ledgerEntries";
 import { storage } from "@/platform";
@@ -10,20 +11,47 @@ export const IMPORT_CHUNK_SIZE = 500;
 /** A mapping value meaning "leave these rows out". */
 export const SKIP = "";
 
-/** Source category → ledger category id (or SKIP). */
+/** A mapping value: income (money in only), under the reserved income category. */
+export const INCOME = INCOME_CATEGORY;
+
+const LOAN_PREFIX = `${PAYMENTS_CATEGORY}:`;
+
+/**
+ * A mapping value: loans and paybacks with one person (split costs). Money out becomes a
+ * payment from you to them, money in a payment from them to you.
+ */
+export const loanTarget = (participantId: string): string => `${LOAN_PREFIX}${participantId}`;
+
+/** The person a loan mapping value names, if it is one. */
+export const loanWith = (value: string | undefined): string | undefined =>
+  value?.startsWith(LOAN_PREFIX) ? value.slice(LOAN_PREFIX.length) || undefined : undefined;
+
+/**
+ * Whether a mapping value (or a mapped row's categoryId) is a category of the log's own:
+ * not skip, income, a loan, or the payments category a loan's rows are sent under.
+ */
+export const isCategoryTarget = (value: string | undefined): value is string =>
+  !!value && value !== INCOME && value !== PAYMENTS_CATEGORY && loanWith(value) === undefined;
+
+/**
+ * Source category → what its rows become: a ledger category id, INCOME, a loanTarget, or
+ * SKIP.
+ */
 export type CategoryMapping = Record<string, string>;
 
-export type SourceCategory = { name: string; count: number };
+/** `moneyIn`: how many of its rows are money in (refunds, income, paybacks). */
+export type SourceCategory = { name: string; count: number; moneyIn: number };
 
 /** The file's distinct categories, most rows first (ties by name), for the mapping list. */
 export const sourceCategories = (rows: ReadonlyArray<ImportRow>): SourceCategory[] => {
-  const counts = new Map<string, number>();
-  for (const { sourceCategory } of rows) {
-    counts.set(sourceCategory, (counts.get(sourceCategory) ?? 0) + 1);
+  const counts = new Map<string, SourceCategory>();
+  for (const { sourceCategory, flow } of rows) {
+    const entry = counts.get(sourceCategory) ?? { name: sourceCategory, count: 0, moneyIn: 0 };
+    entry.count++;
+    if (flow === "in") entry.moneyIn++;
+    counts.set(sourceCategory, entry);
   }
-  return [...counts]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 };
 
 const normalise = (name: string) => name.trim().toLowerCase();
@@ -31,51 +59,80 @@ const normalise = (name: string) => name.trim().toLowerCase();
 /**
  * A starting mapping: what this ledger used last time for the same source, else a ledger
  * category with the same name (ignoring case), else skip, so nothing lands in a category
- * the user didn't choose. Only active categories are offered.
+ * the user didn't choose. Only active categories are offered, income only for a source
+ * that is all money in, and loans only with the people in `loanWithIds` (the log's other
+ * participants, when it splits costs). Transfers and income come out as skip by default:
+ * their names never match a category.
  */
 export const initialMapping = (
   sources: ReadonlyArray<SourceCategory>,
   categories: ReadonlyArray<LedgerCategory>,
   saved: CategoryMapping = {},
+  loanWithIds: ReadonlyArray<string> = [],
 ): CategoryMapping => {
   const active = entryCategories(categories);
   const activeIds = new Set(active.map((c) => c.id));
+  const loanIds = new Set(loanWithIds);
   const byName = new Map(active.map((c) => [normalise(c.name), c.id]));
   return Object.fromEntries(
-    sources.map(({ name }) => {
-      const remembered = saved[name];
-      if (remembered !== undefined && (remembered === SKIP || activeIds.has(remembered))) {
-        return [name, remembered];
-      }
-      return [name, byName.get(normalise(name)) ?? SKIP];
+    sources.map((source) => {
+      const remembered = saved[source.name];
+      const usable =
+        remembered === SKIP ||
+        activeIds.has(remembered) ||
+        (remembered === INCOME && source.moneyIn === source.count) ||
+        loanIds.has(loanWith(remembered) ?? "");
+      if (remembered !== undefined && usable) return [source.name, remembered];
+      return [source.name, byName.get(normalise(source.name)) ?? SKIP];
     }),
   );
 };
 
 /**
- * `mine`: in a log that splits costs, a row the importer keeps to themselves ("just mine")
- * rather than splitting the log's usual way. Without it, the server stamps the log's split.
+ * A row for the callable (functions/src/ledgerImportPlan.ts). `categoryId` is a ledger
+ * category (money out: spending; in: a refund), INCOME_CATEGORY (income), or
+ * PAYMENTS_CATEGORY with `with`, the other person of a loan or payback. `mine`: in a log
+ * that splits costs, spending or a refund the importer keeps to themselves rather than
+ * splitting the log's usual way.
  */
-export type MappedRow = Omit<ImportRow, "sourceCategory"> & { categoryId: string; mine?: true };
+export type MappedRow = Omit<ImportRow, "sourceCategory"> & {
+  categoryId: string;
+  with?: string;
+  mine?: true;
+};
 
 /**
- * Rows ready for the callable: mapped to a category, skipped ones dropped. With `shared`
- * (the log splits costs), rows from a source category not in it are marked `mine`.
+ * Rows ready for the callable, skipped ones dropped (and money out mapped to income,
+ * which a saved mapping could do once a source gains outflows). With `shared` (the log
+ * splits costs), category rows from a source category not in it are marked `mine`.
  */
 export const mapRows = (
   rows: ReadonlyArray<ImportRow>,
   mapping: CategoryMapping,
   shared?: ReadonlySet<string>,
 ): MappedRow[] =>
-  rows.flatMap(({ sourceCategory, ...row }) => {
-    const categoryId = mapping[sourceCategory] ?? SKIP;
-    if (categoryId === SKIP) return [];
+  rows.flatMap(({ sourceCategory, ...row }): MappedRow[] => {
+    const target = mapping[sourceCategory] ?? SKIP;
+    if (target === SKIP) return [];
+    if (target === INCOME) return row.flow === "in" ? [{ ...row, categoryId: INCOME }] : [];
+    const person = loanWith(target);
+    if (person) return [{ ...row, categoryId: PAYMENTS_CATEGORY, with: person }];
     const mine = shared !== undefined && !shared.has(sourceCategory);
-    return [{ ...row, categoryId, ...(mine ? { mine: true as const } : {}) }];
+    return [{ ...row, categoryId: target, ...(mine ? { mine: true as const } : {}) }];
   });
 
+/** What the mapped rows become, for the line under the preview. */
+export type MappedKinds = { refunds: number; income: number; payments: number };
+
+export const mappedKinds = (rows: ReadonlyArray<MappedRow>): MappedKinds => ({
+  refunds: rows.filter((r) => r.flow === "in" && isCategoryTarget(r.categoryId)).length,
+  income: rows.filter((r) => r.categoryId === INCOME).length,
+  payments: rows.filter((r) => r.categoryId === PAYMENTS_CATEGORY).length,
+});
+
 /**
- * The source categories the "split" question is asked about: imported (not skipped), with
+ * The source categories the "split" question is asked about: imported into a category
+ * (spending and refunds split; income and loans don't), with
  * at least one row on or after the log's "split from" day, in the mapping list's order.
  * Rows before it never split, so a category with only those has nothing to decide.
  */
@@ -85,16 +142,11 @@ export const splittableSources = (
   mapping: CategoryMapping,
   since: string | undefined,
 ): SourceCategory[] => {
-  const inScope = new Map<string, number>();
-  for (const { sourceCategory, date } of rows) {
-    if ((mapping[sourceCategory] ?? SKIP) === SKIP) continue;
-    if (since && date < since) continue;
-    inScope.set(sourceCategory, (inScope.get(sourceCategory) ?? 0) + 1);
-  }
-  return sources.flatMap(({ name }) => {
-    const count = inScope.get(name);
-    return count ? [{ name, count }] : [];
-  });
+  const inScope = sourceCategories(
+    rows.filter((r) => isCategoryTarget(mapping[r.sourceCategory]) && !(since && r.date < since)),
+  );
+  const byName = new Map(inScope.map((c) => [c.name, c]));
+  return sources.flatMap((source) => byName.get(source.name) ?? []);
 };
 
 /** An existing entry an incoming row may duplicate (same day, currency and amount). */
@@ -137,9 +189,10 @@ export const splitChecked = (
   };
 };
 
+/** `totals`: spending only (money out into a category), before refunds and paybacks. */
 export type MonthPreview = { month: string; count: number; totals: CurrencyAmounts };
 
-/** Per-month counts and totals for the preview, oldest month first. */
+/** Per-month counts and spending totals for the preview, oldest month first. */
 export const previewByMonth = (rows: ReadonlyArray<MappedRow>): MonthPreview[] => {
   const months = new Map<string, MappedRow[]>();
   for (const row of rows) {
@@ -148,7 +201,11 @@ export const previewByMonth = (rows: ReadonlyArray<MappedRow>): MonthPreview[] =
   }
   return [...months]
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([month, list]) => ({ month, count: list.length, totals: sumByCurrency(list) }));
+    .map(([month, list]) => ({
+      month,
+      count: list.length,
+      totals: sumByCurrency(list.filter((r) => r.flow !== "in" && isCategoryTarget(r.categoryId))),
+    }));
 };
 
 const mappingKey = (ledgerId: string, source: ImportSource) =>

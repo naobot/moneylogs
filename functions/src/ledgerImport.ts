@@ -2,16 +2,17 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { rewardLoggedEntry } from "./ledger";
-import { isCredit, isPayment } from "./ledgerAggregate";
 import { alertBudgetsIfCurrent, recomputeMonth } from "./ledgerMonths";
 import { isActiveSublog, LinkableCategory } from "./ledgerRollup";
 import { rollUpMonth } from "./sublogs";
 import {
   ExistingEntry,
+  existingFlow,
   findPossibleDuplicates,
+  importCounterparts,
+  importEntryFields,
   importEntryId,
   importMonths,
-  importSplitStamp,
   parseCheckRows,
   parseImportRequest,
   parseImportRows,
@@ -70,13 +71,15 @@ export const checkLedgerImport = onCall(
       const snap = await entries.where("month", "in", months.slice(i, i + IN_LIMIT)).get();
       for (const doc of snap.docs) {
         const d = doc.data();
-        // Imports are spending only, so a refund, income or payment can't be a copy of a row.
-        if (isCredit(d) || isPayment(d)) continue;
+        // Money in matches only money in, and payments only the importer's own.
+        const flow = existingFlow(d, uid);
+        if (!flow) continue;
         existing.push({
           id: doc.id,
           date: d.date,
           amount: d.amount,
           currency: d.currency,
+          flow,
           ...(typeof d.note === "string" ? { note: d.note } : {}),
           ...(typeof d.authorName === "string" ? { authorName: d.authorName } : {}),
         });
@@ -91,8 +94,9 @@ export const checkLedgerImport = onCall(
 );
 
 /**
- * Bulk-import spending rows (parsed client-side from a MoneyForward or YNAB export) into a
- * ledger as the caller's entries.
+ * Bulk-import rows (parsed client-side from a MoneyForward or YNAB export) into a ledger as
+ * the caller's entries: spending, refunds, income, and in a log that splits costs, loans
+ * and paybacks (payments) with its other members and people.
  *
  * - Idempotent: each row's doc id derives from its external id, and rows are written with
  *   create(), so re-importing an overlapping file skips rows that are already there.
@@ -100,7 +104,9 @@ export const checkLedgerImport = onCall(
  *   recompute for these creates.
  * - An import that creates entries counts as logging once: a check-in (the copper coin
  *   for a first entry), the buddy's knick-knack roll of the day, and any budget alerts
- *   the current month now needs.
+ *   the current month now needs. Payments only earn nothing, as by hand.
+ * - Imported payments send no payment_recorded notice: the entry trigger skips imports,
+ *   and a backlog of old paybacks would be a burst of notices.
  *
  * Returns { created, skippedDuplicates }.
  */
@@ -133,7 +139,10 @@ export const importLedgerEntries = onCall(
         .map((c) => c.id)
         .filter((id): id is string => typeof id === "string"),
     );
-    const rows = parseImportRows(req.rows, categoryIds);
+    const rows = parseImportRows(req.rows, {
+      categoryIds,
+      counterparts: importCounterparts(ledger.data(), uid),
+    });
     if (typeof rows === "string") throw new HttpsError("invalid-argument", rows);
 
     const users = await db.collection("users").where("userId", "==", uid).limit(1).get();
@@ -145,6 +154,8 @@ export const importLedgerEntries = onCall(
     const splitLog = splitLogOf(ledger.data());
     const entries = ledgerRef.collection("entries");
     let created = 0;
+    // Entries that earn the check-in and roll: anything but payments (see below).
+    let createdLogging = 0;
     let skippedDuplicates = 0;
 
     const writer = db.bulkWriter();
@@ -154,17 +165,18 @@ export const importLedgerEntries = onCall(
     );
     const writes = rows.map((row) => {
       const now = FieldValue.serverTimestamp();
+      // Its kind (a refund, income, a payment's two sides) and, for spending and refunds,
+      // the log's default split as the entry trigger would stamp it, or the importer's
+      // alone for the categories they didn't mark as shared.
+      const fields = importEntryFields(splitLog, row, uid);
       return writer
         .create(entries.doc(importEntryId(req.source, uid, row.externalId)), {
           amount: row.amount,
           currency: row.currency,
-          categoryId: row.categoryId,
           date: row.date,
           month: row.date.slice(0, 7),
           ...(row.note ? { note: row.note } : {}),
-          // Split costs: the log's default split, as the entry trigger would stamp it, or
-          // the importer's alone for the categories they didn't mark as shared.
-          ...importSplitStamp(splitLog, { ...row, authorUid: uid }),
+          ...fields,
           author: user.ref,
           authorUid: uid,
           authorName,
@@ -176,6 +188,7 @@ export const importLedgerEntries = onCall(
         .then(
           () => {
             created++;
+            if (fields.kind !== "payment") createdLogging++;
           },
           (error: { code?: number }) => {
             if (error.code !== ALREADY_EXISTS) throw error;
@@ -204,12 +217,14 @@ export const importLedgerEntries = onCall(
         if ((await ledgerRef.get()).get("parentLink")) await rollUpMonth(db, ledgerRef.id, month);
       }
       if (hasSplit(ledger.data())) await syncBalances(db, ledgerRef, importMonths(rows));
-      // Importing counts as logging: check-in (copper coin) and the knick-knack roll.
-      await rewardLoggedEntry({
-        db,
-        ledgerRef,
-        authorRef: user.ref,
-      });
+      // Importing counts as logging: check-in (copper coin) and the knick-knack roll. Like
+      // a payment logged by hand, one that is only payments earns nothing.
+      if (createdLogging > 0)
+        await rewardLoggedEntry({
+          db,
+          ledgerRef,
+          authorRef: user.ref,
+        });
     }
 
     if (failed > 0) {
