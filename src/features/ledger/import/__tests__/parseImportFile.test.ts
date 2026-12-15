@@ -78,6 +78,7 @@ describe("MoneyForward ME", () => {
         currency: "JPY",
         sourceCategory: "振替 · カード引き落とし",
         note: "カード引き落とし",
+        transfer: true,
       },
     ]);
     expect(skipped).toEqual({ zero: 1, excluded: 1, invalid: 1 });
@@ -120,6 +121,10 @@ describe("YNAB register CSV", () => {
       ["2024-11-15", 2000, "CAD", "Inflow: Ready to Assign", "Employer", "in"],
       ["2024-11-20", 1020.1, "CAD", "Uncategorized", "Grocer — Split (1/2)", undefined],
       ["2024-11-21", 40, "CAD", "transfer: Loan to Bo", "Transfer : Loan to Bo", "in"],
+    ]);
+    expect(rows.filter((r) => r.transfer).map((r) => r.sourceCategory)).toEqual([
+      "transfer: Savings",
+      "transfer: Loan to Bo",
     ]);
     expect(skipped).toEqual({ zero: 1, excluded: 0, invalid: 0 });
   });

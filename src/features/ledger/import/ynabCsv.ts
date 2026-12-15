@@ -114,6 +114,7 @@ export const parseYnabCsv = (
         transferTo !== null ? ynabTransferCategory(transferTo) : cell(categoryCol) || UNCATEGORIZED,
       ...(note ? { note } : {}),
       ...(moneyIn ? { flow: "in" as const } : {}),
+      ...(transferTo !== null ? { transfer: true as const } : {}),
     });
   }
 

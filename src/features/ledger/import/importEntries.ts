@@ -43,6 +43,8 @@ type CheckRequest = { ledgerId: string; source: ImportSource; rows: CheckRow[] }
 type CheckResponse = {
   alreadyImported: string[];
   possibleDuplicates: Record<string, PossibleDuplicate>;
+  /** Set by a server that imports money in and payments (see ImportCheck). */
+  moneyIn?: boolean;
 };
 
 const checkCallable = httpsCallable<CheckRequest, CheckResponse>(functions, "checkLedgerImport");
@@ -63,6 +65,7 @@ export const checkImport = async ({
   const alreadyImported = new Set<string>();
   const possibleDuplicates: Record<string, PossibleDuplicate> = {};
   const claimed = new Set<string>();
+  let moneyIn = true;
   for (const part of chunk(rows, IMPORT_CHUNK_SIZE)) {
     const { data } = await checkCallable({
       ledgerId,
@@ -75,6 +78,7 @@ export const checkImport = async ({
         ...(flow ? { flow } : {}),
       })),
     });
+    moneyIn &&= data.moneyIn === true;
     for (const id of data.alreadyImported) alreadyImported.add(id);
     for (const [externalId, match] of Object.entries(data.possibleDuplicates)) {
       if (claimed.has(match.entryId)) continue;
@@ -82,5 +86,5 @@ export const checkImport = async ({
       possibleDuplicates[externalId] = match;
     }
   }
-  return { alreadyImported, possibleDuplicates };
+  return { alreadyImported, possibleDuplicates, moneyIn };
 };

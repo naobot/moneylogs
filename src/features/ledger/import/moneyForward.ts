@@ -92,6 +92,7 @@ export const parseMoneyForward = (table: ReadonlyArray<ReadonlyArray<string>>): 
         : cell(col.category) || "未分類",
       ...(note ? { note } : {}),
       ...(amount > 0 ? { flow: "in" as const } : {}),
+      ...(transfer ? { transfer: true as const } : {}),
     });
   }
 

@@ -19,7 +19,11 @@ const { importCall, checkCall } = vi.hoisted(() => ({
     data: { created: rows.length - 1, skippedDuplicates: 1 },
   })),
   checkCall: vi.fn(async (_req: unknown) => ({
-    data: { alreadyImported: [] as string[], possibleDuplicates: {} as Record<string, unknown> },
+    data: {
+      alreadyImported: [] as string[],
+      possibleDuplicates: {} as Record<string, unknown>,
+      moneyIn: true as boolean | undefined,
+    },
   })),
 }));
 vi.mock("@/config/firebase-config", () => ({ functions: {} }));
@@ -273,6 +277,23 @@ describe("ImportModal", () => {
       await chooseFile(MONEY);
       const rows = (checkCall.mock.calls[0][0] as { rows: Array<Record<string, unknown>> }).rows;
       expect(rows.map((r) => r.flow)).toEqual([undefined, "in", "in", undefined, "in"]);
+    });
+
+    it("leaves refunds, income and loans out when the server can't take them yet", async () => {
+      // An older checkLedgerImport (functions not deployed yet) doesn't say moneyIn.
+      checkCall.mockResolvedValueOnce({
+        data: { alreadyImported: [], possibleDuplicates: {}, moneyIn: undefined },
+      });
+      act(() => root.render(<ImportModal isOpen ledger={shared} onClose={onClose} />));
+      await chooseFile(MONEY);
+      choose(select("収入"), "__income");
+      choose(select("振替 · ボーへ"), "__payments:uid-2");
+
+      expect(document.body.textContent).toContain(
+        "Refunds, income and loans can't be imported right now, so 3 rows are left out.",
+      );
+      await act(async () => importButton().click());
+      expect(sentRows().map((r) => r.externalId)).toEqual(["mf:b1"]);
     });
 
     it("offers no loans in a log that has never split costs", async () => {

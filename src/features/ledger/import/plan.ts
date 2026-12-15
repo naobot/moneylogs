@@ -39,16 +39,24 @@ export const isCategoryTarget = (value: string | undefined): value is string =>
  */
 export type CategoryMapping = Record<string, string>;
 
-/** `moneyIn`: how many of its rows are money in (refunds, income, paybacks). */
-export type SourceCategory = { name: string; count: number; moneyIn: number };
+/**
+ * `moneyIn`: how many of its rows are money in (refunds, income, paybacks). `transfer`:
+ * its rows are transfers between accounts.
+ */
+export type SourceCategory = { name: string; count: number; moneyIn: number; transfer?: true };
 
 /** The file's distinct categories, most rows first (ties by name), for the mapping list. */
 export const sourceCategories = (rows: ReadonlyArray<ImportRow>): SourceCategory[] => {
   const counts = new Map<string, SourceCategory>();
-  for (const { sourceCategory, flow } of rows) {
-    const entry = counts.get(sourceCategory) ?? { name: sourceCategory, count: 0, moneyIn: 0 };
+  for (const { sourceCategory, flow, transfer } of rows) {
+    const entry: SourceCategory = counts.get(sourceCategory) ?? {
+      name: sourceCategory,
+      count: 0,
+      moneyIn: 0,
+    };
     entry.count++;
     if (flow === "in") entry.moneyIn++;
+    if (transfer) entry.transfer = true;
     counts.set(sourceCategory, entry);
   }
   return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -61,8 +69,8 @@ const normalise = (name: string) => name.trim().toLowerCase();
  * category with the same name (ignoring case), else skip, so nothing lands in a category
  * the user didn't choose. Only active categories are offered, income only for a source
  * that is all money in, and loans only with the people in `loanWithIds` (the log's other
- * participants, when it splits costs). Transfers come out as skip by default (their
- * names never match a category), and so does any source that is all money in.
+ * participants, when it splits costs). Transfers and sources that are all money in
+ * never match a category by name: they start as skip unless a choice was saved.
  */
 export const initialMapping = (
   sources: ReadonlyArray<SourceCategory>,
@@ -88,7 +96,10 @@ export const initialMapping = (
         (remembered === INCOME && allIn) ||
         loanIds.has(loanWith(remembered) ?? "");
       if (remembered !== undefined && usable) return [source.name, remembered];
-      return [source.name, allIn ? SKIP : (byName.get(normalise(source.name)) ?? SKIP)];
+      // A transfer is no purchase, so no category takes it by name either (PR #435 review):
+      // "振替" from a MoneyForward transfer without a description could match one.
+      const byNameOk = !allIn && !source.transfer;
+      return [source.name, byNameOk ? (byName.get(normalise(source.name)) ?? SKIP) : SKIP];
     }),
   );
 };
@@ -126,6 +137,10 @@ export const mapRows = (
     return [{ ...row, categoryId: target, ...(mine ? { mine: true as const } : {}) }];
   });
 
+/** Money out into one of the log's categories: what any import server writes right. */
+export const isPlainSpending = (row: MappedRow): boolean =>
+  row.flow !== "in" && isCategoryTarget(row.categoryId);
+
 /** What the mapped rows become, for the line under the preview. */
 export type MappedKinds = { refunds: number; income: number; payments: number };
 
@@ -162,6 +177,11 @@ export type ImportCheck = {
   /** External ids of rows this user already imported into the ledger. */
   alreadyImported: ReadonlySet<string>;
   possibleDuplicates: Readonly<Record<string, PossibleDuplicate>>;
+  /**
+   * Whether the server imports money in and payments (refunds, income, loans). An older
+   * one would write a refund as spending, so without this they're left out.
+   */
+  moneyIn: boolean;
 };
 
 export type CheckedRows = {

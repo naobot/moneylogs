@@ -31,6 +31,7 @@ import {
   SourceCategory,
   initialMapping,
   loanTarget,
+  isPlainSpending,
   mapRows,
   mappedKinds,
   previewByMonth,
@@ -251,10 +252,18 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
         : undefined,
     [splits, sources, sharedPicked, savedShared],
   );
-  const rows = useMemo(
+  const mapped = useMemo(
     () => (split ? mapRows(split.toImport, mapping, shared) : []),
     [split, mapping, shared],
   );
+  // Refunds, income and loans go only to a server that writes them right (the check says
+  // so); without one (functions not deployed yet, or the check failed) they stay out.
+  const canMoneyIn = check?.moneyIn === true;
+  const rows = useMemo(
+    () => (canMoneyIn ? mapped : mapped.filter(isPlainSpending)),
+    [mapped, canMoneyIn],
+  );
+  const heldBack = mapped.length - rows.length;
   const months = useMemo(() => previewByMonth(rows), [rows]);
   const kinds = useMemo(() => mappedKinds(rows), [rows]);
   const kindsSummary = [
@@ -594,6 +603,13 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
               </p>
             )}
           </>
+        )}
+
+        {file && heldBack > 0 && (
+          <p className="ImportModal__hint" role="status">
+            Refunds, income and loans can&apos;t be imported right now, so{" "}
+            {plural(heldBack, "row is", "rows are")} left out. Try again later.
+          </p>
         )}
 
         {isImporting && progress && (

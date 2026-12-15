@@ -101,6 +101,17 @@ describe("initialMapping", () => {
     });
   });
 
+  it("never puts a transfer into a category by its name, but keeps a saved choice", () => {
+    const transfers = [
+      { name: "fun", count: 1, moneyIn: 0, transfer: true as const },
+      { name: "food", count: 1, moneyIn: 0, transfer: true as const },
+    ];
+    expect(initialMapping(transfers, categories, { food: "food" })).toEqual({
+      fun: SKIP,
+      food: "food",
+    });
+  });
+
   it("never puts a source that is all money in into a category by itself", () => {
     const sources = [
       { name: "Food", count: 1, moneyIn: 1 },
@@ -269,6 +280,7 @@ describe("splitChecked", () => {
     const check = {
       alreadyImported: new Set(["a"]),
       possibleDuplicates: { c: { entryId: "e1" } },
+      moneyIn: true,
     };
     const held = splitChecked(rows, check, new Set());
     expect(held.alreadyImported).toBe(1);

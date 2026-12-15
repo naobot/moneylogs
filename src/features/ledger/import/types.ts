@@ -23,6 +23,8 @@ export type ImportRow = {
   note?: string;
   /** "in": money that came in (a refund, income, a payback). Absent: money out. */
   flow?: "in";
+  /** A transfer between accounts (a loan or payback, or just moving money). */
+  transfer?: true;
 };
 
 /**

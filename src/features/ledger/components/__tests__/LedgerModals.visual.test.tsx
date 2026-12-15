@@ -26,6 +26,7 @@ vi.mock("firebase/functions", () => ({
           data: {
             alreadyImported: [],
             possibleDuplicates: { "mf:a3": { entryId: "e9", note: "7-11", authorName: "Mina" } },
+            moneyIn: true,
           },
         })
       : async () => ({ data: {} }),
