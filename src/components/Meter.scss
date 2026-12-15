@@ -80,6 +80,19 @@
     background: var(--sheet);
   }
 
+  // Fixed costs: swatch and name, then "set aside" and "paid" each on a line under the name.
+  &__tip--fixed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+
+  &__tipLine {
+    grid-column: 2;
+  }
+
   &__swatch {
     flex-shrink: 0;
     width: 10px;

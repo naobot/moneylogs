@@ -688,6 +688,22 @@ describe("financial log screen (visual)", () => {
     await v.sizes("phone meter, rent set aside");
   });
 
+  it("phone meter: the set-aside tooltip fits", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", RENT_TOTAL_LEDGER));
+    const block = v.container.querySelector<HTMLButtonElement>(".LedgerSummary .Meter__setAside")!;
+    act(() => block.focus());
+    const tip = document.querySelector<HTMLElement>(".Meter__tip--fixed")!;
+    expect(tip.textContent).toBe("fixed costs95,000 JPY set aside95,000 JPY paid");
+    // Nothing runs past the tooltip's edge.
+    expect(tip.scrollWidth).toBeLessThanOrEqual(tip.clientWidth);
+    const right = tip.getBoundingClientRect().right;
+    for (const line of tip.querySelectorAll(".Meter__tipLine, .Meter__tipName")) {
+      expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(right);
+    }
+    await v.snapshot("phone meter, set-aside tooltip");
+  });
+
   it("phone stats: rent set aside", async () => {
     await v.viewport(PHONE);
     v.render(screen("stats", RENT_TOTAL_LEDGER));

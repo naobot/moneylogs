@@ -122,15 +122,17 @@ export const BudgetMeter = ({
         open={!!shown}
         placement="top"
         interactive={false}
-        className="Meter__tip"
+        className={cx("Meter__tip", { "Meter__tip--fixed": shown?.segment === "fixed" })}
       >
+        {/* Two amounts: one a line under the name, so it fits the tooltip's width. */}
         {shown?.segment === "fixed" && setAside && (
           <>
             <span className="Meter__swatch Meter__setAside tex-hatch" aria-hidden="true" />
             <span className="Meter__tipName">fixed costs</span>
-            <span className="Meter__tipNum">
-              {format(setAside.amount)} set aside · {format(setAside.spent)} paid
+            <span className="Meter__tipNum Meter__tipLine">
+              {format(setAside.amount)} set aside
             </span>
+            <span className="Meter__tipNum Meter__tipLine">{format(setAside.spent)} paid</span>
           </>
         )}
         {shown && shown.segment !== "fixed" && (
