@@ -19,7 +19,7 @@ import {
   truncate,
   wrapText,
 } from "../renderCard";
-import { SANTA_HAT } from "../santaHat";
+import { SANTA_HAT, SANTA_HAT_AT } from "../santaHat";
 
 const grid = (n: number) => Array.from({ length: n }, () => "#".repeat(n));
 
@@ -608,7 +608,7 @@ describe("santa hat", () => {
   const hatOf = (ops: DrawOp[]) =>
     ops.find((o): o is PixelsOp => o.op === "pixels" && o.grid === SANTA_HAT);
 
-  it("sits on the photo's top-right corner, only when asked and with a photo", () => {
+  it("sits centred on the photo's top edge, only when asked and with a photo", () => {
     for (const format of FORMATS) {
       expect(hatOf(layoutCard(spec(), format))).toBeUndefined();
       expect(hatOf(layoutCard(spec({ santaHat: true, avatar: null }), format))).toBeUndefined();
@@ -620,9 +620,10 @@ describe("santa hat", () => {
       >;
       const hatW = SANTA_HAT[0].length * hat.scale;
       const hatH = SANTA_HAT.length * hat.scale;
-      // Over the corner: across the frame's right edge and its top.
-      expect(hat.x).toBeLessThan(photo.x + photo.w);
-      expect(hat.x + hatW).toBeGreaterThan(photo.x + photo.w);
+      // The brim centred on the photo, the hat across its top edge.
+      const brimMiddle = hat.x + SANTA_HAT_AT.brimCentre * hat.scale;
+      expect(brimMiddle).toBeCloseTo(photo.x + photo.w / 2);
+      expect(hat.x).toBeGreaterThan(photo.x);
       expect(hat.y).toBeLessThan(photo.y);
       expect(hat.y + hatH).toBeGreaterThan(photo.y);
       // Drawn after the photo, so it covers the frame.

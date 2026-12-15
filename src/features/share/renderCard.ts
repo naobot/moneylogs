@@ -66,7 +66,7 @@ export type CardSpec = {
    * draws the card, only while it's snowing there and the sharer has it on.
    */
   snow?: boolean;
-  /** A Santa hat on the photo's corner (1–21 December): set by whoever draws the card. */
+  /** A Santa hat on the photo, centred on its top edge (1–21 December): set by whoever draws the card. */
   santaHat?: boolean;
 };
 
@@ -493,7 +493,7 @@ export const layoutCard = (
       ops.push({
         op: "pixels",
         grid: SANTA_HAT,
-        x: pad + photoW - SANTA_HAT_AT.left * id.scale,
+        x: pad + photoW / 2 - SANTA_HAT_AT.brimCentre * id.scale,
         y: idTop - SANTA_HAT_AT.up * id.scale,
         scale: id.scale,
       });
