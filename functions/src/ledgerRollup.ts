@@ -21,7 +21,9 @@ import {
   Amounts,
   isAggregatable,
   isIncome,
+  isOneOff,
   isPayment,
+  memberEffects,
   MonthAggregate,
   ONE_OFF_LINE,
 } from "./ledgerAggregate";
@@ -86,6 +88,8 @@ export type RollupAggregate = MonthAggregate & {
   countByDay: { [day: string]: number };
   /** One-offs per day ("DD"), already in byDay; absent when there are none (see mergeRollups). */
   oneOffByDay?: { [day: string]: Amounts };
+  /** One-offs per member, already in byMember, so graphs can leave them out by person too. */
+  oneOffByMember?: { [uid: string]: Amounts };
   names: { [uid: string]: string };
 };
 
@@ -152,11 +156,19 @@ export const rollupFor = (
   for (const [day, lines] of Object.entries(byDayCategory ?? {})) {
     if (lines[ONE_OFF_LINE]) oneOffByDay[day] = lines[ONE_OFF_LINE];
   }
+  const oneOffByMember: { [uid: string]: Amounts } = {};
+  for (const e of counted) {
+    if (!isAggregatable(e) || !isOneOff(e)) continue;
+    for (const [uid, n] of memberEffects(e)) {
+      addAmounts((oneOffByMember[uid] = oneOffByMember[uid] ?? {}), { [e.currency]: n });
+    }
+  }
   return {
     ...aggregate,
     countByDay,
     names,
     ...(Object.keys(oneOffByDay).length ? { oneOffByDay } : {}),
+    ...(Object.keys(oneOffByMember).length ? { oneOffByMember } : {}),
   };
 };
 

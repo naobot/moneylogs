@@ -408,6 +408,7 @@ describe("one-offs in roll-ups", () => {
       "sublog-biz",
     );
     expect(rollup.oneOffByDay).toEqual({ "03": { CAD: 900 } });
+    expect(rollup.oneOffByMember).toEqual({ alice: { CAD: 900 } });
     expect(rollup.oneOffByCategory).toEqual({ "sublog-biz": { CAD: 900 } });
     const merged = mergeRollups(own, [{ categoryId: "sublog-biz", ...rollup }]);
     expect(merged.oneOffByCategory).toEqual({ food: { CAD: 300 }, "sublog-biz": { CAD: 900 } });
@@ -422,6 +423,7 @@ describe("one-offs in roll-ups", () => {
   it("leave a roll-up without any as it was", () => {
     const rollup = rollupFor([e(42, "CAD", "s", "alice", "2026-11-03")], ["alice"], "sublog-biz");
     expect(rollup.oneOffByDay).toBeUndefined();
+    expect(rollup.oneOffByMember).toBeUndefined();
     expect(rollup.oneOffByCategory).toBeUndefined();
   });
 });
