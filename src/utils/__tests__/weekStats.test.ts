@@ -48,6 +48,19 @@ describe("aggregateWeek", () => {
     expect(agg.byCategory).toEqual({ trip: { JPY: 300 } });
     expect(agg.rolledUp).toEqual({ trip: 2 });
   });
+
+  it("keeps a sublog's one-offs on the week's days as one-offs on its line", () => {
+    const rollup = {
+      month: "2026-12",
+      categoryId: "trip",
+      byDay: { "01": { JPY: 5300 }, "10": { JPY: 9999 } },
+      oneOffByDay: { "01": { JPY: 5000 }, "10": { JPY: 9000 } },
+      countByDay: { "01": 2, "10": 5 },
+    } as unknown as LedgerRollup;
+    const agg = aggregateWeek(DAYS, [], [rollup]);
+    expect(agg.byCategory).toEqual({ trip: { JPY: 5300 } });
+    expect(agg.oneOffByCategory).toEqual({ trip: { JPY: 5000 } });
+  });
 });
 
 describe("weekSeries", () => {

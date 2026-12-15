@@ -38,6 +38,15 @@ const cats: LedgerCategory[] = [
 ];
 
 describe("aggregatePeriod", () => {
+  it("sums one-offs beside the categories, and leaves them out when there are none", () => {
+    const withOneOff = {
+      ...byMonth,
+      "2026-11": { ...doc({ food: { CAD: 1050 } }), oneOffByCategory: { food: { CAD: 900 } } },
+    };
+    expect(aggregatePeriod(Q4, withOneOff).oneOffByCategory).toEqual({ food: { CAD: 900 } });
+    expect(aggregatePeriod(Q4, byMonth).oneOffByCategory).toBeUndefined();
+  });
+
   it("sums totals and categories over the months, skipping missing docs", () => {
     const agg = aggregatePeriod(Q4, byMonth);
     expect(agg.totals).toEqual({ CAD: 550, USD: 20 });
