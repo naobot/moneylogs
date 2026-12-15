@@ -881,6 +881,30 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log stats phone · week");
   });
 
+  it("a week with a one-off: its row counts everyday spending, the one-off beside it", async () => {
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter initialEntries={["/l/oneoff/stats?week=2026-11-23"]}>
+        <LedgerStatsView ledger={ONE_OFF_LEDGER} />
+      </MemoryRouter>,
+    );
+    const c = v.container;
+    // Mon 23 – Thu 26: 10,040 of everyday spending, the 180,000 laptop, and the coffee
+    // fund's 25,000 espresso machine: all in the week's total.
+    expect(c.querySelector(".LedgerSummary__amount")!.textContent).toContain("215,040");
+    const rows = [...c.querySelectorAll('[aria-label="Spending by category"] li')];
+    const household = rows.find((li) => li.textContent?.includes("household"))!;
+    expect(household.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("1,300 JPY");
+    expect(household.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+180,000 JPY one-off",
+    );
+    const coffee = rows.find((li) => li.querySelector(".LedgerStats__shares__note"))!;
+    expect(coffee.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+25,000 JPY one-off",
+    );
+    await v.sizes("financial log stats phone · week with a one-off");
+  });
+
   it("an old ?quarter= link still opens its quarter", async () => {
     await v.viewport(PHONE);
     v.render(
