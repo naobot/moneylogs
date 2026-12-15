@@ -666,7 +666,8 @@ describe("financial log screen (visual)", () => {
     expect(localStorage.getItem("ML__stats_hide_fixed")).toBeNull();
   });
 
-  it("on a phone: rent is set aside in the budget meter, the rest is what's left to spend", async () => {
+  // Short names: Chromatic's archive file names join test and scene names (255-byte cap on Linux).
+  it("phone meter: rent set aside", async () => {
     await v.viewport(PHONE);
     v.render(screen("entries", RENT_TOTAL_LEDGER));
     const c = v.container;
@@ -684,10 +685,10 @@ describe("financial log screen (visual)", () => {
     expect(caption).not.toContain("over");
     // The total above still counts rent.
     expect(summary.querySelector(".LedgerSummary__amount")!.textContent).toContain("135,890");
-    await v.sizes("financial log phone · fixed costs set aside");
+    await v.sizes("phone meter, rent set aside");
   });
 
-  it("on a phone's stats: the budget section sets rent aside too", async () => {
+  it("phone stats: rent set aside", async () => {
     await v.viewport(PHONE);
     v.render(screen("stats", RENT_TOTAL_LEDGER));
     const budget = v.container.querySelector('[aria-label="Budget"]')!;
@@ -698,7 +699,7 @@ describe("financial log screen (visual)", () => {
     const lines = budget.querySelector(".LedgerStats__lines")!.textContent;
     expect(lines).toContain("14,110 JPY left to spend.");
     expect(lines).toContain("Fixed costs: 95,000 JPY set aside of the 150,000 JPY budget");
-    await v.snapshot("financial log stats phone · fixed costs set aside");
+    await v.snapshot("phone stats, rent set aside");
   });
 
   it("stats at medium width: insights open in the aside", async () => {

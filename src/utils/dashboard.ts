@@ -162,8 +162,8 @@ export const mainCurrency = (
 /**
  * The fact beside a financial log's month total on Home: "62% of budget", "over budget",
  * or null without a budget in the month's main currency (mainCurrency). Like the log's
- * meter, it's the discretionary budget (fixed costs set aside); without last month's
- * doc here, an unbudgeted fixed cost under a total is set aside at what it has cost.
+ * meter, it's the discretionary budget (fixed costs set aside, an unbudgeted one at last
+ * month's cost: pass `previousByCategory` when needsLastMonth says so).
  */
 export const budgetFact = ({
   ledger,
@@ -171,12 +171,15 @@ export const budgetFact = ({
   today,
   totals,
   byCategory,
+  previousByCategory,
 }: {
   ledger: Pick<Ledger, "categories" | "monthlyBudget" | "defaultCurrency">;
   month: string;
   today: string;
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
+  /** Last month's, when needsLastMonth says the budget needs it. */
+  previousByCategory?: Record<string, CurrencyAmounts>;
 }): string | null => {
   const currency = mainCurrency(ledger, totals);
   const budget = budgetSummary({
@@ -186,6 +189,7 @@ export const budgetFact = ({
     agg: { byCategory },
     categories: ledger.categories ?? [],
     totals: ledger.monthlyBudget,
+    previous: previousByCategory ? { byCategory: previousByCategory } : null,
   });
   if (!budget) return null;
   // As the log's own meter: the discretionary budget, fixed costs set aside.

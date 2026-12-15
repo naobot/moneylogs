@@ -236,4 +236,19 @@ describe("budgetFact", () => {
       }),
     ).toBe("31% of budget");
   });
+
+  it("sets unpaid rent aside at last month's, like the log's own meter", () => {
+    // 20,000 total, rent (unbudgeted, fixed) not paid yet: 10,000 last month.
+    const ledger = {
+      ...household,
+      categories: [...household.categories, { id: "housing", name: "rent", order: 1 }],
+      monthlyBudget: { JPY: 20000 },
+    } as unknown as Ledger;
+    // Without last month: nothing set aside yet, 6,200 of 20,000.
+    expect(budgetFact({ ...base, ledger })).toBe("31% of budget");
+    // With it: 6,200 of the 10,000 left after rent.
+    expect(budgetFact({ ...base, ledger, previousByCategory: { housing: { JPY: 10000 } } })).toBe(
+      "62% of budget",
+    );
+  });
 });
