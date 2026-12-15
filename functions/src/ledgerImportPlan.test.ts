@@ -76,7 +76,6 @@ describe("parseImportRows", () => {
   it.each([
     ["an unknown category", { categoryId: "rent" }],
     ["a zero amount", { amount: 0 }],
-    ["a negative amount", { amount: -5 }],
     ["a non-finite amount", { amount: Infinity }],
     ["an impossible date", { date: "2024-02-30" }],
     ["a malformed date", { date: "2024/11/03" }],
@@ -84,7 +83,7 @@ describe("parseImportRows", () => {
     ["an over-long note", { note: "x".repeat(141) }],
     ["an empty external id", { externalId: "" }],
     ["a non-boolean mine", { mine: "yes" }],
-    ["an unknown flow", { flow: "out" }],
+    ["a flow flag (money in is a negative amount)", { flow: "in" }],
     ["income going out", { categoryId: "__income" }],
     ["a payment without anyone", { categoryId: "__payments" }],
     ["a payment with someone not in the log", { categoryId: "__payments", with: "zed" }],
@@ -93,14 +92,19 @@ describe("parseImportRows", () => {
     expect(parseImportRows([row(), row(overrides)], categories)).toBe("Row 2 is invalid.");
   });
 
-  it("takes refunds, income and payments with the log's people", () => {
+  it("takes money in as a negative amount: refunds, income and payments with the log's people", () => {
     const rows = [
+      row({ amount: -1280 }),
+      row({ amount: -1280, categoryId: "__income" }),
+      row({ categoryId: "__payments", with: "bo" }),
+      row({ amount: -1280, categoryId: "__payments", with: "p-mum" }),
+    ];
+    expect(parseImportRows(rows, categories)).toEqual([
       row({ flow: "in" }),
       row({ flow: "in", categoryId: "__income" }),
       row({ categoryId: "__payments", with: "bo" }),
       row({ flow: "in", categoryId: "__payments", with: "p-mum" }),
-    ];
-    expect(parseImportRows(rows, categories)).toEqual(rows);
+    ]);
   });
 
   it("takes no payments in a log without splitting", () => {

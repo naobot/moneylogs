@@ -100,8 +100,23 @@ export type ImportTargets = {
   counterparts: ReadonlySet<string>;
 };
 
+/**
+ * An import row's money: a positive amount is money out, a negative one money in. Signed
+ * on the wire, not flagged, so that an importLedgerEntries from before money in (it takes
+ * only amounts above 0) rejects the whole batch rather than writing a refund as spending,
+ * whichever of the import functions a deploy has reached (PR #435 review).
+ */
+const parseImportBase = (raw: unknown): ImportCheckRow | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const { amount, flow } = raw as Record<string, unknown>;
+  if (flow !== undefined) return null;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount === 0) return null;
+  const base = parseCheckRow({ ...raw, amount: Math.abs(amount) });
+  return base && { ...base, ...(amount < 0 ? { flow: "in" as const } : {}) };
+};
+
 const parseRow = (raw: unknown, targets: ImportTargets): ImportEntryRow | null => {
-  const base = parseCheckRow(raw);
+  const base = parseImportBase(raw);
   if (!base) return null;
   const { categoryId, note, mine, with: other } = raw as Record<string, unknown>;
   if (typeof categoryId !== "string") return null;

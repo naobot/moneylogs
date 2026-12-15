@@ -90,8 +90,9 @@ export const checkLedgerImport = onCall(
       alreadyImported,
       possibleDuplicates: findPossibleDuplicates(fresh, existing, ownEntryIds),
       // This server writes money in (refunds, income) and payments. The client sends such
-      // rows only when the check says so: an older importLedgerEntries would write a refund
-      // as spending, so a client deployed ahead of the functions leaves them out (PR #435
+      // rows only when the check says so, so a client deployed ahead of the functions
+      // imports plain spending instead of failing. The import itself fails safe as well:
+      // money in is a negative amount, which an older importLedgerEntries rejects (PR #435
       // review).
       moneyIn: true,
     };

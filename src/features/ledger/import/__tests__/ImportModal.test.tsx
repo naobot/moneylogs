@@ -256,12 +256,16 @@ describe("ImportModal", () => {
       );
       expect(document.body.textContent).toContain("Nov 20245 · 1,280 JPY");
       await act(async () => importButton().click());
-      expect(sentRows().map((r) => [r.externalId, r.categoryId, r.flow, r.with, r.mine])).toEqual([
-        ["mf:b1", "food", undefined, undefined, true],
-        ["mf:b2", "food", "in", undefined, true],
-        ["mf:b3", "__income", "in", undefined, undefined],
-        ["mf:b4", "__payments", undefined, "uid-2", undefined],
-        ["mf:b5", "__payments", "in", "uid-2", undefined],
+      // Money in goes as a negative amount, which an importer from before money in turns
+      // away (it takes only amounts above 0) rather than writing as spending.
+      expect(
+        sentRows().map((r) => [r.externalId, r.categoryId, r.amount, r.with, r.mine, r.flow]),
+      ).toEqual([
+        ["mf:b1", "food", 1280, undefined, true, undefined],
+        ["mf:b2", "food", -300, undefined, true, undefined],
+        ["mf:b3", "__income", -200000, undefined, undefined, undefined],
+        ["mf:b4", "__payments", 5000, "uid-2", undefined, undefined],
+        ["mf:b5", "__payments", -5000, "uid-2", undefined, undefined],
       ]);
       expect(JSON.parse(window.localStorage.getItem("ML__importMapping_L1_moneyforward")!)).toEqual(
         {
