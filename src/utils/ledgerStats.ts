@@ -237,32 +237,49 @@ export const budgetsFor = (
   return { total: Math.round(total * 100) / 100, byCategory };
 };
 
-export type BudgetRow = Share & { budget?: number; over: boolean };
+export type BudgetRow = Share & {
+  budget?: number;
+  over: boolean;
+  /** One-offs in it: not in `amount`, which is what counts against the budget. */
+  oneOff?: number;
+};
 
 /**
  * Category shares with budgets merged in. Budgeted categories with nothing spent yet are
- * included (at 0) so you can see what's left in them.
+ * included (at 0) so you can see what's left in them. Amounts are everyday spending: a
+ * category's one-offs ride along in `oneOff` (a category with only those, at 0).
  */
 export const categoryBudgetRows = (
-  agg: Pick<MonthAggregate, "byCategory">,
+  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory">,
   currency: Currency,
   categories: ReadonlyArray<LedgerCategory>,
 ): BudgetRow[] => {
   const { byCategory: budgets } = budgetsFor(categories, currency);
-  const rows: BudgetRow[] = categoryShares(agg, currency, categories).map((s) => ({
+  const oneOffIn = (id: string) => {
+    const n = agg.oneOffByCategory?.[id]?.[currency] ?? 0;
+    return n > 0 ? { oneOff: n } : {};
+  };
+  const everyday = agg.oneOffByCategory ? { byCategory: everydayByCategory(agg) } : agg;
+  const rows: BudgetRow[] = categoryShares(everyday, currency, categories).map((s) => ({
     ...s,
     budget: budgets[s.id],
     over: budgets[s.id] !== undefined && s.amount > budgets[s.id],
+    ...oneOffIn(s.id),
   }));
-  for (const [id, budget] of Object.entries(budgets)) {
+  const ids = new Set([
+    ...Object.keys(budgets),
+    ...Object.keys(agg.oneOffByCategory ?? {}).filter((id) => "oneOff" in oneOffIn(id)),
+  ]);
+  for (const id of ids) {
     if (!rows.some((r) => r.id === id)) {
       rows.push({
         id,
         name: resolveCategory(id, categories).name,
         amount: 0,
         share: 0,
-        budget,
+        budget: budgets[id],
         over: false,
+        ...oneOffIn(id),
       });
     }
   }

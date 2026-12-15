@@ -423,6 +423,23 @@ describe("one-offs in the budget", () => {
     }
   });
 
+  it("ride along on their category's row, counted apart from its budget", () => {
+    const rows = categoryBudgetRows(
+      aggregateEntries([
+        ...plain,
+        laptop,
+        { ...e(4000, "JPY", "gifts", "2026-11-05"), oneOff: true } as LedgerEntry,
+      ]),
+      "JPY",
+      categories,
+    );
+    expect(rows.map((r) => [r.id, r.amount, r.budget, r.over, r.oneOff])).toEqual([
+      ["food", 30000, 60000, false, undefined],
+      ["shopping", 5000, 20000, false, 180000],
+      ["gifts", 0, undefined, false, 4000],
+    ]);
+  });
+
   it("are no one's favourite category", () => {
     const agg = aggregateEntries([...plain, laptop]);
     expect(topFlexibleCategory(agg, "JPY", categories)?.id).toBe("food");
