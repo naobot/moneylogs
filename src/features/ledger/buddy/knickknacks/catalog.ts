@@ -37,6 +37,11 @@ export type KnickKnackInfo = {
   rarity: Rarity;
   /** Seasons it can be found in, in the finder's hemisphere. */
   seasons: readonly Season[];
+  /**
+   * Days of the year it can also be found on, "MM-DD" to "MM-DD" inclusive, by the
+   * finder's own date, whatever the hemisphere (candy canes around Christmas).
+   */
+  days?: DayWindow;
   /** What the buddy says when it finds one. Sentence case (it's more than one sentence). */
   found: string;
   /**
@@ -45,6 +50,13 @@ export type KnickKnackInfo = {
    */
   fromLog: boolean;
 };
+
+/** "MM-DD" to "MM-DD", both included; never across the new year. */
+export type DayWindow = { from: string; to: string };
+
+/** Whether "MM-DD" falls in the window. */
+export const inDayWindow = (monthDay: string, { from, to }: DayWindow): boolean =>
+  monthDay >= from && monthDay <= to;
 
 /**
  * "an acorn", "a holly": a knick-knack's name with its article. Every name in the
@@ -124,6 +136,14 @@ export const KNICK_KNACKS: Record<KnickKnackId, KnickKnackInfo> = {
     rarity: "rare",
     seasons: ["winter"],
     found: "A snowdrop poked up through the snow. So brave and so tiny ♡",
+    fromLog: true,
+  },
+  candy_cane: {
+    name: "candy cane",
+    rarity: "rare",
+    seasons: [],
+    days: { from: "12-01", to: "12-26" },
+    found: "A candy cane, with a little bow on it! It smells like peppermint… *sniff* ♡",
     fromLog: true,
   },
   cherry_blossom: {
@@ -289,14 +309,21 @@ export const KNICK_KNACKS: Record<KnickKnackId, KnickKnackInfo> = {
 
 export const KNICK_KNACK_IDS = Object.keys(KNICK_KNACKS) as KnickKnackId[];
 
-/** The knick-knacks that can turn up in this month (1–12) for someone in this timezone. */
+/**
+ * The knick-knacks that can turn up on this day ("YYYY-MM-DD", the finder's own date) for
+ * someone in this timezone: those of the season there, and any whose days include it.
+ */
 export const findableIn = ({
-  month,
+  today,
   timezone,
 }: {
-  month: number;
+  today: string;
   timezone?: string | null;
 }): KnickKnackId[] => {
-  const season = seasonOf(month, hemisphereOf(timezone));
-  return KNICK_KNACK_IDS.filter((id) => KNICK_KNACKS[id].seasons.includes(season));
+  const season = seasonOf(Number(today.slice(5, 7)), hemisphereOf(timezone));
+  const monthDay = today.slice(5, 10);
+  return KNICK_KNACK_IDS.filter((id) => {
+    const { seasons, days } = KNICK_KNACKS[id] as KnickKnackInfo;
+    return seasons.includes(season) || (!!days && inDayWindow(monthDay, days));
+  });
 };

@@ -226,7 +226,7 @@ export const takeDailyChance = async ({
   const luck = await refreshLuckTier({ db, userRef, uid, today, now, momentum: momentum.value });
   if (!slot) return { item: null, more: visitRollsLeft(day) };
 
-  const findable = findableIn({ month: Number(today.slice(5, 7)), timezone });
+  const findable = findableIn({ today, timezone });
   // Checked again inside the transaction: two check-ins at once must not both roll a slot.
   return db.runTransaction(async (tx) => {
     const current = rollDay({
