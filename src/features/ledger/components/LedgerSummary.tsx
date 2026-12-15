@@ -200,11 +200,10 @@ export const LedgerSummary = ({
           </span>
         )}
         {/* Medium screens: how much of the budget, beside the total (the rest goes under
-            the meter). */}
-        {!isLoading && spending && (
-          <span className="LedgerSummary__share">
-            {spending.over ? "over budget" : `${pct(spending.used)} of budget`}
-          </span>
+            the meter). Over budget, the caption under the meter already says so, with by
+            how much, so nothing here. */}
+        {!isLoading && spending && !spending.over && (
+          <span className="LedgerSummary__share">{`${pct(spending.used)} of budget`}</span>
         )}
       </div>
 

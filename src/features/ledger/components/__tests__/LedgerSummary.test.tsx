@@ -85,6 +85,14 @@ describe("LedgerSummary", () => {
     expect(onEditBudget).toHaveBeenCalled();
   });
 
+  it("says over budget once, with by how much", () => {
+    render([{ id: "food", name: "Food", order: 0, budget: { JPY: 500 } }]);
+    const text = container.textContent ?? "";
+    expect(text.match(/over budget/g)).toHaveLength(1);
+    expect(text).toMatch(/over budget by .*500/);
+    expect(container.querySelector(".LedgerSummary__share")).toBeNull();
+  });
+
   it("splits the budget meter by category", () => {
     render([{ id: "food", name: "Food", order: 0, budget: { JPY: 4000 } }]);
     const segments = container.querySelectorAll(".Meter__segment");
