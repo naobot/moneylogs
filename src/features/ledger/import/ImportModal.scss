@@ -111,8 +111,9 @@
     }
   }
 
-  // A possible duplicate: [x], the row and what it matches, its amount at the end.
-  &__dupeRow .Check__label {
+  // A row to tick (a possible duplicate, a category to split): [x], the row and a second
+  // line, its amount or choice at the end.
+  &__checkRow .Check__label {
     display: flex;
     align-items: center;
     justify-content: space-between;

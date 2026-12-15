@@ -5,6 +5,7 @@ import {
   parseCheckRows,
   importEntryId,
   importMonths,
+  importSplitStamp,
   isImportCreate,
   parseImportRequest,
   parseImportRows,
@@ -76,8 +77,54 @@ describe("parseImportRows", () => {
     ["a lowercase currency", { currency: "jpy" }],
     ["an over-long note", { note: "x".repeat(141) }],
     ["an empty external id", { externalId: "" }],
+    ["a non-boolean mine", { mine: "yes" }],
   ])("rejects the whole batch for %s", (_label, overrides) => {
     expect(parseImportRows([row(), row(overrides)], categories)).toBe("Row 2 is invalid.");
+  });
+
+  it("keeps mine only when it's true", () => {
+    expect(parseImportRows([row({ mine: true })], categories)).toEqual([row({ mine: true })]);
+    expect(parseImportRows([row({ mine: false })], categories)).toEqual([row()]);
+  });
+});
+
+describe("importSplitStamp", () => {
+  const log = {
+    split: { on: true, since: "2024-11-01" },
+    memberUids: ["me", "bo"],
+    peopleIds: [],
+  };
+  const entry = (overrides: Record<string, unknown> = {}) => ({
+    date: "2024-11-03",
+    amount: 1280,
+    currency: "JPY",
+    categoryId: "food",
+    authorUid: "me",
+    ...overrides,
+  });
+
+  it("gives a shared row the log's default split", () => {
+    expect(importSplitStamp(log, entry())).toEqual({
+      split: { parts: { me: 1, bo: 1 }, mode: "default" },
+    });
+  });
+
+  it("gives a mine row the importer alone", () => {
+    expect(importSplitStamp(log, entry({ mine: true }))).toEqual({
+      split: { parts: { me: 1 }, mode: "mine" },
+    });
+  });
+
+  it("stamps nothing before split from, or without splitting", () => {
+    expect(importSplitStamp(log, entry({ mine: true, date: "2024-10-31" }))).toEqual({});
+    expect(importSplitStamp({ ...log, split: null }, entry({ mine: true }))).toEqual({});
+  });
+
+  it("stamps paused rows as paused, mine or not", () => {
+    const paused = { ...log, split: { ...log.split, on: false } };
+    expect(importSplitStamp(paused, entry({ mine: true }))).toEqual({
+      split: { parts: { me: 1 }, mode: "paused" },
+    });
   });
 });
 

@@ -145,6 +145,55 @@ describe("ImportModal", () => {
     expect(document.querySelector("#import-currency")).not.toBeNull();
   });
 
+  describe("in a log that splits costs", () => {
+    const splitLedger = {
+      ...ledger,
+      memberUids: ["uid-1", "uid-2"],
+      split: { on: true, since: "2024-11-01" },
+    } as unknown as Ledger;
+
+    const renderSplit = () =>
+      act(() => root.render(<ImportModal isOpen ledger={splitLedger} onClose={onClose} />));
+
+    const shareBox = (name: string) =>
+      [
+        ...document.querySelectorAll<HTMLLabelElement>('[aria-label="Split with the log"] label'),
+      ].find((l) => l.textContent?.includes(name));
+
+    it("imports as just mine until a category is ticked, and remembers the ticks", async () => {
+      renderSplit();
+      await chooseFile(MF);
+
+      expect(document.body.textContent).toContain("split with the log");
+      const food = shareBox("食費")!;
+      expect(food.textContent).toContain("just mine");
+      expect(shareBox("趣味・娯楽")).toBeUndefined(); // skipped, so nothing to decide
+
+      await act(async () => importButton().click());
+      let sent = importCall.mock.calls[0][0] as { rows: Array<{ mine?: boolean }> };
+      expect(sent.rows.map((r) => r.mine)).toEqual([true, true]);
+
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderSplit();
+      await chooseFile(MF);
+      act(() => shareBox("食費")!.querySelector("input")!.click());
+      expect(shareBox("食費")!.textContent).toContain("split");
+      await act(async () => importButton().click());
+      sent = importCall.mock.calls[1][0] as { rows: Array<{ mine?: boolean }> };
+      expect(sent.rows.map((r) => r.mine)).toEqual([undefined, undefined]);
+      expect(window.localStorage.getItem("ML__importShared_L1_moneyforward")).toBe('["食費"]');
+    });
+
+    it("doesn't ask in a log that doesn't split", async () => {
+      await chooseFile(MF);
+      expect(document.body.textContent).not.toContain("split with the log");
+      await act(async () => importButton().click());
+      const sent = importCall.mock.calls[0][0] as { rows: Array<{ mine?: boolean }> };
+      expect(sent.rows.every((r) => r.mine === undefined)).toBe(true);
+    });
+  });
+
   describe("Sentry reporting", () => {
     const MF_HEADER = "計算対象,日付,内容,金額（円）,保有金融機関,大項目,中項目,メモ,振替,ID";
 
