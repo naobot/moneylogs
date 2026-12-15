@@ -1,10 +1,11 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import cx from "classnames";
 
 import HelpTip, { HoverTipPanel } from "@/components/HelpTip";
 import Icon from "@/components/Icon";
 import { useHoverTip } from "@/hooks/useHoverTip";
 import type { EntryBadgeKind } from "@/utils/ledgerEntries";
+import OneOffIntro from "../oneOffIntro/OneOffIntro";
 
 import "./EntryBadge.scss";
 
@@ -39,17 +40,30 @@ const BADGES: Record<
  */
 export const EntryBadge = ({ kind, iconOnly }: { kind: EntryBadgeKind; iconOnly?: boolean }) => {
   const badge = BADGES[kind];
-  const tip = useHoverTip();
+  // A one-off's tip links to the slides that explain one-offs at length.
+  const [introOpen, setIntroOpen] = useState(false);
+  const action =
+    kind === "oneOff"
+      ? { text: "how one-offs work", onClick: () => setIntroOpen(true) }
+      : undefined;
+  const tip = useHoverTip({ interactive: !!action });
+  const intro = introOpen && (
+    <OneOffIntro isOpen from="badge" onClose={() => setIntroOpen(false)} />
+  );
   if (!iconOnly) {
     return (
       <span className={cx("EntryBadge", `EntryBadge--${kind}`)}>
         {badge.name}
-        <HelpTip label={badge.question}>{badge.help}</HelpTip>
+        <HelpTip label={badge.question} action={action}>
+          {badge.help}
+        </HelpTip>
+        {intro}
       </span>
     );
   }
   return (
     <>
+      {intro}
       <button
         type="button"
         className={cx("EntryBadge", "EntryBadge--icon", `EntryBadge--${kind}`)}
@@ -58,7 +72,7 @@ export const EntryBadge = ({ kind, iconOnly }: { kind: EntryBadgeKind; iconOnly?
       >
         {badge.icon}
       </button>
-      <HoverTipPanel tip={tip}>
+      <HoverTipPanel tip={tip} action={action}>
         <strong>{badge.name}.</strong> {badge.help}
       </HoverTipPanel>
     </>

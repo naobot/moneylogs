@@ -24,4 +24,25 @@ describe("HelpTip (visual)", () => {
     await expect.poll(() => panel!.style.visibility).not.toBe("hidden");
     await v.snapshot("help tip open");
   });
+
+  it("renders a tip with a link after its note", async () => {
+    v.render(
+      // Room below the "?": the panel floats outside the scene, and the shot is the scene.
+      <div style={{ padding: "2rem 2rem 12rem" }}>
+        <span>one-off </span>
+        <HelpTip
+          label="What's a one-off?"
+          action={{ text: "how one-offs work", onClick: () => {} }}
+        >
+          A one-off still counts in your totals, but not in your budget or its alerts.
+        </HelpTip>
+      </div>,
+    );
+    act(() => v.container.querySelector<HTMLButtonElement>(".HelpTip")!.focus());
+
+    const panel = document.querySelector<HTMLElement>("[role=dialog]");
+    expect(panel).not.toBeNull();
+    await expect.poll(() => panel!.style.visibility).not.toBe("hidden");
+    await v.sizes("help tip with a link");
+  });
 });

@@ -1,0 +1,77 @@
+// Pictures in the one-offs slides (OneOffIntro.tsx), beside the sublog slides' miniature
+// logs, rows and entry forms (sublogs.scss): the [1×] button, the form's "one-off ?"
+// badge and the list's 1× mark, drawn like the real ones.
+
+@use "@/ui-size" as *;
+
+.OneOffIntro {
+  // The announcement's mark: the badge's 1×, large, framed like the sublog mark.
+  &__mark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25em;
+    height: 2.25em;
+    border: var(--border-rule) solid var(--ink);
+    background: var(--sheet);
+    font-size: 2em;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  // The form's [↻] [-] [1×] row; the pressed one inverted, as aria-pressed draws it.
+  &__folds {
+    display: flex;
+    gap: ui(0.5em);
+  }
+
+  &__fold {
+    padding: ui(0.1em) ui(0.35em);
+    border: var(--border-hairline) dotted var(--ink);
+    background: var(--sheet);
+
+    &--on {
+      border-style: solid;
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+      font-weight: 700;
+    }
+  }
+
+  // "one-off ?" beside the date, or the list's bare 1×, in a thin frame.
+  &__badge {
+    padding: 0 ui(0.3em);
+    border: var(--border-hairline) solid var(--ink);
+    font-size: type-floor(0.85em);
+    font-weight: 400;
+    white-space: nowrap;
+
+    &--icon {
+      font-weight: 700;
+    }
+  }
+
+  &__lines {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+}
+
+.OneOffIntro__switch {
+  // The stats switch, off: one-offs are left out of the graphs until switched in.
+  position: relative;
+  flex-shrink: 0;
+  width: 1.8em;
+  height: 0.9em;
+  border: var(--border-hairline) solid var(--ink);
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: calc(0.9em - 4px);
+    height: calc(0.9em - 4px);
+    background: var(--ink);
+  }
+}

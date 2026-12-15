@@ -807,10 +807,12 @@ describe("financial log screen (visual)", () => {
     expect(form.querySelector('[aria-label="Repeat this entry"]')).toBeNull();
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · one-off");
-    // Tapped, it says what a one-off means, and to use it wisely.
+    // Tapped, it says what a one-off means, and to use it wisely, and links to the slides.
     click(badge);
     await v.settled();
-    expect(document.querySelector('[role="tooltip"]')!.textContent).toContain("Use it wisely");
+    const tip = document.querySelector<HTMLElement>('.HelpTip__panel[role="dialog"]')!;
+    expect(tip.textContent).toContain("Use it wisely");
+    expect(tip.querySelector(".HelpTip__action")).toHaveTextContent("how one-offs work");
     await v.snapshot("financial log phone · one-off, what it means");
     // In the list, a fixed cost's pin after its note explains itself the same way.
     const rent = [...c.querySelectorAll(".EntryList__row")].find((r) =>

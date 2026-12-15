@@ -28,6 +28,7 @@ import { useRequiredUpdate } from "@/features/native/useRequiredUpdate";
 import { DefaultCurrencyPrompt } from "@/features/account/DefaultCurrencyPrompt";
 import { CurrenciesIntro } from "@/features/account/CurrenciesIntro";
 import HomeSplitIntro from "@/features/ledger/split/intro/HomeSplitIntro";
+import HomeOneOffIntro from "@/features/ledger/oneOffIntro/HomeOneOffIntro";
 import YearReviewHost from "@/features/yearReview/YearReviewHost";
 
 import { Auth } from "@/pages/auth";
@@ -135,6 +136,7 @@ const App = () => {
       <DefaultCurrencyPrompt />
       <CurrenciesIntro />
       <HomeSplitIntro />
+      <HomeOneOffIntro />
       <YearReviewHost />
       <Layout
         banner={

@@ -52,6 +52,11 @@ export type UserTutorials = {
    * Set at sign-up for accounts made since, so Home never announces it to them.
    */
   splitIntro?: Timestamp;
+  /**
+   * When the "one-offs" slides first opened (by themselves on Home). Set at sign-up for
+   * accounts made since, so Home never announces it to them.
+   */
+  oneOffIntro?: Timestamp;
 };
 
 export type UserData = {
