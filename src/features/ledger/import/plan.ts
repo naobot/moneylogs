@@ -61,8 +61,8 @@ const normalise = (name: string) => name.trim().toLowerCase();
  * category with the same name (ignoring case), else skip, so nothing lands in a category
  * the user didn't choose. Only active categories are offered, income only for a source
  * that is all money in, and loans only with the people in `loanWithIds` (the log's other
- * participants, when it splits costs). Transfers and income come out as skip by default:
- * their names never match a category.
+ * participants, when it splits costs). Transfers come out as skip by default (their
+ * names never match a category), and so does any source that is all money in.
  */
 export const initialMapping = (
   sources: ReadonlyArray<SourceCategory>,
@@ -76,14 +76,19 @@ export const initialMapping = (
   const byName = new Map(active.map((c) => [normalise(c.name), c.id]));
   return Object.fromEntries(
     sources.map((source) => {
+      // A source that is all money in (income, a payback account) is never put in a
+      // category without asking: by a matching name or a mapping saved before money in
+      // was imported, its income would land as refunds (PR #435 review). Skip, income
+      // and loans are still remembered.
+      const allIn = source.moneyIn > 0 && source.moneyIn === source.count;
       const remembered = saved[source.name];
       const usable =
         remembered === SKIP ||
-        activeIds.has(remembered) ||
-        (remembered === INCOME && source.moneyIn === source.count) ||
+        (activeIds.has(remembered) && !allIn) ||
+        (remembered === INCOME && allIn) ||
         loanIds.has(loanWith(remembered) ?? "");
       if (remembered !== undefined && usable) return [source.name, remembered];
-      return [source.name, byName.get(normalise(source.name)) ?? SKIP];
+      return [source.name, allIn ? SKIP : (byName.get(normalise(source.name)) ?? SKIP)];
     }),
   );
 };

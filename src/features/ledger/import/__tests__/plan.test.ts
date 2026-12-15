@@ -100,6 +100,20 @@ describe("initialMapping", () => {
       "transfer: Old": SKIP,
     });
   });
+
+  it("never puts a source that is all money in into a category by itself", () => {
+    const sources = [
+      { name: "Food", count: 1, moneyIn: 1 },
+      { name: "fun", count: 2, moneyIn: 2 },
+      { name: "Mixed", count: 2, moneyIn: 1 },
+    ];
+    // "Food" matches a category by name, "fun" was mapped before money in was imported.
+    expect(initialMapping(sources, categories, { fun: "fun", Mixed: "food" })).toEqual({
+      Food: SKIP,
+      fun: SKIP,
+      Mixed: "food",
+    });
+  });
 });
 
 describe("loan targets", () => {
