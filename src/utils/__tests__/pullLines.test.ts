@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  isPullable,
+  pullShare,
   appendPulled,
   buildPulledMarkdown,
   entryLine,
@@ -42,10 +42,14 @@ describe("toPullGroup", () => {
       title: "trip",
       categories: [{ id: "food", name: "food", order: 0 }],
     } as unknown as Ledger;
-    const group = toPullGroup(ledger, [
-      { id: "a", amount: 1, currency: "JPY", categoryId: "food", note: "" },
-      { id: "b", amount: 2, currency: "JPY", categoryId: "gone" },
-    ]);
+    const group = toPullGroup(
+      ledger,
+      [
+        { id: "a", authorUid: "me", amount: 1, currency: "JPY", categoryId: "food", note: "" },
+        { id: "b", authorUid: "me", amount: 2, currency: "JPY", categoryId: "gone" },
+      ] as LedgerEntry[],
+      "me",
+    );
     expect(group.entries).toEqual([
       { id: pullKey("l1", "a"), amount: 1, currency: "JPY", categoryName: "food" },
       { id: pullKey("l1", "b"), amount: 2, currency: "JPY", categoryName: "uncategorised" },
@@ -61,23 +65,72 @@ describe("toPullGroup", () => {
         { id: "odd", name: "odd", order: 1, emoji: "![x](y)" },
       ],
     } as unknown as Ledger;
-    const [food, odd] = toPullGroup(ledger, [
-      { id: "a", amount: 1, currency: "JPY", categoryId: "food" },
-      { id: "b", amount: 2, currency: "JPY", categoryId: "odd" },
-    ]).entries;
+    const [food, odd] = toPullGroup(
+      ledger,
+      [
+        { id: "a", authorUid: "me", amount: 1, currency: "JPY", categoryId: "food" },
+        { id: "b", authorUid: "me", amount: 2, currency: "JPY", categoryId: "odd" },
+      ] as LedgerEntry[],
+      "me",
+    ).entries;
     expect(food.categoryEmoji).toBe("🍜");
     expect(odd).not.toHaveProperty("categoryEmoji");
   });
 
   it("keeps the same imported entry in two logs apart", () => {
-    const entry = { id: "import-row-7", amount: 500, currency: "JPY", categoryId: "x" } as const;
-    const personal = toPullGroup({ id: "l1", title: "personal", categories: [] }, [entry]);
-    const trip = toPullGroup({ id: "l2", title: "trip", categories: [] }, [entry]);
+    const entry = {
+      id: "import-row-7",
+      authorUid: "me",
+      amount: 500,
+      currency: "JPY",
+      categoryId: "x",
+    } as LedgerEntry;
+    const personal = toPullGroup(
+      { id: "l1", title: "personal", categories: [], memberUids: ["me"] },
+      [entry],
+      "me",
+    );
+    const trip = toPullGroup(
+      { id: "l2", title: "trip", categories: [], memberUids: ["me"] },
+      [entry],
+      "me",
+    );
     const both = [personal, trip];
     const onlyTrip = toggleEntry(personal.entries[0].id, initialSelection(both, new Set()));
     expect(logSelection(personal, onlyTrip)).toBe("none");
     expect(logSelection(trip, onlyTrip)).toBe("all");
     expect(selectedTotals(both, onlyTrip)).toEqual({ JPY: 500 });
+  });
+
+  it("pulls your share of a split dinner, whoever paid, and nothing that cost you nothing", () => {
+    const ledger = {
+      id: "l1",
+      title: "trip",
+      categories: [{ id: "food", name: "food", order: 0 }],
+      memberUids: ["me", "bo"],
+      split: { on: true, since: "2024-11-01" },
+    } as unknown as Ledger;
+    const day = { date: "2024-11-03", currency: "JPY", categoryId: "food" };
+    const group = toPullGroup(
+      ledger,
+      [
+        { ...day, id: "mine", authorUid: "me", amount: 3000, note: "dinner" },
+        { ...day, id: "bos", authorUid: "bo", amount: 1001 },
+        {
+          ...day,
+          id: "bo-alone",
+          authorUid: "bo",
+          amount: 500,
+          split: { parts: { bo: 1 }, mode: "mine" },
+        },
+      ] as LedgerEntry[],
+      "me",
+    );
+    expect(group.entries.map((e) => [e.amount, e.of])).toEqual([
+      [1500, 3000],
+      [500, 1001],
+    ]);
+    expect(entryLine(group.entries[0])).toBe("- dinner · food · my share of 3,000 JPY — 1,500 JPY");
   });
 });
 
@@ -196,14 +249,60 @@ describe("mergeIntoRows", () => {
   });
 });
 
-describe("isPullable", () => {
+describe("pullShare", () => {
   const e = (extra: Partial<LedgerEntry>) =>
-    ({ id: "e", authorUid: "me", amount: 10, currency: "CAD", ...extra }) as LedgerEntry;
-  it("is only your own spending (PR #420 review)", () => {
-    expect(isPullable(e({}), "me")).toBe(true);
-    expect(isPullable(e({}), "sam")).toBe(false);
-    expect(isPullable(e({ kind: "credit" }), "me")).toBe(false);
-    expect(isPullable(e({ paidBy: "p-mum0000001" }), "me")).toBe(false);
-    expect(isPullable(e({ kind: "payment", from: "me", to: "sam" }), "me")).toBe(false);
+    ({
+      id: "e",
+      authorUid: "me",
+      amount: 10,
+      currency: "CAD",
+      categoryId: "food",
+      date: "2024-11-03",
+      ...extra,
+    }) as LedgerEntry;
+  const none = { split: null, memberUids: ["me"] };
+  const split = {
+    split: { on: true, since: "2024-11-01" },
+    memberUids: ["me", "sam"],
+    peopleIds: ["p-mum0000001"],
+  };
+
+  it("is the whole of what you paid where nothing is split (PR #420 review)", () => {
+    expect(pullShare(none, e({}), "me")).toEqual({ amount: 10 });
+    expect(pullShare(none, e({}), "sam")).toBeNull();
+    expect(pullShare(none, e({ kind: "credit" }), "me")).toBeNull();
+    expect(pullShare(none, e({ paidBy: "p-mum0000001" }), "me")).toBeNull();
+    expect(pullShare(none, e({ kind: "payment", from: "me", to: "sam" }), "me")).toBeNull();
+  });
+
+  it("is your share of a split expense, whoever paid", () => {
+    expect(pullShare(split, e({}), "me")).toEqual({ amount: 5, of: 10 });
+    expect(pullShare(split, e({ authorUid: "sam" }), "me")).toEqual({ amount: 5, of: 10 });
+    const mumPaid = e({
+      paidBy: "p-mum0000001",
+      split: { parts: { me: 1, "p-mum0000001": 1 }, mode: "equal" },
+    });
+    expect(pullShare(split, mumPaid, "me")).toEqual({ amount: 5, of: 10 });
+  });
+
+  it("is the whole when it's just yours, and nothing when it's just someone else's", () => {
+    expect(pullShare(split, e({ split: { parts: { me: 1 }, mode: "mine" } }), "me")).toEqual({
+      amount: 10,
+    });
+    expect(pullShare(split, e({ split: { parts: { sam: 1 }, mode: "exact" } }), "me")).toBeNull();
+  });
+
+  it("goes by what was stamped, and by who paid before split from or while it's off", () => {
+    expect(pullShare(split, e({ date: "2024-10-31" }), "me")).toEqual({ amount: 10 });
+    const off = { ...split, split: { on: false, since: "2024-11-01" } };
+    expect(pullShare(off, e({}), "me")).toEqual({ amount: 10 });
+    expect(pullShare(off, e({ authorUid: "sam" }), "me")).toBeNull();
+    expect(
+      pullShare(
+        off,
+        e({ authorUid: "sam", split: { parts: { me: 1, sam: 1 }, mode: "default" } }),
+        "me",
+      ),
+    ).toEqual({ amount: 5, of: 10 });
   });
 });

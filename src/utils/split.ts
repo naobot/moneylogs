@@ -29,11 +29,14 @@ export {
   defaultParts,
   earliestSplitSince,
   entryShares,
+  inSplitScope,
   resolveSplit,
   roundToUnit,
   settleUpPlan,
   splitLogOf,
+  storedParts,
 } from "../../functions/src/splitPlan";
+export type { SplitLog } from "../../functions/src/splitPlan";
 export { isPlaceholder };
 
 /** Someone who can share a log's costs. */

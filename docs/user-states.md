@@ -275,8 +275,10 @@ in her personal log), then Bob, then a new-user persona for the first-run case.
 As: Alice (in a group log, with entries today in more than one of her financial logs and in two currencies),
 then `empty@test.com`.
 
-- In the post editor, "pull from logs" lists only Alice's own entries on the post's day, grouped by log, all
-  ticked. Other members' entries in a shared log never show. ‹ › steps the day.
+- In the post editor, "pull from logs" lists what Alice spent on the post's day, grouped by log, all
+  ticked. ‹ › steps the day. Her own entries show in full; in a log that splits costs, an expense split
+  with her shows her share, whoever paid it ("dinner · food · my share of 3,000 JPY — 1,500 JPY"), and an
+  expense that's just someone else's, a payment (loan or payback) or money in never shows.
 - Untick one log, add the rest: a bold line per log and a list line per entry are appended to the post, and
   the totals are added to the amount rows (a new row per new currency; a lone untouched 0 row is replaced).
   The post then shows each currency ("1,700 JPY · 12.5 CAD") and so do the day and week banners.
