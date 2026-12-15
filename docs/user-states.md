@@ -174,6 +174,10 @@ As: `lapsed@test.com`.
   time, without the "introducing" slide. `fresh` and `empty` never get them on Home (set at sign-up). On a PR
   preview (`VITE_FIREBASE_ENV=preview`) they open on every page load, for any account, and are never recorded,
   since previews share the production database.
+- Home opens the "one-offs" slides once (an account from before one-offs: `users.tutorials.oneOffIntro` unset), after
+  the split costs slides (it waits while any other sheet is open). Recorded when they open; nowhere else opens them.
+  `fresh` and `empty` never get them (set at sign-up): they meet one-offs through [1×] and the badge's "?". On a PR
+  preview they open on every page load, like the split slides, and are never recorded.
 - On the 1st–3rd after an empty month the buddy banner doesn't offer a month review; it only asks when last month had entries.
 - Nothing that counts "since your last visit" overflows or reads oddly after months.
 - With push on, the evening reminder stops once their last check-in is over a week old, and resumes after their next visit.
