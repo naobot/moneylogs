@@ -84,6 +84,7 @@ describe("Snowfall", () => {
   afterEach(() => {
     act(() => root.unmount());
     vi.useRealTimers();
+    vi.unstubAllEnvs();
     currentUser.user = undefined;
   });
 
@@ -122,6 +123,16 @@ describe("Snowfall", () => {
     currentUser.user = { timezone: "America/Toronto" };
     render();
     expect(container.querySelector(".Snowfall")).not.toBeNull();
+  });
+
+  it("snows all year on a preview build, unless switched off", () => {
+    vi.stubEnv("VITE_FIREBASE_ENV", "preview");
+    at("2027-07-01");
+    currentUser.user = { timezone: "Australia/Melbourne" };
+    render();
+    expect(container.querySelector(".Snowfall")).not.toBeNull();
+    act(() => setDisplayPrefs({ snow: "off" }));
+    expect(container.querySelector(".Snowfall")).toBeNull();
   });
 
   it("never snows out of season", () => {
