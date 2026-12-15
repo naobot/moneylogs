@@ -47,7 +47,7 @@ import { isFixedCategory } from "@/utils/ledgerCategories";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
 import { track } from "@/utils/analytics";
-import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
+import { PHONE_QUERY, WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import type { LedgerTourTarget } from "@/features/ledger/tour/tourRules";
 
@@ -192,6 +192,8 @@ const EntryFormFields = ({
   const [repeatOpen, setRepeatOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const wideMouse = useMediaQuery(WIDE_MOUSE_QUERY);
+  // Phones: the badge beside the date is just its icon, as in the list.
+  const phone = useMediaQuery(PHONE_QUERY);
   const tour = useLedgerTour();
   // The first-run tour only walks through the add form.
   const tip = (target: LedgerTourTarget, pointAt?: string) =>
@@ -536,9 +538,9 @@ const EntryFormFields = ({
             onChange={(date) => set({ date })}
           />
           {badge && (
-            // A one-off, scheduled or fixed: a small badge right after the date. A set
-            // repeat has its own chip instead.
-            <EntryBadge kind={badge} />
+            // A one-off, scheduled or fixed: a small badge right after the date (on phones
+            // just its icon). A set repeat has its own chip instead.
+            <EntryBadge kind={badge} iconOnly={phone} />
           )}
         </div>
         {onFold && (

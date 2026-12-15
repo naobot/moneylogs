@@ -773,7 +773,8 @@ describe("financial log screen (visual)", () => {
     expect(note.textContent).toMatch(/^new laptop 1× · /);
     expect(note.querySelector(".EntryBadge")).toHaveAccessibleName("one-off");
 
-    // The add form: [1×] beside [↻] [-]; pressed, a badge right after the date.
+    // The add form: [1×] beside [↻] [-]; pressed, a badge right after the date: on a
+    // phone just its icon, as in the list.
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
@@ -782,16 +783,18 @@ describe("financial log screen (visual)", () => {
     click(button);
     await v.settled();
     expect(button).toHaveAttribute("aria-pressed", "true");
-    const badge = form.querySelector(".EntryBadge--oneOff")!;
+    const badge = form.querySelector<HTMLElement>(".EntryBadge--oneOff")!;
     expect(badge.closest(".EntryForm__cell--date")).not.toBeNull();
-    expect(badge.textContent).toBe("one-off");
+    expect(badge).toHaveClass("EntryBadge--icon");
+    expect(badge.textContent).toBe("1×");
+    expect(badge).toHaveAccessibleName("one-off");
     expect(form.querySelector(".EntryForm__chips")).toBeNull();
     // A one-off isn't repeated: [↻] steps aside while it's set.
     expect(form.querySelector('[aria-label="Repeat this entry"]')).toBeNull();
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · one-off");
-    // Its "?" says what a one-off means, and to use it wisely.
-    click(badge.querySelector("button"));
+    // Tapped, it says what a one-off means, and to use it wisely.
+    click(badge);
     await v.settled();
     expect(document.querySelector('[role="tooltip"]')!.textContent).toContain("Use it wisely");
     await v.snapshot("financial log phone · one-off, what it means");
@@ -801,9 +804,7 @@ describe("financial log screen (visual)", () => {
     )!;
     // Escape closes the form's tip first.
     act(() => {
-      badge
-        .querySelector("button")!
-        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      badge.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     await v.settled();
     expect(document.querySelector('[role="tooltip"]')).toBeNull();
@@ -813,7 +814,7 @@ describe("financial log screen (visual)", () => {
     await v.snapshot("financial log phone · a fixed cost's pin, what it means");
   });
 
-  it("wide: a one-off's badge sits right after the date", async () => {
+  it("wide: a one-off's badge sits right after the date, in words", async () => {
     await v.viewport(WIDE);
     v.render(screen("entries", ONE_OFF_LEDGER));
     const c = v.container;
@@ -824,6 +825,7 @@ describe("financial log screen (visual)", () => {
     click(form.querySelector(".EntryForm__oneOff"));
     await v.settled();
     const badge = form.querySelector<HTMLElement>(".EntryBadge--oneOff")!;
+    expect(badge.textContent).toBe("one-off");
     const date = form.querySelector<HTMLElement>(".EntryForm__cell--date .PickerText")!;
     const gap = badge.getBoundingClientRect().left - date.getBoundingClientRect().right;
     expect(gap).toBeGreaterThanOrEqual(0);
