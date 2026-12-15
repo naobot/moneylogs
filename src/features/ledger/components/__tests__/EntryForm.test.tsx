@@ -135,26 +135,24 @@ describe("EntryForm", () => {
 
   it("logs a one-off, says so beside the date, and starts the next entry counted", async () => {
     const onSubmit = render();
-    expect(container.querySelector(".EntryForm__oneOffChip")).toBeNull();
+    expect(container.querySelector(".EntryForm__oneOffBadge")).toBeNull();
     act(() => oneOff()!.click());
     expect(oneOff()!.getAttribute("aria-pressed")).toBe("true");
-    expect(container.querySelector(".EntryForm__oneOffChip")!.textContent).toContain(
-      "not in budget",
-    );
+    expect(container.querySelector(".EntryForm__oneOffBadge")!.textContent).toContain("one-off");
+    expect(container.querySelector('[aria-label="What\'s a one-off?"]')).not.toBeNull();
     setValue(field("Amount"), "180000");
     await act(async () => addButton().click());
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ oneOff: true }));
     expect(oneOff()!.getAttribute("aria-pressed")).toBe("false");
-    expect(container.querySelector(".EntryForm__oneOffChip")).toBeNull();
+    expect(container.querySelector(".EntryForm__oneOffBadge")).toBeNull();
   });
 
-  it("drops a one-off with the chip's ×, and never offers one for income", () => {
+  it("drops a one-off with [1×] again, and never offers one for income", () => {
     render();
     act(() => oneOff()!.click());
-    act(() =>
-      container.querySelector<HTMLButtonElement>('[aria-label="Count it in my budget"]')!.click(),
-    );
+    act(() => oneOff()!.click());
     expect(oneOff()!.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector(".EntryForm__oneOffBadge")).toBeNull();
     act(() => moneyIn().click());
     setValue(field("Category"), INCOME_CATEGORY);
     expect(oneOff()).toBeNull();

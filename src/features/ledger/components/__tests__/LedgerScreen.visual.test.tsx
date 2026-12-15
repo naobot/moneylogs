@@ -771,7 +771,7 @@ describe("financial log screen (visual)", () => {
       /^new laptop · .* · one-off$/,
     );
 
-    // The add form: [1×] beside [↻] [-]; pressed, a chip beside the date says what it does.
+    // The add form: [1×] beside [↻] [-]; pressed, a badge right after the date.
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
@@ -780,13 +780,37 @@ describe("financial log screen (visual)", () => {
     click(button);
     await v.settled();
     expect(button).toHaveAttribute("aria-pressed", "true");
-    expect(form.querySelector(".EntryForm__oneOffChip")!.textContent).toContain(
-      "1× one-off · not in budget",
-    );
+    const badge = form.querySelector(".EntryForm__oneOffBadge")!;
+    expect(badge.closest(".EntryForm__cell--date")).not.toBeNull();
+    expect(badge.textContent).toBe("one-off");
+    expect(form.querySelector(".EntryForm__chips")).toBeNull();
     // A one-off isn't repeated: [↻] steps aside while it's set.
     expect(form.querySelector('[aria-label="Repeat this entry"]')).toBeNull();
     expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
     await v.sizes("financial log phone · one-off");
+    // Its "?" says what a one-off means, and to use it wisely.
+    click(badge.querySelector("button"));
+    await v.settled();
+    expect(document.querySelector('[role="tooltip"]')!.textContent).toContain("Use it wisely");
+    await v.snapshot("financial log phone · one-off, what it means");
+  });
+
+  it("wide: a one-off's badge sits right after the date", async () => {
+    await v.viewport(WIDE);
+    v.render(screen("entries", ONE_OFF_LEDGER));
+    const c = v.container;
+    await v.settled();
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    click(form.querySelector(".EntryForm__oneOff"));
+    await v.settled();
+    const badge = form.querySelector<HTMLElement>(".EntryForm__oneOffBadge")!;
+    const date = form.querySelector<HTMLElement>(".EntryForm__cell--date .PickerText")!;
+    const gap = badge.getBoundingClientRect().left - date.getBoundingClientRect().right;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(16);
+    await v.snapshot("financial log wide · one-off");
   });
 
   it("phone stats: a one-off beside its category and under the meter", async () => {

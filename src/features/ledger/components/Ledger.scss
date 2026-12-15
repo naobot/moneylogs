@@ -438,11 +438,18 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     font-weight: 700;
   }
 
-  // The one-off chip only says what it is: its words aren't a button, only its ×.
-  &__oneOffChip > span {
+  // A one-off: a small badge right after the date, with a "?" that says what it means.
+  &__oneOffBadge {
     display: inline-flex;
     align-items: center;
-    padding: 0 ui(0.5em);
+    gap: ui(0.2em);
+    align-self: center;
+    flex-shrink: 0;
+    margin-left: ui(0.5em);
+    padding: 0 ui(0.15em) 0 ui(0.4em);
+    border: var(--border-hairline) solid var(--ink);
+    font-size: var(--phone-caption);
+    line-height: 1.4;
     white-space: nowrap;
   }
 

@@ -19,6 +19,7 @@ import { useDateFormat } from "@/utils/dateFormat";
 import Amount from "@/components/Amount";
 import Button from "@/components/Button";
 import Field from "@/components/Field";
+import HelpTip from "@/components/HelpTip";
 import PickerText from "@/components/PickerText";
 import Select from "@/components/Select";
 import Switch from "@/components/Switch";
@@ -511,7 +512,7 @@ const EntryFormFields = ({
     >
       <div
         className={cx("EntryForm__fields", {
-          "EntryForm__fields--repeat": repeatSet || splitSet || oneOffSet,
+          "EntryForm__fields--repeat": repeatSet || splitSet,
         })}
       >
         {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
@@ -524,6 +525,16 @@ const EntryFormFields = ({
             value={values.date}
             onChange={(date) => set({ date })}
           />
+          {oneOffSet && (
+            // Kept out of the budget: a small badge right after the date; [1×] undoes it.
+            <span className="EntryForm__oneOffBadge">
+              one-off
+              <HelpTip label="What's a one-off?">
+                A one-off still counts in your totals, but not in your budget or its alerts: for a
+                truly exceptional buy that says nothing about your habits. Use it wisely.
+              </HelpTip>
+            </span>
+          )}
         </div>
         {onFold && (
           <div className="EntryForm__tools">
@@ -556,22 +567,8 @@ const EntryFormFields = ({
             </button>
           </div>
         )}
-        {(repeatSet || splitSet || oneOffSet) && (
+        {(repeatSet || splitSet) && (
           <div className="EntryForm__chips">
-            {oneOffSet && (
-              // Kept out of the budget: says so beside the date, like a repeat.
-              <div className="EntryForm__repeatChip EntryForm__oneOffChip">
-                <span className="EntryForm__repeatChipText">1× one-off · not in budget</span>
-                <button
-                  type="button"
-                  className="EntryForm__repeatChipClear"
-                  aria-label="Count it in my budget"
-                  onClick={() => set({ oneOff: false })}
-                >
-                  ×
-                </button>
-              </div>
-            )}
             {repeatSet && (
               // What Add will do besides logging it, in a dotted (waiting) frame.
               <div className="EntryForm__repeatChip">
