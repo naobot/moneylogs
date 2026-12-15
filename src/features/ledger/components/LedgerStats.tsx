@@ -646,9 +646,12 @@ const BudgetSection = ({
           <li key={l}>{l}</li>
         ))}
         {setAside && (
+          // One span: the bullets are a grid, and a bare button would be a cell of its own.
           <li>
-            Fixed costs: {format(budget.fixedSetAside)} set aside of the {totalAmount} budget,{" "}
-            {format(budget.fixedSpent)} paid.
+            <span>
+              Fixed costs: {format(budget.fixedSetAside)} set aside of the {totalAmount} budget,{" "}
+              {format(budget.fixedSpent)} paid.
+            </span>
           </li>
         )}
       </ul>
