@@ -43,7 +43,7 @@ vi.mock("@/hooks/useGetMyLedgers", () => ({ useGetMyLedgers: () => myLogs }));
 vi.mock("@/hooks/useGetLedgerEntries", () => ({
   useGetLedgerEntries: ({ ledgerId }: { ledgerId: string }) => ({
     entries:
-      ledgerId === "l1"
+      ledgerId === "l1" || ledgerId === "over"
         ? ENTRIES
         : ledgerId === "rent" || ledgerId === "rent-total"
           ? RENT_ENTRIES
@@ -270,6 +270,20 @@ const RENT_ENTRIES = [
   ...ENTRIES,
   entry("e10", "housing", 95000, "2026-11-01", "november rent"),
 ] as unknown as LedgerEntry[];
+
+// The same month under a smaller total: 40,890 spent of 36,000.
+const OVER_LEDGER = {
+  ...LEDGER,
+  id: "over",
+  categories: LEDGER.categories.map((c) =>
+    c.id === "groceries"
+      ? { ...c, budget: { JPY: 20000 } }
+      : c.id === "dining"
+        ? { ...c, budget: { JPY: 10000 } }
+        : c,
+  ),
+  monthlyBudget: { JPY: 36000 },
+} as unknown as LedgerType;
 
 // Rent under the total, and a new laptop marked one-off: counted in no budget.
 const ONE_OFF_LEDGER = { ...RENT_TOTAL_LEDGER, id: "oneoff" } as unknown as LedgerType;
@@ -1030,6 +1044,20 @@ describe("financial log screen (visual)", () => {
     // The percentage is already beside the total, so the caption leaves it out.
     expect(getComputedStyle(c.querySelector(".LedgerSummary__used")!).display).toBe("none");
     await v.snapshot("financial log medium");
+  });
+
+  // Over budget, the caption under the meter says so (and by how much); the total's row
+  // doesn't say it again.
+  it("at medium width, over budget: said once, under the meter", async () => {
+    await v.viewport(MEDIUM);
+    v.render(screen("entries", OVER_LEDGER));
+    const c = v.container;
+    await v.settled();
+    expect(c.querySelector(".LedgerSummary__share")).toBeNull();
+    const budget = c.querySelector(".LedgerSummary__budget--over")!;
+    expect(budget.textContent).toMatch(/^over budget by .*4,890/);
+    expect(c.querySelector(".LedgerSummary")!.textContent!.match(/over budget/g)).toHaveLength(1);
+    await v.snapshot("financial log medium · over budget");
   });
 
   // The buddy goes when the window narrows past the columns and comes back when it
