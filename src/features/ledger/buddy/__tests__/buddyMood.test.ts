@@ -11,6 +11,7 @@ import {
   partOfDay,
 } from "../buddyMood";
 import { FACES, MOOD_SCALE } from "../faces";
+import { aggregateMonth } from "../../../../../functions/src/ledgerAggregate";
 
 const TODAY = "2026-11-15"; // halfway through a 30-day month
 const budgeted: LedgerCategory[] = [
@@ -434,5 +435,45 @@ describe("restingFace", () => {
     expect(restingFace({ mood: "happy", asleep: false, seed: 3 })).toBe(
       restingFace({ mood: "happy", asleep: false, seed: 3 }),
     );
+  });
+});
+
+describe("buddyMood without a budget: this month against last", () => {
+  const categories: LedgerCategory[] = [
+    { id: "food", name: "Food", order: 0 },
+    { id: "housing", name: "Housing", order: 1 },
+  ];
+  const month = (m: string, rows: Array<[string, string, number]>): LedgerMonth => ({
+    month: m,
+    computedAt: null as never,
+    ...aggregateMonth(
+      rows.map(([date, categoryId, amount]) => ({
+        amount,
+        currency: "CAD",
+        categoryId,
+        authorUid: "u",
+        date,
+      })),
+    ),
+  });
+
+  it("doesn't count rent paid earlier this month than last as spending more", () => {
+    // Rent on the 1st this month, the 5th last month; the same food both months.
+    const state = buddyMood({
+      ledgerId: "l1",
+      categories,
+      current: month("2026-11", [
+        ["2026-11-01", "housing", 1500],
+        ["2026-11-02", "food", 100],
+      ]),
+      previous: month("2026-10", [
+        ["2026-10-02", "food", 100],
+        ["2026-10-05", "housing", 1500],
+      ]),
+      today: "2026-11-03",
+      localHour: 12,
+    });
+    expect(state.facts.change).toBe(0);
+    expect(state.facts.spent).toBe(100);
   });
 });

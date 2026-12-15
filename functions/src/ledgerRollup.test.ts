@@ -135,6 +135,20 @@ describe("mergeRollups", () => {
     expect(merged.byCategory["sublog-biz"]).toEqual({ CAD: 42 });
     expect(merged.byMember).toEqual({ alice: { CAD: 1492 }, jo: { CAD: 12, JPY: 5000 } });
     expect(merged.byDay["03"]).toEqual({ CAD: 54, JPY: 5000 });
+    // Each roll-up's days sit under its line, beside the parent's own categories.
+    expect(merged.byDayCategory).toEqual({
+      "01": { housing: { CAD: 1450 } },
+      "03": {
+        transport: { CAD: 12 },
+        "sublog-biz": { CAD: 42 },
+        "sublog-bali": { JPY: 5000 },
+      },
+    });
+  });
+
+  it("stores no day split on a roll-up: its days are all one line", () => {
+    const rollup = rollupFor([e(42, "CAD", "s", "alice", "2026-11-03")], ["alice"], "sublog-biz");
+    expect(rollup).not.toHaveProperty("byDayCategory");
   });
 
   it("doesn't change the own aggregate it was given", () => {
@@ -144,6 +158,7 @@ describe("mergeRollups", () => {
     ]);
     expect(own.totals).toEqual({ CAD: 10 });
     expect(own.byDay["01"]).toEqual({ CAD: 10 });
+    expect(own.byDayCategory).toEqual({ "01": { food: { CAD: 10 } } });
   });
 
   it("skips empty roll-ups", () => {

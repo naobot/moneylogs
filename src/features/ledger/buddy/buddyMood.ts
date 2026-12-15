@@ -9,9 +9,8 @@ import {
   topFlexibleCategory,
 } from "@/utils/ledgerStats";
 import { BuddyMood, FACES, MOOD_SCALE, pick, ScaleMood } from "./faces";
-import { DaySpending, daySpending } from "./buddyCheckIn";
+import { DaySpending, daySpending, everydayMonths } from "./buddyCheckIn";
 import { BuddyLocal, Hemisphere, Season, seasonOf } from "./buddyLocal";
-import { withoutPayments } from "../../../../functions/src/ledgerAggregate";
 
 /** The buddy sleeps from 23:00 until 07:00 in the viewer's own timezone. */
 export const BUDDY_SLEEP_FROM = 23;
@@ -183,9 +182,13 @@ export const buddyMood = ({
   /** The log has other members (see BuddyFacts.shared). */
   shared?: boolean;
 }): BuddyState => {
-  // Loans and paybacks (split costs) are money out, but no habit for the buddy to judge.
-  const current = currentMonth ? withoutPayments(currentMonth) : currentMonth;
-  const previous = previousMonth ? withoutPayments(previousMonth) : previousMonth;
+  // Loans and paybacks (split costs) and fixed costs (rent, bills) are money out, but no
+  // habit for the buddy to judge: they're out of the days and totals (everydayMonths).
+  // byCategory stays whole, for the budget, which sets fixed costs aside itself.
+  const { current, previous } = everydayMonths(
+    { current: currentMonth, previous: previousMonth },
+    categories,
+  );
   const month = today.slice(0, 7);
   const seed = daySeed(ledgerId, today);
   const asleep = isBuddyAsleep(localHour);

@@ -178,6 +178,8 @@ export type LedgerMonth = {
   income?: CurrencyAmounts;
   /** Payments per day, already inside byDay and totals (see withoutPayments). */
   paymentsByDay?: Record<string, CurrencyAmounts>;
+  /** byDay split by category (see withoutFixedCosts). Absent on months summarised before Dec 2026. */
+  byDayCategory?: Record<string, Record<string, CurrencyAmounts>>;
   /** Split costs: balances this month, per participant (+ owed, − owes). */
   splitNet?: Record<string, CurrencyAmounts>;
   computedAt: Timestamp;

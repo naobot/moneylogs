@@ -68,6 +68,7 @@ export const BudgetBuddy = ({
     localHour,
     current: byMonth[month],
     previous: byMonth[previousMonth],
+    categories: ledger.categories ?? [],
     shared: state.facts.shared,
   });
   // The "quiet" check-in asks whether today was a no-spend day; once it's confirmed, the

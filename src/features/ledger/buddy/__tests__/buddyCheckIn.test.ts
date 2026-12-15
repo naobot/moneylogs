@@ -6,8 +6,10 @@ import {
   dayAmounts,
   daySpending,
   eveningCheckIn,
+  everydayMonths,
   markCheckedIn,
 } from "../buddyCheckIn";
+import { aggregateMonth } from "../../../../../functions/src/ledgerAggregate";
 
 type Doc = Pick<LedgerMonth, "month" | "byDay">;
 
@@ -156,5 +158,75 @@ describe("check-in record", () => {
     expect(checkedInToday("l1", "2026-11-20")).toBe(true);
     expect(checkedInToday("l2", "2026-11-20")).toBe(false);
     expect(checkedInToday("l1", "2026-11-21")).toBe(false);
+  });
+});
+
+describe("fixed costs in the day-level signals", () => {
+  const categories = [{ id: "food" }, { id: "housing" }]; // housing: fixed by default
+  /** A real month summary from entries: [date, category, CAD]. */
+  const month = (m: string, rows: Array<[string, string, number]>) => ({
+    month: m,
+    ...aggregateMonth(
+      rows.map(([date, categoryId, amount]) => ({
+        amount,
+        currency: "CAD",
+        categoryId,
+        authorUid: "u",
+        date,
+      })),
+    ),
+  });
+  const usualFood: Array<[string, string, number]> = Array.from({ length: 6 }, (_, i) => [
+    `2026-11-${String(14 + i).padStart(2, "0")}`,
+    "food",
+    90,
+  ]);
+
+  it("doesn't call rent day heavy", () => {
+    const current = month("2026-11", [...usualFood, ["2026-11-20", "housing", 1500]]);
+    // As the summary stands, rent day is a heavy day…
+    expect(daySpending("2026-11-20", { current })).toBe("heavy");
+    // …as the buddy sees it, nothing everyday to judge (but not "none": rent was logged).
+    expect(daySpending("2026-11-20", everydayMonths({ current }, categories))).toBe("usual");
+    const withFood = month("2026-11", [
+      ...usualFood,
+      ["2026-11-20", "housing", 1500],
+      ["2026-11-20", "food", 30],
+    ]);
+    expect(daySpending("2026-11-20", { current: withFood })).toBe("heavy");
+    expect(daySpending("2026-11-20", everydayMonths({ current: withFood }, categories))).toBe(
+      "light",
+    );
+  });
+
+  it("doesn't ask about a no-spend day when rent was logged", () => {
+    const current = month("2026-11", [...usualFood, ["2026-11-20", "housing", 1500]]);
+    expect(eveningCheckIn({ today: "2026-11-20", localHour: 18, current, categories })).toBeNull();
+    // Nothing at all logged today: it asks.
+    expect(
+      eveningCheckIn({
+        today: "2026-11-20",
+        localHour: 18,
+        current: month("2026-11", usualFood),
+        categories,
+      }),
+    ).toBe("quiet");
+  });
+
+  it("leaves both months as they are when one was summarised before the day split", () => {
+    const current = month("2026-11", [...usualFood, ["2026-11-20", "housing", 1500]]);
+    const { byDayCategory: _old, ...previous } = month("2026-10", [
+      ["2026-10-01", "housing", 1500],
+    ]);
+    const both = everydayMonths({ current, previous }, categories);
+    expect(both.current?.byDay["20"]).toEqual({ CAD: 1500 });
+    expect(both.previous?.byDay["01"]).toEqual({ CAD: 1500 });
+    // With both split, rent comes out of each.
+    const split = everydayMonths(
+      { current, previous: month("2026-10", [["2026-10-01", "housing", 1500]]) },
+      categories,
+    );
+    expect(split.current?.byDay["20"]).toEqual({ CAD: 0 });
+    expect(split.previous?.totals).toEqual({ CAD: 0 });
   });
 });

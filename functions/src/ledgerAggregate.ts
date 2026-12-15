@@ -119,6 +119,14 @@ export type MonthAggregate = {
    * and paybacks out (withoutPayments).
    */
   paymentsByDay?: { [day: string]: Amounts };
+  /**
+   * Spending per day ("DD") and category: byDay split by category, roll-ups under their
+   * sublog's line. Absent when nothing was spent. Lets the buddy leave fixed costs out
+   * of its day-level signals (withoutFixedCosts) without storing which categories are
+   * fixed, which a log can change at any time. Months summarised before Dec 2026 lack it
+   * (hasDayCategories).
+   */
+  byDayCategory?: { [day: string]: { [categoryId: string]: Amounts } };
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -172,6 +180,9 @@ export const aggregateMonth = (
     add(result.totals, currency, amount);
     add((result.byCategory[categoryId] = result.byCategory[categoryId] || {}), currency, amount);
     add((result.byDay[day] = result.byDay[day] || {}), currency, amount);
+    const dayCategories = ((result.byDayCategory = result.byDayCategory || {})[day] =
+      result.byDayCategory[day] || {});
+    add((dayCategories[categoryId] = dayCategories[categoryId] || {}), currency, amount);
   }
   return result;
 };
@@ -199,6 +210,47 @@ export const withoutPayments = <T extends Partial<MonthAggregate>>(agg: T): T =>
     byDay[day] = subtract(byDay[day], amounts);
   }
   return { ...agg, totals: subtract(agg.totals, payments), byCategory, byDay };
+};
+
+/**
+ * Whether a month's summary splits its days by category (byDayCategory), so fixed costs
+ * can come out of its days. A month with no spending days has nothing to split. Missing
+ * months count as split: there's nothing in them either.
+ */
+export const hasDayCategories = (agg: Partial<MonthAggregate> | null | undefined): boolean =>
+  !agg || !!agg.byDayCategory || Object.keys(agg.byDay ?? {}).length === 0;
+
+/** A month with fixed costs out of its days and totals (withoutFixedCosts). */
+export type EverydayMonth<T> = T & {
+  /** What fixed costs took per day ("DD"): a day with only those was still logged. */
+  fixedByDay: { [day: string]: Amounts };
+};
+
+/**
+ * A month without its fixed costs (rent, bills) in byDay and totals, for the buddy's
+ * day-level signals (heavy and light days, this month against last): paying rent isn't a
+ * spending habit. byCategory is left whole: budgets set fixed costs aside from it
+ * (budgetSummary). Needs byDayCategory; without it (hasDayCategories) days stay as they are.
+ */
+export const withoutFixedCosts = <T extends Partial<MonthAggregate>>(
+  agg: T,
+  fixedIds: ReadonlySet<string>,
+): EverydayMonth<T> => {
+  const fixedByDay: { [day: string]: Amounts } = {};
+  if (!fixedIds.size || !agg.byDayCategory) return { ...agg, fixedByDay };
+  const byDay = { ...agg.byDay };
+  const fixedTotal: Amounts = {};
+  for (const [day, categories] of Object.entries(agg.byDayCategory)) {
+    for (const [categoryId, amounts] of Object.entries(categories ?? {})) {
+      if (!fixedIds.has(categoryId)) continue;
+      for (const [currency, n] of Object.entries(amounts ?? {})) {
+        add((fixedByDay[day] = fixedByDay[day] || {}), currency, n);
+        add(fixedTotal, currency, n);
+      }
+    }
+    if (fixedByDay[day]) byDay[day] = subtract(byDay[day], fixedByDay[day]);
+  }
+  return { ...agg, byDay, totals: subtract(agg.totals, fixedTotal), fixedByDay };
 };
 
 /** Two stored splits (split costs) say the same, whatever order their keys were written in. */
