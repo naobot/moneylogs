@@ -3,6 +3,7 @@ import type { PixelGrid } from "@/utils/pixelArt";
 import type { BreakdownSlice } from "./shareLines";
 import TOKENS_SCSS from "@/tokens.scss?raw";
 import { getDisplayPrefs } from "@/utils/displayPrefs";
+import { fallAtStart, FLAKES, swayAtStart } from "@/components/snowFlakes";
 
 /**
  * Share cards as images: a pure layout (layoutCard → DrawOps, testable without a canvas)
@@ -59,6 +60,11 @@ export type CardSpec = {
   compact?: boolean;
   /** Year-in-review parts, with (or instead of) the pie. Photos aren't taken with them. */
   extras?: CardExtras;
+  /**
+   * Winter snow behind everything, as the app shows it then (Snowfall): set by whoever
+   * draws the card, only while it's snowing there and the sharer has it on.
+   */
+  snow?: boolean;
 };
 
 /**
@@ -123,6 +129,8 @@ export type DrawOp =
       weight: 400 | 700;
       align: "left" | "center" | "right";
       fill: Ink;
+      /** 0–1; faint ink for the snow. Absent: solid. */
+      alpha?: number;
     }
   | { op: "pixels"; grid: PixelGrid; x: number; y: number; scale: number }
   /** Photo `index` (of spec.photos), its (sx, sy, sw, sh) crop filling the tile (x, y, w, h). */
@@ -356,6 +364,32 @@ export const readCardStyle = (): CardStyle => {
   );
 };
 
+/**
+ * The snow's size and ink: 16 CSS px, like the page's. A little stronger than the page's
+ * --ink-faint (30% ink): a card is seen small, in a chat or a story, where that fades out.
+ */
+const SNOW_SIZE = 16 * CARD_SCALE;
+const SNOW_INK = 0.45;
+/** The page's flakes fill a phone; a square card is shorter, so it takes fewer of them. */
+const SNOW_HEIGHT = CARD_SIZES.story.height;
+
+/**
+ * The snow as the page has it when it opens (Snowfall), frozen: each flake where its fall
+ * and sway start, across the whole card. Everything drawn after it covers it.
+ */
+export const snowOps = (W: number, H: number): DrawOp[] =>
+  FLAKES.slice(0, Math.round((FLAKES.length * H) / SNOW_HEIGHT)).map((flake) => ({
+    op: "text",
+    text: flake.char,
+    x: (flake.left / 100) * W + swayAtStart(flake) * flake.drift * SNOW_SIZE,
+    y: -SNOW_SIZE / 2 + fallAtStart(flake) * (H + 2 * SNOW_SIZE),
+    size: SNOW_SIZE,
+    weight: 400,
+    align: "left",
+    fill: "ink",
+    alpha: SNOW_INK * flake.opacity,
+  }));
+
 /** Below this a key row's name would be too small to read on a phone. */
 const MIN_KEY_ROW = 26;
 
@@ -379,8 +413,9 @@ export const layoutCard = (
   const pad = m.inset + frame + m.padding;
   const contentW = W - 2 * pad;
 
-  // Paper, then the frame.
+  // Paper, the snow on it, then the frame.
   ops.push({ op: "rect", x: 0, y: 0, w: W, h: H, fill: "paper" });
+  if (spec.snow) ops.push(...snowOps(W, H));
   ops.push({
     op: "frame",
     x: m.inset,
@@ -1339,7 +1374,9 @@ export const paintOps = (
         ctx.fillStyle = inks[o.fill];
         ctx.font = `${o.weight} ${o.size}px ${family}`;
         ctx.textAlign = o.align;
+        ctx.globalAlpha = o.alpha ?? 1;
         ctx.fillText(o.text, o.x, o.y);
+        ctx.globalAlpha = 1;
         break;
       case "pixels":
         ctx.fillStyle = inks.ink;

@@ -9,6 +9,7 @@ import {
   mosaicTiles,
   readCardStyle,
   rowTiles,
+  snowOps,
   CARD_SCALE,
   SLICE_FILLS,
   sliceFills,
@@ -548,5 +549,54 @@ describe("card style", () => {
     const tears = ops.filter((o) => o.op === "dashes");
     expect(tears).toHaveLength(2);
     for (const t of tears) expect(t.op === "dashes" && t.h).toBe(2 * CARD_SCALE);
+  });
+});
+
+describe("snow", () => {
+  type TextOp = Extract<DrawOp, { op: "text" }>;
+  const faint = (ops: DrawOp[]) =>
+    ops.filter((o): o is TextOp => o.op === "text" && o.alpha !== undefined);
+
+  it("only snows when the card asks for it", () => {
+    for (const format of FORMATS) {
+      expect(faint(layoutCard(spec(), format))).toHaveLength(0);
+      expect(faint(layoutCard(spec({ snow: true }), format)).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("lays the flakes on the paper, under everything else", () => {
+    const ops = layoutCard(spec({ snow: true, slices }), "story");
+    const flakes = faint(ops);
+    const first = ops.indexOf(flakes[0]);
+    const last = ops.indexOf(flakes[flakes.length - 1]);
+    expect(ops[first - 1]).toMatchObject({ op: "rect", x: 0, y: 0, fill: "paper" });
+    expect(last - first + 1).toBe(flakes.length);
+    // Everything after the flakes is the card as it would be without snow.
+    expect(ops.slice(last + 1)).toEqual(layoutCard(spec({ slices }), "story").slice(1));
+  });
+
+  it("keeps the flakes faint and on the card, fewer on a square", () => {
+    for (const format of FORMATS) {
+      const { width, height } = CARD_SIZES[format];
+      for (const flake of snowOps(width, height) as TextOp[]) {
+        expect(flake.alpha).toBeGreaterThan(0);
+        expect(flake.alpha).toBeLessThanOrEqual(0.45);
+        expect(flake.fill).toBe("ink");
+        expect(flake.x).toBeGreaterThan(-width * 0.05);
+        expect(flake.x).toBeLessThan(width * 1.05);
+        expect(flake.y).toBeGreaterThan(-flake.size);
+        expect(flake.y).toBeLessThan(height + flake.size);
+      }
+    }
+    const { story, square } = CARD_SIZES;
+    expect(snowOps(square.width, square.height).length).toBeLessThan(
+      snowOps(story.width, story.height).length,
+    );
+  });
+
+  it("draws the same flakes every time", () => {
+    expect(layoutCard(spec({ snow: true }), "square")).toEqual(
+      layoutCard(spec({ snow: true }), "square"),
+    );
   });
 });

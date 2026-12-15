@@ -4,7 +4,8 @@ import { createRoot, Root } from "react-dom/client";
 import dayjs from "@/utils/configuredDayjs";
 import { initDisplayPrefs, setDisplayPrefs } from "@/utils/displayPrefs";
 import Snowfall from "../Snowfall";
-import { FLAKES, isSnowSeason, snowHemisphere } from "../snowSeason";
+import { FLAKES } from "../snowFlakes";
+import { isSnowSeason, snowHemisphere } from "../snowSeason";
 
 const currentUser = vi.hoisted(() => ({ user: undefined as Record<string, unknown> | undefined }));
 vi.mock("@/contexts/currentUserContextObject", () => ({ useMaybeCurrentUser: () => currentUser }));

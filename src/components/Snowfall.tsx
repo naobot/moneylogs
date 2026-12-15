@@ -1,6 +1,6 @@
 import { CSSProperties } from "react";
 import { useDisplayPrefs } from "@/utils/displayPrefs";
-import { FLAKES } from "./snowSeason";
+import { FLAKES } from "./snowFlakes";
 import { useSnowSeason } from "./useSnowSeason";
 import "./Snowfall.scss";
 

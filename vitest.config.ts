@@ -36,6 +36,7 @@ export default defineConfig({
         test: {
           name: "visual",
           include: ["src/**/*.visual.test.tsx"],
+          setupFiles: ["./src/test/visualSetup.ts"],
           browser: {
             enabled: true,
             provider: playwright(),
