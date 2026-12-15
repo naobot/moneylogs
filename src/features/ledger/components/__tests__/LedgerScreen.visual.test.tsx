@@ -26,7 +26,7 @@ vi.mock("@/contexts", () => ({
       displayName: "Momo",
       timezone: "UTC",
       tutorials: {
-        ledgerTours: { l1: true, l2: true, credits: true },
+        ledgerTours: { l1: true, l2: true, credits: true, oneoff: true },
         sublogIntro: true,
         categoryEmojiIntro: true,
       },
@@ -49,7 +49,9 @@ vi.mock("@/hooks/useGetLedgerEntries", () => ({
           ? RENT_ENTRIES
           : ledgerId === "credits"
             ? CREDIT_ENTRIES
-            : [],
+            : ledgerId === "oneoff"
+              ? ONE_OFF_ENTRIES
+              : [],
     isLoading: false,
     isError: false,
   }),
@@ -248,6 +250,13 @@ const RENT_TOTAL_LEDGER = {
 const RENT_ENTRIES = [
   ...ENTRIES,
   entry("e10", "housing", 95000, "2026-11-01", "november rent"),
+] as unknown as LedgerEntry[];
+
+// Rent under the total, and a new laptop marked one-off: counted in no budget.
+const ONE_OFF_LEDGER = { ...RENT_TOTAL_LEDGER, id: "oneoff" } as unknown as LedgerType;
+const ONE_OFF_ENTRIES = [
+  ...RENT_ENTRIES,
+  { ...entry("x1", "home", 180000, "2026-11-26", "new laptop"), oneOff: true },
 ] as unknown as LedgerEntry[];
 
 // The same log with an emoji on most categories (the sublog's too; not on transit).
@@ -722,6 +731,66 @@ describe("financial log screen (visual)", () => {
     expect(lines).toContain("14,110 JPY left to spend.");
     expect(lines).toContain("Fixed costs: 95,000 JPY set aside of the 150,000 JPY budget");
     await v.snapshot("phone stats, rent set aside");
+  });
+
+  it("phone: a one-off counts in the total, in no budget", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("entries", ONE_OFF_LEDGER));
+    const c = v.container;
+    const summary = c.querySelector(".LedgerSummary")!;
+    // The total counts the laptop; the meter's caption is as it was without it.
+    expect(summary.querySelector(".LedgerSummary__amount")!.textContent).toContain("315,890");
+    expect(summary.querySelector(".LedgerSummary__budget")!.textContent).toContain(
+      "74% of 55,000 JPY to spend",
+    );
+    // Its row says so beside the note.
+    const row = [...c.querySelectorAll(".EntryList__row")].find((r) =>
+      r.textContent?.includes("new laptop"),
+    )!;
+    expect(row.querySelector(".EntryList__note")!.textContent).toMatch(
+      /^new laptop · .* · one-off$/,
+    );
+
+    // The add form: [1×] beside [↻] [-]; pressed, a chip beside the date says what it does.
+    click(c.querySelector(".EntryForm__bar"));
+    await v.settled();
+    const form = c.querySelector<HTMLElement>("form.EntryForm")!;
+    const button = form.querySelector<HTMLElement>(".EntryForm__oneOff")!;
+    expect(button.textContent).toBe("[1×]");
+    click(button);
+    await v.settled();
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(form.querySelector(".EntryForm__oneOffChip")!.textContent).toContain(
+      "1× one-off · not in budget",
+    );
+    // A one-off isn't repeated: [↻] steps aside while it's set.
+    expect(form.querySelector('[aria-label="Repeat this entry"]')).toBeNull();
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    await v.sizes("financial log phone · one-off");
+  });
+
+  it("phone stats: a one-off beside its category and under the meter", async () => {
+    await v.viewport(PHONE);
+    v.render(screen("stats", ONE_OFF_LEDGER));
+    const c = v.container;
+    const budget = c.querySelector('[aria-label="Budget"]')!;
+    expect(budget.querySelector(".LedgerStats__budgetCaption")!.textContent).toContain(
+      "74% of 55,000 JPY to spend",
+    );
+    const lines = budget.querySelector(".LedgerStats__lines")!.textContent;
+    expect(lines).toContain("14,110 JPY left to spend.");
+    expect(lines).toContain("One-offs: 180,000 JPY, not in the budget.");
+    const home = [...c.querySelectorAll('[aria-label="Spending by category"] li')].find((li) =>
+      li.textContent?.includes("household"),
+    )!;
+    expect(home.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("1,300 JPY");
+    expect(home.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+180,000 JPY one-off",
+    );
+    expect(c.querySelector(".LedgerStats__fixed")!.textContent).toContain(
+      "fixed costs & one-offs in graphs",
+    );
+    await v.sizes("phone stats, one-off");
   });
 
   it("stats at medium width: insights open in the aside", async () => {

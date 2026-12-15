@@ -18,6 +18,8 @@ type MonthDocs = Readonly<
 export type PeriodAggregate = {
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
+  /** One-offs, already in byCategory; absent when there are none. */
+  oneOffByCategory?: Record<string, CurrencyAmounts>;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -35,6 +37,7 @@ export const aggregatePeriod = (
 ): PeriodAggregate => {
   const totals: CurrencyAmounts = {};
   const byCategory: Record<string, CurrencyAmounts> = {};
+  const oneOffByCategory: Record<string, CurrencyAmounts> = {};
   for (const m of months) {
     const doc = byMonth[m];
     if (!doc) continue;
@@ -42,8 +45,13 @@ export const aggregatePeriod = (
     for (const [id, amounts] of Object.entries(doc.byCategory ?? {})) {
       addInto((byCategory[id] ??= {}), amounts);
     }
+    for (const [id, amounts] of Object.entries(doc.oneOffByCategory ?? {})) {
+      addInto((oneOffByCategory[id] ??= {}), amounts);
+    }
   }
-  return { totals, byCategory };
+  return Object.keys(oneOffByCategory).length
+    ? { totals, byCategory, oneOffByCategory }
+    : { totals, byCategory };
 };
 
 /**

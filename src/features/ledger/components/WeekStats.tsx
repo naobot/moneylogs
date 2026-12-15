@@ -26,8 +26,8 @@ import FixedCostsSwitch from "./FixedCostsSwitch";
 import { useChartFixed } from "./useChartFixed";
 import PaymentsSwitch from "./PaymentsSwitch";
 import { useChartPayments } from "./useChartPayments";
-import { isPayment } from "../../../../functions/src/ledgerAggregate";
-import { chartHiddenIds, fixedIdsOf, withoutFixed } from "@/utils/fixedCosts";
+import { isOneOff, isPayment } from "../../../../functions/src/ledgerAggregate";
+import { chartHiddenIds, fixedIdsOf, rollupsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
 import StatsSummary from "./StatsSummary";
 import Totals from "./Totals";
 
@@ -116,10 +116,11 @@ export const WeekStats = ({
   // The graphs (day by day, by person) can leave fixed costs out, and loans and paybacks.
   const fixed = fixedIdsOf(categories);
   const hasPayments = entries.some(isPayment);
+  const hasOneOffs = entries.some(isOneOff);
   const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
   const chartAgg = !hidden.size
     ? agg
-    : aggregateWeek(days, withoutFixed(entries, hidden), withoutFixed(rollups, hidden));
+    : aggregateWeek(days, withoutFixed(entries, hidden), rollupsWithoutFixed(rollups, hidden));
   const isShared = (ledger.memberUids?.length ?? 0) > 1;
   const people = isShared ? memberShares(chartAgg, currency, memberNames(entries, rollups)) : [];
 
@@ -187,7 +188,14 @@ export const WeekStats = ({
             onManage={onManageCategories}
           />
 
-          {fixed.size > 0 && <FixedCostsSwitch checked={fixedShown} onChange={setFixedShown} />}
+          {(fixed.size > 0 || hasOneOffs) && (
+            <FixedCostsSwitch
+              checked={fixedShown}
+              onChange={setFixedShown}
+              fixed={fixed.size > 0}
+              oneOffs={hasOneOffs}
+            />
+          )}
           {hasPayments && <PaymentsSwitch checked={paymentsShown} onChange={setPaymentsShown} />}
 
           <section className="LedgerStats__section" aria-label="Day by day">

@@ -220,6 +220,8 @@ export type EntryFormValues = {
   split?: EntrySplit | null;
   /** Split costs: a person without an account who paid; absent, you did. */
   paidBy?: string;
+  /** "Don't count in my budget" (LedgerEntry.oneOff). */
+  oneOff?: boolean;
 };
 
 /** Convert form strings to an entry input; the amount is NaN when it doesn't parse. */
@@ -233,4 +235,6 @@ export const toEntryInput = (values: EntryFormValues): LedgerEntryInput => ({
   // Income is never split, and only spending can be paid by someone else.
   ...(values.split && values.categoryId !== INCOME_CATEGORY ? { split: values.split } : {}),
   ...(values.paidBy && values.kind !== "credit" ? { paidBy: values.paidBy } : {}),
+  // Income is never in a budget to begin with.
+  ...(values.oneOff && values.categoryId !== INCOME_CATEGORY ? { oneOff: true } : {}),
 });

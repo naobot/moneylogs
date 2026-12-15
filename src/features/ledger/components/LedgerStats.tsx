@@ -54,7 +54,13 @@ import { useChartFixed } from "./useChartFixed";
 import PaymentsSwitch from "./PaymentsSwitch";
 import { useChartPayments } from "./useChartPayments";
 import { isPayment } from "../../../../functions/src/ledgerAggregate";
-import { chartHiddenIds, fixedIdsOf, totalsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
+import {
+  chartHiddenIds,
+  fixedIdsOf,
+  rollupsWithoutFixed,
+  totalsWithoutFixed,
+  withoutFixed,
+} from "@/utils/fixedCosts";
 
 const TREND_MONTHS = 6;
 const NO_ROLLUPS: ReadonlyArray<LedgerRollup> = [];
@@ -142,11 +148,14 @@ export const LedgerStatsPanel = ({
   // and paybacks (split costs).
   const fixed = fixedIdsOf(categories);
   const hasPayments = entries.some(isPayment);
+  const hasOneOffs = !!agg.oneOffByCategory;
   const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
   const hiddenKey = [...hidden].join();
   const chartAgg = useMemo(
     () =>
-      hiddenKey ? mergeMonth(withoutFixed(entries, hidden), withoutFixed(rollups, hidden)) : agg,
+      hiddenKey
+        ? mergeMonth(withoutFixed(entries, hidden), rollupsWithoutFixed(rollups, hidden))
+        : agg,
     // hidden is rebuilt each render; its ids (hiddenKey) are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [agg, entries, rollups, hiddenKey],
@@ -283,8 +292,13 @@ export const LedgerStatsPanel = ({
             />
           )}
 
-          {hasEntries && fixed.size > 0 && (
-            <FixedCostsSwitch checked={fixedShown} onChange={setFixedShown} />
+          {hasEntries && (fixed.size > 0 || hasOneOffs) && (
+            <FixedCostsSwitch
+              checked={fixedShown}
+              onChange={setFixedShown}
+              fixed={fixed.size > 0}
+              oneOffs={hasOneOffs}
+            />
           )}
           {hasEntries && hasPayments && (
             <PaymentsSwitch checked={paymentsShown} onChange={setPaymentsShown} />
@@ -361,7 +375,7 @@ export const ShareRows = ({
   showPace = false,
   markUnbudgeted = false,
 }: {
-  rows: Array<Share & Partial<Pick<SortedCategoryRow, "budget" | "over" | "pace">>>;
+  rows: Array<Share & Partial<Pick<SortedCategoryRow, "budget" | "over" | "pace" | "oneOff">>>;
   currency: Currency;
   label: string;
   /** Category rows: each row's fill in the stacked bar, shown as a key swatch. */
@@ -450,7 +464,18 @@ export const ShareRows = ({
               <span className="LedgerStats__shares__budget">
                 {budgeted
                   ? `of ${formatAmount(row.budget!, currency)}`
-                  : markUnbudgeted && "no budget"}
+                  : markUnbudgeted && (
+                      <span className="LedgerStats__shares__noBudget">no budget</span>
+                    )}
+                {/* Spent here, but counted in no budget: said beside it, not in it. */}
+                {!!row.oneOff && (
+                  <span className="LedgerStats__shares__oneOff">
+                    {(budgeted || markUnbudgeted) && (
+                      <span className="LedgerStats__shares__sep"> · </span>
+                    )}
+                    +{formatAmount(row.oneOff, currency)} one-off
+                  </span>
+                )}
               </span>
             </>
           )}
@@ -654,6 +679,7 @@ const BudgetSection = ({
             </span>
           </li>
         )}
+        {budget.oneOff > 0 && <li>One-offs: {format(budget.oneOff)}, not in the budget.</li>}
       </ul>
       <p className="LedgerStats__note">
         {budget.isTotal

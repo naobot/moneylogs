@@ -75,6 +75,9 @@ type EntryListProps = {
   onEditPayment?: (entry: LedgerEntry) => void;
 };
 
+/** The mark on a one-off's row (LedgerEntry.oneOff): kept out of budgets. */
+const ONE_OFF_MARK = "one-off";
+
 export const EntryList = ({
   entries,
   categories,
@@ -219,6 +222,7 @@ export const EntryList = ({
               payment ? "loans & paybacks" : null,
               paidByName ? `paid by ${paidByName}` : null,
               mark,
+              entry.oneOff && !payment ? ONE_OFF_MARK : null,
             ].filter((m): m is string => !!m);
             if (editingId === entry.id) {
               return (
@@ -240,6 +244,7 @@ export const EntryList = ({
                       note: entry.note ?? "",
                       split: entry.split ?? null,
                       paidBy: entry.paidBy,
+                      oneOff: entry.oneOff === true,
                     }}
                     splitting={splitting}
                     onSubmit={async (input) => {
@@ -285,7 +290,12 @@ export const EntryList = ({
                         </span>
                       )}
                       {marks.map((m, i) => (
-                        <span key={m} className="EntryList__splitMark">
+                        <span
+                          key={m}
+                          className={cx("EntryList__splitMark", {
+                            EntryList__oneOffMark: m === ONE_OFF_MARK,
+                          })}
+                        >
                           {entry.note || showAuthors || i > 0 ? " · " : ""}
                           {m}
                         </span>
