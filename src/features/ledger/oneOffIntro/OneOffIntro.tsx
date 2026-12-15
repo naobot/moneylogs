@@ -19,7 +19,7 @@ import "./OneOffIntro.scss";
  */
 
 /** Where the slides were opened from, for analytics. */
-export type OneOffIntroFrom = "home";
+export type OneOffIntroFrom = "home" | "badge";
 
 // ---- picture parts -------------------------------------------------------------
 
@@ -72,7 +72,7 @@ const Badge = ({ icon }: { icon?: boolean }) => (
 
 // ---- the slides ----------------------------------------------------------------
 
-/** What's new, first: the slides only ever open by themselves on Home. */
+/** What's new, first when the slides open by themselves on Home. */
 const WELCOME_SLIDE: Slide = {
   id: "welcome",
   heading: "introducing one-offs!",
@@ -282,7 +282,7 @@ export const OneOffIntro = ({
     <Slides
       isOpen={isOpen}
       title="one-offs"
-      slides={[WELCOME_SLIDE, ...ONE_OFF_SLIDES]}
+      slides={from === "home" ? [WELCOME_SLIDE, ...ONE_OFF_SLIDES] : ONE_OFF_SLIDES}
       onClose={close}
     />
   );
