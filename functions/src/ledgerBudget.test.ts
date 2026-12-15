@@ -428,3 +428,84 @@ describe("totalsLessFixed", () => {
     expect(totalsLessFixed(undefined, undefined, new Set(["housing"]))).toEqual({});
   });
 });
+
+describe("one-offs", () => {
+  // A 1,500 laptop in shopping (budget 200), marked one-off, beside 120 of everyday shopping.
+  const byCategory = { shopping: { CAD: 1620 }, misc: { CAD: 100 } };
+  const oneOffByCategory = { shopping: { CAD: 1500 } };
+  const shopping = [{ id: "shopping", name: "Shopping", budget: { CAD: 200 } }];
+
+  it("come out of their category and onto no line, with or without a total", () => {
+    const withTotal = budgetLines({
+      budgets: [["shopping", 200]],
+      total: 1000,
+      byCategory,
+      oneOffByCategory,
+      currency: "CAD",
+    });
+    expect(withTotal.budget).toBe(1000);
+    expect(withTotal.oneOff).toBe(1500);
+    expect(withTotal.spentIn("shopping")).toBe(120);
+    expect(withTotal.spentIn(UNALLOCATED)).toBe(100);
+    const withoutTotal = budgetLines({
+      budgets: [["shopping", 200]],
+      total: null,
+      byCategory,
+      oneOffByCategory,
+      currency: "CAD",
+    });
+    expect(withoutTotal.budget).toBe(200);
+    expect(withoutTotal.spentIn("shopping")).toBe(120);
+  });
+
+  it("never set off a category's or the total's alerts", () => {
+    const alerts = budgetAlerts({
+      ledgerId: "l1",
+      ledgerName: "Household",
+      month: "2026-11",
+      categories: shopping,
+      totals: { CAD: 1000 },
+      byCategory,
+      oneOffByCategory,
+      now: at("2026-11-03T12:00:00Z"),
+    });
+    expect(alerts).toEqual([]);
+  });
+
+  it("leave the find pace alone", () => {
+    const args = {
+      categories: shopping,
+      totals: { CAD: 1000 },
+      byCategory,
+      month: "2026-11",
+      now: at("2026-11-15T12:00:00Z"),
+    };
+    expect(budgetPaceRatio({ ...args, oneOffByCategory })).toBeLessThan(1);
+    expect(budgetPaceRatio(args)).toBeGreaterThan(1);
+  });
+
+  it("don't swell next month's set-aside for an unbudgeted fixed cost", () => {
+    // Rent was 1,000 last month, plus a one-off 3,000 for a new boiler.
+    const { lines } = budgetLines({
+      budgets: [],
+      total: 2000,
+      byCategory: {},
+      currency: "CAD",
+      fixedIds: new Set(["housing"]),
+      previousByCategory: { housing: { CAD: 4000 } },
+      previousOneOffByCategory: { housing: { CAD: 3000 } },
+    });
+    expect(lines.get("housing")).toBe(1000);
+  });
+
+  it("are out of everyday totals, once even in a fixed category", () => {
+    expect(
+      totalsLessFixed(
+        { CAD: 5720 },
+        { housing: { CAD: 4000 }, ...byCategory },
+        new Set(["housing"]),
+        { housing: { CAD: 3000 }, ...oneOffByCategory },
+      ),
+    ).toEqual({ CAD: 220 });
+  });
+});

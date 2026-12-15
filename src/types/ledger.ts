@@ -140,6 +140,11 @@ export type LedgerEntry = {
   /** A payment's two sides (kind "payment"): a member's uid or a person's id. */
   from?: string;
   to?: string;
+  /**
+   * "Don't count in my budget": an exceptional purchase kept out of budgets and habits,
+   * like a fixed cost nobody expected (isOneOff). Only ever true; unset otherwise.
+   */
+  oneOff?: true;
 };
 
 /**
@@ -178,8 +183,13 @@ export type LedgerMonth = {
   income?: CurrencyAmounts;
   /** Payments per day, already inside byDay and totals (see withoutPayments). */
   paymentsByDay?: Record<string, CurrencyAmounts>;
-  /** byDay split by category (see withoutFixedCosts). Absent on months summarised before Dec 2026. */
+  /**
+   * byDay split by category (see withoutFixedCosts), one-offs under ONE_OFF_LINE. Absent on
+   * months summarised before Dec 2026.
+   */
   byDayCategory?: Record<string, Record<string, CurrencyAmounts>>;
+  /** One-offs per category, already inside byCategory (see isOneOff). Absent: none. */
+  oneOffByCategory?: Record<string, CurrencyAmounts>;
   /** Split costs: balances this month, per participant (+ owed, − owes). */
   splitNet?: Record<string, CurrencyAmounts>;
   computedAt: Timestamp;
@@ -198,6 +208,8 @@ export type LedgerRollup = Omit<LedgerMonth, "rolledUp"> & {
   linkId: string;
   categoryId: string;
   countByDay: Record<string, number>; // entries per day, keyed "DD"
+  /** One-offs per day, already in byDay. Absent: none. */
+  oneOffByDay?: Record<string, CurrencyAmounts>;
   names?: Record<string, string>; // counted authors' display names, by uid
   /** The link has ended: this month keeps its totals and is never rebuilt. */
   frozen?: boolean;

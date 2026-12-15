@@ -16,6 +16,7 @@ import {
   monthlySeries,
   sortCategoryRows,
   spentThroughDay,
+  topFlexibleCategory,
 } from "@/utils/ledgerStats";
 import { LedgerCategory, LedgerEntry } from "@/types/ledger";
 
@@ -393,6 +394,38 @@ describe("budgets", () => {
         categories: BUDGETED,
       }),
     ).toBeNull();
+  });
+});
+
+describe("one-offs in the budget", () => {
+  const categories: LedgerCategory[] = [
+    { id: "food", name: "Food", order: 0, budget: { JPY: 60000 } },
+    { id: "shopping", name: "Shopping", order: 1, budget: { JPY: 20000 } },
+  ];
+  const plain = [e(30000, "JPY", "food", "2026-11-02"), e(5000, "JPY", "shopping", "2026-11-03")];
+  const laptop = { ...e(180000, "JPY", "shopping", "2026-11-04"), oneOff: true } as LedgerEntry;
+  const summary = (entries: LedgerEntry[], totals?: { JPY: number }) =>
+    budgetSummary({
+      month: "2026-11",
+      today: "2026-11-10",
+      currency: "JPY",
+      agg: aggregateEntries(entries),
+      categories,
+      totals,
+    })!;
+
+  it("leave every budget figure as if they were never spent, and say what they came to", () => {
+    for (const totals of [undefined, { JPY: 100000 }]) {
+      const without = summary(plain, totals);
+      const withLaptop = summary([...plain, laptop], totals);
+      expect(withLaptop).toEqual({ ...without, oneOff: 180000 });
+      expect(without.oneOff).toBe(0);
+    }
+  });
+
+  it("are no one's favourite category", () => {
+    const agg = aggregateEntries([...plain, laptop]);
+    expect(topFlexibleCategory(agg, "JPY", categories)?.id).toBe("food");
   });
 });
 

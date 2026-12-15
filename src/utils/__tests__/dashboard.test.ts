@@ -248,9 +248,9 @@ describe("budgetFact", () => {
     // Without last month: nothing set aside yet, 6,200 of 20,000.
     expect(budgetFact({ ...base, ledger })).toBe("31% of budget");
     // With it: 6,200 of the 10,000 left after rent.
-    expect(budgetFact({ ...base, ledger, previousByCategory: { housing: { JPY: 10000 } } })).toBe(
-      "62% of budget",
-    );
+    expect(
+      budgetFact({ ...base, ledger, previous: { byCategory: { housing: { JPY: 10000 } } } }),
+    ).toBe("62% of budget");
   });
 });
 
@@ -278,6 +278,25 @@ describe("everydaySpent", () => {
       everydaySpent({ ledger, totals: { JPY: 6200 }, byCategory: { food: { JPY: 6200 } } }),
     ).toBeNull();
     expect(everydaySpent({ ledger, totals: {}, byCategory: {} })).toBeNull();
+  });
+
+  it("leaves one-offs out too, and says so", () => {
+    expect(
+      everydaySpent({
+        ledger,
+        totals: { JPY: 51200 },
+        byCategory: { food: { JPY: 51200 } },
+        oneOffByCategory: { food: { JPY: 50000 } },
+      }),
+    ).toBe("1,200 JPY without one-offs");
+    expect(
+      everydaySpent({
+        ledger,
+        totals: { JPY: 146200 },
+        byCategory: { housing: { JPY: 95000 }, food: { JPY: 51200 } },
+        oneOffByCategory: { food: { JPY: 50000 } },
+      }),
+    ).toBe("1,200 JPY without fixed costs and one-offs");
   });
 
   it("follows the log's own choice of fixed categories", () => {

@@ -699,11 +699,13 @@ service cloud.firestore {
         // its category, or income under the reserved '__income' id, which only credits use.
         // Split costs: `split` (its proportions), `paidBy` (a person without an account
         // paid, never another member), and a payment's `from` / `to` under '__payments'.
+        // oneOff: kept out of budgets (functions/src/ledgerAggregate.ts isOneOff); only
+        // true, and never on income or a payment.
         return d.keys().hasOnly(
                ['amount', 'currency', 'categoryId', 'date', 'month', 'note', 'kind',
                 'author', 'authorUid', 'authorName', 'createdAt', 'updatedAt',
                 'importSource', 'importBatchId', 'scheduleId', 'position',
-                'split', 'paidBy', 'from', 'to'])
+                'split', 'paidBy', 'from', 'to', 'oneOff'])
           && d.keys().hasAll(
                ['amount', 'currency', 'categoryId', 'date', 'month',
                 'author', 'authorUid', 'authorName', 'createdAt', 'updatedAt'])
@@ -720,6 +722,9 @@ service cloud.firestore {
               || (!('kind' in d) && d.paidBy is string && d.paidBy.matches('^p-.*')
                   && d.paidBy in ids))
           && (!('split' in d) || validEntrySplit(d.split, ids))
+          && (!('oneOff' in d)
+              || (d.oneOff == true && d.get('kind', null) != 'payment'
+                  && d.categoryId != '__income'))
           && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
           && d.date is string && d.date.matches('^' + d.month + '-(0[1-9]|[12][0-9]|3[01])$')
           && (!('note' in d) || (d.note is string && d.note.size() <= 140))

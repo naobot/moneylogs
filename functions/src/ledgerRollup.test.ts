@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vite-plus/test";
-import { aggregateMonth, INCOME_CATEGORY } from "./ledgerAggregate";
+import { aggregateMonth, INCOME_CATEGORY, ONE_OFF_LINE } from "./ledgerAggregate";
 import {
   addLinkedCategory,
   countedUids,
@@ -393,5 +393,35 @@ describe("planLinkCleanup", () => {
         horizon: "2026-11",
       }),
     ).toEqual({ keep: ["2026-10", "2026-11"], drop: [] });
+  });
+});
+
+describe("one-offs in roll-ups", () => {
+  it("stay one-offs in the parent, under the one-off line on their days", () => {
+    const own = aggregateMonth([{ ...e(300, "CAD", "food", "alice", "2026-11-03"), oneOff: true }]);
+    const rollup = rollupFor(
+      [
+        e(42, "CAD", "s", "alice", "2026-11-03"),
+        { ...e(900, "CAD", "s", "alice", "2026-11-03"), oneOff: true },
+      ],
+      ["alice"],
+      "sublog-biz",
+    );
+    expect(rollup.oneOffByDay).toEqual({ "03": { CAD: 900 } });
+    expect(rollup.oneOffByCategory).toEqual({ "sublog-biz": { CAD: 900 } });
+    const merged = mergeRollups(own, [{ categoryId: "sublog-biz", ...rollup }]);
+    expect(merged.oneOffByCategory).toEqual({ food: { CAD: 300 }, "sublog-biz": { CAD: 900 } });
+    expect(merged.byCategory["sublog-biz"]).toEqual({ CAD: 942 });
+    expect(merged.byDayCategory).toEqual({
+      "03": { "sublog-biz": { CAD: 42 }, [ONE_OFF_LINE]: { CAD: 1200 } },
+    });
+    // The parent's own figures are copied, not shared.
+    expect(own.oneOffByCategory).toEqual({ food: { CAD: 300 } });
+  });
+
+  it("leave a roll-up without any as it was", () => {
+    const rollup = rollupFor([e(42, "CAD", "s", "alice", "2026-11-03")], ["alice"], "sublog-biz");
+    expect(rollup.oneOffByDay).toBeUndefined();
+    expect(rollup.oneOffByCategory).toBeUndefined();
   });
 });

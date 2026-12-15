@@ -100,6 +100,29 @@ describe("periodBudget", () => {
     ]);
   });
 
+  it("leaves one-offs out of every month's spending, with a total or without", () => {
+    const snapshots: BudgetSnapshot[] = [
+      { month: "2026-10", budgets: { food: { CAD: 300 } }, names: { food: "Food" } },
+    ];
+    // November: 150 of food, plus a 900 one-off in food and a 200 one-off in fun.
+    const november = {
+      ...doc({ food: { CAD: 1050 }, fun: { CAD: 200 } }),
+      oneOffByCategory: { food: { CAD: 900 }, fun: { CAD: 200 } },
+    };
+    for (const totals of [undefined, { CAD: 600 }]) {
+      const result = periodBudget({
+        months: Q4,
+        currentMonth: "2026-11",
+        byMonth: { ...byMonth, "2026-11": november },
+        categories: cats,
+        totals,
+        snapshots,
+        currency: "CAD",
+      })!;
+      expect(result.months[1]).toMatchObject({ month: "2026-11", spent: 150, over: false });
+    }
+  });
+
   it("is null when no begun month had a budget in the currency", () => {
     expect(
       periodBudget({
