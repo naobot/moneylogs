@@ -193,7 +193,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
         )}
       </section>
 
-      {(upcoming.length > 0 || recent.length > 0) && (
+      {(upcoming.length > 0 || pastCount > 0) && (
         <div className="Dashboard__lists">
           {upcoming.length > 0 && (
             <section className="Dashboard__section" aria-labelledby="dashboard-upcoming">
@@ -211,7 +211,9 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
             </section>
           )}
 
-          {recent.length > 0 && (
+          {/* Whenever anything has ended, even if it's all still up in "now" as just
+              ended: the section keeps the way to the full history on /me. */}
+          {pastCount > 0 && (
             <section className="Dashboard__section" aria-labelledby="dashboard-recent">
               <SectionLabel
                 id="dashboard-recent"
@@ -227,17 +229,21 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
               >
                 recently ended
               </SectionLabel>
-              <div className="Dashboard__rows">
-                {recent.map((group) => (
-                  <LogRow
-                    key={group.id}
-                    to={`/g/${group.id}`}
-                    title={group.title}
-                    detail={groupTiming(group, "past", user?.timezone)}
-                    past
-                  />
-                ))}
-              </div>
+              {recent.length > 0 ? (
+                <div className="Dashboard__rows">
+                  {recent.map((group) => (
+                    <LogRow
+                      key={group.id}
+                      to={`/g/${group.id}`}
+                      title={group.title}
+                      detail={groupTiming(group, "past", user?.timezone)}
+                      past
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="Dashboard__empty">Nothing else ended lately.</p>
+              )}
             </section>
           )}
         </div>

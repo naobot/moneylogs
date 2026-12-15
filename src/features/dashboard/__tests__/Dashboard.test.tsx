@@ -140,6 +140,16 @@ describe("Dashboard", () => {
     expect(osaka.querySelector(".LogCard__badge")).toBeNull();
   });
 
+  it("keeps the way to the full history when every ended log is still a card", () => {
+    render([group("tokyo", -5, -1)]);
+    expect(cards("large")).toHaveLength(1);
+    expect(container.textContent).toContain("recently ended");
+    expect(container.textContent).toContain("Nothing else ended lately.");
+    expect(container.querySelector('a[href="/me#logs"]')?.getAttribute("aria-label")).toBe(
+      "see all 1 in my logs",
+    );
+  });
+
   it("hides empty optional sections", () => {
     render([group("tokyo", -2, 5)]);
     expect(container.textContent).not.toContain("coming up");
