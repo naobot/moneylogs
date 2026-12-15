@@ -182,6 +182,86 @@ describe("lines about today", () => {
   });
 });
 
+describe("lines about today next to the month", () => {
+  const day = (d: Partial<DayFacts>, f: Partial<BuddyFacts> = {}): BuddyFacts => ({
+    ...budgetFacts,
+    ...f,
+    day: {
+      spending: "usual",
+      yesterday: "usual",
+      noSpend: false,
+      weekday: 2,
+      month: 6,
+      dayOfMonth: 12,
+      partOfDay: "afternoon",
+      ...d,
+    },
+  });
+  const joined = (facts: BuddyFacts) => dayLines(facts).join(" ");
+
+  it("puts a big day next to the month's budget", () => {
+    expect(joined(day({ spending: "heavy" }, { used: 0.3 }))).toMatch(/still has lots of room/);
+    expect(joined(day({ spending: "heavy" }, { used: 0.8 }))).not.toMatch(/lots of room/);
+    expect(joined(day({ spending: "heavy" }))).toMatch(/was it Food again/);
+  });
+
+  it("cheers a light day when the month needs one", () => {
+    expect(joined(day({ spending: "light" }, { used: 0.95 }))).toMatch(/perfect timing/);
+    expect(joined(day({ spending: "light" }, { change: 0.25 }))).toMatch(/running ahead of last/);
+    expect(joined(day({ spending: "light" }, { change: -0.2 }))).not.toMatch(/running ahead/);
+  });
+
+  it("knows the week and the month's last stretch", () => {
+    expect(joined(day({ weekday: 5 }, { used: 0.8 }))).toMatch(/budget's looking a bit thin/);
+    expect(joined(day({ weekday: 1 }, { change: -0.2 }))).toMatch(/under last month so far/);
+    expect(joined(day({}, { daysLeft: 4 }))).toMatch(/last stretch/);
+    expect(joined(day({}, { daysLeft: 1 }))).not.toMatch(/last stretch/);
+  });
+
+  it("never judges the month in a shared log", () => {
+    const shared = (d: Partial<DayFacts>, f: Partial<BuddyFacts>) =>
+      joined(day(d, { ...f, shared: true }));
+    expect(shared({ spending: "heavy" }, { used: 0.3 })).not.toMatch(/room|Food again/);
+    expect(shared({ spending: "light" }, { used: 0.95, change: 0.25 })).not.toMatch(
+      /perfect timing|running ahead/,
+    );
+    expect(shared({ weekday: 5 }, { used: 0.8 })).not.toMatch(/looking a bit thin/);
+    expect(shared({ weekday: 1 }, { change: -0.2 })).not.toMatch(/last month/);
+  });
+
+  it("compares today with yesterday both ways", () => {
+    expect(joined(day({ spending: "heavy", yesterday: "light" }))).toMatch(/jumped up a bit/);
+    expect(joined(day({ spending: "usual", yesterday: "heavy" }))).toMatch(/back to a normal day/);
+    expect(joined(day({ spending: "light", yesterday: "light" }))).toMatch(/on a roll/);
+  });
+});
+
+describe("more month lines", () => {
+  const month = (mood: BuddyState["mood"], facts: BuddyFacts) =>
+    Array.from({ length: 12 }, (_, nth) => say(mood, { ...facts, day: undefined }, nth));
+
+  it("says when the month will land inside the budget", () => {
+    expect(month("happy", { ...budgetFacts, projected: 900 }).join(" ")).toMatch(
+      /land inside the budget/,
+    );
+    expect(month("happy", budgetFacts).join(" ")).not.toMatch(/land inside/);
+  });
+
+  it("matches the month's stage", () => {
+    expect(month("happy", { ...budgetFacts, daysLeft: 5 }).join(" ")).toMatch(/winding down/);
+    expect(month("happy", budgetFacts).join(" ")).toMatch(/a good, calm month/);
+    expect(month("worried", { ...budgetFacts, daysLeft: 5 }).join(" ")).toMatch(
+      /not much month left/,
+    );
+  });
+
+  it("keeps the new shared lines neutral", () => {
+    for (const line of month("content", { ...budgetFacts, shared: true, daysLeft: 3 })) {
+      expect(line).not.toMatch(/run past|last month|on track|too fast|amazing|a lot…/);
+    }
+  });
+});
+
 describe("lines about the calendar", () => {
   const on = (month: number, dayOfMonth: number, weekday = 2): BuddyFacts => ({
     ...bareFacts,

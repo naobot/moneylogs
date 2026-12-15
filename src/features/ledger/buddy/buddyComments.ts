@@ -64,18 +64,40 @@ const favourite: Line = (f) =>
 const noBudget: Line = (f) =>
   f.hasBudget ? null : "psst… we could set a budget in categories. i'd keep an eye on it for you!";
 
+/** Budgeted and on course to land inside it. */
+const landingInside: Line = (f) =>
+  f.hasBudget &&
+  typeof f.projected === "number" &&
+  typeof f.budget === "number" &&
+  f.projected <= f.budget
+    ? "at this rate we'll land inside the budget, with a little room to spare ♪"
+    : null;
+
+/** Early in the month, when there's time for anything. */
+const earlyDays: Line = (f) =>
+  f.daysLeft > 17 ? "early days yet. plenty of month to keep things easy~" : null;
+
 const LINES: Record<BuddyMood, Line[]> = {
   delighted: [
     (f) => (used(f) ? `${used(f)} we're doing amazing!!` : "we're doing amazing this month!!"),
     streak,
     vsLastMonth,
     () => "you're the best human. i might nap on the receipts out of sheer joy~",
+    (f) => (f.hasBudget ? "the budget's so roomy this month, i could roll around in it~" : null),
+    () => "this month is going beautifully. i'm framing it. *proud whiskers*",
+    landingInside,
   ],
   happy: [
     (f) => (used(f) ? `${used(f)} right on track ♪` : "things are looking good this month ♪"),
     streak,
     vsLastMonth,
     () => "nice and steady. i approve! *purrs*",
+    (f) =>
+      f.daysLeft <= 9
+        ? "the month's winding down and we're still comfy. lovely ♪"
+        : "a good, calm month so far. i like calm months~",
+    favourite,
+    landingInside,
   ],
   content: [
     used,
@@ -83,6 +105,9 @@ const LINES: Record<BuddyMood, Line[]> = {
     () => "everything's about where it should be. mrrp~",
     favourite,
     noBudget,
+    earlyDays,
+    landingInside,
+    () => "not too fast, not too slow. the goldilocks of months~",
   ],
   wary: [
     (f) => (used(f) ? `hmm… ${used(f)}` : "hmm… things are moving a little quick."),
@@ -90,12 +115,25 @@ const LINES: Record<BuddyMood, Line[]> = {
     favourite,
     () => "we're going a tiny bit fast. i'm watching… very closely.",
     noBudget,
+    (f) =>
+      f.daysLeft > 9
+        ? "still plenty of month to even things out. a few quiet days would do it~"
+        : null,
+    (f) =>
+      f.topCategory
+        ? `${f.topCategory} is getting a lot of love this month… maybe a teeny bit less?`
+        : null,
   ],
   worried: [
     overPace,
     (f) => (used(f) ? `${used(f)} that's a lot…` : vsLastMonth(f)),
     favourite,
     () => "maybe a quiet week or two? for me? (´・ω・`)",
+    (f) =>
+      f.daysLeft <= 9
+        ? "not much month left, and not much budget either… we can do this, gently."
+        : "i made a list of free things to do. it's mostly naps. (´・ω・`)",
+    () => "one quiet day at a time. i'll be right here keeping count~",
   ],
   alarmed: [
     () => "we've gone over the budget!! my fur is standing on end!",
@@ -105,11 +143,15 @@ const LINES: Record<BuddyMood, Line[]> = {
         : "over budget… but the month's nearly over. fresh start soon?",
     favourite,
     () => "the budget got knocked right off the table. *hiss*",
+    () => "deep breaths, human. over isn't the end. every quiet day still helps ♡",
+    (f) =>
+      f.daysLeft <= 4 ? "almost a new month… a fresh budget is just around the corner~" : null,
   ],
   idle: [
     () => "nothing logged this month yet. i'm just waiting here… patiently. ｼﾞｰ",
     noBudget,
     () => "a brand new month! no crumbs to chase yet~",
+    () => "nothing yet… i've polished every receipt slot twice. ✧",
   ],
 };
 
@@ -125,6 +167,9 @@ export const SHARED_LINES: Line[] = [
   () => "a shared log! i'm just counting crumbs here, no judging~",
   () => "everyone's receipts end up in my paws here. i keep them very tidy ♪",
   noBudget,
+  () => "the more everyone logs, the clearer the picture. i love a clear picture ♪",
+  (f) =>
+    f.daysLeft <= 4 ? "the month's nearly done. i'll have everyone's totals tidied up~" : null,
 ];
 
 /**
@@ -216,6 +261,69 @@ const DAY_LINES: DayLine[] = [
   (d) =>
     d.dayOfMonth === 15
       ? "halfway through the month already? time flies when you're counting crumbs."
+      : null,
+
+  // More about today's spending.
+  (d) =>
+    d.spending === "light" && d.partOfDay === "afternoon"
+      ? "a light morning behind us. the afternoon's all yours~"
+      : null,
+  (d) =>
+    d.spending === "usual" && d.partOfDay === "evening"
+      ? "a regular sort of day, all written down. tidy work, human ♪"
+      : null,
+  (d) =>
+    d.spending === "heavy" && d.partOfDay === "evening"
+      ? "a big day, but it's all logged. that's the important part ♡"
+      : null,
+  (d) =>
+    d.spending === "unknown" ? "i saw that entry! i have my paws on today's receipts~" : null,
+  (d) =>
+    d.spending === "heavy" && (d.yesterday === "light" || d.yesterday === "usual")
+      ? "today jumped up a bit next to yesterday. all good, just noticing~"
+      : null,
+  (d) =>
+    d.spending === "usual" && d.yesterday === "heavy"
+      ? "back to a normal day after yesterday's big one. steady again ♪"
+      : null,
+  (d) =>
+    d.spending === "light" && d.yesterday === "light"
+      ? "two light days in a row! i think we're on a roll ♪"
+      : null,
+
+  // Today next to the month. Not in shared logs: the month's totals are everyone's.
+  (d, f) =>
+    !f.shared && d.spending === "heavy" && f.hasBudget && typeof f.used === "number" && f.used < 0.5
+      ? "a big day, but the month's budget still has lots of room. no fuss~"
+      : null,
+  (d, f) =>
+    !f.shared &&
+    d.spending === "light" &&
+    f.hasBudget &&
+    typeof f.used === "number" &&
+    f.used >= 0.9 &&
+    f.used <= 1
+      ? "a light day right when the budget's tight. perfect timing ♡"
+      : null,
+  (d, f) =>
+    !f.shared && d.spending === "light" && typeof f.change === "number" && f.change > 0.1
+      ? "this month's been running ahead of last, so a light day like this really helps ♪"
+      : null,
+  (d, f) =>
+    !f.shared && d.spending === "heavy" && f.topCategory
+      ? `a big day… was it ${f.topCategory} again? (=^･ω･^=)`
+      : null,
+  (d, f) =>
+    !f.shared && d.weekday === 5 && f.hasBudget && typeof f.used === "number" && f.used > 0.72
+      ? "friday, and the budget's looking a bit thin… a cosy weekend in?"
+      : null,
+  (d, f) =>
+    !f.shared && d.weekday === 1 && typeof f.change === "number" && f.change < -0.1
+      ? "a new week, and we're under last month so far. let's keep it gentle ♪"
+      : null,
+  (_, f) =>
+    f.daysLeft > 1 && f.daysLeft <= 6
+      ? "the month's last stretch! let's tiptoe to the finish line~"
       : null,
 ];
 
