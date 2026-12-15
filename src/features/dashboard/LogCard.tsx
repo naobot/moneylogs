@@ -23,6 +23,8 @@ type LogCardProps = {
   when?: ReactNode;
   /** One muted fact beside the number: "62% of budget", "4 members". */
   fact?: ReactNode;
+  /** A smaller line under the number: the part of it that wasn't fixed costs. */
+  everyday?: ReactNode;
   /** A muted line under the number: what was spent in other currencies. */
   also?: ReactNode;
   /** Short facts under the title, one per line (the landing page's sample cards). */
@@ -34,7 +36,7 @@ type LogCardProps = {
 /**
  * One log happening now on Home (2026-11 audit, S5): a sheet card with a 1px frame. The
  * kind on top with its new-activity tag, the title, then this month's spend (the one
- * number) with one fact beside it. A tag means something new since your last visit, and
+ * number) with one fact beside it, and under it what of that wasn't fixed costs. A tag means something new since your last visit, and
  * turns the frame to 4px: the loudest thing on the page.
  */
 export const LogCard = ({
@@ -46,6 +48,7 @@ export const LogCard = ({
   amount,
   when,
   fact,
+  everyday,
   also,
   details = [],
   badge,
@@ -78,6 +81,7 @@ export const LogCard = ({
           {fact && <span className="LogCard__fact">{fact}</span>}
         </span>
       )}
+      {everyday && <span className="LogCard__everyday">{everyday}</span>}
       {also && <span className="LogCard__also">+ {also}</span>}
       {details.length > 0 && (
         <span className="LogCard__details">

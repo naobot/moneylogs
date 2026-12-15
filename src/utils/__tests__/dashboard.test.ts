@@ -2,6 +2,7 @@ import { describe, it, expect } from "vite-plus/test";
 import {
   arrangeDashboard,
   budgetFact,
+  everydaySpent,
   groupTiming,
   memberLabel,
   navLedgers,
@@ -250,5 +251,46 @@ describe("budgetFact", () => {
     expect(budgetFact({ ...base, ledger, previousByCategory: { housing: { JPY: 10000 } } })).toBe(
       "62% of budget",
     );
+  });
+});
+
+describe("everydaySpent", () => {
+  const ledger = {
+    defaultCurrency: "JPY",
+    categories: [
+      { id: "food", name: "food", order: 0 },
+      { id: "housing", name: "housing", order: 1 },
+    ],
+  } as unknown as Ledger;
+
+  it("gives what was spent outside fixed costs, in the main currency", () => {
+    expect(
+      everydaySpent({
+        ledger,
+        totals: { JPY: 140210, CAD: 20 },
+        byCategory: { housing: { JPY: 95000 }, food: { JPY: 45210, CAD: 20 } },
+      }),
+    ).toBe("45,210 JPY without fixed costs");
+  });
+
+  it("is null when no fixed costs were spent, or nothing in the main currency", () => {
+    expect(
+      everydaySpent({ ledger, totals: { JPY: 6200 }, byCategory: { food: { JPY: 6200 } } }),
+    ).toBeNull();
+    expect(everydaySpent({ ledger, totals: {}, byCategory: {} })).toBeNull();
+  });
+
+  it("follows the log's own choice of fixed categories", () => {
+    const notFixed = {
+      ...ledger,
+      categories: [{ id: "housing", name: "housing", order: 0, fixed: false }],
+    } as unknown as Ledger;
+    expect(
+      everydaySpent({
+        ledger: notFixed,
+        totals: { JPY: 95000 },
+        byCategory: { housing: { JPY: 95000 } },
+      }),
+    ).toBeNull();
   });
 });

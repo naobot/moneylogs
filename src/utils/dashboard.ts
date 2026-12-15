@@ -18,7 +18,8 @@ import { ArchivedLogsMap, partitionArchived } from "./archivedLogs";
 import { formatDate } from "./dateFormat";
 import { socialLogDay } from "./socialStatus";
 import { budgetSummary } from "./ledgerStats";
-import { orderedCurrencies } from "./ledgerEntries";
+import { formatAmount, orderedCurrencies } from "./ledgerEntries";
+import { fixedCategoryIds, totalsLessFixed } from "../../functions/src/ledgerBudget";
 import type { Currency, Group } from "@/types/user";
 import type { CurrencyAmounts, Ledger } from "@/types/ledger";
 
@@ -195,6 +196,29 @@ export const budgetFact = ({
   // As the log's own meter: the discretionary budget, fixed costs set aside.
   const { over, used } = budget.discretionary;
   return over ? "over budget" : `${Math.round(used * 100)}% of budget`;
+};
+
+/**
+ * The smaller line under a financial log's month total on Home: what was spent outside
+ * fixed costs (rent, bills) so far, in the main currency (mainCurrency): "45,210 JPY
+ * without fixed costs". Null when fixed costs took none of it, so the line would only
+ * repeat the total.
+ */
+export const everydaySpent = ({
+  ledger,
+  totals,
+  byCategory,
+}: {
+  ledger: Pick<Ledger, "categories" | "defaultCurrency">;
+  totals: CurrencyAmounts;
+  byCategory: Record<string, CurrencyAmounts>;
+}): string | null => {
+  const main = mainCurrency(ledger, totals);
+  const spent = totals[main];
+  if (spent === undefined) return null;
+  const everyday =
+    totalsLessFixed(totals, byCategory, fixedCategoryIds(ledger.categories ?? []))[main] ?? 0;
+  return everyday === spent ? null : `${formatAmount(everyday, main)} without fixed costs`;
 };
 
 export const memberLabel = (count: number): string =>

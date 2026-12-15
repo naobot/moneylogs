@@ -9,6 +9,7 @@ import { Ledger } from "@/types/ledger";
 import {
   arrangeDashboard,
   budgetFact,
+  everydaySpent,
   groupTiming,
   mainCurrency,
   memberLabel,
@@ -116,6 +117,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
         amount={amount}
         also={also}
         fact={budget ?? memberLabel(members)}
+        everyday={summary ? everydaySpent({ ledger, ...summary }) : null}
         badge={badgeFor(ledger.id, "financial")}
       />
     );
