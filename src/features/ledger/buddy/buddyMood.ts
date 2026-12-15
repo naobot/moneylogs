@@ -40,6 +40,8 @@ export type DayFacts = {
   noSpend: boolean;
   /** 0 = Sunday. */
   weekday: number;
+  /** 1 = January, for the calendar lines (the holiday season, Valentine's Day). */
+  month: number;
   dayOfMonth: number;
   partOfDay: PartOfDay;
   /** Where they live: only with a city saved and the setting on. */
@@ -251,6 +253,7 @@ export const buddyMood = ({
           }),
       noSpend: !!confirmedNoSpend?.has(today),
       weekday: dayjs(today).day(),
+      month: Number(today.slice(5, 7)),
       dayOfMonth: Number(today.slice(8, 10)),
       partOfDay: partOfDay(localHour),
       ...(hemisphere ? { season: seasonOf(Number(today.slice(5, 7)), hemisphere) } : {}),

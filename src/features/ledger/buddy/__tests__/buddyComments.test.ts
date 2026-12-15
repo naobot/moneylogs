@@ -121,6 +121,7 @@ describe("lines about today", () => {
       yesterday: "usual",
       noSpend: false,
       weekday: 2,
+      month: 6,
       dayOfMonth: 12,
       partOfDay: "afternoon",
       ...d,
@@ -181,6 +182,61 @@ describe("lines about today", () => {
   });
 });
 
+describe("lines about the calendar", () => {
+  const on = (month: number, dayOfMonth: number, weekday = 2): BuddyFacts => ({
+    ...bareFacts,
+    day: { noSpend: false, weekday, month, dayOfMonth, partOfDay: "afternoon" },
+  });
+  const said = (month: number, dayOfMonth: number, weekday?: number) =>
+    dayLines(on(month, dayOfMonth, weekday)).join(" | ");
+
+  it("talks about the holiday season through December", () => {
+    expect(said(12, 1)).toMatch(/holiday season/);
+    expect(said(12, 24)).toMatch(/holiday season/);
+    expect(said(12, 20)).toMatch(/almost here/);
+    expect(said(12, 10)).not.toMatch(/almost here/);
+    expect(said(12, 27)).toMatch(/after-holiday sales/);
+    expect(said(12, 31)).toMatch(/last day of the year/);
+    expect(said(1, 1)).toMatch(/happy new year/);
+    expect(said(11, 30)).not.toMatch(/holiday/);
+  });
+
+  it("warns about Valentine's Day the week before, and on the day", () => {
+    expect(said(2, 6)).not.toMatch(/valentine/);
+    expect(said(2, 7)).toMatch(/valentine's day is coming/);
+    expect(said(2, 13)).toMatch(/valentine's week/);
+    expect(said(2, 14)).toMatch(/happy valentine's day/);
+    expect(said(2, 14)).not.toMatch(/coming up/);
+    expect(said(2, 15)).toMatch(/half-price chocolate/);
+    expect(said(2, 16)).not.toMatch(/valentine/);
+  });
+
+  it("finds Black Friday and Cyber Monday by weekday", () => {
+    expect(said(11, 27, 5)).toMatch(/black friday/); // 2026
+    expect(said(11, 26, 5)).toMatch(/black friday/); // 2027
+    expect(said(11, 20, 5)).not.toMatch(/black friday/);
+    expect(said(11, 30, 1)).toMatch(/cyber monday/); // 2026
+    expect(said(12, 1, 1)).toMatch(/cyber monday/); // 2025
+    expect(said(12, 8, 1)).not.toMatch(/cyber monday/);
+  });
+
+  it("has Halloween at the end of October", () => {
+    expect(said(10, 25)).toMatch(/spooky season/);
+    expect(said(10, 31)).toMatch(/happy halloween/);
+    expect(said(10, 20)).not.toMatch(/halloween|spooky/);
+  });
+
+  it("never mentions the weather or numbers (December is summer down south)", () => {
+    for (let month = 1; month <= 12; month++) {
+      for (let dayOfMonth = 1; dayOfMonth <= 31; dayOfMonth++) {
+        for (const line of dayLines(on(month, dayOfMonth, dayOfMonth % 7))) {
+          expect(line).not.toMatch(/\d|snow|cold|winter|summer/);
+        }
+      }
+    }
+  });
+});
+
 describe("lines about where they live", () => {
   const at = (d: Partial<DayFacts>): BuddyFacts => ({
     ...bareFacts,
@@ -189,6 +245,7 @@ describe("lines about where they live", () => {
       yesterday: "usual",
       noSpend: false,
       weekday: 2,
+      month: 6,
       dayOfMonth: 12,
       partOfDay: "afternoon",
       ...d,
