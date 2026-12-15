@@ -81,7 +81,25 @@ vi.mock("@/hooks/useLedgerRollups", () => ({
               names: { u1: "Momo" },
             },
           ]
-        : [],
+        : ledger.id === "oneoff" && month === "2026-11"
+          ? [
+              // The coffee fund's month was one espresso machine, marked one-off.
+              {
+                month: "2026-11",
+                linkId: "k1",
+                categoryId: "coffee",
+                entryCount: 1,
+                totals: { JPY: 25000 },
+                byCategory: { coffee: { JPY: 25000 } },
+                byMember: { u1: { JPY: 25000 } },
+                byDay: { "24": { JPY: 25000 } },
+                oneOffByCategory: { coffee: { JPY: 25000 } },
+                oneOffByDay: { "24": { JPY: 25000 } },
+                countByDay: { "24": 1 },
+                names: { u1: "Momo" },
+              },
+            ]
+          : [],
     isLoading: false,
     isError: false,
   }),
@@ -738,8 +756,9 @@ describe("financial log screen (visual)", () => {
     v.render(screen("entries", ONE_OFF_LEDGER));
     const c = v.container;
     const summary = c.querySelector(".LedgerSummary")!;
-    // The total counts the laptop; the meter's caption is as it was without it.
-    expect(summary.querySelector(".LedgerSummary__amount")!.textContent).toContain("315,890");
+    // The total counts the laptop and the sublog's espresso machine; the meter's caption
+    // is as it was without them.
+    expect(summary.querySelector(".LedgerSummary__amount")!.textContent).toContain("340,890");
     expect(summary.querySelector(".LedgerSummary__budget")!.textContent).toContain(
       "74% of 55,000 JPY to spend",
     );
@@ -779,13 +798,21 @@ describe("financial log screen (visual)", () => {
     );
     const lines = budget.querySelector(".LedgerStats__lines")!.textContent;
     expect(lines).toContain("14,110 JPY left to spend.");
-    expect(lines).toContain("One-offs: 180,000 JPY, not in the budget.");
+    expect(lines).toContain("One-offs: 205,000 JPY, not in the budget.");
     const home = [...c.querySelectorAll('[aria-label="Spending by category"] li')].find((li) =>
       li.textContent?.includes("household"),
     )!;
     expect(home.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("1,300 JPY");
     expect(home.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
       "+180,000 JPY one-off",
+    );
+    // A sublog whose month was all one-off keeps its row, saying so beside its note.
+    const coffee = [...c.querySelectorAll('[aria-label="Spending by category"] li')].find((li) =>
+      li.querySelector(".LedgerStats__shares__note"),
+    )!;
+    expect(coffee.querySelector(".LedgerStats__shares__amount")!.textContent).toBe("0 JPY");
+    expect(coffee.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
+      "+25,000 JPY one-off",
     );
     expect(c.querySelector(".LedgerStats__fixed")!.textContent).toContain(
       "fixed costs & one-offs in graphs",

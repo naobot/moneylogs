@@ -397,6 +397,14 @@ export const ShareRows = ({
       const ratio = budgeted ? row.amount / row.budget! : row.share;
       const pace = showPace && row.pace !== undefined ? row.pace : undefined;
       const isSublog = !!sublogs?.has(row.id);
+      // Spent here, but counted in no budget: said beside the row's note, not in its amount.
+      const oneOff = (separated: boolean) =>
+        !!row.oneOff && (
+          <span className="LedgerStats__shares__oneOff">
+            {separated && <span className="LedgerStats__shares__sep"> · </span>}+
+            {formatAmount(row.oneOff, currency)} one-off
+          </span>
+        );
       return (
         <li
           key={row.id}
@@ -449,6 +457,8 @@ export const ShareRows = ({
                 a sublog: its entries live in <span className="keep-case">{row.name}</span>
               </span>
               <span className="LedgerStats__shares__note--short">logged in its own log</span>
+              {/* A sublog's one-offs are its own entries', still kept out of the budget. */}
+              {oneOff(true)}
             </span>
           ) : (
             <>
@@ -467,15 +477,7 @@ export const ShareRows = ({
                   : markUnbudgeted && (
                       <span className="LedgerStats__shares__noBudget">no budget</span>
                     )}
-                {/* Spent here, but counted in no budget: said beside it, not in it. */}
-                {!!row.oneOff && (
-                  <span className="LedgerStats__shares__oneOff">
-                    {(budgeted || markUnbudgeted) && (
-                      <span className="LedgerStats__shares__sep"> · </span>
-                    )}
-                    +{formatAmount(row.oneOff, currency)} one-off
-                  </span>
-                )}
+                {oneOff(budgeted || markUnbudgeted)}
               </span>
             </>
           )}
