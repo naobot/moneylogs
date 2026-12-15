@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import cx from "classnames";
 
 import {
@@ -17,6 +17,7 @@ import {
   SANTA_HAT_COVER,
   SANTA_HAT_IN_APP_UP,
   SANTA_HAT_INK,
+  SANTA_HAT_TAP_MS,
 } from "@/utils/santaHat";
 
 import "./Avatar.scss";
@@ -44,8 +45,9 @@ const HAT_AT = `translate(${AVATAR_SIZE / 2 - SANTA_HAT_AT.brimCentre} ${-SANTA_
  * shows their initial in the pixel font inside a frame, or as plain text when the
  * pixel font has no glyph for it.
  *
- * From 1 to 21 December, hovering it puts a Santa hat on (pointer devices; not on the
- * mini avatar, whose half-size cells wouldn't stay crisp). The hat's paper parts mask
+ * From 1 to 21 December it puts a Santa hat on: while a mouse hovers it, or for a moment
+ * after a tap (touch and pen, which can't hover). Not on the mini avatar, whose
+ * half-size cells wouldn't stay crisp. The hat's paper parts mask
  * the avatar under them rather than paint a colour, so it works on inverted rows too.
  */
 export const Avatar = ({ avatar, name, size = 30, className }: AvatarProps) => {
@@ -60,6 +62,16 @@ export const Avatar = ({ avatar, name, size = 30, className }: AvatarProps) => {
   const hatDay = useMemo(() => isSantaHatDay(dayjs()), []);
   const hat = hatDay && !mini;
   const maskId = `avatar-hat-${useId().replace(/[^\w-]/g, "")}`;
+  // A tap shows it for a moment; it never stops the tap (most avatars are links).
+  const [tapped, setTapped] = useState(false);
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(tapTimer.current), []);
+  const onPointerDown = (e: PointerEvent) => {
+    if (!hat || e.pointerType === "mouse") return;
+    setTapped(true);
+    clearTimeout(tapTimer.current);
+    tapTimer.current = setTimeout(() => setTapped(false), SANTA_HAT_TAP_MS);
+  };
 
   if (!full) {
     return (
@@ -78,7 +90,7 @@ export const Avatar = ({ avatar, name, size = 30, className }: AvatarProps) => {
       className={cx(
         "Avatar",
         `Avatar--${size}`,
-        { "Avatar--initial": !drawn, "Avatar--hat": hat },
+        { "Avatar--initial": !drawn, "Avatar--hat": hat, "Avatar--hat-on": hat && tapped },
         className,
       )}
       viewBox={`0 0 ${gridSize} ${gridSize}`}
@@ -88,6 +100,7 @@ export const Avatar = ({ avatar, name, size = 30, className }: AvatarProps) => {
       fill="currentColor"
       role="img"
       aria-label={label}
+      onPointerDown={hat ? onPointerDown : undefined}
     >
       {hat ? (
         <>

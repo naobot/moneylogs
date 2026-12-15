@@ -38,6 +38,9 @@ export const isSantaHatDay = (date: dayjs.Dayjs): boolean =>
  */
 export const SANTA_HAT_IN_APP_UP = 5;
 
+/** How long a tap keeps an avatar's hat on (touch can't hover). */
+export const SANTA_HAT_TAP_MS = 2000;
+
 /** The hat's ink cells, and every cell it covers (ink or paper), as pixel grids. */
 export const SANTA_HAT_INK = SANTA_HAT.map((row) => row.replace(/\+/g, "."));
 export const SANTA_HAT_COVER = SANTA_HAT.map((row) => row.replace(/\+/g, "#"));

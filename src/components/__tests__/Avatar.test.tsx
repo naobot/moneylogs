@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import Avatar from "../Avatar";
+import { SANTA_HAT_TAP_MS } from "@/utils/santaHat";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,7 +27,7 @@ describe("Avatar santa hat", () => {
     avatar: string[] | null = GRID,
     name = "Momo",
   ) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(new Date(`${date}T12:00:00`));
     act(() => root.render(<Avatar avatar={avatar} name={name} size={size} />));
     return container.querySelector("svg, span")!;
@@ -57,5 +58,53 @@ describe("Avatar santa hat", () => {
     expect(on("2026-12-10", 15).querySelector(".Avatar__hat")).toBeNull();
     // No pixel glyph for it: the initial is plain text in a box.
     expect(on("2026-12-10", 30, null, "さくら")).not.toHaveClass("Avatar--hat");
+  });
+
+  const press = (el: Element, pointerType: string) => {
+    const event = new Event("pointerdown", { bubbles: true });
+    Object.defineProperty(event, "pointerType", { value: pointerType });
+    act(() => {
+      el.dispatchEvent(event);
+    });
+  };
+
+  it("puts it on for a moment when tapped, since touch can't hover", () => {
+    const svg = on("2026-12-10");
+    expect(svg).not.toHaveClass("Avatar--hat-on");
+    press(svg.querySelector("path")!, "touch");
+    expect(svg).toHaveClass("Avatar--hat-on");
+    act(() => {
+      vi.advanceTimersByTime(SANTA_HAT_TAP_MS - 100);
+    });
+    // Tapping again keeps it on for another moment.
+    press(svg, "touch");
+    act(() => {
+      vi.advanceTimersByTime(SANTA_HAT_TAP_MS - 100);
+    });
+    expect(svg).toHaveClass("Avatar--hat-on");
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(svg).not.toHaveClass("Avatar--hat-on");
+  });
+
+  it("leaves a mouse to hover", () => {
+    const svg = on("2026-12-10");
+    press(svg, "mouse");
+    expect(svg).not.toHaveClass("Avatar--hat-on");
+  });
+
+  it("does nothing on a tap outside the hat days", () => {
+    const svg = on("2027-01-10");
+    press(svg, "touch");
+    expect(svg).not.toHaveClass("Avatar--hat-on");
+  });
+
+  it("doesn't stop the tap from reaching a link around it", () => {
+    const svg = on("2026-12-10");
+    const seen: string[] = [];
+    container.addEventListener("pointerdown", () => seen.push("parent"));
+    press(svg, "touch");
+    expect(seen).toEqual(["parent"]);
   });
 });
