@@ -80,12 +80,15 @@ describe("one-offs in stats graphs", () => {
       byDay: { "02": { JPY: 151200 } },
       oneOffByCategory: { "sublog-x": { JPY: 150000 } },
       oneOffByDay: { "02": { JPY: 150000 } },
+      byMember: { u1: { JPY: 151200 } },
+      oneOffByMember: { u1: { JPY: 150000 } },
     } as unknown as LedgerRollup;
     const [out] = rollupsWithoutFixed([rollup], hidden);
     expect(out).toMatchObject({
       totals: { JPY: 1200 },
       byCategory: { "sublog-x": { JPY: 1200 } },
       byDay: { "02": { JPY: 1200 } },
+      byMember: { u1: { JPY: 1200 } },
     });
     expect(rollupsWithoutFixed([rollup], new Set())[0]).toBe(rollup);
   });

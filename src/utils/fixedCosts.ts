@@ -35,7 +35,7 @@ const less = (amounts: CurrencyAmounts | undefined, take: CurrencyAmounts | unde
 
 /**
  * Sublog roll-ups outside the hidden lines, each less its one-offs while those are hidden
- * (out of its totals, days and line; who spent them stays, as a roll-up doesn't say).
+ * (out of its totals, days, line and who spent them).
  */
 export const rollupsWithoutFixed = (
   rollups: ReadonlyArray<LedgerRollup>,
@@ -48,9 +48,14 @@ export const rollupsWithoutFixed = (
     for (const [day, amounts] of Object.entries(r.oneOffByDay ?? {})) {
       byDay[day] = less(byDay[day], amounts);
     }
+    const byMember = { ...r.byMember };
+    for (const [uid, amounts] of Object.entries(r.oneOffByMember ?? {})) {
+      byMember[uid] = less(byMember[uid], amounts);
+    }
     return {
       ...r,
       totals: less(r.totals, oneOffs),
+      byMember,
       byCategory: { ...r.byCategory, [r.categoryId]: less(r.byCategory[r.categoryId], oneOffs) },
       byDay,
     };

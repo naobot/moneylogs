@@ -95,6 +95,7 @@ vi.mock("@/hooks/useLedgerRollups", () => ({
                 byDay: { "24": { JPY: 25000 } },
                 oneOffByCategory: { coffee: { JPY: 25000 } },
                 oneOffByDay: { "24": { JPY: 25000 } },
+                oneOffByMember: { u1: { JPY: 25000 } },
                 countByDay: { "24": 1 },
                 names: { u1: "Momo" },
               },
@@ -814,6 +815,9 @@ describe("financial log screen (visual)", () => {
     expect(coffee.querySelector(".LedgerStats__shares__oneOff")!.textContent).toContain(
       "+25,000 JPY one-off",
     );
+    // With one-offs out of the graphs, by person leaves the sublog's out too.
+    const byPerson = c.querySelector('[aria-label="Spending by person"]');
+    expect(byPerson?.textContent).toContain("34,850 JPY");
     expect(c.querySelector(".LedgerStats__fixed")!.textContent).toContain(
       "fixed costs & one-offs in graphs",
     );
