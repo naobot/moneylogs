@@ -1,27 +1,19 @@
-import { CSSProperties, useMemo } from "react";
-import dayjs from "@/utils/configuredDayjs";
-import { useCurrentUser } from "@/contexts";
+import { CSSProperties } from "react";
 import { useDisplayPrefs } from "@/utils/displayPrefs";
-import { isPreviewBuild } from "@/features/ledger/split/intro/splitIntroRules";
-import { deviceTimezone, FLAKES, isSnowSeason, snowHemisphere } from "./snowSeason";
+import { FLAKES } from "./snowSeason";
+import { useSnowSeason } from "./useSnowSeason";
 import "./Snowfall.scss";
 
 /**
- * ASCII snow drifting down over the app in a northern winter (isSnowSeason), on unless switched off
+ * ASCII snow drifting down over the app in a northern winter (useSnowSeason), on unless switched off
  * in Display (ML__display.snow). It falls smoothly, swaying as it goes, never
  * catches a tap, and stays still for anyone who asks for reduced motion (it's hidden
- * then: a frozen flurry over the page is just noise). PR preview builds snow all year,
- * anywhere, so it can be looked at; the Display switch still turns it off there.
+ * then: a frozen flurry over the page is just noise). PR preview builds snow all year
+ * (see useSnowSeason); the Display switch still turns it off there.
  */
 const Snowfall = () => {
   const { snow } = useDisplayPrefs();
-  const { user } = useCurrentUser();
-  const hemisphere = snowHemisphere(user, deviceTimezone());
-  // The date is read once a visit: a tab open across 21 Dec starts snowing on its next load.
-  const inSeason = useMemo(
-    () => isPreviewBuild() || isSnowSeason(dayjs(), hemisphere),
-    [hemisphere],
-  );
+  const inSeason = useSnowSeason();
   if (snow !== "on" || !inSeason) return null;
   return (
     <div className="Snowfall" aria-hidden="true">

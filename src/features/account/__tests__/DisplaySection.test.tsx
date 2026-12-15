@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -7,6 +7,9 @@ import { COLOUR_THEMES, getTheme, initTheme } from "@/utils/theme";
 import { getDisplayPrefs, initDisplayPrefs } from "@/utils/displayPrefs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const snowSeason = vi.hoisted(() => ({ now: false }));
+vi.mock("@/components/useSnowSeason", () => ({ useSnowSeason: () => snowSeason.now }));
 
 describe("DisplaySection", () => {
   let container: HTMLDivElement;
@@ -36,6 +39,7 @@ describe("DisplaySection", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    snowSeason.now = false;
   });
 
   const group = (label: string) =>
@@ -148,6 +152,33 @@ describe("DisplaySection", () => {
     expect(sw.getAttribute("aria-checked")).toBe("true");
     act(() => sw.click());
     expect(getDisplayPrefs().charts).toBe("mono");
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+  });
+
+  const switchFor = (label: string) =>
+    Array.from(container.querySelectorAll<HTMLElement>('[role="switch"]')).find((sw) =>
+      sw.closest("label")?.textContent?.includes(label),
+    );
+  const rerender = () =>
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <DisplaySection />
+        </MemoryRouter>,
+      ),
+    );
+
+  it("hides the winter snow switch when there's no snow to show", () => {
+    expect(switchFor("winter snow")).toBeUndefined();
+  });
+
+  it("turns winter snow off and on while it's in season", () => {
+    snowSeason.now = true;
+    rerender();
+    const sw = switchFor("winter snow")!;
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    act(() => sw.click());
+    expect(getDisplayPrefs().snow).toBe("off");
     expect(sw.getAttribute("aria-checked")).toBe("false");
   });
 

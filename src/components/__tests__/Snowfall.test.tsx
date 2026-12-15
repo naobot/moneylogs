@@ -7,7 +7,7 @@ import Snowfall from "../Snowfall";
 import { FLAKES, isSnowSeason, snowHemisphere } from "../snowSeason";
 
 const currentUser = vi.hoisted(() => ({ user: undefined as Record<string, unknown> | undefined }));
-vi.mock("@/contexts", () => ({ useCurrentUser: () => currentUser }));
+vi.mock("@/contexts/currentUserContextObject", () => ({ useMaybeCurrentUser: () => currentUser }));
 
 describe("isSnowSeason", () => {
   it.each([

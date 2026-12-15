@@ -6,6 +6,7 @@ import Markdown from "@/components/Markdown";
 import SectionLabel from "@/components/SectionLabel";
 import Segmented from "@/components/Segmented";
 import Switch from "@/components/Switch";
+import { useSnowSeason } from "@/components/useSnowSeason";
 import { formatAmount } from "@/utils/ledgerEntries";
 import dayjs from "@/utils/configuredDayjs";
 import { formatShortDate, formatTime, useDateFormat } from "@/utils/dateFormat";
@@ -285,12 +286,14 @@ const DisplayPreview = () => {
 /**
  * Viewing preferences remembered on this device (2026-11 audit, S6), grouped: theme
  * (paper, colour or night shift; colour shows the swatches), sizes, and format (clock,
- * dates, entry alignment, colour charts, winter snow). Each short choice is a joined segmented control
+ * dates, entry alignment, colour charts, and winter snow while it's in season). Each short choice is a joined segmented control
  * with its label on the left. A live preview sits beside them on wide screens, under them
  * elsewhere.
  */
 export const DisplaySection = () => {
   const theme = useTheme();
+  // Only while there's snow to see: out of season the switch would give it away.
+  const snowSeason = useSnowSeason();
   const { prefs } = useDateFormat();
 
   return (
@@ -350,14 +353,16 @@ export const DisplaySection = () => {
                 track("chart_colours", { charts });
               }}
             />
-            <Switch
-              label="winter snow"
-              checked={prefs.snow === "on"}
-              onChange={(on) => {
-                setDisplayPrefs({ snow: on ? "on" : "off" });
-                track("snow", { on });
-              }}
-            />
+            {snowSeason && (
+              <Switch
+                label="winter snow"
+                checked={prefs.snow === "on"}
+                onChange={(on) => {
+                  setDisplayPrefs({ snow: on ? "on" : "off" });
+                  track("snow", { on });
+                }}
+              />
+            )}
           </section>
         </div>
       </div>
