@@ -36,7 +36,8 @@ type DashboardProps = {
 /**
  * Home (2026-11 audit, S5): what's busy. Logs happening now are cards whose number is this
  * month's spending; new activity since your last visit gives a card its 4px frame and a
- * tag. Coming up and recently ended are list rows. Friends are one row of avatars, and the
+ * tag. A social log stays a card for a few days after it ends, its summary freshly open
+ * (JUST_ENDED_DAYS). Coming up and recently ended are list rows. Friends are one row of avatars, and the
  * knick-knack drawer is a [-] disclosure on phones (open until folded). On wide screens it's
  * two rows of two columns: the logs (cards three to a row | coming up and recently ended),
  * then the drawer (open) | friends. In the markup the drawer comes last, so phones read
@@ -157,7 +158,7 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
                   title={item.group.title}
                   size="large"
                   kind={socialCardKind(item.group, user?.timezone)}
-                  when={groupTiming(item.group, "ongoing", user?.timezone)}
+                  when={groupTiming(item.group, item.ended ? "past" : "ongoing", user?.timezone)}
                   fact={memberLabel(item.group.members?.length ?? 0)}
                   badge={badgeFor(item.id, "social")}
                 />

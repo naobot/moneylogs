@@ -35,6 +35,26 @@ describe("pushCopy", () => {
   it("covers the log timeline", () => {
     expect(pushCopy({ type: "log_ending", groupName: "Lisbon" })?.body).toMatch(/last chance/);
     expect(pushCopy({ type: "log_ended", groupName: "Lisbon" })?.body).toBe("This log has ended.");
+    const at = (iso: string) => new Date(iso);
+    expect(
+      pushCopy({
+        type: "log_ended",
+        groupName: "Lisbon",
+        endsAt: at("2026-11-20T12:00:00Z"),
+        summaryAt: at("2026-11-21T09:00:00Z"),
+      })?.body,
+    ).toBe("This log has ended.");
+    expect(
+      pushCopy({
+        type: "log_ended",
+        groupName: "Lisbon",
+        endsAt: at("2026-11-21T09:00:00Z"),
+        summaryAt: at("2026-11-21T09:00:00Z"),
+      })?.body,
+    ).toBe("This log has ended. The summary is ready.");
+    expect(pushCopy({ type: "log_summary_ready", groupName: "Lisbon" })?.body).toMatch(
+      /summary is ready/,
+    );
   });
 
   it("covers budgets, total and per category", () => {

@@ -109,6 +109,11 @@ describe("describeNotification", () => {
     expect(notificationText(ended as AppNotification, new Date("2026-11-12T00:00:00Z"))).toBe(
       "Tokyo Trip has ended: the summary is ready",
     );
+    const ready = { ...ended, type: "log_summary_ready" };
+    expect(notificationText(ready as AppNotification, NOW)).toBe(
+      "the summary of Tokyo Trip is ready",
+    );
+    expect(notificationHref(ready as AppNotification)).toBe(`/g/${base.groupId}`);
   });
 
   it("words budget alerts for the total and for one category", () => {
@@ -268,6 +273,7 @@ describe("isEmailEnabled", () => {
       "log_ended",
       "log_ending",
       "log_invite",
+      "log_summary_ready",
       "payment_recorded",
       "sublog_counted",
     ]);

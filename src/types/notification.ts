@@ -17,6 +17,7 @@ export type NotificationType =
   | "log_invite"
   | "log_ending"
   | "log_ended"
+  | "log_summary_ready"
   | "sublog_counted"
   | "split_changed"
   | "payment_recorded"
@@ -115,10 +116,14 @@ export type PaymentRecordedNotification = Base & {
 };
 
 export type LogTimelineNotification = Base & {
-  type: "log_ending" | "log_ended";
+  /**
+   * log_summary_ready goes out when the summary unlocks, only to members whose own end
+   * came an hour or more before it; for the rest, log_ended says the summary is ready.
+   */
+  type: "log_ending" | "log_ended" | "log_summary_ready";
   /** The recipient's own end time (personalEnd). */
   endsAt: Timestamp;
-  /** log_ended: when the summary unlocks for everyone (absoluteEnd). */
+  /** log_ended and log_summary_ready: when the summary unlocks for everyone (absoluteEnd). */
   summaryAt?: Timestamp;
 };
 

@@ -15,6 +15,7 @@ export const NOTIFICATION_PREF_DEFAULTS = {
   log_invite: true,
   log_ending: true,
   log_ended: true,
+  log_summary_ready: true,
   sublog_counted: true,
   split_changed: true,
   payment_recorded: true,
@@ -85,6 +86,7 @@ export const EMAIL_PREF_DEFAULTS = {
   log_invite: true,
   log_ending: true,
   log_ended: true,
+  log_summary_ready: true,
   // Your spending showing in another log: worth hearing about even away from the app.
   sublog_counted: true,
   split_changed: false,

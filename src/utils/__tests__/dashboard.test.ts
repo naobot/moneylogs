@@ -4,6 +4,8 @@ import {
   budgetFact,
   everydaySpent,
   groupTiming,
+  isJustEnded,
+  JUST_ENDED_DAYS,
   memberLabel,
   navLedgers,
   nestSublogs,
@@ -68,6 +70,32 @@ describe("arrangeDashboard", () => {
     expect(pastCount).toBe(5);
   });
 
+  it("keeps a group among the now cards for a few days after it ends for everyone", () => {
+    const endedYesterday = group("endedYesterday", "2024-06-07T00:00:00Z", "2024-06-14T12:00:00Z");
+    const endedToday = group("endedToday", "2024-06-08T00:00:00Z", "2024-06-15T06:00:00Z");
+    const endedLastWeek = group("endedLastWeek", "2024-06-01T00:00:00Z", "2024-06-08T00:00:00Z");
+    const dashboard = arrangeDashboard({
+      groups: [endedYesterday, endedLastWeek, ongoingSoon, endedToday],
+      ledgers: [ledger("l1")],
+      user: undefined,
+      now,
+    });
+    // Ongoing first, then the just-ended (latest first), then financial logs.
+    expect(dashboard.now.map((i) => `${i.kind}:${i.id}`)).toEqual([
+      "social:ongoingSoon",
+      "social:endedToday",
+      "social:endedYesterday",
+      "financial:l1",
+    ]);
+    expect(dashboard.now.filter((i) => i.kind === "social" && i.ended).map((i) => i.id)).toEqual([
+      "endedToday",
+      "endedYesterday",
+    ]);
+    // Not listed twice, but counted with the rest of the past.
+    expect(ids(dashboard.recent)).toEqual(["endedLastWeek"]);
+    expect(dashboard.pastCount).toBe(3);
+  });
+
   it("leaves out everything the user archived", () => {
     const archived = { seconds: 1 };
     const dashboard = arrangeDashboard({
@@ -113,6 +141,27 @@ describe("groupTiming", () => {
     expect(groupTiming(wallClock, "ongoing", "Asia/Tokyo", dayjs("2024-06-19T16:00:00Z"))).toBe(
       "posting closed",
     );
+  });
+});
+
+describe("isJustEnded", () => {
+  const wallClock = {
+    ...group("w", "2024-06-10T00:00:00Z", "2024-06-15T00:00:00Z"),
+    endWallClock: "2024-06-15T00:00",
+  } as unknown as Group;
+  // The summary opens when UTC-12 reaches the wall clock: 12:00 UTC.
+  const opens = dayjs("2024-06-15T12:00:00Z");
+
+  it("starts when the log has ended for everyone, not at the viewer's own end", () => {
+    expect(isJustEnded(wallClock, opens.subtract(1, "minute"))).toBe(false);
+    expect(isJustEnded(wallClock, opens)).toBe(true);
+  });
+
+  it(`lasts ${JUST_ENDED_DAYS} days`, () => {
+    expect(isJustEnded(wallClock, opens.add(JUST_ENDED_DAYS, "day").subtract(1, "minute"))).toBe(
+      true,
+    );
+    expect(isJustEnded(wallClock, opens.add(JUST_ENDED_DAYS, "day"))).toBe(false);
   });
 });
 
@@ -189,8 +238,15 @@ describe("socialCardKind", () => {
     expect(socialCardKind(trip, "UTC", now)).toBe("social · day 3 of 7");
   });
 
+  it("says the summary is ready once the log has ended for everyone", () => {
+    const g = group("g", "2024-06-10T00:00:00Z", "2024-06-14T00:00:00Z");
+    expect(socialCardKind(g, "UTC", now)).toBe("social · summary ready");
+  });
+
   it("says posting closed once the viewer's window is over", () => {
-    expect(socialCardKind(trip, "UTC", dayjs("2024-06-20T01:00:00Z"))).toBe(
+    const wallClock = { ...trip, endWallClock: "2024-06-20T00:00" } as unknown as Group;
+    // Past midnight in Tokyo, while later timezones are still logging.
+    expect(socialCardKind(wallClock, "Asia/Tokyo", dayjs("2024-06-19T16:00:00Z"))).toBe(
       "social · posting closed",
     );
   });

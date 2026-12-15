@@ -102,8 +102,54 @@ describe("timelineNotificationsFor", () => {
     expect(ended.id).toBe("log_ended_g1");
     expect(ended.data.type).toBe("log_ended");
     expect(ended.data.summaryAt).toEqual(new Date(absoluteEndMs(group)));
-    expect(timelineNotificationsFor(group, tokyo, tokyoEnd + DAY_MS - 1)).toHaveLength(1);
-    expect(timelineNotificationsFor(group, tokyo, tokyoEnd + DAY_MS)).toEqual([]);
+    const types = (now: number) =>
+      timelineNotificationsFor(group, tokyo, now).map((n) => n.data.type);
+    expect(types(tokyoEnd + DAY_MS - 1)).toContain("log_ended");
+    expect(types(tokyoEnd + DAY_MS)).not.toContain("log_ended");
+  });
+
+  it("tells a member whose end came earlier when the summary opens, for a day", () => {
+    const summaryAt = absoluteEndMs(group);
+    const types = (now: number) =>
+      timelineNotificationsFor(group, tokyo, now).map((n) => n.data.type);
+    expect(types(summaryAt - 1)).toEqual(["log_ended"]);
+    const due = timelineNotificationsFor(group, tokyo, summaryAt);
+    expect(due).toContainEqual({
+      id: "log_summary_ready_g1",
+      data: {
+        type: "log_summary_ready",
+        groupId: "g1",
+        groupName: "Tokyo Trip",
+        logKind: "social",
+        endsAt: new Date(tokyoEnd),
+        summaryAt: new Date(summaryAt),
+      },
+    });
+    expect(types(summaryAt + DAY_MS - 1)).toEqual(["log_summary_ready"]);
+    expect(types(summaryAt + DAY_MS)).toEqual([]);
+  });
+
+  it("sends one 'ended' and no separate summary notice when both come together", () => {
+    const lastZone = { timezone: "Etc/GMT+12" };
+    const end = absoluteEndMs(group);
+    expect(timelineNotificationsFor(group, lastZone, end).map((n) => n.data.type)).toEqual([
+      "log_ended",
+    ]);
+    // A legacy log without a wall clock ends at one instant for everyone.
+    const legacy = { ...group, endWallClock: undefined };
+    for (const now of [legacy.endMs, legacy.endMs + 12 * HOUR]) {
+      expect(timelineNotificationsFor(legacy, tokyo, now).map((n) => n.data.type)).toEqual([
+        "log_ended",
+      ]);
+    }
+  });
+
+  it("queries a window that still finds a log whose summary just opened", () => {
+    // Created from Kiritimati (UTC+14): the stored end is the earliest, 26h before the
+    // absolute end, and the summary notice can go out up to a day after that.
+    const early = { ...group, endMs: dayjs.tz(END, "Pacific/Kiritimati").valueOf() };
+    const now = absoluteEndMs(early) + DAY_MS - 1;
+    expect(early.endMs).toBeGreaterThanOrEqual(timelineQueryWindow(now).from);
   });
 
   it("uses each member's own end", () => {

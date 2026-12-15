@@ -1,9 +1,12 @@
 /**
  * Arranges a user's logs for the Home dashboard:
- *  - now:      ongoing social groups (ending soonest first), then financial logs
- *              (which never end; newest first, as useGetMyLedgers sorts them)
+ *  - now:      ongoing social groups (ending soonest first), then groups that ended for
+ *              everyone in the last JUST_ENDED_DAYS (most recent first: their summary
+ *              is new), then financial logs (which never end; newest first, as
+ *              useGetMyLedgers sorts them)
  *  - upcoming: groups not started yet, starting soonest first
- *  - recent:   the few most recently ended groups; the full history lives on /me
+ *  - recent:   the few most recently ended groups after those; the full history lives
+ *              on /me
  * Logs the user archived are left out entirely. A sublog sits under its parent when the
  * parent is on the dashboard too; otherwise (a parent they're not in, or archived) it's a
  * card of its own.
@@ -13,7 +16,7 @@
  */
 import type { Dayjs } from "dayjs";
 import dayjs from "./configuredDayjs";
-import { partitionByTime, personalEnd, personalStart } from "./groupBoundaries";
+import { absoluteEnd, partitionByTime, personalEnd, personalStart } from "./groupBoundaries";
 import { ArchivedLogsMap, partitionArchived } from "./archivedLogs";
 import { formatDate } from "./dateFormat";
 import { socialLogDay } from "./socialStatus";
@@ -25,8 +28,27 @@ import type { CurrencyAmounts, Ledger, LedgerMonth } from "@/types/ledger";
 
 export const RECENT_LIMIT = 3;
 
+/**
+ * How long a social log stays among the "now" cards once it has ended for everyone
+ * (absoluteEnd, when its summary opens), so the summary is easy to find.
+ */
+export const JUST_ENDED_DAYS = 3;
+
+/** Whether a group ended for everyone, and so has its summary, within JUST_ENDED_DAYS. */
+export const isJustEnded = (group: Group, now: Dayjs = dayjs()): boolean => {
+  // In ms: a day diff would count the zone offset absoluteEnd carries (UTC-12).
+  const since = now.valueOf() - absoluteEnd(group).valueOf();
+  return since >= 0 && since < JUST_ENDED_DAYS * 86_400_000;
+};
+
 export type DashboardItem =
-  | { kind: "social"; id: string; group: Group }
+  | {
+      kind: "social";
+      id: string;
+      group: Group;
+      /** Ended for everyone a moment ago (isJustEnded): its card points at the summary. */
+      ended?: boolean;
+    }
   | {
       kind: "financial";
       id: string;
@@ -58,10 +80,14 @@ export const arrangeDashboard = ({
   const { ongoing, upcoming, past } = partitionByTime(partitionArchived(groups, user).active, now);
   const activeLedgers = partitionArchived(ledgers, user).active;
   const { top, sublogsOf } = nestSublogs(activeLedgers);
+  // past is most recently ended first, so the just-ended ones lead it.
+  const justEnded = past.filter((group) => isJustEnded(group, now));
+  const earlier = past.slice(justEnded.length);
 
   return {
     now: [
       ...ongoing.map((group) => ({ kind: "social" as const, id: group.id, group })),
+      ...justEnded.map((group) => ({ kind: "social" as const, id: group.id, group, ended: true })),
       ...top.map((ledger) => ({
         kind: "financial" as const,
         id: ledger.id,
@@ -70,7 +96,8 @@ export const arrangeDashboard = ({
       })),
     ],
     upcoming,
-    recent: past.slice(0, RECENT_LIMIT),
+    recent: earlier.slice(0, RECENT_LIMIT),
+    // Every ended group, just-ended ones too: /me lists them all as past.
     pastCount: past.length,
   };
 };
@@ -128,15 +155,17 @@ export const groupTiming = (
 };
 
 /**
- * The small line over an ongoing social log's card (2026-11 audit, S5): "social · day 3
+ * The small line over a social log's card on Home (2026-11 audit, S5): "social · day 3
  * of 7", in the viewer's own days; "social · posting closed" once their window is over
- * while later timezones are still logging.
+ * while later timezones are still logging; "social · summary ready" once it has ended
+ * for everyone (a just-ended card).
  */
 export const socialCardKind = (
   group: Group,
   timezone: string | null | undefined,
   now: Dayjs = dayjs(),
 ): string => {
+  if (!absoluteEnd(group).isAfter(now)) return "social · summary ready";
   // All three in the viewer's zone, so the days are theirs.
   const here = (d: Dayjs) => (timezone ? d.tz(timezone) : d);
   const start = here(personalStart(group, timezone));

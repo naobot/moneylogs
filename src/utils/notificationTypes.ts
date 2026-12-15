@@ -211,6 +211,15 @@ export const NOTIFICATION_TYPES: Specs = {
     },
     href: logHref,
   },
+  log_summary_ready: {
+    label: "A log's summary is ready",
+    defaultEnabled: true,
+    email: "on",
+    icon: "document",
+    describe: (n) => ["the summary of ", { keep: n.groupName }, " is ready"],
+    detail: () => "everyone's posting window has closed",
+    href: logHref,
+  },
   budget_approaching: {
     label: "You're approaching a budget",
     defaultEnabled: true,

@@ -39,6 +39,7 @@ export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
       "log_invite",
       "log_ending",
       "log_ended",
+      "log_summary_ready",
       "sublog_counted",
       "split_changed",
       "payment_recorded",

@@ -15,6 +15,23 @@ type Data = Record<string, unknown>;
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 const num = (value: unknown): number => (typeof value === "number" ? value : 0);
+/** A stored Timestamp (or a Date) in ms; null for anything else. */
+const ms = (value: unknown): number | null => {
+  if (value instanceof Date) return value.getTime();
+  const toMillis = (value as { toMillis?: unknown } | null)?.toMillis;
+  return typeof toMillis === "function" ? (toMillis.call(value) as number) : null;
+};
+
+/**
+ * Whether a log_ended notice is also the summary's: the summary opened (near) when the
+ * recipient's own window closed, so no log_summary_ready follows (logTimeline.ts).
+ */
+const SUMMARY_GAP_MS = 3_600_000;
+export const summaryOpensWithEnd = (data: Data): boolean => {
+  const end = ms(data.endsAt);
+  const summary = ms(data.summaryAt);
+  return end !== null && summary !== null && summary - end < SUMMARY_GAP_MS;
+};
 
 const money = (value: number, currency: string) =>
   `${value.toLocaleString("en", { maximumFractionDigits: 2 })} ${currency}`;
@@ -63,7 +80,14 @@ export const pushCopy = (data: Data): PushCopy | null => {
     case "log_ending":
       return { title, body: "Ends within a day: last chance to post." };
     case "log_ended":
-      return { title, body: "This log has ended." };
+      return {
+        title,
+        body: summaryOpensWithEnd(data)
+          ? "This log has ended. The summary is ready."
+          : "This log has ended.",
+      };
+    case "log_summary_ready":
+      return { title, body: "Everyone's done: the summary is ready." };
     case "budget_approaching": {
       const budget = num(data.budget);
       const pct = budget > 0 ? Math.floor((num(data.spent) / budget) * 100) : 100;
