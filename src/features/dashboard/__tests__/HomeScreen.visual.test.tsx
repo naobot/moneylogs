@@ -39,6 +39,7 @@ vi.mock("@/hooks/useLogActivity", () => ({
   useLogActivity: () => ({ activity: fixtures.activity, isLoading: false }),
 }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
+  useLastMonthSummaries: () => ({}),
   useLedgerMonthSummaries: () => ({
     household: { totals: { JPY: 48210 }, byCategory: { food: { JPY: 48210 } } },
     coffee: { totals: { JPY: 1900 }, byCategory: {} },

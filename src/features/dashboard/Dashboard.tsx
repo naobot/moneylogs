@@ -3,7 +3,7 @@ import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
 import { useLogActivity } from "@/hooks/useLogActivity";
-import { useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
+import { useLastMonthSummaries, useLedgerMonthSummaries } from "@/hooks/useLedgerMonthTotals";
 import { Group } from "@/types/user";
 import { Ledger } from "@/types/ledger";
 import {
@@ -56,14 +56,12 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
     month,
   );
   // Last month too, but only for logs that set an unbudgeted fixed cost aside at what it
-  // cost then (needsLastMonth), so Home's budget fact matches the log's own meter.
-  const previousMonth = shiftMonth(month, -1);
-  const previousSummaries = useLedgerMonthSummaries(
-    currentLedgers
-      .filter((l) => needsLastMonth(l.categories ?? [], l.monthlyBudget))
-      .map((l) => l.id),
-    previousMonth,
-  );
+  // cost then (needsLastMonth), so Home's budget fact matches the log's own meter. Read
+  // once a session, for at most LAST_MONTH_READ_LIMIT logs (useLastMonthSummaries).
+  const needLastMonth = currentLedgers
+    .filter((l) => needsLastMonth(l.categories ?? [], l.monthlyBudget))
+    .map((l) => l.id);
+  const previousSummaries = useLastMonthSummaries(needLastMonth, shiftMonth(month, -1));
 
   const badgeFor = (id: string, kind: "social" | "financial"): LogCardBadge | undefined => {
     const count = activity[id];
@@ -94,9 +92,9 @@ export const Dashboard = ({ groups, ledgers }: DashboardProps) => {
     const members = ledger.memberUids?.length ?? 0;
     const summary = summaries[ledger.id];
     // Waiting on last month, as on this month: no figure rather than one that changes.
+    // Past the read limit it never comes, so no figure at all rather than a different one.
     const previousLoading =
-      needsLastMonth(ledger.categories ?? [], ledger.monthlyBudget) &&
-      previousSummaries[ledger.id] === undefined;
+      needLastMonth.includes(ledger.id) && previousSummaries[ledger.id] === undefined;
     const budget =
       summary && !previousLoading
         ? budgetFact({
