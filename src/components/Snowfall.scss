@@ -1,0 +1,43 @@
+// Over the page but under menus, tooltips and modals, and never in the way of a tap.
+.Snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) - 1);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  line-height: 1;
+
+  @media (prefers-reduced-motion: reduce), print {
+    display: none;
+  }
+}
+
+.Snowfall__flake {
+  position: absolute;
+  top: -1em;
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+
+// The sway rides inside the fall, eased at each end so it turns like a drifting flake.
+// Its duration and delay come inline: a quarter of the fall, out and back twice.
+.Snowfall__sway {
+  display: inline-block;
+  animation: snowfall-sway ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(calc(100vh + 2em));
+  }
+}
+
+@keyframes snowfall-sway {
+  to {
+    transform: translateX(var(--drift));
+  }
+}

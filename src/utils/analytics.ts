@@ -192,6 +192,8 @@ export type AnalyticsEvents = {
 
   // Display
   chart_colours: { charts: "colour" | "mono" };
+  /** Winter snow switched on or off in /me Display. */
+  snow: { on: boolean };
   /** UI size switched in /me Display, or the nav's quick display settings. */
   ui_size: { size: "s" | "m" | "l"; from: DisplayFrom };
   /** Text size switched in /me Display, or the nav's quick display settings. */

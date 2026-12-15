@@ -394,6 +394,7 @@ describe("day facts", () => {
       yesterday: "none",
       noSpend: false,
       weekday: 0,
+      month: 11,
       dayOfMonth: 15,
       partOfDay: "evening",
     });

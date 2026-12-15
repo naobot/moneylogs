@@ -47,6 +47,7 @@ describe("displayPrefs", () => {
       uiSize: "m",
       textSize: "m",
       charts: "colour",
+      snow: "on",
     });
     expect(root.dataset.entrySize).toBe("xl");
     expect(root.dataset.entryAlign).toBe("justify");
@@ -74,6 +75,7 @@ describe("displayPrefs", () => {
       uiSize: "m",
       textSize: "m",
       charts: "colour",
+      snow: "on",
     });
     expect(root.dataset.entrySize).toBe("l");
   });

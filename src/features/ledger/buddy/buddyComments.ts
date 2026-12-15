@@ -219,6 +219,99 @@ const DAY_LINES: DayLine[] = [
       : null,
 ];
 
+/** Today falls between two days of one month, both included. */
+const between = (d: DayFacts, month: number, from: number, to: number) =>
+  d.month === month && d.dayOfMonth >= from && d.dayOfMonth <= to;
+
+/** The Friday after the fourth Thursday of November. */
+const blackFriday = (d: DayFacts) => d.weekday === 5 && between(d, 11, 23, 29);
+/** The Monday after it: late November, or the 1st or 2nd of December. */
+const cyberMonday = (d: DayFacts) =>
+  d.weekday === 1 && (between(d, 11, 26, 30) || between(d, 12, 1, 2));
+
+/**
+ * The calendar's spending seasons, by date alone, so everyone gets them with or without a
+ * city saved. Nothing about the weather (December is summer down south), and nothing
+ * that assumes which holidays someone keeps: the public ones come from LOCAL_LINES.
+ */
+const CALENDAR_LINES: DayLine[] = [
+  // Halloween.
+  (d) =>
+    between(d, 10, 24, 30)
+      ? "spooky season! the best costumes come out of the back of the closet~"
+      : null,
+  (d) =>
+    between(d, 10, 24, 30) ? "halloween's coming… i'm guarding the candy budget. *hiss*" : null,
+  (d) =>
+    between(d, 10, 31, 31)
+      ? "happy halloween! boo~ (the scariest thing here is the receipts)"
+      : null,
+
+  // Black Friday and Cyber Monday.
+  (d) =>
+    blackFriday(d) ? "black friday… a sale only counts if it was on the list already, mrrp." : null,
+  (d) => (blackFriday(d) ? "so many deals today! the cheapest one is the one we skip ♡" : null),
+  (d) => (cyberMonday(d) ? "cyber monday! sneaky little cart, isn't it? i'm watching~" : null),
+
+  // The holiday season, up to the 24th.
+  (d) =>
+    between(d, 12, 1, 24)
+      ? "the holiday season's here! gifts add up fast… a little list helps ♪"
+      : null,
+  (d) =>
+    between(d, 12, 1, 24) ? "'tis the season of sneaky spending. i'm on receipt duty ♡" : null,
+  (d) =>
+    between(d, 12, 1, 24) ? "holiday season… the nicest presents are sometimes homemade~" : null,
+  (d) =>
+    between(d, 12, 15, 24)
+      ? "the holidays are almost here! nearly done with the shopping? (=^･ω･^=)"
+      : null,
+
+  // Between the holidays and the new year.
+  (d) =>
+    between(d, 12, 25, 30)
+      ? "the cosy bit between the holidays. leftovers are the best kind of free ♪"
+      : null,
+  (d) =>
+    between(d, 12, 26, 30)
+      ? "after-holiday sales everywhere… only if it was on the list, okay?"
+      : null,
+  (d) =>
+    between(d, 12, 31, 31)
+      ? "the last day of the year! thanks for counting crumbs with me ♡"
+      : null,
+
+  // The new year.
+  (d) => (between(d, 1, 1, 1) ? "happy new year!! a whole fresh year of log ✧" : null),
+  (d) =>
+    between(d, 1, 2, 14)
+      ? "january… the wallet's still recovering from the holidays. a gentle month?"
+      : null,
+  (d) => (between(d, 1, 2, 14) ? "new year, same receipts. i like it that way~" : null),
+
+  // Valentine's Day.
+  (d) =>
+    between(d, 2, 7, 13)
+      ? "valentine's day is coming up… sweet things don't have to be pricey ♡"
+      : null,
+  (d) =>
+    between(d, 2, 7, 13)
+      ? "valentine's week! a homemade card says more than a fancy dinner~"
+      : null,
+  (d) =>
+    between(d, 2, 7, 13)
+      ? "flowers, chocolates, reservations… valentine's sneaks up on the wallet!"
+      : null,
+  (d) =>
+    between(d, 2, 14, 14) ? "happy valentine's day! i love you more than a tidy budget ♡" : null,
+  (d) =>
+    between(d, 2, 14, 14) ? "valentine's day! treat yourself kindly, budget included~" : null,
+  (d) =>
+    between(d, 2, 15, 15)
+      ? "the day after valentine's… half-price chocolate is a real temptation (=^･ω･^=)"
+      : null,
+];
+
 // Where they live: weather, holidays and the season (buddyLocal.ts). Only there when a
 // city is saved and the setting is on; the weather and holidays only once they've loaded.
 const today = (d: DayFacts) => d.local?.weather?.today;
@@ -333,7 +426,7 @@ const drowsy = (said: string, asleep: boolean, n: number): string =>
 export const dayLines = (facts: BuddyFacts): string[] => {
   const { day } = facts;
   if (!day) return [];
-  return [...DAY_LINES, ...LOCAL_LINES]
+  return [...DAY_LINES, ...CALENDAR_LINES, ...LOCAL_LINES]
     .map((line) => line(day, facts))
     .filter((line): line is string => !!line);
 };
