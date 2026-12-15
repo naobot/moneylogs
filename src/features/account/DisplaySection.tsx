@@ -352,7 +352,7 @@ export const DisplaySection = () => {
             />
             <Switch
               label="winter snow"
-              hint="ASCII snow over the app, 21 Dec – 21 Feb."
+              hint="ASCII snow over the app, 21 Dec – 21 Feb, northern hemisphere only."
               checked={prefs.snow === "on"}
               onChange={(on) => {
                 setDisplayPrefs({ snow: on ? "on" : "off" });
