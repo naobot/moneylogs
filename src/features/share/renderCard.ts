@@ -4,7 +4,7 @@ import type { BreakdownSlice } from "./shareLines";
 import TOKENS_SCSS from "@/tokens.scss?raw";
 import { getDisplayPrefs } from "@/utils/displayPrefs";
 import { fallAtStart, FLAKES, swayAtStart } from "@/components/snowFlakes";
-import { SANTA_HAT, SANTA_HAT_AT } from "./santaHat";
+import { SANTA_HAT, SANTA_HAT_AT } from "@/utils/santaHat";
 
 /**
  * Share cards as images: a pure layout (layoutCard → DrawOps, testable without a canvas)

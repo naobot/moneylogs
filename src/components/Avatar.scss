@@ -47,3 +47,19 @@
     font-size: 28px;
   }
 }
+
+// The Santa hat (1–21 December): only while a pointer hovers the avatar. It pokes out
+// above the avatar's box; its mask cut-out goes with it.
+.Avatar--hat {
+  overflow: visible;
+
+  .Avatar__hat {
+    display: none;
+  }
+
+  @media (hover: hover) {
+    &:hover .Avatar__hat {
+      display: inline;
+    }
+  }
+}

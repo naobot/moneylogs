@@ -30,7 +30,7 @@ import { ART } from "@/features/ledger/buddy/knickknacks/art";
 import { useKnickKnackFinds } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
 
 import { CardFormat, CardSpec, drawCard, encodeCard, MAX_CARD_PHOTOS } from "./renderCard";
-import { isSantaHatDay } from "./santaHat";
+import { isSantaHatDay } from "@/utils/santaHat";
 import { SharePhoto, useSharePhotos } from "./sharePhotos";
 import { useSublogShareEntries } from "./useSublogShareEntries";
 import {

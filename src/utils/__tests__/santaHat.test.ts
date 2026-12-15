@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import dayjs from "@/utils/configuredDayjs";
-import { isSantaHatDay, SANTA_HAT } from "../santaHat";
+import { isSantaHatDay, SANTA_HAT } from "@/utils/santaHat";
 
 describe("santa hat", () => {
   it.each([

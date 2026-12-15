@@ -19,7 +19,7 @@ import {
   truncate,
   wrapText,
 } from "../renderCard";
-import { SANTA_HAT, SANTA_HAT_AT } from "../santaHat";
+import { SANTA_HAT, SANTA_HAT_AT } from "@/utils/santaHat";
 
 const grid = (n: number) => Array.from({ length: n }, () => "#".repeat(n));
 
