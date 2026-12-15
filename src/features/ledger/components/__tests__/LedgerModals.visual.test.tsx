@@ -267,4 +267,39 @@ describe("ledger modals (visual)", () => {
     expect(button("import 1 entry")).toBeDefined();
     await v.snapshot("import phone");
   });
+
+  it("import into a log that splits costs: which categories split with it", async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    const splitLedger = {
+      ...LEDGER,
+      memberUids: ["uid-1", "uid-2"],
+      split: { on: true, since: "2024-11-01" },
+      categories: [...LEDGER.categories, { id: "hobby", name: "hobbies", order: 2 }],
+    } as unknown as Ledger;
+    window.localStorage.setItem(
+      "ML__importMapping_L1_moneyforward",
+      JSON.stringify({ "趣味・娯楽": "hobby" }),
+    );
+    window.localStorage.setItem("ML__importShared_L1_moneyforward", JSON.stringify(["食費"]));
+    v.render(
+      <ToastProvider>
+        <ImportModal isOpen ledger={splitLedger} onClose={() => {}} />
+      </ToastProvider>,
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([MF], "moneyforward-nov.csv", { type: "text/csv" }));
+    input.files = transfer.files;
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(document.body.textContent).toContain("split with the log"));
+    await v.settled();
+    const scroller = document.querySelector<HTMLElement>(".Modal__body")!;
+    scroller.scrollTo(0, scroller.scrollHeight);
+    await v.settled();
+    expect(document.querySelectorAll('[aria-label="Split with the log"] .Check')).toHaveLength(2);
+    await v.snapshot("import split phone");
+    window.localStorage.clear();
+  });
 });

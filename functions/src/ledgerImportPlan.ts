@@ -3,6 +3,7 @@
  * Kept free of firebase imports so they run in the root Vitest suite.
  */
 import { createHash } from "node:crypto";
+import { EntrySplit, needsStamp, resolveSplit, SplitEntry, SplitLog } from "./splitPlan";
 
 export const IMPORT_SOURCES = ["moneyforward", "ynab"] as const;
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
@@ -25,6 +26,11 @@ export type ImportEntryRow = {
   currency: string;
   categoryId: string;
   note?: string;
+  /**
+   * Split costs: the importer's alone ("just mine"), not the log's default split. A bank
+   * export is mostly personal spending, so the import asks which categories are shared.
+   */
+  mine?: true;
 };
 
 export type ImportRequest = {
@@ -65,13 +71,19 @@ const parseCheckRow = (raw: unknown): ImportCheckRow | null => {
 const parseRow = (raw: unknown, categoryIds: ReadonlySet<string>): ImportEntryRow | null => {
   const base = parseCheckRow(raw);
   if (!base) return null;
-  const { categoryId, note } = raw as Record<string, unknown>;
+  const { categoryId, note, mine } = raw as Record<string, unknown>;
   if (typeof categoryId !== "string" || !categoryIds.has(categoryId)) return null;
   if (note !== undefined && (typeof note !== "string" || note.length > MAX_NOTE_LENGTH)) {
     return null;
   }
+  if (mine !== undefined && typeof mine !== "boolean") return null;
   const trimmed = typeof note === "string" ? note.trim() : "";
-  return { ...base, categoryId, ...(trimmed ? { note: trimmed } : {}) };
+  return {
+    ...base,
+    categoryId,
+    ...(trimmed ? { note: trimmed } : {}),
+    ...(mine === true ? { mine: true as const } : {}),
+  };
 };
 
 /**
@@ -112,6 +124,23 @@ export const parseImportRows = (
  */
 export const importEntryId = (source: ImportSource, uid: string, externalId: string): string =>
   `imp_${source}_${createHash("sha1").update(`${uid}\n${externalId}`).digest("hex")}`;
+
+/**
+ * The split an imported expense is written with, as splitStamp would give it, except that
+ * a row marked `mine` is the importer's alone while splitting is on. Rows the log's
+ * splitting doesn't reach (before "split from", no splitting set up) get none, and while
+ * splitting is paused every row is the payer's alone anyway.
+ */
+export const importSplitStamp = (
+  log: SplitLog,
+  row: Pick<ImportEntryRow, "mine"> & SplitEntry & { authorUid: string },
+): { split?: EntrySplit } => {
+  if (!needsStamp(log, row)) return {};
+  if (row.mine && log.split?.on === true) {
+    return { split: { parts: { [row.authorUid]: 1 }, mode: "mine" } };
+  }
+  return { split: resolveSplit(log, row) };
+};
 
 /** YYYY-MM months touched by a batch, sorted. */
 export const importMonths = (rows: ReadonlyArray<Pick<ImportEntryRow, "date">>): string[] =>

@@ -15,6 +15,7 @@ import { entryCategories, formatMonth } from "@/utils/ledger";
 import dayjs from "@/utils/configuredDayjs";
 import { formatDate } from "@/utils/dateFormat";
 import { formatAmount, formatTotals } from "@/utils/ledgerEntries";
+import { splitOn } from "@/utils/split";
 import { reportError, trackStep } from "@/utils/reportError";
 import { parseCsv } from "./csv";
 import { DateOrder } from "./dates";
@@ -29,9 +30,12 @@ import {
   mapRows,
   previewByMonth,
   readSavedMapping,
+  readSavedShared,
   saveMapping,
+  saveShared,
   sourceCategories,
   splitChecked,
+  splittableSources,
 } from "./plan";
 import { decodeBytes } from "./text";
 import { ImportSource, SkipReason } from "./types";
@@ -93,6 +97,9 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
   const [dateOrder, setDateOrder] = useState<DateOrder>();
   // Only the rows the user changed; the rest come from initialMapping.
   const [picked, setPicked] = useState<CategoryMapping>({});
+  // Split costs: source categories the user ticked (true) or unticked (false) as shared;
+  // the rest come from what this device saved last time, else just mine.
+  const [sharedPicked, setSharedPicked] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<ImportProgress>();
   const [importFailed, setImportFailed] = useState(false);
   const [checked, setChecked] = useState<Checked>();
@@ -101,6 +108,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
 
   const categories = useMemo(() => ledger.categories ?? [], [ledger.categories]);
   const active = entryCategories(categories);
+  const splits = splitOn(ledger);
   const isImporting = progress !== undefined && !importFailed;
 
   const parsed = useMemo<Parsed | undefined>(() => {
@@ -204,7 +212,29 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
         : {},
     [file, sources, categories, ledger.id, picked],
   );
-  const rows = useMemo(() => (split ? mapRows(split.toImport, mapping) : []), [split, mapping]);
+  const splittable = useMemo(
+    () =>
+      split && splits
+        ? splittableSources(sources, split.toImport, mapping, ledger.split?.since)
+        : [],
+    [split, splits, sources, mapping, ledger.split?.since],
+  );
+  const savedShared = useMemo(
+    () => (file && splits ? readSavedShared(ledger.id, file.source) : new Set<string>()),
+    [file, splits, ledger.id],
+  );
+  const isShared = (name: string) => sharedPicked[name] ?? savedShared.has(name);
+  const shared = useMemo(
+    () =>
+      splits
+        ? new Set(sources.map((s) => s.name).filter((n) => sharedPicked[n] ?? savedShared.has(n)))
+        : undefined,
+    [splits, sources, sharedPicked, savedShared],
+  );
+  const rows = useMemo(
+    () => (split ? mapRows(split.toImport, mapping, shared) : []),
+    [split, mapping, shared],
+  );
   const months = useMemo(() => previewByMonth(rows), [rows]);
   const skippedByMapping = (split?.toImport.length ?? 0) - rows.length;
 
@@ -218,6 +248,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
   const handleFile = async (chosen: File | undefined) => {
     setReadFailed(false);
     setPicked({});
+    setSharedPicked({});
     setIncluded(new Set());
     setDateOrder(undefined);
     if (!chosen) {
@@ -238,6 +269,15 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
     if (!file || rows.length === 0 || isChecking) return;
     setImportFailed(false);
     saveMapping(ledger.id, file.source, mapping);
+    if (splits) {
+      // Keep what was saved for categories this file doesn't have.
+      const next = new Set(savedShared);
+      for (const [name, on] of Object.entries(sharedPicked)) {
+        if (on) next.add(name);
+        else next.delete(name);
+      }
+      saveShared(ledger.id, file.source, next);
+    }
     const mappedCategories = Object.values(mapping).filter((id) => id !== SKIP).length;
     trackStep("ledger_import", "Import started", {
       source: file.source,
@@ -246,6 +286,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
       duplicatesIncluded: included.size,
       mappedCategories,
       skippedCategories: sources.length - mappedCategories,
+      ...(splits ? { sharedRows: rows.filter((r) => !r.mine).length } : {}),
     });
     const reached: ImportProgress = { done: 0, total: rows.length };
     try {
@@ -386,7 +427,7 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                     return (
                       <Check
                         key={row.externalId}
-                        className="ImportModal__dupeRow"
+                        className="ImportModal__checkRow"
                         checked={included.has(row.externalId)}
                         disabled={isImporting}
                         onChange={() => toggleIncluded(row.externalId)}
@@ -440,6 +481,50 @@ const ImportDialog = ({ ledger, onClose }: ImportModalProps) => {
                     </li>
                   ))}
                 </ul>
+              </>
+            )}
+
+            {splittable.length > 0 && (
+              <>
+                <SectionLabel
+                  as="h3"
+                  className="ImportModal__heading"
+                  aside={
+                    <span className="ImportModal__aside">
+                      {splittable.filter((c) => isShared(c.name)).length} of {splittable.length}
+                    </span>
+                  }
+                >
+                  split with the log
+                </SectionLabel>
+                <p className="ImportModal__hint">
+                  This log splits costs. Imported spending is just yours (nobody owes anything for
+                  it) unless you tick its category: those split the log&apos;s usual way.
+                </p>
+                <div className="ImportModal__list" role="group" aria-label="Split with the log">
+                  {splittable.map(({ name, count }) => {
+                    const target = active.find((c) => c.id === mapping[name]);
+                    return (
+                      <Check
+                        key={name}
+                        className="ImportModal__checkRow"
+                        checked={isShared(name)}
+                        disabled={isImporting}
+                        onChange={(on) => setSharedPicked((p) => ({ ...p, [name]: on }))}
+                      >
+                        <span className="ImportModal__dupe keep-case">
+                          <span>
+                            {name} <small>({count})</small>
+                          </span>
+                          {target && <small>into {target.name}</small>}
+                        </span>
+                        <span className="ImportModal__aside">
+                          {isShared(name) ? "split" : "just mine"}
+                        </span>
+                      </Check>
+                    );
+                  })}
+                </div>
               </>
             )}
 

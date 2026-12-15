@@ -52,14 +52,50 @@ export const initialMapping = (
   );
 };
 
-export type MappedRow = Omit<ImportRow, "sourceCategory"> & { categoryId: string };
+/**
+ * `mine`: in a log that splits costs, a row the importer keeps to themselves ("just mine")
+ * rather than splitting the log's usual way. Without it, the server stamps the log's split.
+ */
+export type MappedRow = Omit<ImportRow, "sourceCategory"> & { categoryId: string; mine?: true };
 
-/** Rows ready for the callable: mapped to a category, skipped ones dropped. */
-export const mapRows = (rows: ReadonlyArray<ImportRow>, mapping: CategoryMapping): MappedRow[] =>
+/**
+ * Rows ready for the callable: mapped to a category, skipped ones dropped. With `shared`
+ * (the log splits costs), rows from a source category not in it are marked `mine`.
+ */
+export const mapRows = (
+  rows: ReadonlyArray<ImportRow>,
+  mapping: CategoryMapping,
+  shared?: ReadonlySet<string>,
+): MappedRow[] =>
   rows.flatMap(({ sourceCategory, ...row }) => {
     const categoryId = mapping[sourceCategory] ?? SKIP;
-    return categoryId === SKIP ? [] : [{ ...row, categoryId }];
+    if (categoryId === SKIP) return [];
+    const mine = shared !== undefined && !shared.has(sourceCategory);
+    return [{ ...row, categoryId, ...(mine ? { mine: true as const } : {}) }];
   });
+
+/**
+ * The source categories the "split" question is asked about: imported (not skipped), with
+ * at least one row on or after the log's "split from" day, in the mapping list's order.
+ * Rows before it never split, so a category with only those has nothing to decide.
+ */
+export const splittableSources = (
+  sources: ReadonlyArray<SourceCategory>,
+  rows: ReadonlyArray<ImportRow>,
+  mapping: CategoryMapping,
+  since: string | undefined,
+): SourceCategory[] => {
+  const inScope = new Map<string, number>();
+  for (const { sourceCategory, date } of rows) {
+    if ((mapping[sourceCategory] ?? SKIP) === SKIP) continue;
+    if (since && date < since) continue;
+    inScope.set(sourceCategory, (inScope.get(sourceCategory) ?? 0) + 1);
+  }
+  return sources.flatMap(({ name }) => {
+    const count = inScope.get(name);
+    return count ? [{ name, count }] : [];
+  });
+};
 
 /** An existing entry an incoming row may duplicate (same day, currency and amount). */
 export type PossibleDuplicate = { entryId: string; note?: string; authorName?: string };
@@ -125,6 +161,27 @@ export const readSavedMapping = (ledgerId: string, source: ImportSource): Catego
   return Object.fromEntries(
     Object.entries(parsed).filter((e): e is [string, string] => typeof e[1] === "string"),
   );
+};
+
+const sharedKey = (ledgerId: string, source: ImportSource) =>
+  `ML__importShared_${ledgerId}_${source}`;
+
+/**
+ * The source categories split with the log last time for this ledger and source, on this
+ * device. Anything not in it imports as just mine.
+ */
+export const readSavedShared = (ledgerId: string, source: ImportSource): Set<string> => {
+  const parsed = storage.getJSON(sharedKey(ledgerId, source));
+  if (!Array.isArray(parsed)) return new Set();
+  return new Set(parsed.filter((name): name is string => typeof name === "string"));
+};
+
+export const saveShared = (
+  ledgerId: string,
+  source: ImportSource,
+  shared: ReadonlySet<string>,
+): void => {
+  storage.setJSON(sharedKey(ledgerId, source), [...shared].sort());
 };
 
 export const saveMapping = (

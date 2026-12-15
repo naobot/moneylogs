@@ -11,13 +11,14 @@ import {
   findPossibleDuplicates,
   importEntryId,
   importMonths,
+  importSplitStamp,
   parseCheckRows,
   parseImportRequest,
   parseImportRows,
 } from "./ledgerImportPlan";
 import { reportError, withSentryCall } from "./sentry";
 import { hasSplit, syncBalances } from "./split";
-import { splitLogOf, splitStamp } from "./splitPlan";
+import { splitLogOf } from "./splitPlan";
 
 /** gRPC status for a create() on a document that already exists. */
 const ALREADY_EXISTS = 6;
@@ -161,8 +162,9 @@ export const importLedgerEntries = onCall(
           date: row.date,
           month: row.date.slice(0, 7),
           ...(row.note ? { note: row.note } : {}),
-          // Split costs: the log's default split, as the entry trigger would stamp it.
-          ...splitStamp(splitLog, { ...row, authorUid: uid }),
+          // Split costs: the log's default split, as the entry trigger would stamp it, or
+          // the importer's alone for the categories they didn't mark as shared.
+          ...importSplitStamp(splitLog, { ...row, authorUid: uid }),
           author: user.ref,
           authorUid: uid,
           authorName,

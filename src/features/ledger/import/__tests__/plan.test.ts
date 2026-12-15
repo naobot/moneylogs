@@ -6,9 +6,12 @@ import {
   mapRows,
   previewByMonth,
   readSavedMapping,
+  readSavedShared,
   saveMapping,
+  saveShared,
   sourceCategories,
   splitChecked,
+  splittableSources,
 } from "../plan";
 import { ImportRow } from "../types";
 
@@ -125,6 +128,49 @@ describe("saved mappings", () => {
     expect(readSavedMapping("L1", "ynab")).toEqual({ b: "fun" });
     window.localStorage.setItem("ML__importMapping_L1_ynab", "not json");
     expect(readSavedMapping("L1", "ynab")).toEqual({});
+  });
+});
+
+describe("split with the log", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const rows = [
+    row({ externalId: "1", sourceCategory: "食費", date: "2024-11-03" }),
+    row({ externalId: "2", sourceCategory: "趣味", date: "2024-10-30" }),
+    row({ externalId: "3", sourceCategory: "skipped", date: "2024-11-05" }),
+    row({ externalId: "4", sourceCategory: "食費", date: "2024-10-01" }),
+  ];
+  const mapping = { 食費: "food", 趣味: "fun", skipped: SKIP };
+
+  it("marks rows outside the shared categories as mine, only when splitting", () => {
+    expect(mapRows(rows, mapping, new Set(["食費"])).map((r) => [r.externalId, r.mine])).toEqual([
+      ["1", undefined],
+      ["2", true],
+      ["4", undefined],
+    ]);
+    expect(mapRows(rows, mapping).some((r) => r.mine)).toBe(false);
+  });
+
+  it("asks only about imported categories with rows from split from on", () => {
+    const sources = sourceCategories(rows);
+    expect(splittableSources(sources, rows, mapping, "2024-11-01")).toEqual([
+      { name: "食費", count: 1 },
+    ]);
+    expect(splittableSources(sources, rows, mapping, undefined)).toEqual([
+      { name: "食費", count: 2 },
+      { name: "趣味", count: 1 },
+    ]);
+  });
+
+  it("remembers the shared categories per ledger and source, ignoring junk", () => {
+    saveShared("L1", "ynab", new Set(["b", "a"]));
+    expect(window.localStorage.getItem("ML__importShared_L1_ynab")).toBe('["a","b"]');
+    expect(readSavedShared("L1", "ynab")).toEqual(new Set(["a", "b"]));
+    expect(readSavedShared("L1", "moneyforward")).toEqual(new Set());
+    window.localStorage.setItem("ML__importShared_L1_ynab", '["a",1]');
+    expect(readSavedShared("L1", "ynab")).toEqual(new Set(["a"]));
+    window.localStorage.setItem("ML__importShared_L1_ynab", '{"a":true}');
+    expect(readSavedShared("L1", "ynab")).toEqual(new Set());
   });
 });
 
