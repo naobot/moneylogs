@@ -88,8 +88,8 @@ const WELCOME_SLIDE: Slide = {
       </div>
     </Art>
   ),
-  text: "Some buys say nothing about your habits. Mark one as a one-off and it still counts in your totals, but not against your budget.",
-  example: "The next few slides show how it works.",
+  text: "Some buys say nothing about your habits. If you like, you can now mark one as a one-off: it still counts in your totals, but not against your budget.",
+  example: "Whether you use them is up to you. The next few slides show how they work.",
 };
 
 const ONE_OFF_SLIDES: ReadonlyArray<Slide> = [
@@ -118,7 +118,7 @@ const ONE_OFF_SLIDES: ReadonlyArray<Slide> = [
         </div>
       </Art>
     ),
-    text: "Tap [1×] beside [↻] and [-] when you add it, or beside Save when you edit an entry later. A “one-off” badge appears beside the date; tap [1×] again to undo.",
+    text: "To make an entry a one-off, tap [1×] beside [↻] and [-] when you add it, or beside Save when you edit an entry later. A “one-off” badge appears beside the date; tap [1×] again to undo.",
     example: (
       <>
         <b>For example:</b> Mia&apos;s laptop dies, and she buys a new one for $1,400. She logs it
@@ -208,21 +208,34 @@ const ONE_OFF_SLIDES: ReadonlyArray<Slide> = [
     ),
   },
   {
-    id: "wisely",
-    heading: "use it wisely",
+    id: "your-call",
+    heading: "your call",
     art: (
       <Art>
+        <div className="MiniChoice">
+          <b>a strict budget</b>
+          <small>never tap [1×]: everything counts, as before</small>
+        </div>
+        <div className="MiniChoice">
+          <b>room for the rare exception</b>
+          <small>[1×] for a buy like these, in plain view</small>
+        </div>
         <div className="MiniLog">
           <div className="MiniLog__body">
             <Row name="a new laptop, once in years" amount="one-off" />
             <Row name="a flight home for a wedding" amount="one-off" />
-            <Row name="rent, phone, insurance" amount="fixed cost" />
             <Row name="eating out more than usual" amount="just spending" />
           </div>
         </div>
       </Art>
     ),
-    text: "There's no limit, but every one-off stays in plain view. If it happens every month, it's a habit or a fixed cost, and your budget should know about it.",
+    text: "One-offs are optional. If you'd rather every purchase count against your budget, leave [1×] alone and nothing changes. If you do use them, every one-off stays in plain view: anything that comes back every month is a habit, and your budget should know about it.",
+    example: (
+      <>
+        <b>For example:</b> Mia saves one-offs for the rare buy like her laptop. Her friend Sam
+        keeps a strict budget and never uses them.
+      </>
+    ),
   },
 ];
 

@@ -87,7 +87,7 @@ describe("HomeOneOffIntro", () => {
     render("/dashboard");
     settle();
     for (let i = 0; i < 4; i++) click("next");
-    expect(heading()).toBe("use it wisely");
+    expect(heading()).toBe("your call");
     click("done");
     expect(open()).toBe(false);
     expect(track).toHaveBeenCalledWith("one_off_intro", { from: "home", result: "finished" });

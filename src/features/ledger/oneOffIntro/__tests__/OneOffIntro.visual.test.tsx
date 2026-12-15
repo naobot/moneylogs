@@ -12,7 +12,7 @@ import { PHONE, useVisualHarness } from "@/test/visual";
 describe("OneOffIntro (visual)", () => {
   const v = useVisualHarness();
 
-  const ids = ["welcome", "mark-it", "budget", "list-and-stats", "wisely"];
+  const ids = ["welcome", "mark-it", "budget", "list-and-stats", "your-call"];
 
   // One test per slide, as the split slides do, so no one test outruns its time limit.
   it.each(ids.map((id, i) => [i, id] as const))("slide %i: %s", async (i, id) => {
