@@ -9,9 +9,12 @@ import { aggregateMonth, MonthAggregate } from "../../functions/src/ledgerAggreg
 import {
   budgetLines,
   budgetPace,
+  fixedCategoryIds,
   isFixedCategory,
   totalIn,
 } from "../../functions/src/ledgerBudget";
+
+export { needsLastMonth } from "../../functions/src/ledgerBudget";
 
 export type { MonthAggregate };
 
@@ -365,10 +368,31 @@ export type BudgetSummary = {
    */
   projected: number | null;
   /**
-   * Everyday (non-fixed) spending against its budget's share of the days elapsed: 1 is
-   * on pace. Null when only fixed costs have budgets.
+   * Everyday (non-fixed) spending against the discretionary budget's share of the days
+   * elapsed: 1 is on pace. Null when only fixed costs have budgets.
    */
   pace: number | null;
+  /**
+   * Set aside for fixed costs (rent, bills): each at its budget, or (unbudgeted, under a
+   * monthly total) last month's spend in it, or what it has cost, whichever is larger.
+   * 0 when the log has no fixed costs in its budget.
+   */
+  fixedSetAside: number;
+  /** What fixed costs have actually cost so far (within fixedSetAside unless one ran over). */
+  fixedSpent: number;
+  /**
+   * The discretionary budget: everything but fixed costs. What the budget meter's caption,
+   * the buddy and luck judge; the total above is still what the month cost.
+   */
+  discretionary: {
+    budget: number;
+    spent: number;
+    remaining: number; // negative when over
+    used: number; // spent / budget (1 once anything is spent with nothing left after fixed costs)
+    over: boolean;
+    /** End-of-month everyday spend at the current pace (current month only). */
+    projected: number | null;
+  };
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -384,6 +408,7 @@ export const budgetSummary = ({
   agg,
   categories,
   totals,
+  previous,
 }: {
   month: string;
   today: string;
@@ -392,9 +417,15 @@ export const budgetSummary = ({
   categories: ReadonlyArray<LedgerCategory>;
   /** The log's monthly totals (Ledger.monthlyBudget), as they stood in `month`. */
   totals?: CurrencyAmounts;
+  /**
+   * The month before, for setting aside unbudgeted fixed costs at what they cost then
+   * (budgetLines; needed only when needsLastMonth). Without it, what they've cost so far.
+   */
+  previous?: Pick<MonthAggregate, "byCategory"> | null;
 }): BudgetSummary | null => {
   const { total: allocated, byCategory } = budgetsFor(categories, currency);
   const monthlyTotal = totalIn(totals, currency);
+  const fixed = fixedCategoryIds(categories);
   const {
     lines,
     spentIn,
@@ -404,6 +435,8 @@ export const budgetSummary = ({
     total: monthlyTotal,
     byCategory: agg.byCategory,
     currency,
+    fixedIds: fixed,
+    previousByCategory: previous?.byCategory,
   });
   if (total <= 0) return null;
 
@@ -412,9 +445,9 @@ export const budgetSummary = ({
   const elapsed = elapsedDays(month, today);
   const daysLeft = isCurrent ? daysInMonth - elapsed + 1 : null;
 
-  const fixed = new Set(categories.filter(isFixedCategory).map((c) => c.id));
   const pace = budgetPace({
     budgets: lines,
+    total,
     isFixed: (id) => fixed.has(id),
     spentIn,
     elapsed,
@@ -422,12 +455,11 @@ export const budgetSummary = ({
   });
   const { spent } = pace;
   const remaining = r2(total - spent);
-  // With everyday budgets, what's left of those (never more than is left overall, in
-  // case a fixed cost ran over); with only fixed ones, what's left of the whole.
-  const everydayLeft =
-    pace.flexibleBudget > 0
-      ? Math.min(remaining, r2(pace.flexibleBudget - pace.flexibleSpent))
-      : remaining;
+  const discretionaryLeft = r2(pace.discretionaryBudget - pace.flexibleSpent);
+  // With everyday budgets, what's left of those; with only fixed ones, what's left of the whole.
+  // (Never more than is left overall: fixed costs count at least at what they cost.)
+  const everydayLeft = pace.flexibleBudget > 0 ? discretionaryLeft : remaining;
+  const projected = isCurrent && elapsed > 0 ? pace.projected : null;
 
   return {
     budget: total,
@@ -440,8 +472,24 @@ export const budgetSummary = ({
     daysLeft,
     perDayLeft:
       isCurrent && remaining > 0 && daysLeft ? r2(Math.max(0, everydayLeft) / daysLeft) : null,
-    projected: isCurrent && elapsed > 0 ? pace.projected : null,
+    projected,
     pace: elapsed > 0 ? pace.pace : null,
+    fixedSetAside: pace.committed,
+    fixedSpent: r2(pace.spent - pace.flexibleSpent),
+    discretionary: {
+      budget: pace.discretionaryBudget,
+      spent: pace.flexibleSpent,
+      remaining: discretionaryLeft,
+      // Nothing left after fixed costs: any spending is all of it (and `over`).
+      used:
+        pace.discretionaryBudget > 0
+          ? pace.flexibleSpent / pace.discretionaryBudget
+          : pace.flexibleSpent > 0
+            ? 1
+            : 0,
+      over: pace.flexibleSpent > pace.discretionaryBudget,
+      projected: projected === null ? null : r2(projected - pace.committed),
+    },
   };
 };
 

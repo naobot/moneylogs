@@ -161,7 +161,9 @@ export const mainCurrency = (
 
 /**
  * The fact beside a financial log's month total on Home: "62% of budget", "over budget",
- * or null without a budget in the month's main currency (mainCurrency).
+ * or null without a budget in the month's main currency (mainCurrency). Like the log's
+ * meter, it's the discretionary budget (fixed costs set aside); without last month's
+ * doc here, an unbudgeted fixed cost under a total is set aside at what it has cost.
  */
 export const budgetFact = ({
   ledger,
@@ -186,7 +188,9 @@ export const budgetFact = ({
     totals: ledger.monthlyBudget,
   });
   if (!budget) return null;
-  return budget.over ? "over budget" : `${Math.round(budget.used * 100)}% of budget`;
+  // As the log's own meter: the discretionary budget, fixed costs set aside.
+  const { over, used } = budget.discretionary;
+  return over ? "over budget" : `${Math.round(used * 100)}% of budget`;
 };
 
 export const memberLabel = (count: number): string =>

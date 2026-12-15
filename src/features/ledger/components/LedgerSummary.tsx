@@ -8,7 +8,7 @@ import BudgetMeter from "@/components/Meter";
 import Icon from "@/components/Icon";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, Ledger, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
-import { formatMonth, ledgerViewPath, monthKeyOf } from "@/utils/ledger";
+import { formatMonth, ledgerViewPath, monthKeyOf, shiftMonth } from "@/utils/ledger";
 import { formatAmount, orderedCurrencies } from "@/utils/ledgerEntries";
 import { hasAnyBudget } from "@/utils/ledgerCategories";
 import {
@@ -17,7 +17,10 @@ import {
   categoryBarSegments,
   categoryBudgetRows,
   categoryShares,
+  needsLastMonth,
 } from "@/utils/ledgerStats";
+import { fixedIdsOf } from "@/utils/fixedCosts";
+import { useLedgerMonths } from "@/hooks/useLedgerMonths";
 import { hasSpending, mergeMonth, parentInMyLogs } from "@/utils/sublogs";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
@@ -93,6 +96,14 @@ export const LedgerSummary = ({
   const { segmentOf } = categoryBarSegments(shares, categories);
   const sublogs = useSublogLinks(categories);
   const hasEntries = hasSpending(agg);
+  // An unbudgeted fixed cost under a monthly total is set aside at last month's spend:
+  // read last month only then.
+  const previousMonth = shiftMonth(month, -1);
+  const { byMonth } = useLedgerMonths({
+    ledgerId: needsLastMonth(categories, totals, currency) ? ledger.id : undefined,
+    from: previousMonth,
+    to: previousMonth,
+  });
   const budget = budgetSummary({
     month,
     today,
@@ -100,7 +111,13 @@ export const LedgerSummary = ({
     agg,
     categories,
     totals,
+    previous: byMonth[previousMonth],
   });
+  // The meter and its caption are about the discretionary budget: fixed costs (rent,
+  // bills) take a hatched block at the start, set aside, and don't fill the meter.
+  const spending = budget?.discretionary;
+  const setAside = budget && budget.fixedSetAside > 0 ? budget.fixedSetAside : 0;
+  const fixedIds = fixedIdsOf(categories);
   const noBudget = !hasAnyBudget(categories, totals);
   const statsPath = ledgerViewPath(ledger.id, "stats", month, monthKeyOf(today));
   const format = (n: number) => formatAmount(n, currency);
@@ -184,9 +201,9 @@ export const LedgerSummary = ({
         )}
         {/* Medium screens: how much of the budget, beside the total (the rest goes under
             the meter). */}
-        {!isLoading && budget && (
+        {!isLoading && spending && (
           <span className="LedgerSummary__share">
-            {budget.over ? "over budget" : `${pct(budget.used)} of budget`}
+            {spending.over ? "over budget" : `${pct(spending.used)} of budget`}
           </span>
         )}
       </div>
@@ -195,25 +212,25 @@ export const LedgerSummary = ({
 
       {showMeter && (
         <div className="LedgerSummary__meter">
-          {budget ? (
+          {budget && spending ? (
             <>
               <div className="LedgerSummary__caption">
                 <button
                   type="button"
                   className={cx("LedgerSummary__budget", {
-                    "LedgerSummary__budget--over": budget.over,
+                    "LedgerSummary__budget--over": spending.over,
                   })}
                   title="Edit budgets"
                   onClick={onEditBudget}
                 >
-                  {budget.over ? (
-                    `over budget by ${format(-budget.remaining)}`
+                  {spending.over ? (
+                    `over budget by ${format(-spending.remaining)}`
                   ) : (
                     <>
                       <span className="LedgerSummary__used">
-                        <strong>{pct(budget.used)}</strong> of{" "}
+                        <strong>{pct(spending.used)}</strong> of{" "}
                       </span>
-                      {format(budget.budget)} budget
+                      {format(spending.budget)} {setAside ? "to spend" : "budget"}
                     </>
                   )}
                 </button>
@@ -224,10 +241,13 @@ export const LedgerSummary = ({
                 )}
               </div>
               <BudgetMeter
-                budget={budget.budget}
-                spent={budget.spent}
+                budget={spending.budget}
+                spent={spending.spent}
+                setAside={setAside ? { amount: setAside, spent: budget.fixedSpent } : undefined}
                 segments={budgetMeterSegments(
-                  categoryBudgetRows(agg, currency, categories),
+                  categoryBudgetRows(agg, currency, categories).filter(
+                    (r) => !setAside || !fixedIds.has(r.id),
+                  ),
                   segmentOf,
                   budget.isTotal,
                 )}

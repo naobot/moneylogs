@@ -196,8 +196,9 @@ export const buddyMood = ({
   const totals = current?.totals ?? {};
   const agg = current ?? { entryCount: 0, totals: {}, byCategory: {}, byMember: {}, byDay: {} };
 
-  // Every budgeted currency, worst pace first. Pace is everyday spending only: fixed
-  // costs paid in a lump (rent on the 1st) aren't a sign of going too fast.
+  // Every budgeted currency, worst pace first. The buddy judges the discretionary budget
+  // only: fixed costs paid in a lump (rent on the 1st) aren't a sign of going too fast,
+  // nor, when they fill a monthly total, of being over it.
   const budgetedIn = orderCurrencies([
     ...Object.keys(monthlyBudget ?? {}),
     ...categories.flatMap((c) => Object.keys(c.budget ?? {})),
@@ -211,12 +212,15 @@ export const buddyMood = ({
         agg,
         categories,
         totals: monthlyBudget,
+        previous,
       });
       if (!summary) return [];
       return [{ currency, summary, pace: summary.pace }];
     })
     .sort(
-      (a, b) => Number(b.summary.over) - Number(a.summary.over) || (b.pace ?? 0) - (a.pace ?? 0),
+      (a, b) =>
+        Number(b.summary.discretionary.over) - Number(a.summary.discretionary.over) ||
+        (b.pace ?? 0) - (a.pace ?? 0),
     );
 
   const focus = budgeted[0]?.currency ?? largest(totals);
@@ -259,15 +263,16 @@ export const buddyMood = ({
   let mood: ScaleMood;
   if (budgeted.length) {
     const { summary, pace } = budgeted[0];
+    const { discretionary } = summary;
     Object.assign(facts, {
-      used: summary.used,
-      budget: summary.budget,
-      spent: summary.spent,
-      projected: summary.projected,
+      used: discretionary.used,
+      budget: discretionary.budget,
+      spent: discretionary.spent,
+      projected: discretionary.projected,
     });
     if (shared) {
       mood = "content";
-    } else if (summary.over) {
+    } else if (discretionary.over) {
       return { mood: "alarmed", asleep, facts, seed };
     } else {
       // Only fixed costs budgeted: nothing to judge the pace by.

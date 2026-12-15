@@ -1,5 +1,11 @@
 import { DocumentReference, FieldValue, Firestore, DocumentData } from "firebase-admin/firestore";
-import { budgetAlerts, BudgetCategory, MonthlyTotals } from "./ledgerBudget";
+import { budgetAlerts, BudgetCategory, MonthlyTotals, needsLastMonth } from "./ledgerBudget";
+
+/** "2026-12" → "2026-11". */
+const previousMonthOf = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+};
 
 // Firestore's gRPC code for a create() whose document already exists.
 const ALREADY_EXISTS = 6;
@@ -25,13 +31,23 @@ export const notifyLedgerBudgets = async ({
   byCategory: { [categoryId: string]: { [currency: string]: number } };
   now?: number;
 }) => {
+  const categories = (ledger.categories ?? []) as BudgetCategory[];
+  const totals = (ledger.monthlyBudget ?? undefined) as MonthlyTotals | undefined;
+  // An unbudgeted fixed cost under a monthly total is set aside at last month's spend:
+  // one more read, only for logs that have one.
+  const previousByCategory = needsLastMonth(categories, totals)
+    ? (((await ledgerRef.collection("months").doc(previousMonthOf(month)).get()).get(
+        "byCategory",
+      ) ?? undefined) as { [id: string]: { [currency: string]: number } } | undefined)
+    : undefined;
   const alerts = budgetAlerts({
     ledgerId: ledgerRef.id,
     ledgerName: typeof ledger.title === "string" ? ledger.title : "",
     month,
-    categories: (ledger.categories ?? []) as BudgetCategory[],
-    totals: (ledger.monthlyBudget ?? undefined) as MonthlyTotals | undefined,
+    categories,
+    totals,
     byCategory,
+    previousByCategory,
     now,
   });
   if (!alerts.length) return;
