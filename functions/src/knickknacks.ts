@@ -29,6 +29,16 @@ export const RARITY_WEIGHTS: Record<Rarity, number> = {
   special: 0,
 };
 
+/** "MM-DD" to "MM-DD", both included; never across the new year. */
+export type DayWindow = { from: string; to: string };
+
+export const inDayWindow = (monthDay: string, { from, to }: DayWindow): boolean =>
+  monthDay >= from && monthDay <= to;
+
+/**
+ * Each item's seasons (in the finder's hemisphere) and, for a few, days of the year it can
+ * also be found on by the finder's own date, whatever the hemisphere.
+ */
 export const KNICK_KNACK_FINDS = {
   acorn: { seasons: ["autumn"], rarity: "common" },
   pinecone: { seasons: ["autumn", "winter"], rarity: "common" },
@@ -40,6 +50,7 @@ export const KNICK_KNACK_FINDS = {
   pine_branch: { seasons: ["winter"], rarity: "common" },
   holly: { seasons: ["winter"], rarity: "common" },
   snowdrop: { seasons: ["winter"], rarity: "rare" },
+  candy_cane: { seasons: [], rarity: "rare", days: { from: "12-01", to: "12-26" } },
   cherry_blossom: { seasons: ["spring"], rarity: "rare" },
   tulip: { seasons: ["spring"], rarity: "common" },
   lilac: { seasons: ["spring"], rarity: "common" },
@@ -62,7 +73,10 @@ export const KNICK_KNACK_FINDS = {
   mini_robot_charm: { seasons: [], rarity: "special" },
   enoki_bunch: { seasons: [], rarity: "special" },
   olive_branch: { seasons: [], rarity: "special" },
-} as const satisfies Record<string, { seasons: readonly Season[]; rarity: Rarity }>;
+} as const satisfies Record<
+  string,
+  { seasons: readonly Season[]; rarity: Rarity; days?: DayWindow }
+>;
 
 export type KnickKnackId = keyof typeof KNICK_KNACK_FINDS;
 
@@ -120,17 +134,20 @@ const NORTHERN: readonly Season[] = [
 export const seasonOf = (month: number, hemisphere: Hemisphere = "north"): Season =>
   NORTHERN[(month - 1 + (hemisphere === "south" ? 6 : 0)) % 12];
 
+/** The items that can turn up on `today` ("YYYY-MM-DD", the finder's own date) there. */
 export const findableIn = ({
-  month,
+  today,
   timezone,
 }: {
-  month: number;
+  today: string;
   timezone?: string | null;
 }): KnickKnackId[] => {
-  const season = seasonOf(month, hemisphereOf(timezone));
-  return (Object.keys(KNICK_KNACK_FINDS) as KnickKnackId[]).filter((id) =>
-    (KNICK_KNACK_FINDS[id].seasons as readonly Season[]).includes(season),
-  );
+  const season = seasonOf(Number(today.slice(5, 7)), hemisphereOf(timezone));
+  const monthDay = today.slice(5, 10);
+  return (Object.keys(KNICK_KNACK_FINDS) as KnickKnackId[]).filter((id) => {
+    const find: { seasons: readonly Season[]; days?: DayWindow } = KNICK_KNACK_FINDS[id];
+    return find.seasons.includes(season) || (!!find.days && inDayWindow(monthDay, find.days));
+  });
 };
 
 /** "YYYY-MM-DD" at `now` in `timezone`; UTC when the zone is missing or unknown. */

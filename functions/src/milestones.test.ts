@@ -42,7 +42,12 @@ describe("milestones", () => {
   it("leave special knick-knacks giftable and never found by chance", () => {
     expect(giftBlock({ seenAt: 1, source: "special", item: "mini_robot_charm" })).toBeNull();
     for (let month = 1; month <= 12; month++) {
-      expect(findableIn({ month, timezone: "America/Toronto" })).not.toContain("mini_robot_charm");
+      expect(
+        findableIn({
+          today: `2027-${String(month).padStart(2, "0")}-28`,
+          timezone: "America/Toronto",
+        }),
+      ).not.toContain("mini_robot_charm");
     }
   });
 

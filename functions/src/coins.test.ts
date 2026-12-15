@@ -16,7 +16,10 @@ describe("coins", () => {
     const coins: CoinId[] = [STARTER_COIN, ...STREAK_COINS.map((c) => c.item)];
     for (const id of coins) expect(KNICK_KNACK_FINDS[id].rarity).toBe("milestone");
     for (let month = 1; month <= 12; month++) {
-      const findable: string[] = findableIn({ month, timezone: "America/Toronto" });
+      const findable: string[] = findableIn({
+        today: `2027-${String(month).padStart(2, "0")}-28`,
+        timezone: "America/Toronto",
+      });
       expect(findable.filter((id) => (coins as string[]).includes(id))).toEqual([]);
     }
   });

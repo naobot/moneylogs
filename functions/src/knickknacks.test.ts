@@ -24,16 +24,31 @@ import {
 const at = (iso: string) => new Date(iso).getTime();
 
 describe("knick-knacks (functions)", () => {
-  it("has the same items, seasons and rarities as the client catalog", () => {
+  it("has the same items, seasons, days and rarities as the client catalog", () => {
     const client = Object.fromEntries(
-      Object.entries(KNICK_KNACKS).map(([id, { seasons, rarity }]) => [id, { seasons, rarity }]),
+      Object.entries(KNICK_KNACKS).map(([id, info]) => {
+        const { seasons, rarity, days } = info as typeof info & { days?: unknown };
+        return [id, days ? { seasons, rarity, days } : { seasons, rarity }];
+      }),
     );
     expect(KNICK_KNACK_FINDS).toEqual(client);
   });
 
+  it("finds candy canes from 1 to 26 December only, in both hemispheres", () => {
+    for (const timezone of ["America/Toronto", "Australia/Sydney"]) {
+      for (const today of ["2026-12-01", "2026-12-15", "2026-12-26"])
+        expect(findableIn({ today, timezone })).toContain("candy_cane");
+      for (const today of ["2026-11-30", "2026-12-27", "2027-01-01", "2027-07-15"])
+        expect(findableIn({ today, timezone })).not.toContain("candy_cane");
+    }
+  });
+
   it("has a rare item in every season", () => {
     for (const month of [1, 4, 7, 10]) {
-      const ids = findableIn({ month, timezone: "America/Toronto" });
+      const ids = findableIn({
+        today: `2027-${String(month).padStart(2, "0")}-28`,
+        timezone: "America/Toronto",
+      });
       expect(ids.some((id) => KNICK_KNACK_FINDS[id].rarity === "rare")).toBe(true);
     }
   });
@@ -48,7 +63,7 @@ describe("knick-knacks (functions)", () => {
   });
 
   it("finds by season in the finder's hemisphere", () => {
-    expect(findableIn({ month: 1, timezone: "America/Toronto" })).toEqual([
+    expect(findableIn({ today: "2027-01-28", timezone: "America/Toronto" })).toEqual([
       "pinecone",
       "persimmon",
       "pine_branch",
@@ -58,7 +73,7 @@ describe("knick-knacks (functions)", () => {
       "pebble",
       "feather",
     ]);
-    expect(findableIn({ month: 7, timezone: "America/Toronto" })).toEqual([
+    expect(findableIn({ today: "2027-07-28", timezone: "America/Toronto" })).toEqual([
       "daisy",
       "sunflower",
       "dragonfly",
@@ -66,7 +81,7 @@ describe("knick-knacks (functions)", () => {
       "pebble",
       "feather",
     ]);
-    expect(findableIn({ month: 7, timezone: "Australia/Sydney" })).toEqual([
+    expect(findableIn({ today: "2027-07-28", timezone: "Australia/Sydney" })).toEqual([
       "pinecone",
       "persimmon",
       "pine_branch",
