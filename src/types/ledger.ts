@@ -210,6 +210,8 @@ export type LedgerRollup = Omit<LedgerMonth, "rolledUp"> & {
   countByDay: Record<string, number>; // entries per day, keyed "DD"
   /** One-offs per day, already in byDay. Absent: none. */
   oneOffByDay?: Record<string, CurrencyAmounts>;
+  /** One-offs per member, already in byMember. Absent: none. */
+  oneOffByMember?: Record<string, CurrencyAmounts>;
   names?: Record<string, string>; // counted authors' display names, by uid
   /** The link has ended: this month keeps its totals and is never rebuilt. */
   frozen?: boolean;
