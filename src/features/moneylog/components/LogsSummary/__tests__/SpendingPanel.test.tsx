@@ -74,9 +74,9 @@ describe("SpendingPanel", () => {
     );
     const text = gridText();
     expect(text).toContain("the group's average");
-    expect(text).toContain("The group logged");
+    expect(text).toContain("The group had no spending");
     expect(text).not.toContain("This user");
-    expect(text).not.toContain("You logged");
+    expect(text).not.toContain("You had");
   });
 
   it("phrases my insights in the second person", () => {
@@ -87,7 +87,7 @@ describe("SpendingPanel", () => {
     );
     const text = gridText();
     expect(text).toContain("your average");
-    expect(text).toContain("You logged");
+    expect(text).toContain("You had no spending");
     expect(text).not.toContain("the group");
   });
 
@@ -113,6 +113,41 @@ describe("SpendingPanel", () => {
     clickButton("USD");
     expect(gridText()).toContain("USD");
     expect(gridText()).not.toContain("CAD");
+  });
+
+  it("counts no-spend days across every currency, whichever is selected", () => {
+    // Jan 16: CAD spent; Jan 17: a 0 USD post; Jan 18: spent only in USD; 5 days in all.
+    const logPosts = [makePost(100, 16, "CAD"), makePost(0, 17, "USD"), makePost(50, 18, "USD")];
+    act(() =>
+      root.render(<SpendingPanel scope="mine" user={{}} logPosts={logPosts} group={group} />),
+    );
+    const card = () =>
+      Array.from(container.querySelectorAll(".LogsSummary__bubble"))
+        .map((b) => b.textContent ?? "")
+        .find((t) => t.includes("no spending"))!;
+    const before = card();
+    expect(before).toContain("1 of 5 days (20.0%)");
+    expect(before).toContain("spent on 2 · no post on 2");
+    clickButton("USD");
+    expect(card()).toBe(before);
+  });
+
+  it("gives a group's no-spend days as the average member's", () => {
+    // u1: spent 16, nothing spent 17. u2: nothing spent 16. Pooled, only the 17th would
+    // count; per member it's 1 each.
+    const logPosts = [
+      makePost(100, 16, "CAD", "u1"),
+      makePost(0, 17, "CAD", "u1"),
+      makePost(0, 16, "CAD", "u2"),
+    ];
+    act(() =>
+      root.render(<SpendingPanel scope="group" user={{}} logPosts={logPosts} group={group} />),
+    );
+    const text = gridText();
+    expect(text).toContain(
+      "Members had no spending (in any currency) on 1 of 5 days (20.0%) on average",
+    );
+    expect(text).toContain("spent on 0.5 · no post on 3.5");
   });
 
   it("labels group averages as combined and adds a per-person breakdown when given groupAnalytics", () => {

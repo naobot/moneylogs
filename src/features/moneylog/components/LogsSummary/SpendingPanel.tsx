@@ -48,9 +48,7 @@ const insightsChildren = (scope: Scope, groupAnalytics?: GroupAnalytics): ReactN
           Here are {possessive} average <strong>spending patterns</strong>:
         </SpendingInsights.AveragesText>
         <SpendingInsights.WeekendWeekdayText>{""}</SpendingInsights.WeekendWeekdayText>
-        <SpendingInsights.NoSpendDaysText>
-          {subject} logged <strong>no spending</strong> on
-        </SpendingInsights.NoSpendDaysText>
+        <SpendingInsights.NoSpendDaysText subject={subject} />
         {/* Comparing an individual's average against the group's own percentile
             distribution is meaningless for the group's own combined total. */}
         {!isGroupScope && (
