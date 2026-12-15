@@ -3,6 +3,8 @@ import type { PixelGrid } from "@/utils/pixelArt";
 import type { BreakdownSlice } from "./shareLines";
 import TOKENS_SCSS from "@/tokens.scss?raw";
 import { getDisplayPrefs } from "@/utils/displayPrefs";
+import { fallAtStart, FLAKES, swayAtStart } from "@/components/snowFlakes";
+import { SANTA_HAT, SANTA_HAT_AT } from "@/utils/santaHat";
 
 /**
  * Share cards as images: a pure layout (layoutCard → DrawOps, testable without a canvas)
@@ -59,6 +61,13 @@ export type CardSpec = {
   compact?: boolean;
   /** Year-in-review parts, with (or instead of) the pie. Photos aren't taken with them. */
   extras?: CardExtras;
+  /**
+   * Winter snow behind everything, as the app shows it then (Snowfall): set by whoever
+   * draws the card, only while it's snowing there and the sharer has it on.
+   */
+  snow?: boolean;
+  /** A Santa hat on the photo, centred on its top edge (1–21 December): set by whoever draws the card. */
+  santaHat?: boolean;
 };
 
 /**
@@ -123,7 +132,10 @@ export type DrawOp =
       weight: 400 | 700;
       align: "left" | "center" | "right";
       fill: Ink;
+      /** 0–1; faint ink for the snow. Absent: solid. */
+      alpha?: number;
     }
+  /** "#" cells in ink, "+" in paper (to cover what's under them), anything else left clear. */
   | { op: "pixels"; grid: PixelGrid; x: number; y: number; scale: number }
   /** Photo `index` (of spec.photos), its (sx, sy, sw, sh) crop filling the tile (x, y, w, h). */
   | {
@@ -356,6 +368,46 @@ export const readCardStyle = (): CardStyle => {
   );
 };
 
+/**
+ * The snow's size and ink: 16 CSS px, like the page's. A little stronger than the page's
+ * --ink-faint (30% ink): a card is seen small, in a chat or a story, where that fades out.
+ */
+const SNOW_SIZE = 16 * CARD_SCALE;
+const SNOW_INK = 0.45;
+/** The page's flakes fill a phone; a square card is shorter, so it takes fewer of them. */
+const SNOW_HEIGHT = CARD_SIZES.story.height;
+/**
+ * A card shows twice the page's flakes: the second set moved across and down by an odd
+ * share, so it never lines up with the first.
+ */
+const SNOW_DENSITY = 2;
+const CARD_FLAKES = Array.from({ length: SNOW_DENSITY }, (_, k) =>
+  FLAKES.map((flake) => ({
+    flake,
+    left: (flake.left + k * 37) % 100,
+    fall: (fallAtStart(flake) + k * 0.53) % 1,
+  })),
+).flat();
+
+/**
+ * The snow as the page has it when it opens (Snowfall), frozen: each flake where its fall
+ * and sway start, across the whole card. Everything drawn after it covers it.
+ */
+export const snowOps = (W: number, H: number): DrawOp[] =>
+  CARD_FLAKES.slice(0, Math.round((CARD_FLAKES.length * H) / SNOW_HEIGHT)).map(
+    ({ flake, left, fall }) => ({
+      op: "text",
+      text: flake.char,
+      x: (left / 100) * W + swayAtStart(flake) * flake.drift * SNOW_SIZE,
+      y: -SNOW_SIZE / 2 + fall * (H + 2 * SNOW_SIZE),
+      size: SNOW_SIZE,
+      weight: 400,
+      align: "left",
+      fill: "ink",
+      alpha: SNOW_INK * flake.opacity,
+    }),
+  );
+
 /** Below this a key row's name would be too small to read on a phone. */
 const MIN_KEY_ROW = 26;
 
@@ -379,8 +431,9 @@ export const layoutCard = (
   const pad = m.inset + frame + m.padding;
   const contentW = W - 2 * pad;
 
-  // Paper, then the frame.
+  // Paper, the snow on it, then the frame.
   ops.push({ op: "rect", x: 0, y: 0, w: W, h: H, fill: "paper" });
+  if (spec.snow) ops.push(...snowOps(W, H));
   ops.push({
     op: "frame",
     x: m.inset,
@@ -436,6 +489,15 @@ export const layoutCard = (
       y: idTop + hairline + photoPad,
       scale: id.scale,
     });
+    if (spec.santaHat) {
+      ops.push({
+        op: "pixels",
+        grid: SANTA_HAT,
+        x: pad + photoW / 2 - SANTA_HAT_AT.brimCentre * id.scale,
+        y: idTop - SANTA_HAT_AT.up * id.scale,
+        scale: id.scale,
+      });
+    }
   }
   // The buddy takes its room at the right first (at most a third of the line, shrinking
   // a long kaomoji to fit); name, place and date fill what's between.
@@ -1339,13 +1401,16 @@ export const paintOps = (
         ctx.fillStyle = inks[o.fill];
         ctx.font = `${o.weight} ${o.size}px ${family}`;
         ctx.textAlign = o.align;
+        ctx.globalAlpha = o.alpha ?? 1;
         ctx.fillText(o.text, o.x, o.y);
+        ctx.globalAlpha = 1;
         break;
       case "pixels":
-        ctx.fillStyle = inks.ink;
         o.grid.forEach((row, y) => {
           Array.from(row).forEach((cell, x) => {
-            if (cell === "#") ctx.fillRect(o.x + x * o.scale, o.y + y * o.scale, o.scale, o.scale);
+            if (cell !== "#" && cell !== "+") return;
+            ctx.fillStyle = cell === "#" ? inks.ink : inks.paper;
+            ctx.fillRect(o.x + x * o.scale, o.y + y * o.scale, o.scale, o.scale);
           });
         });
         break;
