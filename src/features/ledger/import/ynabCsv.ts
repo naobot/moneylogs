@@ -12,6 +12,10 @@ import { ImportRow, ParseResult, emptySkipped } from "./types";
  * Amounts carry the budget's currency symbol ("$12.34") but no ISO code, and dates follow
  * the user's YNAB date-format setting, so both currency and (sometimes) date order come
  * from the importer. Split transactions are already one row per split.
+ *
+ * A transfer's payee names the other account ("Transfer : Loan to Bob"), which for a
+ * tracking account is who the money went to, so transfers are grouped by that account
+ * ("transfer: Loan to Bob") rather than by category.
  */
 const COLUMNS = {
   account: "Account",
@@ -19,10 +23,13 @@ const COLUMNS = {
   payee: "Payee",
   memo: "Memo",
   outflow: "Outflow",
+  inflow: "Inflow",
 } as const;
 
 const CATEGORY_COLUMNS = ["Category Group/Category", "Category"];
 const TRANSFER_PREFIX = "Transfer : ";
+/** The source category transfers to an account are grouped under. */
+export const ynabTransferCategory = (account: string) => `transfer: ${account}`;
 const UNCATEGORIZED = "Uncategorized";
 
 export const isYnabHeader = (header: ReadonlyArray<string>): boolean => {
@@ -37,7 +44,7 @@ export type YnabCsvOptions = {
 };
 
 /**
- * Keep outflows that aren't transfers between the user's own accounts.
+ * Every row with money moving, out (Outflow) or in (Inflow).
  *
  * YNAB register rows have no id, so the external id is the row's content plus an
  * occurrence count for identical rows (two same-day coffees). That stays stable across
@@ -70,36 +77,44 @@ export const parseYnabCsv = (
     const cell = (i: number) => (cells[i] ?? "").trim();
     const payee = cell(col.payee);
 
-    if (payee.startsWith(TRANSFER_PREFIX)) {
-      skipped.transfer++;
-      continue;
-    }
-
     const date = toIsoDate(cell(col.date), order);
-    const outflow = parseAmount(cell(col.outflow));
-    if (!date || Number.isNaN(outflow)) {
+    // A blank column is zero: most rows fill only one of the two.
+    const outflow = cell(col.outflow) ? parseAmount(cell(col.outflow)) : 0;
+    const inflow = cell(col.inflow) ? parseAmount(cell(col.inflow)) : 0;
+    if (!date || Number.isNaN(outflow) || Number.isNaN(inflow) || (outflow > 0 && inflow > 0)) {
       skipped.invalid++;
       continue;
     }
-    if (outflow <= 0) {
-      skipped.income++;
+    if (outflow <= 0 && inflow <= 0) {
+      skipped.zero++;
       continue;
     }
 
-    const amount = roundAmount(outflow);
+    const moneyIn = inflow > 0;
+    const amount = roundAmount(moneyIn ? inflow : outflow);
     const memo = cell(col.memo);
-    const key = [cell(col.account), date, payee, amount, memo].join("|");
+    // Money out keeps the key it had before inflows were imported, so those rows still
+    // match their earlier imports.
+    const key = [cell(col.account), date, payee, ...(moneyIn ? ["in"] : []), amount, memo].join(
+      "|",
+    );
     const n = (seen.get(key) ?? 0) + 1;
     seen.set(key, n);
 
+    const transferTo = payee.startsWith(TRANSFER_PREFIX)
+      ? payee.slice(TRANSFER_PREFIX.length).trim()
+      : null;
     const note = buildNote(payee, memo);
     rows.push({
       externalId: `ynab-csv:${key}#${n}`,
       date,
       amount,
       currency,
-      sourceCategory: cell(categoryCol) || UNCATEGORIZED,
+      sourceCategory:
+        transferTo !== null ? ynabTransferCategory(transferTo) : cell(categoryCol) || UNCATEGORIZED,
       ...(note ? { note } : {}),
+      ...(moneyIn ? { flow: "in" as const } : {}),
+      ...(transferTo !== null ? { transfer: true as const } : {}),
     });
   }
 

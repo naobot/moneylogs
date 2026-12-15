@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vite-plus/test";
 import {
   MAX_IMPORT_ROWS,
+  existingFlow,
   findPossibleDuplicates,
+  importCounterparts,
+  importEntryFields,
   parseCheckRows,
   importEntryId,
   importMonths,
@@ -50,7 +53,10 @@ describe("parseImportRequest", () => {
 });
 
 describe("parseImportRows", () => {
-  const categories = new Set(["food", "fun"]);
+  const categories = {
+    categoryIds: new Set(["food", "fun"]),
+    counterparts: new Set(["bo", "p-mum"]),
+  };
 
   it("keeps valid rows, rounding amounts and trimming notes", () => {
     expect(parseImportRows([row({ amount: 4.505, note: "  latte " })], categories)).toEqual([
@@ -70,7 +76,6 @@ describe("parseImportRows", () => {
   it.each([
     ["an unknown category", { categoryId: "rent" }],
     ["a zero amount", { amount: 0 }],
-    ["a negative amount", { amount: -5 }],
     ["a non-finite amount", { amount: Infinity }],
     ["an impossible date", { date: "2024-02-30" }],
     ["a malformed date", { date: "2024/11/03" }],
@@ -78,8 +83,37 @@ describe("parseImportRows", () => {
     ["an over-long note", { note: "x".repeat(141) }],
     ["an empty external id", { externalId: "" }],
     ["a non-boolean mine", { mine: "yes" }],
+    ["a flow flag (money in is a negative amount)", { flow: "in" }],
+    ["income going out", { categoryId: "__income" }],
+    ["a payment without anyone", { categoryId: "__payments" }],
+    ["a payment with someone not in the log", { categoryId: "__payments", with: "zed" }],
+    ["someone named on spending", { with: "bo" }],
   ])("rejects the whole batch for %s", (_label, overrides) => {
     expect(parseImportRows([row(), row(overrides)], categories)).toBe("Row 2 is invalid.");
+  });
+
+  it("takes money in as a negative amount: refunds, income and payments with the log's people", () => {
+    const rows = [
+      row({ amount: -1280 }),
+      row({ amount: -1280, categoryId: "__income" }),
+      row({ categoryId: "__payments", with: "bo" }),
+      row({ amount: -1280, categoryId: "__payments", with: "p-mum" }),
+    ];
+    expect(parseImportRows(rows, categories)).toEqual([
+      row({ flow: "in" }),
+      row({ flow: "in", categoryId: "__income" }),
+      row({ categoryId: "__payments", with: "bo" }),
+      row({ flow: "in", categoryId: "__payments", with: "p-mum" }),
+    ]);
+  });
+
+  it("takes no payments in a log without splitting", () => {
+    expect(
+      parseImportRows([row({ categoryId: "__payments", with: "bo" })], {
+        ...categories,
+        counterparts: new Set(),
+      }),
+    ).toBe("Row 1 is invalid.");
   });
 
   it("keeps mine only when it's true", () => {
@@ -184,7 +218,18 @@ describe("findPossibleDuplicates", () => {
     date: "2024-11-03",
     amount: 4.5,
     currency: "CAD",
+    flow: "out" as const,
     ...overrides,
+  });
+
+  it("matches money in only with money in", () => {
+    expect(
+      findPossibleDuplicates(
+        [incoming("in", { flow: "in" }), incoming("out")],
+        [entry("payback", { flow: "in", authorName: "Bo" })],
+        new Set(),
+      ),
+    ).toEqual({ in: { entryId: "payback", authorName: "Bo" } });
   });
 
   it("matches on day, currency and amount, with the entry's note and author", () => {
@@ -230,5 +275,86 @@ describe("findPossibleDuplicates", () => {
         new Set(),
       ),
     ).toEqual({ a: { entryId: "e1" } });
+  });
+});
+
+describe("existingFlow", () => {
+  it("reads spending as out and refunds and income as in", () => {
+    expect(existingFlow({}, "me")).toBe("out");
+    expect(existingFlow({ kind: "credit" }, "me")).toBe("in");
+  });
+
+  it("reads payments from the importer's side, and others' as nothing", () => {
+    expect(existingFlow({ kind: "payment", from: "me", to: "bo" }, "me")).toBe("out");
+    expect(existingFlow({ kind: "payment", from: "bo", to: "me" }, "me")).toBe("in");
+    expect(existingFlow({ kind: "payment", from: "bo", to: "p-mum" }, "me")).toBeNull();
+  });
+});
+
+describe("importCounterparts", () => {
+  it("is the other members and people, while splitting is set up", () => {
+    const ledger = {
+      split: { on: false, since: "2024-11-01" },
+      memberUids: ["me", "bo"],
+      people: [
+        { id: "p-mum", name: "Mum" },
+        { id: "p-old", name: "Old", removed: true },
+      ],
+    };
+    expect(importCounterparts(ledger, "me")).toEqual(new Set(["bo", "p-mum"]));
+    expect(importCounterparts({ ...ledger, split: undefined }, "me")).toEqual(new Set());
+  });
+});
+
+describe("importEntryFields", () => {
+  const log = { split: { on: true, since: "2024-11-01" }, memberUids: ["me", "bo"], peopleIds: [] };
+  const base = {
+    externalId: "x",
+    date: "2024-11-03",
+    amount: 10,
+    currency: "CAD",
+    categoryId: "food",
+  };
+
+  it("writes spending with the log's split, or the importer's alone when mine", () => {
+    expect(importEntryFields(log, base, "me")).toEqual({
+      categoryId: "food",
+      split: { parts: { me: 1, bo: 1 }, mode: "default" },
+    });
+    expect(importEntryFields(log, { ...base, mine: true }, "me")).toEqual({
+      categoryId: "food",
+      split: { parts: { me: 1 }, mode: "mine" },
+    });
+  });
+
+  it("writes money in to a category as a refund, split the same way", () => {
+    expect(importEntryFields(log, { ...base, flow: "in", mine: true }, "me")).toEqual({
+      categoryId: "food",
+      kind: "credit",
+      split: { parts: { me: 1 }, mode: "mine" },
+    });
+  });
+
+  it("writes income unsplit", () => {
+    expect(importEntryFields(log, { ...base, flow: "in", categoryId: "__income" }, "me")).toEqual({
+      categoryId: "__income",
+      kind: "credit",
+    });
+  });
+
+  it("writes payments from the importer for money out, to them for money in", () => {
+    const payment = { ...base, categoryId: "__payments", with: "bo" };
+    expect(importEntryFields(log, payment, "me")).toEqual({
+      categoryId: "__payments",
+      kind: "payment",
+      from: "me",
+      to: "bo",
+    });
+    expect(importEntryFields(log, { ...payment, flow: "in", mine: true }, "me")).toEqual({
+      categoryId: "__payments",
+      kind: "payment",
+      from: "bo",
+      to: "me",
+    });
   });
 });

@@ -30,7 +30,7 @@ describe("detectSource", () => {
 });
 
 describe("MoneyForward ME", () => {
-  it("keeps counted spending and skips transfers, excluded rows and income", () => {
+  it("keeps money out and in, groups transfers, and skips excluded and zero rows", () => {
     const { source, rows, skipped } = parseImportFile(
       mf(
         '1,2024/11/03,ローソン,"-1,280",三井住友カード,食費,食料品,おにぎり,0,abc1',
@@ -39,6 +39,7 @@ describe("MoneyForward ME", () => {
         "1,2024/11/05,カード引き落とし,-50000,銀行,未分類,未分類,,1,abc4",
         "0,2024/11/06,立替,-2000,銀行,交際費,,,0,abc5",
         "1,not a date,???,-1,銀行,食費,,,0,abc6",
+        "1,2024/11/07,返品,0,カード,食費,,,0,abc7",
       ),
       { currency: "CAD" },
     );
@@ -61,8 +62,26 @@ describe("MoneyForward ME", () => {
         sourceCategory: "食費",
         note: "セブン",
       },
+      {
+        externalId: "mf:abc3",
+        date: "2024-11-05",
+        amount: 300000,
+        currency: "JPY",
+        sourceCategory: "収入",
+        note: "給与",
+        flow: "in",
+      },
+      {
+        externalId: "mf:abc4",
+        date: "2024-11-05",
+        amount: 50000,
+        currency: "JPY",
+        sourceCategory: "振替 · カード引き落とし",
+        note: "カード引き落とし",
+        transfer: true,
+      },
     ]);
-    expect(skipped).toEqual({ transfer: 1, income: 1, excluded: 1, invalid: 1 });
+    expect(skipped).toEqual({ zero: 1, excluded: 1, invalid: 1 });
   });
 
   it("needs its columns", () => {
@@ -78,7 +97,7 @@ describe("MoneyForward ME", () => {
 });
 
 describe("YNAB register CSV", () => {
-  it("keeps outflows, skips transfers and inflows, and uses the given currency", () => {
+  it("keeps outflows and inflows, groups transfers by account, and uses the given currency", () => {
     const { source, rows, skipped } = parseImportFile(
       ynab(
         '"Chequing","","11/03/2024","Cafe","Everyday: Coffee","Everyday","Coffee","latte","$4.50","$0.00","Cleared"',
@@ -86,17 +105,36 @@ describe("YNAB register CSV", () => {
         '"Chequing","","11/15/2024","Transfer : Savings","","","","","$100.00","$0.00","Cleared"',
         '"Chequing","","11/15/2024","Employer","Inflow: Ready to Assign","Inflow","Ready to Assign","","$0.00","$2,000.00","Cleared"',
         '"Visa","","11/20/2024","Grocer","","","","Split (1/2)","$1,020.10","$0.00","Uncleared"',
+        '"Chequing","","11/21/2024","Transfer : Loan to Bo","","","","","$0.00","$40.00","Cleared"',
+        '"Chequing","","11/22/2024","Nobody","","","","","$0.00","$0.00","Cleared"',
       ),
       { currency: "CAD" },
     );
 
     expect(source).toBe("ynab");
-    expect(rows.map((r) => [r.date, r.amount, r.currency, r.sourceCategory, r.note])).toEqual([
-      ["2024-11-03", 4.5, "CAD", "Everyday: Coffee", "Cafe — latte"],
-      ["2024-11-03", 4.5, "CAD", "Everyday: Coffee", "Cafe — latte"],
-      ["2024-11-20", 1020.1, "CAD", "Uncategorized", "Grocer — Split (1/2)"],
+    expect(
+      rows.map((r) => [r.date, r.amount, r.currency, r.sourceCategory, r.note, r.flow]),
+    ).toEqual([
+      ["2024-11-03", 4.5, "CAD", "Everyday: Coffee", "Cafe — latte", undefined],
+      ["2024-11-03", 4.5, "CAD", "Everyday: Coffee", "Cafe — latte", undefined],
+      ["2024-11-15", 100, "CAD", "transfer: Savings", "Transfer : Savings", undefined],
+      ["2024-11-15", 2000, "CAD", "Inflow: Ready to Assign", "Employer", "in"],
+      ["2024-11-20", 1020.1, "CAD", "Uncategorized", "Grocer — Split (1/2)", undefined],
+      ["2024-11-21", 40, "CAD", "transfer: Loan to Bo", "Transfer : Loan to Bo", "in"],
     ]);
-    expect(skipped).toEqual({ transfer: 1, income: 1, excluded: 0, invalid: 0 });
+    expect(rows.filter((r) => r.transfer).map((r) => r.sourceCategory)).toEqual([
+      "transfer: Savings",
+      "transfer: Loan to Bo",
+    ]);
+    expect(skipped).toEqual({ zero: 1, excluded: 0, invalid: 0 });
+  });
+
+  it("keeps the ids outflows had before inflows were imported, and keeps in and out apart", () => {
+    const out = '"Chequing","","2024-11-03","Bo","Fun","","","","$4.50","$0.00",""';
+    const back = '"Chequing","","2024-11-03","Bo","Fun","","","","$0.00","$4.50",""';
+    const [lent, paid] = parseImportFile(ynab(out, back), { currency: "CAD" }).rows;
+    expect(lent.externalId).toBe("ynab-csv:Chequing|2024-11-03|Bo|4.5|#1");
+    expect(paid.externalId).toBe("ynab-csv:Chequing|2024-11-03|Bo|in|4.5|#1");
   });
 
   it("gives identical rows distinct ids that survive a re-export", () => {

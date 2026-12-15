@@ -4,8 +4,10 @@ import { Currency } from "@/types/user";
 export type ImportSource = "moneyforward" | "ynab";
 
 /**
- * One spending row read from another app, normalised but not yet mapped to a ledger.
- * Only outflows survive parsing: ledger entries are always positive spending.
+ * One row read from another app, normalised but not yet mapped to a ledger. Amounts are
+ * always positive; `flow` says which way the money went. What a row becomes depends on
+ * what its category is mapped to: spending or a refund in a category, income, or (in a
+ * log that splits costs) a loan or payback with someone.
  */
 export type ImportRow = {
   /**
@@ -19,10 +21,17 @@ export type ImportRow = {
   /** The source app's category label; mapped to a ledger category before import. */
   sourceCategory: string;
   note?: string;
+  /** "in": money that came in (a refund, income, a payback). Absent: money out. */
+  flow?: "in";
+  /** A transfer between accounts (a loan or payback, or just moving money). */
+  transfer?: true;
 };
 
-/** Why rows were left out, so the preview can say "skipped 12 transfers". */
-export type SkipReason = "transfer" | "income" | "excluded" | "invalid";
+/**
+ * Why rows were left out, so the preview can say "left out: 2 excluded". Transfers and
+ * income are rows now (their categories start as "skip" in the mapping).
+ */
+export type SkipReason = "zero" | "excluded" | "invalid";
 
 export type ParseResult = {
   rows: ImportRow[];
@@ -30,8 +39,7 @@ export type ParseResult = {
 };
 
 export const emptySkipped = (): Record<SkipReason, number> => ({
-  transfer: 0,
-  income: 0,
+  zero: 0,
   excluded: 0,
   invalid: 0,
 });
