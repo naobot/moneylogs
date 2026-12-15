@@ -21,6 +21,7 @@ import { useDailyCheckIn } from "@/features/ledger/buddy/knickknacks/checkIn";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import KeyByParam from "@/components/KeyByParam";
 import UpdateBanner from "@/components/UpdateBanner";
+import Snowfall from "@/components/Snowfall";
 import NativeBridge from "@/features/native/NativeBridge";
 import NavigationHold from "@/components/NavigationHold";
 import UpdateRequired from "@/features/native/UpdateRequired";
@@ -138,6 +139,7 @@ const App = () => {
       <HomeSplitIntro />
       <HomeOneOffIntro />
       <YearReviewHost />
+      <Snowfall />
       <Layout
         banner={
           updateAvailable &&

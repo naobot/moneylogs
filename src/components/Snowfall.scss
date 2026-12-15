@@ -1,0 +1,45 @@
+// Over the page but under menus, tooltips and modals, and never in the way of a tap.
+.Snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) - 1);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  line-height: 1;
+
+  @media (prefers-reduced-motion: reduce), print {
+    display: none;
+  }
+}
+
+.Snowfall__flake {
+  position: absolute;
+  top: -1em;
+  // Each quarter of the fall is 12 jumps: snow redrawn a line at a time, not smooth.
+  animation-name: snowfall;
+  animation-timing-function: steps(12, end);
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+// Sways out and back twice on the way down. --drift is the flake's own sway.
+@keyframes snowfall {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(var(--drift), 25vh);
+  }
+  50% {
+    transform: translate(0, 50vh);
+  }
+  75% {
+    transform: translate(var(--drift), 75vh);
+  }
+  100% {
+    transform: translate(0, calc(100vh + 2em));
+  }
+}

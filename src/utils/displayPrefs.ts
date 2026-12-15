@@ -9,6 +9,7 @@ import { storage } from "@/platform";
  * --entry-* tokens in src/tokens.scss), UI size as data-ui-size (--ui-scale and friends),
  * text size as data-text-size (--text-scale on the root font size),
  * and mono charts as data-charts="mono"; date formats are read by src/utils/dateFormat.ts.
+ * Winter snow is read by src/components/Snowfall.
  */
 export type Clock = "24h" | "12h";
 export type DateOrder = "dmy" | "mdy" | "iso";
@@ -21,6 +22,8 @@ export type UiSize = "s" | "m" | "l";
 export type TextSize = "s" | "m" | "l";
 /** Categorical charts: the theme's muted --chart-* palette, or 1-bit textures in ink. */
 export type ChartColours = "colour" | "mono";
+/** The ASCII snow that falls over the app in winter (21 Dec – 21 Feb, see Snowfall). */
+export type Snow = "on" | "off";
 
 export type DisplayPrefs = {
   clock: Clock;
@@ -30,6 +33,7 @@ export type DisplayPrefs = {
   uiSize: UiSize;
   textSize: TextSize;
   charts: ChartColours;
+  snow: Snow;
 };
 
 export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {
@@ -40,6 +44,7 @@ export const DEFAULT_DISPLAY_PREFS: DisplayPrefs = {
   uiSize: "m",
   textSize: "m",
   charts: "colour",
+  snow: "on",
 };
 
 export const CLOCKS: readonly Clock[] = ["24h", "12h"];
@@ -49,6 +54,7 @@ export const ENTRY_ALIGNS: readonly EntryAlign[] = ["left", "center", "justify"]
 export const UI_SIZES: readonly UiSize[] = ["s", "m", "l"];
 export const TEXT_SIZES: readonly TextSize[] = ["s", "m", "l"];
 export const CHART_COLOURS: readonly ChartColours[] = ["colour", "mono"];
+export const SNOW: readonly Snow[] = ["on", "off"];
 
 export const STORAGE_KEY = "ML__display";
 const listeners = new Set<() => void>();
@@ -69,6 +75,7 @@ export const parsePrefs = (raw: unknown): DisplayPrefs => {
     uiSize: pick(UI_SIZES, source.uiSize, d.uiSize),
     textSize: pick(TEXT_SIZES, source.textSize, d.textSize),
     charts: pick(CHART_COLOURS, source.charts, d.charts),
+    snow: pick(SNOW, source.snow, d.snow),
   };
 };
 

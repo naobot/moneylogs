@@ -285,7 +285,7 @@ const DisplayPreview = () => {
 /**
  * Viewing preferences remembered on this device (2026-11 audit, S6), grouped: theme
  * (paper, colour or night shift; colour shows the swatches), sizes, and format (clock,
- * dates, entry alignment, colour charts). Each short choice is a joined segmented control
+ * dates, entry alignment, colour charts, winter snow). Each short choice is a joined segmented control
  * with its label on the left. A live preview sits beside them on wide screens, under them
  * elsewhere.
  */
@@ -348,6 +348,15 @@ export const DisplaySection = () => {
                 const charts = on ? "colour" : "mono";
                 setDisplayPrefs({ charts });
                 track("chart_colours", { charts });
+              }}
+            />
+            <Switch
+              label="winter snow"
+              hint="ASCII snow over the app, 21 Dec – 21 Feb."
+              checked={prefs.snow === "on"}
+              onChange={(on) => {
+                setDisplayPrefs({ snow: on ? "on" : "off" });
+                track("snow", { on });
               }}
             />
           </section>
