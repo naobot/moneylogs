@@ -3,22 +3,24 @@ import { collection, doc, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
 import { Ledger, LedgerEntry } from "@/types/ledger";
 import { sortEntries } from "@/utils/ledgerEntries";
-import { isPullable, PullGroup, pulledIdsIn, toPullGroup } from "@/utils/pullLines";
+import { PullGroup, pulledIdsIn, toPullGroup } from "@/utils/pullLines";
 import { chunk } from "@/utils/chunk";
 import { reportError } from "@/utils/reportError";
 
 /**
- * The signed-in user's own entries on one day, across their financial logs, for pulling
- * into a social post. Ledgers with nothing that day are left out.
+ * What the signed-in user spent on one day, across their financial logs, for pulling
+ * into a social post: their own entries, and their share of split expenses whoever paid
+ * (pullShare). Ledgers with nothing that day are left out.
  *
  * A one-time read per ledger (the picker is a snapshot, not a live view), filtered on
- * `date` only, the automatic single-field index. Other members' entries are dropped
- * client-side, which avoids a composite index that preview channels wouldn't have.
+ * `date` only, the automatic single-field index. Entries that cost the user nothing are
+ * dropped client-side, which avoids a composite index that preview channels wouldn't have.
  *
  * Also finds which of those entries are already in one of the author's posts in this
  * social log, including older posts the page hasn't loaded: one `array-contains-any`
  * read per 30 pull keys (single-field index), narrowed to the log and author
- * client-side. Only the author's own entries' keys are asked for, so only their posts match.
+ * client-side. Other members' posts can hold the same keys (they pulled their share of
+ * the same dinner), so only the author's are kept.
  */
 export const useMyEntriesOnDay = ({
   ledgers,
@@ -66,11 +68,9 @@ export const useMyEntriesOnDay = ({
             const snap = await getDocs(
               query(collection(db, "ledgers", ledger.id, "entries"), where("date", "==", day)),
             );
-            const mine = snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }) as LedgerEntry)
-              // A post's amounts are the author's own spending.
-              .filter((e) => isPullable(e, uid));
-            return toPullGroup(ledger, sortEntries(mine).reverse());
+            const entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as LedgerEntry);
+            // A post's amounts are what things cost the author (see pullShare).
+            return toPullGroup(ledger, sortEntries(entries).reverse(), uid);
           }),
       );
       const groups = all.filter((g) => g.entries.length > 0);

@@ -12,6 +12,7 @@ import { formatAmount, formatTotals } from "@/utils/ledgerEntries";
 import {
   buildPulledMarkdown,
   categoryLabel,
+  shareLabel,
   initialSelection,
   logSelection,
   LogSelection,
@@ -32,7 +33,8 @@ export type PulledSpending = {
 const BOX: Record<LogSelection, string> = { all: "[■]", some: "[-]", none: "[ ]" };
 
 /**
- * Pick which of your own financial-log entries on the post's day to copy into it.
+ * Pick which of your financial-log spending on the post's day to copy into it: your own
+ * entries, and your share of split expenses whoever paid (pullShare).
  * Grouped by log, with a checkbox per log and per entry; entries already pulled into
  * one of your posts start unticked and are marked.
  */
@@ -118,8 +120,8 @@ const PullSpendingModal = ({
           </RowButton>
         </div>
         <p className="PullSpendingModal__hint">
-          Your own entries from your financial logs on this day. They're copied into the post as
-          text you can edit, and added to its amounts.
+          What you spent on this day in your financial logs, with your share of anything split. It's
+          copied into the post as text you can edit, and added to its amounts.
         </p>
 
         {isLoading ? (
@@ -167,6 +169,7 @@ const PullSpendingModal = ({
                           onClick={() => setSelected((s) => toggleEntry(entry.id, s))}
                         >
                           <span aria-hidden="true">{on ? "[■]" : "[ ]"}</span> {name}
+                          {entry.of !== undefined && <small> · {shareLabel(entry)}</small>}
                           {isPulled && <small> · already in a post</small>}
                         </button>
                         <span className="PullSpendingModal__amount">
