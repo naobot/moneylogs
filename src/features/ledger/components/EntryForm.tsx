@@ -45,6 +45,7 @@ import {
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { reportError } from "@/utils/reportError";
+import { track } from "@/utils/analytics";
 import { WIDE_MOUSE_QUERY } from "@/utils/mediaQueries";
 import { useLedgerTour } from "@/features/ledger/tour/LedgerTour";
 import type { LedgerTourTarget } from "@/features/ledger/tour/tourRules";
@@ -293,13 +294,17 @@ const EntryFormFields = ({
   const credit = values.kind === "credit";
   const category = categories.find((c) => c.id === values.categoryId);
   // In the open add form (not while the tour walks it), for spending.
-  const canRepeat = !!repeatOptions && !!onFold && !credit && !!category;
+  // A one-off is an exception, a repeat the opposite: one or the other.
+  const canRepeat = !!repeatOptions && !!onFold && !credit && !!category && !values.oneOff;
   // A repeat falls on the entry's date until a day is picked for it.
   const repeats =
     repeat.repeat && !repeat.dayPicked && /^\d{4}-\d{2}-\d{2}$/.test(values.date)
       ? repeatOnDate(repeat.repeat.every, values.date)
       : repeat.repeat;
   const repeatSet = canRepeat && (!!repeats || repeat.makeFixed);
+  // "Don't count in my budget": spending and refunds, never income (in no budget anyway).
+  const canOneOff = values.categoryId !== INCOME_CATEGORY && !repeatSet;
+  const oneOffSet = canOneOff && values.oneOff === true;
   // The sheet checked the cap for the category it was opened on: the entry may have moved
   // to a full one since. Add waits until it's another category or the repeat is dropped.
   const scheduleCount = repeatSet && repeats ? repeatOptions.scheduleCount(category.id) : undefined;
@@ -406,6 +411,18 @@ const EntryFormFields = ({
     : payer
       ? `${payer.name ?? "someone"} paid${yourShare > 0 ? ` · you owe ${formatAmount(yourShare, values.currency)}` : ""}`
       : splitChipLabel(values.split, splitParts, input.amount, values.currency, participants);
+  const oneOffButton = canOneOff && (
+    <button
+      type="button"
+      className="EntryForm__fold EntryForm__oneOff"
+      aria-label="One-off: don't count it in my budget"
+      title="One-off: don't count it in my budget"
+      aria-pressed={oneOffSet}
+      onClick={() => set({ oneOff: !oneOffSet })}
+    >
+      [1×]
+    </button>
+  );
   const splitButton = showSplit && (
     <button
       type="button"
@@ -453,9 +470,10 @@ const EntryFormFields = ({
         ...v,
         amount: "",
         note: "",
-        // How one entry was split, or who paid, is for that entry alone.
+        // How one entry was split, or who paid, is for that entry alone, as is a one-off.
         split: null,
         paidBy: undefined,
+        oneOff: false,
         kind: "spend",
         categoryId: v.categoryId === INCOME_CATEGORY ? firstCategory() : v.categoryId,
       }));
@@ -463,6 +481,10 @@ const EntryFormFields = ({
     }
     try {
       await (extras ? onSubmit(input, extras) : onSubmit(input));
+      // Counted once an entry becomes a one-off, not on every toggle.
+      if (input.oneOff && !(mode === "edit" && initial.oneOff)) {
+        track("entry_one_off", { mode });
+      }
     } catch (err) {
       reportError(err, {
         feature: "ledger_entry",
@@ -489,7 +511,7 @@ const EntryFormFields = ({
     >
       <div
         className={cx("EntryForm__fields", {
-          "EntryForm__fields--repeat": repeatSet || splitSet,
+          "EntryForm__fields--repeat": repeatSet || splitSet || oneOffSet,
         })}
       >
         {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
@@ -505,6 +527,7 @@ const EntryFormFields = ({
         </div>
         {onFold && (
           <div className="EntryForm__tools">
+            {oneOffButton}
             {splitButton}
             {canRepeat && (
               <button
@@ -533,8 +556,22 @@ const EntryFormFields = ({
             </button>
           </div>
         )}
-        {(repeatSet || splitSet) && (
+        {(repeatSet || splitSet || oneOffSet) && (
           <div className="EntryForm__chips">
+            {oneOffSet && (
+              // Kept out of the budget: says so beside the date, like a repeat.
+              <div className="EntryForm__repeatChip EntryForm__oneOffChip">
+                <span className="EntryForm__repeatChipText">1× one-off · not in budget</span>
+                <button
+                  type="button"
+                  className="EntryForm__repeatChipClear"
+                  aria-label="Count it in my budget"
+                  onClick={() => set({ oneOff: false })}
+                >
+                  ×
+                </button>
+              </div>
+            )}
             {repeatSet && (
               // What Add will do besides logging it, in a dotted (waiting) frame.
               <div className="EntryForm__repeatChip">
@@ -643,7 +680,8 @@ const EntryFormFields = ({
             checked={credit}
             onChange={(on) => setKind(on ? "credit" : "spend")}
           />
-          {/* Editing has no [↻] [-] row: [÷] sits with the action. */}
+          {/* Editing has no [↻] [-] row: [1×] and [÷] sit with the action. */}
+          {!onFold && oneOffButton}
           {!onFold && splitButton}
           <Button
             text={mode === "add" ? "Add" : "Save"}

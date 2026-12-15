@@ -131,6 +131,52 @@ describe("EntryForm", () => {
 
   const moneyIn = () => container.querySelector<HTMLButtonElement>('[role="switch"]')!;
 
+  const oneOff = () => container.querySelector<HTMLButtonElement>(".EntryForm__oneOff");
+
+  it("logs a one-off, says so beside the date, and starts the next entry counted", async () => {
+    const onSubmit = render();
+    expect(container.querySelector(".EntryForm__oneOffChip")).toBeNull();
+    act(() => oneOff()!.click());
+    expect(oneOff()!.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".EntryForm__oneOffChip")!.textContent).toContain(
+      "not in budget",
+    );
+    setValue(field("Amount"), "180000");
+    await act(async () => addButton().click());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ oneOff: true }));
+    expect(oneOff()!.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector(".EntryForm__oneOffChip")).toBeNull();
+  });
+
+  it("drops a one-off with the chip's ×, and never offers one for income", () => {
+    render();
+    act(() => oneOff()!.click());
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[aria-label="Count it in my budget"]')!.click(),
+    );
+    expect(oneOff()!.getAttribute("aria-pressed")).toBe("false");
+    act(() => moneyIn().click());
+    setValue(field("Category"), INCOME_CATEGORY);
+    expect(oneOff()).toBeNull();
+  });
+
+  it("unmarks a one-off being edited, beside Save", async () => {
+    const onSubmit = render({
+      mode: "edit",
+      onCancel: () => {},
+      initial: { ...INITIAL, amount: "180000", oneOff: true },
+    });
+    const button = oneOff()!;
+    expect(button.closest(".EntryForm__actions")).not.toBeNull();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    act(() => button.click());
+    const save = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "Save",
+    )!;
+    await act(async () => save.click());
+    expect(onSubmit).toHaveBeenCalledWith(expect.not.objectContaining({ oneOff: true }));
+  });
+
   it("offers income only for money in, and logs a refund against a category", async () => {
     const onSubmit = render();
     const values = () => optionsOf(field("Category")).map((o) => o.value);
@@ -389,7 +435,9 @@ describe("EntryForm on phones", () => {
     expect(container.querySelector("form")).not.toBeNull();
     expect(document.activeElement).toBe(container.querySelector(".Amount__input"));
 
-    act(() => container.querySelector<HTMLButtonElement>(".EntryForm__fold")!.click());
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[aria-label="Close entry form"]')!.click(),
+    );
     expect(bar()).not.toBeNull();
   });
 

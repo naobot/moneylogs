@@ -622,6 +622,8 @@ type EntrySeed = {
   paidBy?: string;
   /** Split costs: a payment between two participants (user keys or person ids). */
   payment?: { from: string; to: string };
+  /** Kept out of budgets ("don't count in my budget"). */
+  oneOff?: boolean;
 };
 
 /**
@@ -694,6 +696,17 @@ const sampleEntries: EntrySeed[] = [
     currency: "CAD",
     categoryId: "transport",
     note: "Bus",
+  },
+  // A one-off: counted in the month's total, in no budget.
+  {
+    ledger: "personal:alice",
+    author: "alice",
+    day: 4,
+    amount: 1450,
+    currency: "CAD",
+    categoryId: "shopping",
+    note: "New laptop",
+    oneOff: true,
   },
   {
     ledger: "personal:alice",
@@ -1195,6 +1208,7 @@ async function createLedgers() {
           }
         : {}),
       ...(entry.paidBy ? { paidBy: entry.paidBy } : {}),
+      ...(entry.oneOff ? { oneOff: true } : {}),
       ...(entry.payment
         ? {
             kind: "payment",

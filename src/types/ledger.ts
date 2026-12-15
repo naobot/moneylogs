@@ -232,6 +232,8 @@ export type LedgerEntryInput = {
   /** A payment's two sides (kind "payment"; one of them the author). */
   from?: string;
   to?: string;
+  /** Kept out of budgets and habits (LedgerEntry.oneOff); absent, it counts as usual. */
+  oneOff?: boolean;
 };
 
 /**
