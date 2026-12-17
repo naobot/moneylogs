@@ -84,7 +84,7 @@ type EntryFormProps = {
   noteSuggestions?: Readonly<Record<string, NoteSuggestion>>;
   /** A past note was picked from that list. */
   onNoteSuggestionUsed?: () => void;
-  /** Add mode: offers [↻] beside [-], to repeat the entry or make its category fixed. */
+  /** Add mode: offers [↻] across from the date, to repeat the entry or make its category fixed. */
   repeatOptions?: EntryRepeatOptions;
   /** A log that splits costs: how this entry is split, and who paid. */
   splitting?: EntrySplitting;
@@ -424,6 +424,22 @@ const EntryFormFields = ({
     : payer
       ? `${payer.name ?? "someone"} paid${yourShare > 0 ? ` · you owe ${formatAmount(yourShare, values.currency)}` : ""}`
       : splitChipLabel(values.split, splitParts, input.amount, values.currency, participants);
+  const dateCell = (
+    <div className="EntryForm__cell EntryForm__cell--date">
+      {tip("date")}
+      <PickerText
+        type="date"
+        aria-label="date"
+        value={values.date}
+        onChange={(date) => set({ date })}
+      />
+      {badge && (
+        // A one-off, scheduled or fixed: a small badge right after the date (on phones
+        // just its icon). A set repeat has its own chip instead.
+        <EntryBadge kind={badge} iconOnly={phone} />
+      )}
+    </div>
+  );
   const oneOffButton = canOneOff && (
     <button
       type="button"
@@ -527,22 +543,25 @@ const EntryFormFields = ({
           "EntryForm__fields--repeat": repeatSet || splitSet,
         })}
       >
-        {/* The date as text: a tap opens the OS calendar (PR #336 review). On phones it
-            leads the add form, with [-] across from it. */}
-        <div className="EntryForm__cell EntryForm__cell--date">
-          {tip("date")}
-          <PickerText
-            type="date"
-            aria-label="date"
-            value={values.date}
-            onChange={(date) => set({ date })}
-          />
-          {badge && (
-            // A one-off, scheduled or fixed: a small badge right after the date (on phones
-            // just its icon). A set repeat has its own chip instead.
-            <EntryBadge kind={badge} iconOnly={phone} />
-          )}
-        </div>
+        {/* The date as text: a tap opens the OS calendar (PR #336 review). */}
+        {onFold ? (
+          // The add form: [-] at the top left, where the bar's [+] was, apart from the
+          // tools across that change what the entry is.
+          <div className="EntryForm__head">
+            <button
+              type="button"
+              className="EntryForm__fold EntryForm__foldClose"
+              aria-label="Close entry form"
+              aria-expanded
+              onClick={onFold}
+            >
+              [-]
+            </button>
+            {dateCell}
+          </div>
+        ) : (
+          dateCell
+        )}
         {onFold && (
           <div className="EntryForm__tools">
             {oneOffButton}
@@ -563,15 +582,6 @@ const EntryFormFields = ({
                 [↻]
               </button>
             )}
-            <button
-              type="button"
-              className="EntryForm__fold"
-              aria-label="Close entry form"
-              aria-expanded
-              onClick={onFold}
-            >
-              [-]
-            </button>
           </div>
         )}
         {(repeatSet || splitSet) && (
@@ -684,7 +694,7 @@ const EntryFormFields = ({
             checked={credit}
             onChange={(on) => setKind(on ? "credit" : "spend")}
           />
-          {/* Editing has no [↻] [-] row: [1×] and [÷] sit with the action. */}
+          {/* Editing has no [-] [↻] row: [1×] and [÷] sit with the action. */}
           {!onFold && oneOffButton}
           {!onFold && splitButton}
           <Button

@@ -113,12 +113,11 @@ const ONE_OFF_SLIDES: ReadonlyArray<Slide> = [
         </div>
         <div className="OneOffIntro__folds">
           <span className="OneOffIntro__fold">[↻]</span>
-          <span className="OneOffIntro__fold">[-]</span>
           <span className="OneOffIntro__fold OneOffIntro__fold--on">[1×]</span>
         </div>
       </Art>
     ),
-    text: "To make an entry a one-off, tap [1×] beside [↻] and [-] when you add it, or beside Save when you edit an entry later. A “one-off” badge appears beside the date; tap [1×] again to undo.",
+    text: "To make an entry a one-off, tap [1×] at the top right of the form when you add it, or beside Save when you edit an entry later. A “one-off” badge appears beside the date; tap [1×] again to undo.",
     example: (
       <>
         <b>For example:</b> Mia&apos;s laptop dies, and she buys a new one for $1,400. She logs it

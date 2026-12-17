@@ -19,7 +19,7 @@
     line-height: 1;
   }
 
-  // The form's [↻] [-] [1×] row; the pressed one inverted, as aria-pressed draws it.
+  // The form's [↻] [1×] tools; the pressed one inverted, as aria-pressed draws it.
   &__folds {
     display: flex;
     gap: ui(0.5em);

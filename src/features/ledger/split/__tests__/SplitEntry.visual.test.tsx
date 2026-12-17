@@ -100,7 +100,7 @@ describe("splitting an entry (visual)", () => {
     await v.sizes("split sheet · amounts");
   });
 
-  it("the add form, nothing split: only [÷] beside [↻] [-]", async () => {
+  it("the add form, nothing split: only [÷] beside [↻]", async () => {
     v.render(addForm({ ...personal, addPerson: async () => "p-new0000001" }));
     unfold(v.container);
     expect(v.container.querySelector(".EntryForm__splitButton")).not.toBeNull();
@@ -117,7 +117,7 @@ describe("splitting an entry (visual)", () => {
     await v.sizes("add form · paid by Mum");
   });
 
-  it("wide: the chip between the date and [÷] [-]", async () => {
+  it("wide: the chip between the date and [÷]", async () => {
     await v.viewport({ width: 1440, height: 900 });
     v.render(<div style={{ maxWidth: 800 }}>{addForm(personal, { paidBy: "p-mum0000001" })}</div>);
     unfold(v.container);
