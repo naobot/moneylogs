@@ -59,7 +59,7 @@ export const BudgetBuddy = ({
   // Both month docs and no-spend days have to be in before it speaks up: without the
   // no-spend days, an already confirmed day looks unconfirmed, and the check-in asks again
   // (using up today's).
-  const { state, today, previousMonth, localHour, byMonth, noSpend, isSuccess } =
+  const { state, today, previousMonth, localHour, byMonth, noSpend, spentElsewhere, isSuccess } =
     useBuddyMood(ledger);
   const month = today.slice(0, 7);
   const confirmedToday = noSpend.days.has(today);
@@ -70,6 +70,7 @@ export const BudgetBuddy = ({
     previous: byMonth[previousMonth],
     categories: ledger.categories ?? [],
     shared: state.facts.shared,
+    spentElsewhere,
   });
   // The "quiet" check-in asks whether today was a no-spend day; once it's confirmed, the
   // cheer below says so instead.

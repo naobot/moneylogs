@@ -202,6 +202,18 @@ const DAY_LINES: DayLine[] = [
       ? "the log's been empty all day… if nothing got spent, tell me with “nothing spent today” ♡"
       : null,
 
+  // Nothing here today, but spending in another of their logs: no no-spend day, and nothing
+  // to judge (this log's usual isn't that log's).
+  (d) =>
+    d.spending === "elsewhere" && d.elsewhere
+      ? `nothing here today, but i saw you logged in ${d.elsewhere}. i'm keeping count~`
+      : null,
+  // Only when the other log has no title to name.
+  (d) =>
+    d.spending === "elsewhere" && !d.elsewhere
+      ? "a quiet day in this log. the spending went somewhere else ♪"
+      : null,
+
   // Something logged today.
   (d) => (d.spending === "light" ? "today's been a light one so far ♪" : null),
   (d) => (d.spending === "light" ? "barely anything spent today. tiptoe, tiptoe~" : null),

@@ -16,8 +16,15 @@ import { fixedCategoryIds } from "../../../../functions/src/ledgerBudget";
 export const CHECK_IN_FROM_HOUR = 17;
 /** "Recent" spending: the days before today that today is measured against. */
 export const CHECK_IN_WINDOW_DAYS = 14;
-/** Days with spending needed in that window before a day can count as light. */
+/** Days with spending needed in that window before a day can be compared at all. */
 export const CHECK_IN_MIN_LOGGED_DAYS = 5;
+/**
+ * Days in that window with spending in a currency before a day can count as light in it.
+ * Light means well under what the log usually sees, so a log that sees little or no
+ * spending most days (a sublog for the odd purchase) has no usual to be under: a small day
+ * there is just a day with something in it.
+ */
+export const LIGHT_MIN_SPEND_DAYS = 10;
 /** A day counts as light at or below this share of a typical spending day. */
 export const LIGHT_DAY_RATIO = 1 / 3;
 /** A day counts as heavy above this multiple of a typical spending day. */
@@ -31,11 +38,13 @@ export type CheckIn = "quiet" | "light";
 
 /**
  * How a day's spending compares with a typical spending day before it:
- * - none: nothing logged.
+ * - none: nothing logged, here or (as far as it was checked) in the person's other logs.
+ * - elsewhere: nothing logged here, but the person spent in another of their logs that
+ *   day, so it's no no-spend day (useLoggedDaysElsewhere).
  * - unknown: something logged, but too little history to compare with.
  * - light / usual / heavy: against the spending days in the 14 before it.
  */
-export type DaySpending = "none" | "unknown" | "light" | "usual" | "heavy";
+export type DaySpending = "none" | "elsewhere" | "unknown" | "light" | "usual" | "heavy";
 
 type MonthDoc = Pick<LedgerMonth, "month" | "byDay"> & {
   /** Set by everydayMonths: what fixed costs took that day (already out of byDay). */
@@ -87,14 +96,26 @@ const spentIn = (amounts: CurrencyAmounts): Currency[] =>
 
 /**
  * How `date` compares with the 14 days before it. Spending is the whole log's, so this is
- * only used in logs with one member (buddyMood leaves it out of shared logs). Only the current and previous month docs are read, so for a date early in
- * the month the window may reach past them (those days count as unlogged).
+ * only used in logs with one member (buddyMood leaves it out of shared logs). Only the
+ * current and previous month docs are read, so for a date early in the month the window
+ * may reach past them (those days count as unlogged).
+ *
+ * `spentElsewhere`: the person has spending of their own that day in another log (not a
+ * fixed cost, as blocksNoSpend counts it). An empty day here is then "elsewhere", never
+ * "none": the buddy mustn't ask about a no-spend day the server would turn down.
  */
-export const daySpending = (date: string, docs: MonthDocs): DaySpending => {
+export const daySpending = (
+  date: string,
+  docs: MonthDocs,
+  { spentElsewhere = false }: { spentElsewhere?: boolean } = {},
+): DaySpending => {
   const todays = dayAmounts(date, docs);
   const spentToday = spentIn(todays);
   // Only rent or bills: something was spent, but nothing everyday to judge.
-  if (!spentToday.length) return hadFixedCosts(date, docs) ? "usual" : "none";
+  if (!spentToday.length) {
+    if (hadFixedCosts(date, docs)) return "usual";
+    return spentElsewhere ? "elsewhere" : "none";
+  }
 
   const sums: CurrencyAmounts = {};
   const spendDays: Record<Currency, number> = {};
@@ -118,11 +139,13 @@ export const daySpending = (date: string, docs: MonthDocs): DaySpending => {
     return t !== null && todays[c]! > t * HEAVY_DAY_RATIO;
   });
   if (heavy) return "heavy";
-  const light = spentToday.every((c) => {
+  const under = spentToday.every((c) => {
     const t = typical(c);
     return t !== null && todays[c]! <= t * LIGHT_DAY_RATIO;
   });
-  return light ? "light" : "usual";
+  if (!under) return "usual";
+  // Under a typical spending day, but the log rarely sees one: nothing usual to be under.
+  return spentToday.every((c) => (spendDays[c] ?? 0) >= LIGHT_MIN_SPEND_DAYS) ? "light" : "unknown";
 };
 
 /**
@@ -136,6 +159,7 @@ export const eveningCheckIn = ({
   previous,
   categories = [],
   shared = false,
+  spentElsewhere = false,
 }: MonthDocs & {
   /** The log's categories: fixed costs don't make a day heavy, light or empty (everydayMonths). */
   categories?: ReadonlyArray<Pick<LedgerCategory, "id" | "fixed">>;
@@ -148,9 +172,13 @@ export const eveningCheckIn = ({
    * nothing (their own log asks about no-spend days).
    */
   shared?: boolean;
+  /** The person spent in another of their logs today (see daySpending). */
+  spentElsewhere?: boolean;
 }): CheckIn | null => {
   if (shared || localHour < CHECK_IN_FROM_HOUR) return null;
-  const spending = daySpending(today, everydayMonths({ current, previous }, categories));
+  const spending = daySpending(today, everydayMonths({ current, previous }, categories), {
+    spentElsewhere,
+  });
   if (spending === "none") return "quiet";
   return spending === "light" ? "light" : null;
 };
