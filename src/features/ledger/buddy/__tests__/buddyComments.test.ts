@@ -164,7 +164,13 @@ describe("lines about today", () => {
       expect(lines.join(" ")).not.toMatch(/nothing spent today|no-spend|nothing logged/);
       expect(lines.join(" ")).toMatch(/logged in Everyday/);
       for (const line of lines) expect(line).not.toMatch(/proud|amazing|win|calm|balance/);
+      // With a title to name, every pick names it.
+      expect(lines.filter((l) => /somewhere else/.test(l))).toEqual([]);
     }
+    // Without one, it still says the spending went elsewhere.
+    const untitled = dayLines(day({ spending: "elsewhere" })).join(" ");
+    expect(untitled).toMatch(/somewhere else/);
+    expect(untitled).not.toMatch(/nothing spent today|no-spend|nothing logged/);
   });
 
   it("knows the weekday, yesterday and the month's edges", () => {

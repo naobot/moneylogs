@@ -168,7 +168,8 @@ export const buddyMood = ({
   hemisphere,
   local,
   shared = false,
-  spentElsewhere,
+  spentElsewhere = false,
+  elsewhereTitle,
   current: currentMonth,
   previous: previousMonth,
 }: {
@@ -190,10 +191,12 @@ export const buddyMood = ({
   /** The log has other members (see BuddyFacts.shared). */
   shared?: boolean;
   /**
-   * The title of another of the person's logs they spent in today (useLoggedDaysElsewhere),
-   * so an empty day here isn't taken for a no-spend day.
+   * The person spent in another of their logs today (useLoggedDaysElsewhere), so an empty
+   * day here isn't taken for a no-spend day.
    */
-  spentElsewhere?: string | null;
+  spentElsewhere?: boolean;
+  /** That log's title, for the line that names it. */
+  elsewhereTitle?: string | null;
 }): BuddyState => {
   // Loans and paybacks (split costs) and fixed costs (rent, bills) are money out, but no
   // habit for the buddy to judge: they're out of the days and totals (everydayMonths).
@@ -256,12 +259,8 @@ export const buddyMood = ({
       ...(shared
         ? {}
         : {
-            spending: daySpending(
-              today,
-              { current, previous },
-              { spentElsewhere: !!spentElsewhere },
-            ),
-            ...(spentElsewhere ? { elsewhere: spentElsewhere } : {}),
+            spending: daySpending(today, { current, previous }, { spentElsewhere }),
+            ...(spentElsewhere && elsewhereTitle ? { elsewhere: elsewhereTitle } : {}),
             yesterday: daySpending(dayjs(today).subtract(1, "day").format("YYYY-MM-DD"), {
               current,
               previous,

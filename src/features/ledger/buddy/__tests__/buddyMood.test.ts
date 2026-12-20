@@ -478,3 +478,26 @@ describe("buddyMood without a budget: this month against last", () => {
     expect(state.facts.spent).toBe(100);
   });
 });
+
+describe("spending in another log today", () => {
+  const today = (extra: Partial<Parameters<typeof buddyMood>[0]> = {}) =>
+    buddyMood({ ledgerId: "l1", categories: unbudgeted, today: TODAY, localHour: 18, ...extra })
+      .facts.day;
+
+  it("counts as spent whether or not the other log has a title", () => {
+    expect(today()?.spending).toBe("none");
+    expect(today({ spentElsewhere: true, elsewhereTitle: "Everyday" })).toMatchObject({
+      spending: "elsewhere",
+      elsewhere: "Everyday",
+    });
+    const untitled = today({ spentElsewhere: true, elsewhereTitle: null });
+    expect(untitled?.spending).toBe("elsewhere");
+    expect(untitled?.elsewhere).toBeUndefined();
+  });
+
+  it("is left out of shared logs, like the rest of the day's spending", () => {
+    const day = today({ shared: true, spentElsewhere: true, elsewhereTitle: "Everyday" });
+    expect(day?.spending).toBeUndefined();
+    expect(day?.elsewhere).toBeUndefined();
+  });
+});

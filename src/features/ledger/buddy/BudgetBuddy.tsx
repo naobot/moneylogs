@@ -70,7 +70,7 @@ export const BudgetBuddy = ({
     previous: byMonth[previousMonth],
     categories: ledger.categories ?? [],
     shared: state.facts.shared,
-    spentElsewhere: !!spentElsewhere,
+    spentElsewhere,
   });
   // The "quiet" check-in asks whether today was a no-spend day; once it's confirmed, the
   // cheer below says so instead.

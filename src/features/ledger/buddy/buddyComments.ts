@@ -208,8 +208,9 @@ const DAY_LINES: DayLine[] = [
     d.spending === "elsewhere" && d.elsewhere
       ? `nothing here today, but i saw you logged in ${d.elsewhere}. i'm keeping count~`
       : null,
+  // Only when the other log has no title to name.
   (d) =>
-    d.spending === "elsewhere"
+    d.spending === "elsewhere" && !d.elsewhere
       ? "a quiet day in this log. the spending went somewhere else ♪"
       : null,
 

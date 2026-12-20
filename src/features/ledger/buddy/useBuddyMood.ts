@@ -52,7 +52,9 @@ export const useBuddyMood = (
     to: today,
     enabled: !shared,
   });
-  const spentElsewhere = elsewhere.days.get(today) ?? null;
+  // `has`, not the title: a log's title says where, not whether.
+  const spentElsewhere = elsewhere.days.has(today);
+  const elsewhereTitle = elsewhere.days.get(today)?.trim() || null;
   // All have to be in: without the no-spend days, an already confirmed day looks
   // unconfirmed; without the other logs, a day spent elsewhere looks empty.
   const isSuccess = monthsLoaded && noSpend.isSuccess && !elsewhere.isLoading;
@@ -78,6 +80,7 @@ export const useBuddyMood = (
     // Others' spending never moves the buddy (BuddyFacts.shared).
     shared,
     spentElsewhere,
+    elsewhereTitle,
   });
 
   return {
