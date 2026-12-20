@@ -9,6 +9,9 @@ import {
   nextOccurrence,
   occurrenceOn,
   parseSchedule,
+  RepeatCandidate,
+  REPEATED_ENTRY_WINDOW_MS,
+  repeatedEntryFor,
   scheduleCategoryState,
   scheduleEntryId,
   scheduleInputError,
@@ -227,5 +230,72 @@ describe("scheduleCategoryState", () => {
 
   it("drops when the category is gone", () => {
     expect(scheduleCategoryState([{ id: "food" }], "housing")).toBe("drop");
+  });
+});
+
+describe("repeatedEntryFor", () => {
+  const at = Date.parse("2026-12-06T12:00:00Z");
+  const schedule = {
+    categoryId: "rent",
+    ownerUid: "u",
+    after: "2026-12-06",
+    amount: 1000,
+    currency: "CAD",
+    createdAtMs: at,
+  };
+  const entry = (id: string, overrides: Partial<RepeatCandidate> = {}): RepeatCandidate => ({
+    id,
+    categoryId: "rent",
+    authorUid: "u",
+    date: "2026-12-06",
+    amount: 1000,
+    currency: "CAD",
+    createdAtMs: at - 2000,
+    ...overrides,
+  });
+
+  it("finds the owner's entry on the schedule's after day, logged just before it", () => {
+    expect(repeatedEntryFor(schedule, [entry("e1")])).toEqual({ entryId: "e1", by: "after" });
+    // Its amount may have been edited since: the day is what counts.
+    expect(repeatedEntryFor(schedule, [entry("e1", { amount: 5 })])).toMatchObject({
+      entryId: "e1",
+    });
+  });
+
+  it("passes over entries that aren't the one it repeats", () => {
+    const others = [
+      entry("other-day", { date: "2026-12-05" }),
+      entry("someone-else", { authorUid: "v" }),
+      entry("other-category", { categoryId: "food" }),
+      entry("already-marked", { scheduleId: "s0" }),
+      entry("a-refund", { kind: "credit" }),
+      entry("long-before", { createdAtMs: at - REPEATED_ENTRY_WINDOW_MS - 1 }),
+      entry("after-it", { createdAtMs: at + 1 }),
+      entry("no-time", { createdAtMs: null }),
+    ];
+    expect(repeatedEntryFor(schedule, others)).toEqual({
+      entryId: null,
+      reason: "none",
+      candidates: [],
+    });
+  });
+
+  it("picks none when two fit", () => {
+    expect(repeatedEntryFor(schedule, [entry("e1"), entry("e2")])).toEqual({
+      entryId: null,
+      reason: "ambiguous",
+      candidates: ["e1", "e2"],
+    });
+  });
+
+  it("without after, goes by timing and the same amount and currency", () => {
+    const { after: _, ...noAfter } = schedule;
+    expect(repeatedEntryFor(noAfter, [entry("e1")])).toEqual({ entryId: "e1", by: "timing" });
+    expect(repeatedEntryFor(noAfter, [entry("e1", { amount: 999 })])).toMatchObject({
+      entryId: null,
+    });
+    expect(repeatedEntryFor(noAfter, [entry("e1", { currency: "USD" })])).toMatchObject({
+      entryId: null,
+    });
   });
 });
