@@ -10,9 +10,16 @@ import {
   undoNoSpend,
   luckOf,
   luckTier,
+  addDays,
+  AVERAGE_CHANCE,
+  HIATUS_DAYS,
+  isBoosted,
+  WELCOME_BOOST,
+  WELCOME_BOOST_DAYS,
   MAX_CHANCE,
   MIN_ACTIVE_DAYS,
   MIN_CHANCE,
+  REPEAT_LUCK_CAP,
   MOMENTUM_DECAY,
   MOMENTUM_ENTRY_GAIN,
   MOMENTUM_GAIN,
@@ -33,7 +40,28 @@ describe("nextLuckState", () => {
       lastDay: "2026-11-18",
       entryDay: "",
       noSpendDay: "",
+      boostUntil: "2026-12-01",
     });
+  });
+
+  it("gives someone new a welcome boost of WELCOME_BOOST_DAYS days", () => {
+    const next = nextLuckState({ today: "2026-11-18" });
+    expect(isBoosted(next, "2026-11-18")).toBe(true);
+    expect(isBoosted(next, addDays("2026-11-18", WELCOME_BOOST_DAYS - 1))).toBe(true);
+    expect(isBoosted(next, addDays("2026-11-18", WELCOME_BOOST_DAYS))).toBe(false);
+  });
+
+  it("gives a welcome boost again after HIATUS_DAYS away, not after a shorter gap", () => {
+    const state = { momentum: 0.5, lastDay: "2026-10-01", entryDay: "", boostUntil: "" };
+    const back = nextLuckState({ state, today: addDays("2026-10-01", HIATUS_DAYS) });
+    expect(back?.boostUntil).toBe(addDays("2026-10-01", HIATUS_DAYS + WELCOME_BOOST_DAYS - 1));
+    const soon = nextLuckState({ state, today: addDays("2026-10-01", HIATUS_DAYS - 1) });
+    expect(soon?.boostUntil).toBe("");
+  });
+
+  it("keeps a running boost through later check-ins", () => {
+    const state = { momentum: 0.5, lastDay: "2026-11-18", entryDay: "", boostUntil: "2026-11-25" };
+    expect(nextLuckState({ state, today: "2026-11-19" })?.boostUntil).toBe("2026-11-25");
   });
 
   it("keeps a confirmed no-spend day through later check-ins", () => {
@@ -236,16 +264,33 @@ describe("luck", () => {
 
   it("turns luck into a chance per roll", () => {
     expect(rollChance({ luck: 0, findsToday: 0 })).toBe(MIN_CHANCE);
+    expect(rollChance({ luck: 0.5, findsToday: 0 })).toBeCloseTo(AVERAGE_CHANCE);
     expect(rollChance({ luck: 1, findsToday: 0 })).toBeCloseTo(MAX_CHANCE);
-    expect(rollChance({ luck: 0.5, findsToday: 0 })).toBeCloseTo((MIN_CHANCE + MAX_CHANCE) / 2);
+  });
+
+  it("climbs more gently above average luck than below it", () => {
+    const low = rollChance({ luck: 0.5, findsToday: 0 }) - rollChance({ luck: 0, findsToday: 0 });
+    const high = rollChance({ luck: 1, findsToday: 0 }) - rollChance({ luck: 0.5, findsToday: 0 });
+    expect(high).toBeLessThan(low);
+    expect(rollChance({ luck: 0.75, findsToday: 0 })).toBeGreaterThan(AVERAGE_CHANCE);
   });
 
   it("makes a second find in a day rare, and needs high luck for it", () => {
-    expect(rollChance({ luck: 1, findsToday: 1 })).toBeCloseTo(MAX_CHANCE);
-    expect(rollChance({ luck: 0.5, findsToday: 1 })).toBeCloseTo(
-      ((MIN_CHANCE + MAX_CHANCE) / 2) * 0.25,
-    );
+    expect(rollChance({ luck: 0.5, findsToday: 1 })).toBeCloseTo(AVERAGE_CHANCE * 0.25);
     expect(rollChance({ luck: 0, findsToday: 1 })).toBe(0);
+  });
+
+  it("multiplies the chance during a welcome boost", () => {
+    expect(rollChance({ luck: 0.5, findsToday: 0, boosted: true })).toBeCloseTo(
+      AVERAGE_CHANCE * WELCOME_BOOST,
+    );
+  });
+
+  it("never makes a second find as easy as the first, even at full luck", () => {
+    expect(rollChance({ luck: 1, findsToday: 1 })).toBeCloseTo(MAX_CHANCE * REPEAT_LUCK_CAP ** 2);
+    expect(rollChance({ luck: 1, findsToday: 1 })).toBeLessThan(
+      rollChance({ luck: 1, findsToday: 0 }),
+    );
   });
 });
 
