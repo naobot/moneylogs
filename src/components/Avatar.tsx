@@ -41,7 +41,7 @@ const HAT_AT = `translate(0 ${-SANTA_HAT_IN_APP_UP})`;
  * shows their initial in the pixel font inside a frame, or as plain text when the
  * pixel font has no glyph for it.
  *
- * From 1 to 21 December it puts a Santa hat on: while a mouse hovers it, or for a moment
+ * From 1 to 26 December it puts a Santa hat on: while a mouse hovers it, or for a moment
  * after a tap (touch and pen, which can't hover). Not on the mini avatar, whose
  * half-size cells wouldn't stay crisp. The hatted avatar is worked out once as a grid of
  * its own (withSantaHat) and drawn as a second plain path, swapped in by CSS: no masks,

@@ -1,7 +1,7 @@
 import dayjs from "@/utils/configuredDayjs";
 
 /**
- * A Santa hat for avatars, from 1 to 21 December (the device's date, either hemisphere):
+ * A Santa hat for avatars, from 1 to 26 December (Boxing Day) (the device's date, either hemisphere):
  * on share cards, and in the app on hover (Avatar). "#" is ink, "+" paper (it covers the photo's frame line), "." nothing.
  * The cone is checkered, for red in one ink; its tip flops over to a pom-pom.
  */
@@ -30,7 +30,7 @@ export const SANTA_HAT: readonly string[] = [
 export const SANTA_HAT_AT = { brimCentre: 6.5, up: 7 };
 
 export const isSantaHatDay = (date: dayjs.Dayjs): boolean =>
-  date.month() === 11 && date.date() <= 21;
+  date.month() === 11 && date.date() <= 26;
 
 /**
  * In the app, where avatars have no frame: the brim on the head, this many hat cells

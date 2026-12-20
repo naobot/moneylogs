@@ -513,7 +513,7 @@ export const ShareCardFrame = ({
   // Winter snow behind the card while it's falling in the app (and switched on there).
   const snowSeason = useSnowSeason();
   const snow = useDisplayPrefs().snow === "on" && snowSeason;
-  // A Santa hat on the photo from 1 to 21 December (read once a visit, like the snow).
+  // A Santa hat on the photo from 1 to 26 December (read once a visit, like the snow).
   const santaHat = useMemo(() => isSantaHatDay(dayjs()), []);
   // Re-render only when what's on the card changes, not on every snapshot.
   const specKey =

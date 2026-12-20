@@ -36,7 +36,7 @@ describe("Avatar (visual)", () => {
     await v.snapshot("avatar sizes and fallbacks");
   });
 
-  describe("with the Santa hat (1–21 December)", () => {
+  describe("with the Santa hat (1–26 December)", () => {
     afterEach(() => {
       delete (globalThis as { __SANTA_HAT__?: boolean }).__SANTA_HAT__;
     });
