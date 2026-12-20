@@ -33,7 +33,7 @@ describe("Avatar santa hat", () => {
     return container.querySelector("svg, span")!;
   };
 
-  it("brings a hat (shown on hover) from 1 to 21 December", () => {
+  it("brings a hat (shown on hover) from 1 to 26 December", () => {
     for (const date of ["2026-12-01", "2026-12-21"]) {
       const svg = on(date);
       expect(svg).toHaveClass("Avatar--hat");

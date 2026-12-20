@@ -9,7 +9,7 @@ vi.mock("@/components/useSnowSeason", () => ({
   useSnowSeason: () => (globalThis as { __SNOW_SEASON__?: boolean }).__SNOW_SEASON__ === true,
 }));
 
-/** The same for the Santa hat (1–21 December; share cards and avatars): `globalThis.__SANTA_HAT__`. */
+/** The same for the Santa hat (1–26 December; share cards and avatars): `globalThis.__SANTA_HAT__`. */
 vi.mock("@/utils/santaHat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/santaHat")>()),
   isSantaHatDay: () => (globalThis as { __SANTA_HAT__?: boolean }).__SANTA_HAT__ === true,

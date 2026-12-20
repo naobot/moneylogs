@@ -66,7 +66,7 @@ export type CardSpec = {
    * draws the card, only while it's snowing there and the sharer has it on.
    */
   snow?: boolean;
-  /** A Santa hat on the photo, centred on its top edge (1–21 December): set by whoever draws the card. */
+  /** A Santa hat on the photo, centred on its top edge (1–26 December): set by whoever draws the card. */
   santaHat?: boolean;
 };
 
