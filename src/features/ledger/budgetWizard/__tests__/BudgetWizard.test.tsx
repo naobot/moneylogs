@@ -92,9 +92,10 @@ describe("BudgetWizard", () => {
   it("warns up front exactly how the categories will be reset", () => {
     render(customised());
     const warning = document.querySelector(".BudgetWizard__warning")!.textContent;
-    expect(warning).toContain("Archive Coffee");
-    expect(warning).toContain("Rename Eating out → Food");
-    expect(warning).not.toContain("Add back");
+    // A renamed default is archived like a custom one, and a fresh one added: never renamed.
+    expect(warning).toContain("Archive Eating out, Coffee");
+    expect(warning).toContain("Add back Food");
+    expect(warning).not.toContain("Rename");
   });
 
   it("says nothing changes when the categories are already the defaults", () => {
@@ -116,7 +117,7 @@ describe("BudgetWizard", () => {
 
     // The pie: a slice per category (plus savings), each named in its tooltip, and a key.
     const chart = document.querySelector('svg[role="img"]')!;
-    expect(chart.getAttribute("aria-label")).toMatch(/^Income split: Housing & utilities 28\.8%/);
+    expect(chart.getAttribute("aria-label")).toMatch(/^Income split: Fixed costs 28\.8%/);
     const titles = Array.from(chart.querySelectorAll("title")).map((t) => t.textContent);
     expect(titles).toContain("Housing: 25.0% · 100,000 JPY");
     expect(titles.some((t) => t?.startsWith("Left to save:"))).toBe(true);
@@ -231,7 +232,7 @@ describe("Categories window with the budget helper", () => {
     walkToPlan();
     // Using the plan saves straight away, so the reset is spelled out right there.
     expect(document.body.textContent).toContain("Using it will reset your categories");
-    expect(document.body.textContent).toContain("Archive Coffee");
+    expect(document.body.textContent).toContain("Archive Eating out, Coffee");
     click(button("Use this plan"));
     await act(async () => {});
 
@@ -240,6 +241,10 @@ describe("Categories window with the budget helper", () => {
     const firstBudget = ops.findIndex((op) => op.type === "setBudget");
     // Category reset first, then budgets.
     expect(ops.slice(0, firstBudget)).toContainEqual({ type: "archive", id: "coffee" });
+    // Food's budget goes to the fresh Food, not to Eating out (still under the id food).
+    expect(ops.slice(0, firstBudget)).toContainEqual({ type: "archive", id: "food" });
+    expect(ops).toContainEqual(expect.objectContaining({ type: "setBudget", id: "food-2" }));
+    expect(ops).not.toContainEqual(expect.objectContaining({ type: "setBudget", id: "food" }));
     expect(ops.slice(firstBudget).every((op) => op.type === "setBudget")).toBe(true);
     expect(ops).toContainEqual({
       type: "setBudget",
