@@ -99,6 +99,21 @@ describe("NoSpendDay", () => {
     expect(state.showToast).not.toHaveBeenCalled();
   });
 
+  it("says nothing else was spent under a day whose only entries don't count", () => {
+    act(() =>
+      root.render(
+        <Harness
+          ledgerId="here"
+          today={TODAY}
+          firstDay={TODAY}
+          loggedDays={new Set()}
+          otherEntryDays={new Set([TODAY])}
+        />,
+      ),
+    );
+    expect(button()!.textContent).toBe("[ ]nothing else spent today");
+  });
+
   it("types out dots while the server answers, then settles", async () => {
     let answer!: () => void;
     state.confirm.mockImplementationOnce(

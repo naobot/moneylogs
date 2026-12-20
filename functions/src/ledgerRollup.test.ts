@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vite-plus/test";
-import { aggregateMonth, INCOME_CATEGORY, ONE_OFF_LINE } from "./ledgerAggregate";
+import {
+  aggregateMonth,
+  INCOME_CATEGORY,
+  ONE_OFF_LINE,
+  SUBLOG_FIXED_LINE,
+  withoutFixedCosts,
+} from "./ledgerAggregate";
 import {
   addLinkedCategory,
   countedUids,
@@ -16,7 +22,9 @@ import {
   parseUnlinkRequest,
   planLinkCleanup,
   rollupDocId,
+  isStaleRollup,
   rollupFor,
+  sublogFixedChanged,
   sublogCountedNotificationId,
   validateLink,
 } from "./ledgerRollup";
@@ -55,6 +63,7 @@ describe("rollupFor", () => {
       byDay: { "03": { CAD: 42 }, "09": { USD: 5 } },
       countByDay: { "03": 2, "09": 1 },
       names: {},
+      fixedSplit: true,
     });
   });
 
@@ -425,5 +434,116 @@ describe("one-offs in roll-ups", () => {
     expect(rollup.oneOffByDay).toBeUndefined();
     expect(rollup.oneOffByMember).toBeUndefined();
     expect(rollup.oneOffByCategory).toBeUndefined();
+  });
+});
+
+describe("fixed costs in roll-ups", () => {
+  const entries = [
+    e(1200, "CAD", "rent", "alice", "2026-11-01"),
+    { ...e(50, "CAD", "rent", "alice", "2026-11-04"), kind: "credit" },
+    e(30, "CAD", "coffee", "alice", "2026-11-01"),
+    // A one-off in a fixed category is a one-off only.
+    { ...e(400, "CAD", "rent", "alice", "2026-11-04"), oneOff: true as const },
+    // Not in the parent: not counted at all.
+    e(900, "CAD", "rent", "bob", "2026-11-01"),
+  ];
+  const rollup = rollupFor(entries, ["alice"], "sublog-home", new Set(["rent"]));
+
+  it("keep what the sublog spent in its own fixed categories apart, refunds netted", () => {
+    expect(rollup.sublogFixedByCategory).toEqual({ "sublog-home": { CAD: 1150 } });
+    expect(rollup.fixedByDay).toEqual({ "01": { CAD: 1200 }, "04": { CAD: -50 } });
+    expect(rollup.fixedByMember).toEqual({ alice: { CAD: 1150 } });
+    expect(rollup.oneOffByCategory).toEqual({ "sublog-home": { CAD: 400 } });
+    // The line itself still holds all of it.
+    expect(rollup.byCategory).toEqual({ "sublog-home": { CAD: 1580 } });
+  });
+
+  it("file them under the fixed line on the parent's days, apart from the sublog's line", () => {
+    const merged = mergeRollups(aggregateMonth([e(20, "CAD", "food", "alice", "2026-11-01")]), [
+      { categoryId: "sublog-home", ...rollup },
+    ]);
+    expect(merged.sublogFixedByCategory).toEqual({ "sublog-home": { CAD: 1150 } });
+    expect(merged.byDayCategory).toEqual({
+      "01": { food: { CAD: 20 }, "sublog-home": { CAD: 30 }, [SUBLOG_FIXED_LINE]: { CAD: 1200 } },
+      "04": {
+        "sublog-home": { CAD: 0 },
+        [ONE_OFF_LINE]: { CAD: 400 },
+        [SUBLOG_FIXED_LINE]: { CAD: -50 },
+      },
+    });
+    // The buddy's days leave them out like the parent's own fixed costs.
+    const everyday = withoutFixedCosts(merged, new Set());
+    expect(everyday.byDay["01"]).toEqual({ CAD: 50 });
+    expect(everyday.totals).toEqual({ CAD: 50 });
+  });
+
+  it("are absent when the sublog has no fixed costs", () => {
+    const plain = rollupFor(
+      [e(30, "CAD", "coffee", "alice", "2026-11-01")],
+      ["alice"],
+      "l",
+      new Set(["rent"]),
+    );
+    expect(plain.sublogFixedByCategory).toBeUndefined();
+    expect(plain.fixedByDay).toBeUndefined();
+    expect(
+      mergeRollups(aggregateMonth([]), [{ categoryId: "l", ...plain }]).sublogFixedByCategory,
+    ).toBeUndefined();
+  });
+});
+
+describe("sublogFixedChanged", () => {
+  const link = { linkId: "l1", categoryId: "sublog-l1", since: "2026-11", linkedBy: "u" };
+  const cats = [
+    { id: "food", name: "Food" },
+    { id: "rent", name: "Rent", fixed: true },
+  ];
+  const sublog = (categories: unknown[]) => ({ categories, parentLink: link });
+
+  it("is a sublog's fixed categories changing", () => {
+    const before = sublog(cats);
+    expect(sublogFixedChanged(before, sublog([cats[0], { ...cats[1], fixed: false }]))).toBe(true);
+    expect(sublogFixedChanged(before, sublog([{ ...cats[0], fixed: true }, cats[1]]))).toBe(true);
+    // A default fixed category (housing) added.
+    expect(sublogFixedChanged(before, sublog([...cats, { id: "housing", name: "Home" }]))).toBe(
+      true,
+    );
+  });
+
+  it("isn't a rename, a budget, a plain new category, or archiving a fixed one", () => {
+    const before = sublog(cats);
+    expect(sublogFixedChanged(before, sublog([{ ...cats[0], name: "Eats" }, cats[1]]))).toBe(false);
+    expect(
+      sublogFixedChanged(before, sublog([{ ...cats[0], budget: { CAD: 400 } }, cats[1]])),
+    ).toBe(false);
+    expect(sublogFixedChanged(before, sublog([...cats, { id: "fun", name: "Fun" }]))).toBe(false);
+    // Archived categories' spending is still fixed.
+    expect(sublogFixedChanged(before, sublog([cats[0], { ...cats[1], archived: true }]))).toBe(
+      false,
+    );
+  });
+
+  it("is never true for a log that isn't a sublog", () => {
+    expect(sublogFixedChanged({ categories: cats }, { categories: [] })).toBe(false);
+    expect(sublogFixedChanged(undefined, undefined)).toBe(false);
+  });
+});
+
+describe("stale roll-ups", () => {
+  it("are live ones from before the fixed split; every new one has it, fixed costs or not", () => {
+    expect(
+      rollupFor([e(30, "CAD", "coffee", "alice", "2026-11-01")], ["alice"], "l"),
+    ).toMatchObject({ fixedSplit: true });
+    expect(isStaleRollup({})).toBe(true);
+    expect(isStaleRollup({ fixedSplit: true })).toBe(false);
+    // Frozen ones are never rebuilt: kept as they were, not stale.
+    expect(isStaleRollup({ frozen: true })).toBe(false);
+  });
+
+  it("don't carry the marker into the parent's month", () => {
+    const rollup = rollupFor([e(30, "CAD", "coffee", "alice", "2026-11-01")], ["alice"], "l");
+    expect(mergeRollups(aggregateMonth([]), [{ categoryId: "l", ...rollup }])).not.toHaveProperty(
+      "fixedSplit",
+    );
   });
 });

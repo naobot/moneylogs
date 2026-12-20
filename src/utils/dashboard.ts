@@ -202,6 +202,7 @@ export const budgetFact = ({
   totals,
   byCategory,
   oneOffByCategory,
+  sublogFixedByCategory,
   previous,
 }: {
   ledger: Pick<Ledger, "categories" | "monthlyBudget" | "defaultCurrency">;
@@ -211,15 +212,17 @@ export const budgetFact = ({
   byCategory: Record<string, CurrencyAmounts>;
   /** One-offs, which no budget counts. */
   oneOffByCategory?: Record<string, CurrencyAmounts>;
+  /** Sublogs' fixed costs, set aside like fixed categories. */
+  sublogFixedByCategory?: Record<string, CurrencyAmounts>;
   /** Last month's summary, when needsLastMonth says the budget needs it. */
-  previous?: Pick<LedgerMonth, "byCategory" | "oneOffByCategory"> | null;
+  previous?: Pick<LedgerMonth, "byCategory" | "oneOffByCategory" | "sublogFixedByCategory"> | null;
 }): string | null => {
   const currency = mainCurrency(ledger, totals);
   const budget = budgetSummary({
     month,
     today,
     currency,
-    agg: { byCategory, oneOffByCategory },
+    agg: { byCategory, oneOffByCategory, sublogFixedByCategory },
     categories: ledger.categories ?? [],
     totals: ledger.monthlyBudget,
     previous,
@@ -241,19 +244,25 @@ export const everydaySpent = ({
   totals,
   byCategory,
   oneOffByCategory,
+  sublogFixedByCategory,
 }: {
   ledger: Pick<Ledger, "categories" | "defaultCurrency">;
   totals: CurrencyAmounts;
   byCategory: Record<string, CurrencyAmounts>;
   oneOffByCategory?: Record<string, CurrencyAmounts>;
+  /** Sublogs' fixed costs: fixed costs too. */
+  sublogFixedByCategory?: Record<string, CurrencyAmounts>;
 }): string | null => {
   const main = mainCurrency(ledger, totals);
   const spent = totals[main];
   if (spent === undefined) return null;
   const fixed = fixedCategoryIds(ledger.categories ?? []);
-  const everyday = totalsLessFixed(totals, byCategory, fixed, oneOffByCategory)[main] ?? 0;
+  const everyday =
+    totalsLessFixed(totals, byCategory, fixed, oneOffByCategory, sublogFixedByCategory)[main] ?? 0;
   if (everyday === spent) return null;
-  const hadFixed = [...fixed].some((id) => (byCategory[id]?.[main] ?? 0) !== 0);
+  const hadFixed =
+    [...fixed].some((id) => (byCategory[id]?.[main] ?? 0) !== 0) ||
+    Object.values(sublogFixedByCategory ?? {}).some((a) => (a?.[main] ?? 0) !== 0);
   const hadOneOff = Object.values(oneOffByCategory ?? {}).some((a) => (a?.[main] ?? 0) !== 0);
   const without =
     hadFixed && hadOneOff ? "fixed costs and one-offs" : hadOneOff ? "one-offs" : "fixed costs";

@@ -341,6 +341,14 @@ describe("fixed categories", () => {
     expect(isFixedCategory(on.find((c) => c.id === "food")!)).toBe(true);
   });
 
+  it("never marks a sublog's line fixed: the sublog's own categories decide", () => {
+    const list: LedgerCategory[] = [
+      { id: "sublog-l1", name: "home", order: 0, sublog: { linkId: "l1" } },
+    ];
+    expect(applyCategoryOp(list, { type: "setFixed", id: "sublog-l1", fixed: true })).toEqual(list);
+    expect(isFixedCategory({ ...list[0], fixed: true })).toBe(false);
+  });
+
   it("stores fixed on add only when it differs from the default", () => {
     const list: LedgerCategory[] = [{ id: "food", name: "Food", order: 0 }];
     const added = applyCategoryOps(list, [

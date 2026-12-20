@@ -13,7 +13,7 @@
  * ledger id is enough to join a ledger with room, so it must not leak across a link.
  *
  * Shared by the Cloud Functions and the web app; keep it dependency-free apart from
- * ledgerAggregate.
+ * ledgerAggregate and ledgerBudget (both pure).
  */
 import {
   aggregateMonth,
@@ -26,7 +26,9 @@ import {
   memberEffects,
   MonthAggregate,
   ONE_OFF_LINE,
+  SUBLOG_FIXED_LINE,
 } from "./ledgerAggregate";
+import { fixedCategoryIds } from "./ledgerBudget";
 
 /** Same cap as MAX_CATEGORIES in src/utils/ledgerCategories.ts (and firestore.rules). */
 export const MAX_LEDGER_CATEGORIES = 50;
@@ -90,6 +92,19 @@ export type RollupAggregate = MonthAggregate & {
   oneOffByDay?: { [day: string]: Amounts };
   /** One-offs per member, already in byMember, so graphs can leave them out by person too. */
   oneOffByMember?: { [uid: string]: Amounts };
+  /**
+   * Spending in the sublog's own fixed categories (one-offs not included), per day and per
+   * member, already in byDay and byMember; its total is sublogFixedByCategory. Absent when
+   * there's none.
+   */
+  fixedByDay?: { [day: string]: Amounts };
+  fixedByMember?: { [uid: string]: Amounts };
+  /**
+   * Set on every roll-up worked out with the sublog's fixed categories (Dec 2026 on), so
+   * an older one, whose fixed costs still count as everyday spending in the parent, can
+   * be told from one with none (isStaleRollup, backfill-sublog-fixed.ts).
+   */
+  fixedSplit: true;
   names: { [uid: string]: string };
 };
 
@@ -126,20 +141,29 @@ export const isActiveSublog = (c: Pick<LinkableCategory, "sublog">): boolean =>
 
 /**
  * Aggregate one child month for the parent: only entries whose author is also in the
- * parent, all filed under the parent's linked category.
+ * parent, all filed under the parent's linked category. What was spent in the child's
+ * own fixed categories (`childFixedIds`, fixedCategoryIds of the child) is kept apart,
+ * as one-offs are: the parent's line is one category, so only the roll-up can say how
+ * much of it was fixed. A one-off in a fixed category counts as a one-off only.
  */
 export const rollupFor = (
   entries: ReadonlyArray<Partial<AggregatableEntry> & { authorName?: unknown }>,
   parentMemberUids: ReadonlyArray<string>,
   categoryId: string,
+  childFixedIds: ReadonlySet<string> = new Set(),
 ): RollupAggregate => {
   const members = new Set(parentMemberUids);
   // A sublog's income and its payments (split costs: loans and paybacks) are its own:
   // only its spending (refunds netted) rolls up.
-  const counted = entries
+  const inParent = entries
     .filter((e) => typeof e.authorUid === "string" && members.has(e.authorUid))
-    .filter((e) => !isIncome(e) && !isPayment(e))
-    .map((e) => ({ ...e, categoryId }));
+    .filter((e) => !isIncome(e) && !isPayment(e));
+  const fixed = aggregateMonth(
+    inParent.filter(
+      (e) => typeof e.categoryId === "string" && childFixedIds.has(e.categoryId) && !isOneOff(e),
+    ),
+  );
+  const counted = inParent.map((e) => ({ ...e, categoryId }));
   const countByDay: { [day: string]: number } = {};
   const names: { [uid: string]: string } = {};
   for (const e of counted) {
@@ -167,8 +191,16 @@ export const rollupFor = (
     ...aggregate,
     countByDay,
     names,
+    fixedSplit: true,
     ...(Object.keys(oneOffByDay).length ? { oneOffByDay } : {}),
     ...(Object.keys(oneOffByMember).length ? { oneOffByMember } : {}),
+    ...(Object.keys(fixed.totals).length
+      ? {
+          sublogFixedByCategory: { [categoryId]: fixed.totals },
+          fixedByDay: fixed.byDay,
+          fixedByMember: fixed.byMember,
+        }
+      : {}),
   };
 };
 
@@ -234,25 +266,67 @@ export const mergeRollups = (
     addBuckets(merged.byCategory, r.byCategory);
     addBuckets(merged.byMember, r.byMember);
     addBuckets(merged.byDay, r.byDay);
-    // Each roll-up's days go under its line in the parent, its one-offs under theirs.
+    // Each roll-up's days go under its line in the parent, its one-offs and fixed costs
+    // under theirs.
     if (r.oneOffByCategory) {
       addBuckets((merged.oneOffByCategory = merged.oneOffByCategory ?? {}), r.oneOffByCategory);
     }
+    if (r.sublogFixedByCategory) {
+      addBuckets(
+        (merged.sublogFixedByCategory = merged.sublogFixedByCategory ?? {}),
+        r.sublogFixedByCategory,
+      );
+    }
     for (const [day, amounts] of Object.entries(r.byDay ?? {})) {
       const oneOff = r.oneOffByDay?.[day];
+      const fixed = r.fixedByDay?.[day];
       const everyday: Amounts = { ...amounts };
-      for (const [currency, n] of Object.entries(oneOff ?? {})) {
-        everyday[currency] = round2((everyday[currency] ?? 0) - n);
+      for (const apart of [oneOff, fixed]) {
+        for (const [currency, n] of Object.entries(apart ?? {})) {
+          everyday[currency] = round2((everyday[currency] ?? 0) - n);
+        }
       }
       addBuckets((byDayCategory[day] = byDayCategory[day] ?? {}), {
         [r.categoryId]: everyday,
         ...(oneOff ? { [ONE_OFF_LINE]: oneOff } : {}),
+        ...(fixed ? { [SUBLOG_FIXED_LINE]: fixed } : {}),
       });
     }
     merged.rolledUp[r.categoryId] = (merged.rolledUp[r.categoryId] ?? 0) + r.entryCount;
   }
   if (Object.keys(byDayCategory).length) merged.byDayCategory = byDayCategory;
   return merged;
+};
+
+/**
+ * A live roll-up from before roll-ups split out the sublog's fixed costs (no fixedSplit):
+ * the parent counts those as everyday spending until it's rebuilt. Frozen ones (ended
+ * links) are never rebuilt, so they're not stale, just as they were.
+ */
+export const isStaleRollup = (doc: { fixedSplit?: unknown; frozen?: unknown }): boolean =>
+  doc.fixedSplit !== true && doc.frozen !== true;
+
+/**
+ * Whether a ledger update changes what its parent counts as fixed (rollupFor's
+ * childFixedIds): it's a sublog (`parentLink`) and its fixed categories (fixedCategoryIds,
+ * defaults and archived ones included) aren't the same set. A rename, a budget or a new
+ * plain category doesn't; marking one fixed, unmarking one, or adding a default fixed
+ * one (housing) does.
+ */
+export const sublogFixedChanged = (
+  before: { categories?: unknown } | undefined,
+  after: { categories?: unknown; parentLink?: unknown } | undefined,
+): boolean => {
+  if (!after?.parentLink) return false;
+  const ids = (doc: { categories?: unknown } | undefined) =>
+    fixedCategoryIds(
+      Array.isArray(doc?.categories)
+        ? (doc.categories as Parameters<typeof fixedCategoryIds>[0])
+        : [],
+    );
+  const a = ids(before);
+  const b = ids(after);
+  return a.size !== b.size || [...a].some((id) => !b.has(id));
 };
 
 export type LinkError =

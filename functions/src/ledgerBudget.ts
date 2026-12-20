@@ -15,7 +15,7 @@
  * Dependency-free so it can be unit tested from the root Vitest run.
  */
 
-import { everydayByCategory, oneOffsIn } from "./ledgerAggregate";
+import { everydayByCategory, oneOffsIn, SUBLOG_FIXED_LINE } from "./ledgerAggregate";
 
 export const APPROACHING_AT = 0.8;
 export const PROJECTION_FROM_DAY = 7;
@@ -32,6 +32,8 @@ export type BudgetCategory = {
   /** A fixed cost (rent, bills). Unset falls back to DEFAULT_FIXED_IDS. */
   fixed?: boolean;
   budget?: { [currency: string]: number | undefined };
+  /** A sublog's linked line (ledgerRollup's SublogMarker); with unlinkedAt, past months only. */
+  sublog?: { linkId?: unknown; unlinkedAt?: unknown } | null;
 };
 
 /** Default categories that are fixed costs unless a log says otherwise. */
@@ -41,13 +43,16 @@ export const DEFAULT_FIXED_IDS: ReadonlyArray<string> = ["housing", "utilities"]
  * Fixed costs count toward the budget like anything else, but they're paid in lumps
  * (rent on the 1st), so pace and projections treat their budget as already committed
  * rather than extrapolating from them. An explicit `fixed: false` overrides the default.
+ *
+ * A line linked to a sublog is never fixed itself, whatever it says: the sublog's own
+ * categories decide, and its roll-ups carry the fixed part (sublogFixedByCategory).
  */
-export const isFixedCategory = (c: Pick<BudgetCategory, "id" | "fixed">): boolean =>
-  c.fixed ?? DEFAULT_FIXED_IDS.includes(c.id);
+export const isFixedCategory = (c: Pick<BudgetCategory, "id" | "fixed" | "sublog">): boolean =>
+  c.sublog && !c.sublog.unlinkedAt ? false : (c.fixed ?? DEFAULT_FIXED_IDS.includes(c.id));
 
 /** The ids of a log's fixed categories (archived ones too: their spending is still fixed). */
 export const fixedCategoryIds = (
-  categories: ReadonlyArray<Pick<BudgetCategory, "id" | "fixed">>,
+  categories: ReadonlyArray<Pick<BudgetCategory, "id" | "fixed" | "sublog">>,
 ): ReadonlySet<string> => new Set(categories.filter(isFixedCategory).map((c) => c.id));
 
 type ByCategory = {
@@ -55,8 +60,9 @@ type ByCategory = {
 };
 
 /**
- * Per-currency totals less the spending in fixed categories and one-offs: what was spent
- * on everyday things (the find chance's history and anything else that judges habits).
+ * Per-currency totals less the spending in fixed categories (a sublog's included) and
+ * one-offs: what was spent on everyday things (the find chance's history and anything
+ * else that judges habits).
  */
 export const totalsLessFixed = (
   totals: { [currency: string]: number | undefined } | undefined,
@@ -64,6 +70,8 @@ export const totalsLessFixed = (
   fixedIds: ReadonlySet<string>,
   /** The month's one-offs (MonthAggregate.oneOffByCategory). */
   oneOffByCategory?: ByCategory,
+  /** Its sublogs' fixed costs (MonthAggregate.sublogFixedByCategory). */
+  sublogFixedByCategory?: ByCategory,
 ): { [currency: string]: number } => {
   const out: { [currency: string]: number } = {};
   for (const [currency, amount] of Object.entries(totals ?? {})) {
@@ -80,8 +88,14 @@ export const totalsLessFixed = (
   for (const [id, amounts] of Object.entries(oneOffByCategory ?? {})) {
     if (!fixedIds.has(id)) take(amounts);
   }
+  for (const [id, amounts] of Object.entries(sublogFixedByCategory ?? {})) {
+    if (!fixedIds.has(id)) take(amounts);
+  }
   return out;
 };
+
+/** The budget line a linked line's sublog fixed costs are set aside on (budgetLines). */
+export const sublogFixedLine = (categoryId: string) => `${categoryId}${SUBLOG_FIXED_LINE}`;
 
 export type BudgetPace = {
   /** All budgeted categories. */
@@ -202,6 +216,13 @@ export const totalIn = (totals: MonthlyTotals | undefined, currency: string): nu
  * One-offs (isOneOff) come out of their categories (everydayByCategory) and onto no
  * line: like a fixed cost set aside at exactly what it cost, they never count against a
  * category's budget, the total or what's left for everyday spending.
+ *
+ * A sublog's fixed costs (`sublogFixedByCategory`) come out of its linked line onto a
+ * fixed line of their own (sublogFixedLine), set aside at last month's: taken from the
+ * linked line's budget when it has one (never more than all of it), or, with a total and
+ * no budget for the line, a line of its own as an unbudgeted fixed category gets. With
+ * neither, the line's spending doesn't count, as for any unbudgeted category. Lines
+ * budgetPace must treat as fixed are `isFixed`'s.
  */
 export const budgetLines = ({
   budgets,
@@ -212,6 +233,8 @@ export const budgetLines = ({
   fixedIds,
   previousByCategory,
   previousOneOffByCategory,
+  sublogFixedByCategory,
+  previousSublogFixedByCategory,
 }: {
   /** Budgeted category id → monthly budget, in this currency. */
   budgets: Iterable<[string, number]>;
@@ -226,9 +249,15 @@ export const budgetLines = ({
   /** Last month's spending per category, for unbudgeted fixed costs' set-asides. */
   previousByCategory?: ByCategory;
   previousOneOffByCategory?: ByCategory;
+  /** The month's sublog fixed costs (MonthAggregate.sublogFixedByCategory). */
+  sublogFixedByCategory?: ByCategory;
+  /** Last month's, for their set-asides. */
+  previousSublogFixedByCategory?: ByCategory;
 }): {
   lines: Map<string, number>;
   spentIn: (id: string) => number;
+  /** Whether a line is a fixed cost, for budgetPace: fixed categories and sublogs' fixed lines. */
+  isFixed: (id: string) => boolean;
   /** What spending is measured against: the total if set, else the categories' sum. */
   budget: number;
   /** What the month's one-offs came to, counted on no line. */
@@ -237,10 +266,42 @@ export const budgetLines = ({
   const lines = new Map(budgets);
   const byCategory = everydayByCategory({ byCategory: spending, oneOffByCategory });
   const oneOff = oneOffsIn({ oneOffByCategory }, currency);
-  const spentInCategory = (id: string) => byCategory[id]?.[currency] ?? 0;
+
+  // Sublogs' fixed costs, each off its linked line onto a fixed line of its own.
+  const fixedPart = new Map<string, number>();
+  const partLines = new Map<string, string>();
+  const partIds = new Set([
+    ...Object.keys(sublogFixedByCategory ?? {}),
+    ...Object.keys(previousSublogFixedByCategory ?? {}),
+  ]);
+  for (const id of partIds) {
+    if (fixedIds?.has(id)) continue; // a fixed line is out whole already
+    const now = sublogFixedByCategory?.[id]?.[currency] ?? 0;
+    const lastMonth = Math.max(0, previousSublogFixedByCategory?.[id]?.[currency] ?? 0);
+    if (now === 0 && lastMonth === 0) continue;
+    const budget = lines.get(id);
+    if (budget !== undefined) {
+      const setAside = r2(Math.min(budget, lastMonth));
+      lines.set(id, r2(budget - setAside));
+      lines.set(sublogFixedLine(id), setAside);
+    } else if (total !== null) {
+      lines.set(sublogFixedLine(id), r2(lastMonth));
+    } else {
+      continue;
+    }
+    fixedPart.set(id, now);
+    partLines.set(sublogFixedLine(id), id);
+  }
+  const spentInCategory = (id: string) => {
+    const part = partLines.get(id);
+    if (part !== undefined) return fixedPart.get(part) ?? 0;
+    const spent = byCategory[id]?.[currency] ?? 0;
+    return fixedPart.has(id) ? r2(spent - (fixedPart.get(id) ?? 0)) : spent;
+  };
+  const isFixed = (id: string) => !!fixedIds?.has(id) || partLines.has(id);
   if (total === null) {
     const allocated = r2([...lines.values()].reduce((s, n) => s + n, 0));
-    return { lines, spentIn: spentInCategory, budget: allocated, oneOff };
+    return { lines, spentIn: spentInCategory, isFixed, budget: allocated, oneOff };
   }
 
   const previous = previousByCategory
@@ -264,27 +325,40 @@ export const budgetLines = ({
   return {
     lines,
     spentIn: (id) => (id === UNALLOCATED ? unbudgeted : spentInCategory(id)),
+    isFixed,
     budget: total,
     oneOff,
   };
 };
 
 /**
- * Whether working out `currency`'s budget needs last month's spending: a monthly total is
- * set and some fixed category has no budget of its own in it (budgetLines sets it aside
- * at last month's spend). Lets callers skip reading last month otherwise.
+ * Whether working out `currency`'s budget needs last month's spending (budgetLines sets
+ * these aside at last month's spend): a monthly total is set and some fixed category has
+ * no budget of its own in it, or a line that is (or was) a sublog counts, under a total
+ * or a budget of its own, as its sublog's fixed costs might. Lets callers skip reading
+ * last month otherwise.
  */
 export const needsLastMonth = (
   categories: ReadonlyArray<BudgetCategory>,
   totals: MonthlyTotals | undefined,
   currency?: string,
-): boolean =>
-  Object.keys(totals ?? {}).some(
-    (c) =>
-      (currency === undefined || c === currency) &&
-      totalIn(totals, c) !== null &&
-      categories.some((cat) => isFixedCategory(cat) && !isBudgetAmount(cat.budget?.[c])),
-  );
+): boolean => {
+  const currencies =
+    currency !== undefined
+      ? [currency]
+      : [
+          ...Object.keys(totals ?? {}),
+          ...categories.flatMap((c) => (c.sublog ? Object.keys(c.budget ?? {}) : [])),
+        ];
+  return currencies.some((c) => {
+    const hasTotal = totalIn(totals, c) !== null;
+    return categories.some((cat) =>
+      cat.sublog
+        ? hasTotal || isBudgetAmount(cat.budget?.[c])
+        : hasTotal && isFixedCategory(cat) && !isBudgetAmount(cat.budget?.[c]),
+    );
+  });
+};
 
 export type BudgetAlertType = "budget_approaching" | "budget_exceeded" | "budget_projected";
 
@@ -368,6 +442,8 @@ export const budgetAlerts = ({
   oneOffByCategory,
   previousByCategory,
   previousOneOffByCategory,
+  sublogFixedByCategory,
+  previousSublogFixedByCategory,
   now,
 }: {
   ledgerId: string;
@@ -383,6 +459,9 @@ export const budgetAlerts = ({
   /** Last month's, when needsLastMonth says so (unbudgeted fixed costs' set-asides). */
   previousByCategory?: ByCategory;
   previousOneOffByCategory?: ByCategory;
+  /** From the month aggregate: its sublogs' fixed costs (and last month's). */
+  sublogFixedByCategory?: ByCategory;
+  previousSublogFixedByCategory?: ByCategory;
   now: number;
 }): BudgetAlert[] => {
   if (!isCurrentMonth(month, now)) return [];
@@ -434,6 +513,7 @@ export const budgetAlerts = ({
     const {
       lines,
       spentIn,
+      isFixed,
       budget: total,
     } = budgetLines({
       budgets,
@@ -444,11 +524,13 @@ export const budgetAlerts = ({
       fixedIds: fixed,
       previousByCategory,
       previousOneOffByCategory,
+      sublogFixedByCategory,
+      previousSublogFixedByCategory,
     });
     const { spent, projected } = budgetPace({
       budgets: lines,
       total,
-      isFixed: (id) => fixed.has(id),
+      isFixed,
       spentIn,
       elapsed,
       days,
@@ -484,6 +566,8 @@ export const budgetPaceRatio = ({
   oneOffByCategory,
   previousByCategory,
   previousOneOffByCategory,
+  sublogFixedByCategory,
+  previousSublogFixedByCategory,
   month,
   now,
 }: {
@@ -495,6 +579,9 @@ export const budgetPaceRatio = ({
   /** Last month's spending per category (unbudgeted fixed costs' set-asides). */
   previousByCategory?: ByCategory;
   previousOneOffByCategory?: ByCategory;
+  /** Its sublogs' fixed costs, which say nothing about pace either (and last month's). */
+  sublogFixedByCategory?: ByCategory;
+  previousSublogFixedByCategory?: ByCategory;
   month: string;
   now: number;
 }): number | null => {
@@ -507,6 +594,7 @@ export const budgetPaceRatio = ({
     const {
       lines,
       spentIn,
+      isFixed,
       budget: total,
     } = budgetLines({
       budgets,
@@ -517,11 +605,13 @@ export const budgetPaceRatio = ({
       fixedIds: fixed,
       previousByCategory,
       previousOneOffByCategory,
+      sublogFixedByCategory,
+      previousSublogFixedByCategory,
     });
     const { pace } = budgetPace({
       budgets: lines,
       total,
-      isFixed: (id) => fixed.has(id),
+      isFixed,
       spentIn,
       elapsed,
       days,

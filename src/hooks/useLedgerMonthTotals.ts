@@ -10,6 +10,8 @@ export type LedgerMonthSummary = {
   byCategory: Record<string, CurrencyAmounts>;
   /** One-offs, which budgets leave out (isOneOff). */
   oneOffByCategory?: Record<string, CurrencyAmounts>;
+  /** Sublogs' fixed costs, set aside like fixed categories. */
+  sublogFixedByCategory?: Record<string, CurrencyAmounts>;
 };
 
 /**
@@ -36,6 +38,14 @@ export const useLedgerMonthSummaries = (ledgerIds: ReadonlyArray<string>, month:
               byCategory: (data.byCategory as Record<string, CurrencyAmounts>) ?? {},
               ...(data.oneOffByCategory
                 ? { oneOffByCategory: data.oneOffByCategory as Record<string, CurrencyAmounts> }
+                : {}),
+              ...(data.sublogFixedByCategory
+                ? {
+                    sublogFixedByCategory: data.sublogFixedByCategory as Record<
+                      string,
+                      CurrencyAmounts
+                    >,
+                  }
                 : {}),
             },
           ] as const;

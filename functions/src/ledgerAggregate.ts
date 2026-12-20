@@ -66,6 +66,14 @@ export const isOneOff = (e: { oneOff?: unknown; kind?: unknown; categoryId?: unk
  */
 export const ONE_OFF_LINE = "__oneoff";
 
+/**
+ * The line a sublog's fixed costs (spending in the sublog's own fixed categories) are filed
+ * under in its parent's byDayCategory, apart from the sublog's linked line: the parent
+ * can't tell which of the sublog's categories are fixed, so the roll-up says so
+ * (rollupFor). Never a category id, like ONE_OFF_LINE.
+ */
+export const SUBLOG_FIXED_LINE = "__fixed";
+
 type EffectEntry = {
   amount: number;
   kind?: unknown;
@@ -152,6 +160,13 @@ export type MonthAggregate = {
    * (everydayByCategory) and set them apart on a line of their own.
    */
   oneOffByCategory?: { [categoryId: string]: Amounts };
+  /**
+   * A parent's only: what each linked line's sublog spent in the sublog's own fixed
+   * categories (one-offs not included), already inside byCategory, byDay and totals, and
+   * under SUBLOG_FIXED_LINE in byDayCategory. Absent when there's none. Everything that
+   * leaves fixed costs out takes these out too (budgetLines, totalsLessFixed).
+   */
+  sublogFixedByCategory?: { [categoryId: string]: Amounts };
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -295,9 +310,10 @@ export type EverydayMonth<T> = T & {
 };
 
 /**
- * A month without its fixed costs (rent, bills) and one-offs in byDay and totals, for the
- * buddy's day-level signals (heavy and light days, this month against last): paying rent
- * isn't a spending habit, nor is a once-in-a-while purchase. byCategory is left whole:
+ * A month without its fixed costs (rent, bills, a sublog's too: SUBLOG_FIXED_LINE) and
+ * one-offs in byDay and totals, for the buddy's day-level signals (heavy and light days,
+ * this month against last): paying rent isn't a spending habit, nor is a once-in-a-while
+ * purchase. byCategory is left whole:
  * budgets set fixed costs aside from it (budgetSummary). Needs byDayCategory; without it
  * (hasDayCategories) days stay as they are.
  */
@@ -311,7 +327,9 @@ export const withoutFixedCosts = <T extends Partial<MonthAggregate>>(
   const fixedTotal: Amounts = {};
   for (const [day, categories] of Object.entries(agg.byDayCategory)) {
     for (const [categoryId, amounts] of Object.entries(categories ?? {})) {
-      if (categoryId !== ONE_OFF_LINE && !fixedIds.has(categoryId)) continue;
+      const fixedLine =
+        categoryId === ONE_OFF_LINE || categoryId === SUBLOG_FIXED_LINE || fixedIds.has(categoryId);
+      if (!fixedLine) continue;
       for (const [currency, n] of Object.entries(amounts ?? {})) {
         add((fixedByDay[day] = fixedByDay[day] || {}), currency, n);
         add(fixedTotal, currency, n);

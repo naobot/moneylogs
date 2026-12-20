@@ -8,6 +8,7 @@ import {
   getFirestore,
   Timestamp,
 } from "firebase-admin/firestore";
+import { fixedCategoryIds } from "./ledgerBudget";
 import { alertBudgetsIfCurrent, recomputeMonth } from "./ledgerMonths";
 import {
   addLinkedCategory,
@@ -25,6 +26,7 @@ import {
   planLinkCleanup,
   rollupDocId,
   rollupFor,
+  sublogFixedChanged,
   SublogLink,
   sublogCountedNotificationId,
   validateLink,
@@ -64,6 +66,12 @@ const asLedger = (
 const memberOf = (snap: FirebaseFirestore.DocumentSnapshot, uid: string) =>
   ((snap.get("memberUids") as string[] | undefined) ?? []).includes(uid);
 
+type CategoryList = Parameters<typeof fixedCategoryIds>[0];
+
+/** A sublog's own fixed categories: what of it the parent counts as fixed (rollupFor). */
+const childFixedIds = (child: FirebaseFirestore.DocumentSnapshot): ReadonlySet<string> =>
+  fixedCategoryIds((child.get("categories") as CategoryList | undefined) ?? []);
+
 /**
  * Rebuild one month's roll-up for a sublog, through its link as it is right now: the
  * child's parentLink and the link record are read in the same transaction as the
@@ -96,6 +104,7 @@ const syncRollup = (
       entries.docs.map((d) => d.data()),
       (parent.get("memberUids") as string[] | undefined) ?? [],
       data.categoryId,
+      childFixedIds(child),
     );
     if (rollup.entryCount === 0) {
       if (existing.exists) tx.delete(rollupRef);
@@ -111,13 +120,23 @@ const syncRollup = (
     return parentRef;
   });
 
+/**
+ * How a rebuild treats budget alerts. "send": any now due go out, as after spending.
+ * "skip": none, for a rebuild that only re-reads what was already spent (a sublog's fixed
+ * categories changed, a backfill): changing which categories are fixed sends no alert in
+ * any log, so it mustn't through a sublog either. Due ones go out with the next entry.
+ */
+export type RebuildAlerts = "send" | "skip";
+
 /** Recompute a parent's month with its roll-ups, then any budget alerts now due. */
 const refreshParentMonth = async (
   db: Firestore,
   parentRef: DocumentReference,
   month: string,
+  alerts: RebuildAlerts = "send",
 ): Promise<void> => {
   const aggregate = await recomputeMonth(db, parentRef, month);
+  if (alerts === "skip") return;
   const parent = await parentRef.get();
   await alertBudgetsIfCurrent({
     db,
@@ -133,10 +152,15 @@ const refreshParentMonth = async (
  * Best-effort: a failure is reported, never thrown, so it can't hold up the sublog's own
  * summary. The next write to that month, or a member change, rebuilds it.
  */
-export const rollUpMonth = async (db: Firestore, childId: string, month: string): Promise<void> => {
+export const rollUpMonth = async (
+  db: Firestore,
+  childId: string,
+  month: string,
+  alerts: RebuildAlerts = "send",
+): Promise<void> => {
   try {
     const parentRef = await syncRollup(db, childId, month);
-    if (parentRef) await refreshParentMonth(db, parentRef, month);
+    if (parentRef) await refreshParentMonth(db, parentRef, month, alerts);
   } catch (error) {
     reportError(error, { action: "sublog_rollup", extra: { month } });
   }
@@ -147,10 +171,11 @@ export const rollUpMonth = async (db: Firestore, childId: string, month: string)
  * roll-ups already in the parent (a month the child has since emptied), and `alsoMonths`
  * (months a handover just took from an earlier link, which may now be empty).
  */
-const rebuildLink = async (
+export const rebuildLink = async (
   db: Firestore,
   linkId: string,
   alsoMonths: ReadonlyArray<string> = [],
+  alerts: RebuildAlerts = "send",
 ): Promise<void> => {
   const data = (await links(db).doc(linkId).get()).data() as SublogLink | undefined;
   if (!data || data.endedAt) return;
@@ -168,7 +193,7 @@ const rebuildLink = async (
     const month = doc.get("month") as string;
     if (month >= data.since && doc.get("frozen") !== true) months.add(month);
   }
-  for (const month of [...months].sort()) await rollUpMonth(db, data.childId, month);
+  for (const month of [...months].sort()) await rollUpMonth(db, data.childId, month, alerts);
 };
 
 /**
@@ -283,6 +308,7 @@ export const detachSublog = async (
         entries.docs.filter((d) => d.get("month") === month).map((d) => d.data()),
         memberUids,
         data.categoryId,
+        childFixedIds(child),
       );
       if (rollup.entryCount > 0) {
         tx.set(rollupRef(month), {
@@ -556,7 +582,10 @@ const sameMembers = (a: unknown, b: unknown): boolean => {
 /**
  * Who counts in a roll-up depends on both logs' members, so a join (or a removal) on
  * either side rebuilds the link's live months, and tells whoever it starts counting.
- * Frozen months stay as they were.
+ * What of it counts as fixed depends on the sublog's fixed categories, so a change to
+ * those rebuilds its live months too, sending no budget alerts (sublogFixedChanged).
+ * Frozen months stay as they were. (The
+ * name predates the second job; renaming a deployed function deletes it first.)
  */
 export const rebuildSublogsOnMemberChange = onDocumentUpdated(
   "ledgers/{ledgerId}",
@@ -564,9 +593,18 @@ export const rebuildSublogsOnMemberChange = onDocumentUpdated(
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
     if (!before || !after || after.deleting === true) return;
-    if (sameMembers(before.memberUids, after.memberUids)) return;
     const db = getFirestore();
     const { ledgerId } = event.params;
+    if (sameMembers(before.memberUids, after.memberUids)) {
+      // A sublog's fixed categories changed: its roll-ups say what of it is fixed. Quietly:
+      // no budget alerts, as marking a category fixed sends none in any log.
+      if (!sublogFixedChanged(before, after)) return;
+      const asChild = await links(db).where("childId", "==", ledgerId).get();
+      for (const link of asChild.docs) {
+        if (!(link.data() as SublogLink).endedAt) await rebuildLink(db, link.id, [], "skip");
+      }
+      return;
+    }
 
     const [asChild, asParent] = await Promise.all([
       links(db).where("childId", "==", ledgerId).get(),

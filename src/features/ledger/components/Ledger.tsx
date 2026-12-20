@@ -33,6 +33,7 @@ import EntryList from "./EntryList";
 import LedgerSettleSheet from "@/features/ledger/split/LedgerSettleSheet";
 import type { SettleStart } from "@/features/ledger/split/SettleSheet";
 import { blocksNoSpend } from "../../../../functions/src/noSpendPlan";
+import { fixedIdsOf } from "@/utils/fixedCosts";
 import { useEntrySplitting } from "@/features/ledger/split/useEntrySplitting";
 import { PersonChangeError, useLedgerSplitQuery } from "@/hooks/useLedgerSplitQuery";
 import { useShowPayments } from "@/features/ledger/split/useShowPayments";
@@ -126,6 +127,7 @@ const LedgerEntries = ({
   // One of your payments being edited, in the settle sheet.
   const [editingPayment, setEditingPayment] = useState<SettleStart | null>(null);
   const categories = ledger.categories ?? [];
+  const fixedIds = fixedIdsOf(categories);
   const firstCategory = entryCategories(categories)[0]?.id ?? "";
   const sublogLinks = useSublogLinks(categories);
   const sublogs = sublogPaths(sublogLinks, month, monthKeyOf(today));
@@ -141,7 +143,12 @@ const LedgerEntries = ({
       ? todayInTz(user?.timezone, ledger.createdAt.toDate().valueOf())
       : undefined,
     loggedDays: new Set(
-      entries.filter((e) => !!user && blocksNoSpend(e, user.userId)).map((e) => e.date),
+      entries.filter((e) => !!user && blocksNoSpend(e, user.userId, fixedIds)).map((e) => e.date),
+    ),
+    // Days with only entries that don't count (rent, a cost someone else paid): "nothing
+    // else spent", since they're right there in the list.
+    otherEntryDays: new Set(
+      entries.filter((e) => !!user && e.authorUid === user.userId).map((e) => e.date),
     ),
     enabled: month === monthKeyOf(today) && !isLoading && isTracked(user, ledger.id),
   });

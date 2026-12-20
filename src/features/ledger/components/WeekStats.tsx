@@ -117,6 +117,7 @@ export const WeekStats = ({
   const fixed = fixedIdsOf(categories);
   const hasPayments = entries.some(isPayment);
   const hasOneOffs = entries.some(isOneOff);
+  const hasFixed = fixed.size > 0 || !!agg.sublogFixedByCategory;
   const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
   const chartAgg = !hidden.size
     ? agg
@@ -188,11 +189,11 @@ export const WeekStats = ({
             onManage={onManageCategories}
           />
 
-          {(fixed.size > 0 || hasOneOffs) && (
+          {(hasFixed || hasOneOffs) && (
             <FixedCostsSwitch
               checked={fixedShown}
               onChange={setFixedShown}
-              fixed={fixed.size > 0}
+              fixed={hasFixed}
               oneOffs={hasOneOffs}
             />
           )}

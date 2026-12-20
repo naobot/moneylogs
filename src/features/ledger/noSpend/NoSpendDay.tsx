@@ -9,7 +9,8 @@ import "./NoSpendDay.scss";
  * Under a day's header in the entry list (S14): an unticked "[ ] nothing spent today" (or
  * "on thu 26" for an earlier day this month; solid: you choose), settling into a dotted
  * "✓ no-spend day" once confirmed. While the server answers, the words type out a "…"
- * so the tap reads as taken, not ignored.
+ * so the tap reads as taken, not ignored. Under a day whose only entries don't count (a
+ * fixed cost, a cost someone else paid), "nothing else spent".
  */
 export const NoSpendDay = ({ offer }: { offer: NoSpendOffer }) => {
   if (offer.status === "confirmed") {
@@ -35,7 +36,8 @@ export const NoSpendDay = ({ offer }: { offer: NoSpendOffer }) => {
         [ ]
       </span>
       <span className="NoSpendDay__label">
-        nothing spent {offer.isToday ? "today" : `on ${noSpendDayLabel(offer.day)}`}
+        nothing {offer.besidesEntries ? "else " : ""}spent{" "}
+        {offer.isToday ? "today" : `on ${noSpendDayLabel(offer.day)}`}
         {offer.saving && <LoadingDots label="saving" />}
       </span>
     </button>

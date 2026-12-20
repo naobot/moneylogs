@@ -11,6 +11,7 @@ import {
   fixedCategoryIds,
   isBudgetAmount,
   needsLastMonth,
+  sublogFixedLine,
   totalsLessFixed,
   totalIn,
   UNALLOCATED,
@@ -507,5 +508,104 @@ describe("one-offs", () => {
         { housing: { CAD: 3000 }, ...oneOffByCategory },
       ),
     ).toEqual({ CAD: 220 });
+  });
+});
+
+describe("sublogs' fixed costs", () => {
+  const line = "sublog-home";
+  const linked = { id: line, sublog: { linkId: "home" } };
+
+  it("a linked line is never fixed itself; an unlinked one goes by its flag again", () => {
+    expect(isFixedCategory({ ...linked, fixed: true })).toBe(false);
+    expect(isFixedCategory({ ...linked, fixed: true, sublog: { unlinkedAt: 1 } })).toBe(true);
+    expect(fixedCategoryIds([{ ...linked, fixed: true }]).size).toBe(0);
+  });
+
+  it("come off a budgeted line onto a fixed line, set aside at last month's", () => {
+    const { lines, spentIn, isFixed } = budgetLines({
+      budgets: [[line, 1500]],
+      total: null,
+      byCategory: { [line]: { CAD: 1300 } },
+      sublogFixedByCategory: { [line]: { CAD: 1200 } },
+      previousSublogFixedByCategory: { [line]: { CAD: 1100 } },
+      currency: "CAD",
+    });
+    expect(lines.get(line)).toBe(400);
+    expect(lines.get(sublogFixedLine(line))).toBe(1100);
+    expect(spentIn(line)).toBe(100);
+    expect(spentIn(sublogFixedLine(line))).toBe(1200);
+    expect(isFixed(sublogFixedLine(line))).toBe(true);
+    expect(isFixed(line)).toBe(false);
+    const pace = budgetPace({ budgets: lines, isFixed, spentIn, elapsed: 3, days: 30 });
+    // Rent ran 100 over last month's: that comes out of what's left to spend.
+    expect(pace).toMatchObject({ committed: 1200, discretionaryBudget: 300, flexibleSpent: 100 });
+  });
+
+  it("never take more than the line's budget", () => {
+    const { lines } = budgetLines({
+      budgets: [[line, 500]],
+      total: null,
+      byCategory: { [line]: { CAD: 900 } },
+      sublogFixedByCategory: { [line]: { CAD: 900 } },
+      previousSublogFixedByCategory: { [line]: { CAD: 900 } },
+      currency: "CAD",
+    });
+    expect(lines.get(line)).toBe(0);
+    expect(lines.get(sublogFixedLine(line))).toBe(500);
+  });
+
+  it("get their own line under a total when the line has no budget, out of the everyday one", () => {
+    const { lines, spentIn } = budgetLines({
+      budgets: [],
+      total: 3000,
+      byCategory: { [line]: { CAD: 1300 }, food: { CAD: 100 } },
+      sublogFixedByCategory: { [line]: { CAD: 1200 } },
+      previousSublogFixedByCategory: { [line]: { CAD: 1200 } },
+      currency: "CAD",
+    });
+    expect(lines.get(sublogFixedLine(line))).toBe(1200);
+    expect(lines.get(UNALLOCATED)).toBe(1800);
+    expect(spentIn(UNALLOCATED)).toBe(200);
+  });
+
+  it("don't count with neither a total nor a budget for the line", () => {
+    const { lines } = budgetLines({
+      budgets: [["food", 400]],
+      total: null,
+      byCategory: { [line]: { CAD: 1300 } },
+      sublogFixedByCategory: { [line]: { CAD: 1200 } },
+      currency: "CAD",
+    });
+    expect([...lines.keys()]).toEqual(["food"]);
+  });
+
+  it("need last month whenever the line counts", () => {
+    expect(needsLastMonth([linked], { CAD: 3000 })).toBe(true);
+    expect(needsLastMonth([{ ...linked, budget: { CAD: 500 } }], undefined)).toBe(true);
+    expect(needsLastMonth([{ ...linked, budget: { CAD: 500 } }], undefined, "JPY")).toBe(false);
+    expect(needsLastMonth([linked], undefined)).toBe(false);
+  });
+
+  it("come out of everyday totals", () => {
+    expect(
+      totalsLessFixed({ CAD: 1500 }, { [line]: { CAD: 1500 } }, new Set(), undefined, {
+        [line]: { CAD: 1200 },
+      }),
+    ).toEqual({ CAD: 300 });
+  });
+
+  it("don't make alerts project rent as everyday spending", () => {
+    const run = (sublogFixedByCategory?: Record<string, Record<string, number>>) =>
+      budgetAlerts({
+        ledgerId: "l1",
+        ledgerName: "Home",
+        month: "2026-11",
+        categories: [{ ...linked, budget: { CAD: 2000 } }],
+        byCategory: { [line]: { CAD: 1300 } },
+        sublogFixedByCategory,
+        now: at("2026-11-08T12:00:00Z"),
+      }).map((a) => a.data.type);
+    expect(run()).toContain("budget_projected");
+    expect(run({ [line]: { CAD: 1200 } })).not.toContain("budget_projected");
   });
 });

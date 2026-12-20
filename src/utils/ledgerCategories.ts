@@ -342,7 +342,8 @@ export const applyCategoryOp = (
       return normaliseOrder(list.filter((c) => c.id !== op.id));
     }
     case "setFixed": {
-      if (index === -1) return list;
+      // A sublog's own categories say what of it is fixed, never its line here.
+      if (index === -1 || isLinkedSublog(list[index])) return list;
       // Stored explicitly, so turning a default fixed category (housing) off sticks.
       return list.map((c) => (c.id === op.id ? { ...c, fixed: op.fixed } : c));
     }

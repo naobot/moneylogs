@@ -140,6 +140,7 @@ export const PeriodStats = ({
   const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
   const hasPayments = months.some((m) => !!byMonth[m]?.byCategory?.[PAYMENTS_CATEGORY]);
   const hasOneOffs = months.some((m) => !!byMonth[m]?.oneOffByCategory);
+  const hasFixed = fixed.size > 0 || months.some((m) => !!byMonth[m]?.sublogFixedByCategory);
   const totalsByMonth: Record<string, CurrencyAmounts | undefined> = {};
   for (const m of months) {
     totalsByMonth[m] = totalsWithoutFixed(byMonth[m], hidden);
@@ -222,11 +223,11 @@ export const PeriodStats = ({
 
           <StatsInsights items={insights} aside={aside} />
 
-          {(fixed.size > 0 || hasOneOffs) && (
+          {(hasFixed || hasOneOffs) && (
             <FixedCostsSwitch
               checked={fixedShown}
               onChange={setFixedShown}
-              fixed={fixed.size > 0}
+              fixed={hasFixed}
               oneOffs={hasOneOffs}
             />
           )}

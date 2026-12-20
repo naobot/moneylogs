@@ -39,6 +39,7 @@ type MonthDoc = {
   byDay?: Record<string, Record<string, number>>;
   byCategory?: Record<string, Record<string, number>>;
   oneOffByCategory?: Record<string, Record<string, number>>;
+  sublogFixedByCategory?: Record<string, Record<string, number>>;
 };
 
 /**
@@ -93,11 +94,11 @@ const spendingAcrossLogs = async ({
         .map((s) => withoutPayments((s.data() ?? {}) as MonthDoc));
       const categories = (ledger.get("categories") ?? []) as BudgetCategory[];
       const totals = (ledger.get("monthlyBudget") ?? undefined) as MonthlyTotals | undefined;
-      // Judged on everyday spending only: fixed costs (rent, bills) and one-offs say
-      // nothing about habits.
+      // Judged on everyday spending only: fixed costs (rent, bills, a sublog's too) and
+      // one-offs say nothing about habits.
       const fixed = fixedCategoryIds(categories);
       const everyday = (m: MonthDoc) =>
-        totalsLessFixed(m.totals, m.byCategory, fixed, m.oneOffByCategory);
+        totalsLessFixed(m.totals, m.byCategory, fixed, m.oneOffByCategory, m.sublogFixedByCategory);
       return {
         loggedDays: loggedDaysBefore(today, { [month]: current, [monthsBack(1)]: history[0] }),
         grade: spendingGrade(
@@ -108,6 +109,8 @@ const spendingAcrossLogs = async ({
             oneOffByCategory: current.oneOffByCategory,
             previousByCategory: history[0]?.byCategory,
             previousOneOffByCategory: history[0]?.oneOffByCategory,
+            sublogFixedByCategory: current.sublogFixedByCategory,
+            previousSublogFixedByCategory: history[0]?.sublogFixedByCategory,
             month,
             now,
           }) ??
