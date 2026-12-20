@@ -56,7 +56,13 @@ const main = async () => {
     const createdAtMs = millis(schedule.get("createdAt"));
     if (!ledgerRef || ledgerRef.parent.id !== "ledgers" || createdAtMs === null) continue;
     const categoryId = schedule.get("categoryId") as string;
-    const what = `${ledgerRef.id}/${schedule.id} (${schedule.get("label")}, ${categoryId})`;
+    // Ids outlive renames (a "food" id may now be named "Subscriptions"): show the name.
+    const categories = ((await ledgerRef.get()).get("categories") ?? []) as Array<{
+      id?: string;
+      name?: string;
+    }>;
+    const name = categories.find((c) => c.id === categoryId)?.name ?? "?";
+    const what = `${ledgerRef.id}/${schedule.id} (${schedule.get("label")}, in "${name}" [${categoryId}])`;
     // Equality on one field: no composite index needed. The rest is filtered here.
     const entries = await ledgerRef
       .collection("entries")
