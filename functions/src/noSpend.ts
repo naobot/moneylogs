@@ -12,13 +12,15 @@ import { callerUserRef } from "./checkIn";
 import { dayIn } from "./knickknacks";
 import { refreshLuckTier } from "./knickknackFind";
 import { applyNoSpend, LuckState, NO_SPEND_WINDOW_DAYS, undoNoSpend } from "./luck";
+import { fixedCategoryIds } from "./ledgerBudget";
 import { blocksNoSpend, noSpendDayToConfirm } from "./noSpendPlan";
 import { withSentryCall } from "./sentry";
 
 /**
  * No-spend days. A day with nothing logged could be a day someone forgot, so a day only
  * counts when the person says so ("nothing spent today" on a financial log, or "nothing
- * spent on thu 26" for an earlier day of the current month). Confirmed days
+ * spent on thu 26" for an earlier day of the current month). Fixed costs (rent, bills) and
+ * scheduled payments don't count as spending here (isFixedSpend). Confirmed days
  * live at users/{id}/noSpendDays/{YYYY-MM-DD}, which the owner can read and only the server
  * writes. A confirmed day gives luck a small hidden lift (luck.ts applyNoSpend), smaller the
  * more days they've confirmed lately; logging an entry dated that day later takes the day
@@ -48,8 +50,13 @@ const loggedOn = async (
     ),
   );
   // A day's own entries are few: read them all, since the first might be one that
-  // doesn't count (paid by someone else).
-  const hit = hits.findIndex((q) => q.docs.some((d) => blocksNoSpend(d.data(), uid)));
+  // doesn't count (paid by someone else, or a fixed cost in that log).
+  const hit = hits.findIndex((q, i) => {
+    const fixed = fixedCategoryIds(
+      (ledgers[i].get("categories") as Parameters<typeof fixedCategoryIds>[0] | undefined) ?? [],
+    );
+    return q.docs.some((d) => blocksNoSpend(d.data(), uid, fixed));
+  });
   return hit < 0 ? null : String(ledgers[hit].get("title") ?? "");
 };
 

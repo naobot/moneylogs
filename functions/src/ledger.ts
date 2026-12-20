@@ -13,6 +13,7 @@ import { rollUpMonth } from "./sublogs";
 import { takeDailyChance } from "./knickknackFind";
 import { recordCheckIn } from "./checkIn";
 import { voidNoSpendDay } from "./noSpend";
+import { fixedCategoryIds } from "./ledgerBudget";
 import { startsCountingOnDay } from "./noSpendPlan";
 import { userTracksLog } from "./trackedLogs";
 import { reportError, withSentry } from "./sentry";
@@ -171,9 +172,13 @@ export const recomputeLedgerMonth = onDocumentWritten(
     // An entry on a day its author confirmed as no-spend (new, or moved onto that day):
     // the day no longer counts. Imports returned above, so history never undoes a day.
     // Nor does a log its author untracked (trackedLogs.ts): the buddy isn't watching it.
+    // Fixed costs (rent, bills) never end a no-spend day either (isFixedSpend).
     const day = (after as { date?: unknown } | undefined)?.date;
+    const fixedIds = fixedCategoryIds(
+      (ledger.categories as Parameters<typeof fixedCategoryIds>[0] | undefined) ?? [],
+    );
     if (
-      startsCountingOnDay(before, after) &&
+      startsCountingOnDay(before, after, fixedIds) &&
       typeof day === "string" &&
       authorRef &&
       typeof authorRef.id === "string"

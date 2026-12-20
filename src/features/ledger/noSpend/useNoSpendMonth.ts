@@ -39,6 +39,8 @@ export type NoSpendOffer = {
   isToday: boolean;
   /** hidden: nothing to show (yet, or at all); ask: the check; confirmed: the settled line. */
   status: "hidden" | "ask" | "confirmed";
+  /** The day has my entries, none of which count (rent, a cost someone else paid). */
+  besidesEntries: boolean;
   saving: boolean;
   confirm: () => Promise<void>;
 };
@@ -62,14 +64,17 @@ export const useNoSpendMonth = ({
   today,
   firstDay,
   loggedDays,
+  otherEntryDays,
   enabled = true,
 }: {
   ledgerId: string;
   today: string;
   /** The first day the log existed (YYYY-MM-DD); no checks before it. */
   firstDay?: string;
-  /** Days the person has an entry on in this log. */
+  /** Days the person has an entry on in this log that ends a no-spend day (blocksNoSpend). */
   loggedDays: ReadonlySet<string>;
+  /** Days the person has any entry on in this log. */
+  otherEntryDays?: ReadonlySet<string>;
   /** False when the log isn't showing today's month (or is still loading). */
   enabled?: boolean;
 }): NoSpendOffer[] => {
@@ -126,6 +131,13 @@ export const useNoSpendMonth = ({
           : (isToday && !evening) || loggedDays.has(day) || other.isLoading || other.days.has(day)
             ? "hidden"
             : "ask";
-    return { day, isToday, status, saving: saving === day, confirm: () => confirm(day) };
+    return {
+      day,
+      isToday,
+      status,
+      besidesEntries: !!otherEntryDays?.has(day) && !loggedDays.has(day),
+      saving: saving === day,
+      confirm: () => confirm(day),
+    };
   });
 };

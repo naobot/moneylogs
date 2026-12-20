@@ -1,4 +1,5 @@
 import { blocksNoSpend } from "../../functions/src/noSpendPlan";
+import { fixedCategoryIds } from "../../functions/src/ledgerBudget";
 import { useEffect, useMemo, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { useAuthState } from "react-firebase-hooks/auth";
@@ -62,8 +63,10 @@ export const useLoggedDaysElsewhere = ({
             where("date", "<=", to),
           ),
         );
+        // A fixed cost there (rent) is no spending day, as the server counts it.
+        const fixed = fixedCategoryIds(ledger.categories ?? []);
         return snap.docs
-          .filter((d) => blocksNoSpend(d.data(), uid))
+          .filter((d) => blocksNoSpend(d.data(), uid, fixed))
           .map((d) => [d.get("date") as string, ledger.title] as const);
       }),
     )

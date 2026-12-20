@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { blocksNoSpend, noSpendDayToConfirm, startsCountingOnDay } from "./noSpendPlan";
+import {
+  blocksNoSpend,
+  isFixedSpend,
+  noSpendDayToConfirm,
+  startsCountingOnDay,
+} from "./noSpendPlan";
+
+const NONE = new Set<string>();
+const FIXED = new Set(["housing"]);
 
 const TODAY = "2026-11-30";
 
@@ -31,25 +39,55 @@ describe("noSpendDayToConfirm", () => {
 describe("startsCountingOnDay", () => {
   const lunch = { date: "2026-12-10", amount: 9 };
   it("counts a new entry, or one moved onto the day", () => {
-    expect(startsCountingOnDay(undefined, lunch)).toBe(true);
-    expect(startsCountingOnDay({ ...lunch, date: "2026-12-09" }, lunch)).toBe(true);
-    expect(startsCountingOnDay(lunch, { ...lunch, amount: 10 })).toBe(false);
+    expect(startsCountingOnDay(undefined, lunch, NONE)).toBe(true);
+    expect(startsCountingOnDay({ ...lunch, date: "2026-12-09" }, lunch, NONE)).toBe(true);
+    expect(startsCountingOnDay(lunch, { ...lunch, amount: 10 }, NONE)).toBe(false);
   });
 
   it("waits until a cost someone else paid becomes yours (PR #420 review)", () => {
     const mum = { ...lunch, paidBy: "p-mum0000001" };
-    expect(startsCountingOnDay(undefined, mum)).toBe(false);
-    expect(startsCountingOnDay(mum, lunch)).toBe(true);
-    expect(startsCountingOnDay(lunch, mum)).toBe(false);
+    expect(startsCountingOnDay(undefined, mum, NONE)).toBe(false);
+    expect(startsCountingOnDay(mum, lunch, NONE)).toBe(true);
+    expect(startsCountingOnDay(lunch, mum, NONE)).toBe(false);
   });
 });
 
 describe("blocksNoSpend", () => {
   it("is your own spending that day (PR #420 review)", () => {
-    expect(blocksNoSpend({ authorUid: "me" }, "me")).toBe(true);
-    expect(blocksNoSpend({ authorUid: "sam" }, "me")).toBe(false);
-    expect(blocksNoSpend({ authorUid: "me", paidBy: "p-mum0000001" }, "me")).toBe(false);
-    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "me" }, "me")).toBe(true);
-    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "sam" }, "me")).toBe(false);
+    expect(blocksNoSpend({ authorUid: "me" }, "me", NONE)).toBe(true);
+    expect(blocksNoSpend({ authorUid: "sam" }, "me", NONE)).toBe(false);
+    expect(blocksNoSpend({ authorUid: "me", paidBy: "p-mum0000001" }, "me", NONE)).toBe(false);
+    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "me" }, "me", NONE)).toBe(true);
+    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "sam" }, "me", NONE)).toBe(
+      false,
+    );
+  });
+});
+
+describe("fixed costs and no-spend days", () => {
+  const rent = { authorUid: "me", categoryId: "housing", date: "2026-12-01", amount: 1500 };
+  const lunch = { ...rent, categoryId: "food", amount: 9 };
+
+  it("never block one: rent, or a scheduled payment's entry", () => {
+    expect(blocksNoSpend(rent, "me", FIXED)).toBe(false);
+    expect(blocksNoSpend({ ...lunch, scheduleId: "s1" }, "me", FIXED)).toBe(false);
+    expect(blocksNoSpend(lunch, "me", FIXED)).toBe(true);
+    // A one-off is spending, even in a fixed category.
+    expect(blocksNoSpend({ ...rent, oneOff: true }, "me", FIXED)).toBe(true);
+    // Fixed by this log's categories: elsewhere housing may not be.
+    expect(blocksNoSpend(rent, "me", NONE)).toBe(true);
+  });
+
+  it("never end one, but moving one out of a fixed category does", () => {
+    expect(startsCountingOnDay(undefined, rent, FIXED)).toBe(false);
+    expect(startsCountingOnDay(rent, lunch, FIXED)).toBe(true);
+    expect(startsCountingOnDay(lunch, rent, FIXED)).toBe(false);
+    expect(startsCountingOnDay(rent, { ...rent, oneOff: true }, FIXED)).toBe(true);
+  });
+
+  it("are only fixed costs and scheduled payments", () => {
+    expect(isFixedSpend({ categoryId: "housing" }, FIXED)).toBe(true);
+    expect(isFixedSpend({ categoryId: "food", scheduleId: "s1" }, FIXED)).toBe(true);
+    expect(isFixedSpend({ categoryId: "food" }, FIXED)).toBe(false);
   });
 });
