@@ -41,6 +41,29 @@ export const SANTA_HAT_IN_APP_UP = 5;
 /** How long a tap keeps an avatar's hat on (touch can't hover). */
 export const SANTA_HAT_TAP_MS = 2000;
 
-/** The hat's ink cells, and every cell it covers (ink or paper), as pixel grids. */
-export const SANTA_HAT_INK = SANTA_HAT.map((row) => row.replace(/\+/g, "."));
-export const SANTA_HAT_COVER = SANTA_HAT.map((row) => row.replace(/\+/g, "#"));
+/**
+ * The hat's left column on an avatar grid `size` cells wide, on a whole cell: the brim as
+ * near centred as it can be (13 cells on an even grid sit half a cell to one side). Half
+ * a cell is half a pixel on a 30px avatar, which crispEdges rounds differently in each
+ * place: thin or missing columns.
+ */
+export const santaHatLeft = (size: number): number =>
+  Math.round(size / 2 - SANTA_HAT_AT.brimCentre);
+
+/**
+ * An avatar's grid wearing the hat, SANTA_HAT_IN_APP_UP rows taller (the hat pokes out
+ * above, so draw it that many cells up): the hat's ink where it has ink, nothing where
+ * it has paper (the avatar doesn't show through, in whatever ink), the avatar elsewhere.
+ * One plain grid, drawn as one path: no mask for the browser to keep repainting.
+ */
+export const withSantaHat = (grid: readonly string[]): string[] => {
+  const size = grid[0]?.length ?? 0;
+  const left = santaHatLeft(size);
+  const rows = [...Array<string>(SANTA_HAT_IN_APP_UP).fill(".".repeat(size)), ...grid];
+  return rows.map((row, y) =>
+    Array.from(row, (cell, x) => {
+      const hat = SANTA_HAT[y]?.[x - left];
+      return hat === "#" ? "#" : hat === "+" ? "." : cell;
+    }).join(""),
+  );
+};

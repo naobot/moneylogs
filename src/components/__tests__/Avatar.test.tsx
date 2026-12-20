@@ -37,11 +37,12 @@ describe("Avatar santa hat", () => {
     for (const date of ["2026-12-01", "2026-12-21"]) {
       const svg = on(date);
       expect(svg).toHaveClass("Avatar--hat");
-      expect(svg.querySelectorAll(".Avatar__hat")).toHaveLength(2);
-      // The avatar is masked by the hat's cover, by an id the mask really has.
-      const id = svg.querySelector("mask")!.id;
-      expect(id).toMatch(/^[\w-]+$/);
-      expect(svg.querySelector(`path[mask="url(#${id})"]`)).not.toBeNull();
+      // Two plain paths, swapped by CSS: no mask to repaint.
+      expect(svg.querySelectorAll(".Avatar__plain")).toHaveLength(1);
+      expect(svg.querySelectorAll(".Avatar__hat")).toHaveLength(1);
+      expect(svg.querySelector("mask, [mask]")).toBeNull();
+      // On whole cells: no half-pixel edges.
+      expect(svg.querySelector(".Avatar__hat")!.getAttribute("d")).not.toMatch(/\.\d/);
     }
   });
 
@@ -49,7 +50,7 @@ describe("Avatar santa hat", () => {
     for (const date of ["2026-11-30", "2026-12-22", "2027-06-01"]) {
       const svg = on(date);
       expect(svg).not.toHaveClass("Avatar--hat");
-      expect(svg.querySelector("mask, .Avatar__hat")).toBeNull();
+      expect(svg.querySelector(".Avatar__hat, .Avatar__plain")).toBeNull();
     }
   });
 
