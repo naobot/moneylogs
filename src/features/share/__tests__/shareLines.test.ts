@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vite-plus/test";
-import type { LedgerCategory, LedgerEntry } from "@/types/ledger";
+import type { CurrencyAmounts, LedgerCategory, LedgerEntry } from "@/types/ledger";
 import {
   breakdownSlices,
   budgetLine,
@@ -15,6 +15,7 @@ import {
   sublogShareEntries,
   usualDayLine,
 } from "../shareLines";
+import type { ShareEntry } from "../shareLines";
 
 const ME = "me";
 const e = (date: string, amount: number, extra: Partial<LedgerEntry> = {}) =>
@@ -483,5 +484,120 @@ describe("shareCurrency", () => {
   it("falls back to the log's default when only someone else paid", () => {
     const entries = [e("2026-11-01", 900, { currency: "JPY", paidBy: "p-mum0000001" })];
     expect(shareCurrency(entries, "USD")).toBe("USD");
+  });
+});
+
+describe("fixed costs and one-offs on the daily card's lines", () => {
+  const categories = [
+    { id: "food", name: "Food", order: 0 },
+    { id: "housing", name: "Housing", order: 1 }, // fixed by default
+  ] as LedgerCategory[];
+  const base = {
+    myUid: ME,
+    today: SAT,
+    currency: "CAD" as const,
+    categories,
+    noSpendDays: new Set<string>(),
+    isSoleMember: false,
+  };
+  const kinds = (entries: LedgerEntry[]) => shareLines({ ...base, entries }).map((l) => l.kind);
+
+  it("leave a big rent or one-off Saturday out of a usual Saturday", () => {
+    const usual = SATURDAYS.map((d) => e(d, 40));
+    // Without the rule, rent and a laptop on past Saturdays made 40 look 2× less than usual.
+    expect(
+      kinds([
+        ...usual,
+        e(SATURDAYS[0], 1500, { categoryId: "housing" }),
+        e(SATURDAYS[1], 900, { oneOff: true }),
+        e(SAT, 40),
+      ]),
+    ).not.toContain("usual_day");
+  });
+
+  it("leave today's one-off out of today", () => {
+    const usual = SATURDAYS.map((d) => e(d, 40));
+    expect(kinds([...usual, e(SAT, 10), e(SAT, 900, { oneOff: true })])).toContain("usual_day");
+  });
+
+  it("leave last month's rent out of this point last month", () => {
+    // Rent not paid yet this month: 290 against last month's 1,800 looked 80% lower.
+    const entries = [
+      e("2026-10-01", 1500, { categoryId: "housing" }),
+      e("2026-10-05", 300),
+      e("2026-11-05", 290),
+    ];
+    expect(kinds(entries)).not.toContain("month_pace");
+    expect(kinds([e("2026-10-01", 1500), e("2026-10-05", 300), e("2026-11-05", 290)])).toContain(
+      "month_pace",
+    );
+    // A sublog's fixed costs too.
+    const sublog = [
+      { ...e("2026-10-01", 1500, { categoryId: "sublog-L1" }), fixed: true },
+      e("2026-10-05", 300),
+      e("2026-11-05", 290),
+    ];
+    expect(shareLines({ ...base, entries: sublog }).map((l) => l.kind)).not.toContain("month_pace");
+  });
+});
+
+describe("the budget line with fixed costs", () => {
+  it("sets a sublog's fixed costs aside, as the log's meter does", () => {
+    const categories = [
+      { id: "food", name: "Food", order: 0 },
+      { id: "sublog-L1", name: "Home", order: 1, sublog: { linkId: "L1" } },
+    ] as LedgerCategory[];
+    // Rent on the 2nd in the sublog: as everyday spending it would project way over.
+    const entries: ShareEntry[] = [
+      { ...e("2026-11-02", 1500, { categoryId: "sublog-L1" }), fixed: true },
+      e("2026-11-03", 100),
+    ];
+    const line = (fixed: boolean) =>
+      budgetLine({
+        entries: entries.map((x) => ({ ...x, fixed: !!x.fixed && fixed })),
+        today: SAT,
+        currency: "CAD",
+        categories,
+        totals: { CAD: 2000 } as CurrencyAmounts,
+        isSoleMember: true,
+      });
+    expect(line(true)?.kind).toBe("budget");
+    expect(line(false)).toBeNull();
+  });
+
+  it("sets an unbudgeted fixed cost aside at last month's", () => {
+    const categories = [
+      { id: "food", name: "Food", order: 0 },
+      { id: "housing", name: "Housing", order: 1 },
+    ] as LedgerCategory[];
+    // Rent not paid yet this month: last month's is set aside, so 600 by the 21st heads over.
+    const entries = [e("2026-10-01", 1500, { categoryId: "housing" }), e("2026-11-03", 600)];
+    expect(
+      budgetLine({
+        entries,
+        today: SAT,
+        currency: "CAD",
+        categories,
+        totals: { CAD: 2000 } as CurrencyAmounts,
+        isSoleMember: true,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("a sublog's income and loans on the parent's cards", () => {
+  it("stay the sublog's, as in its roll-up", () => {
+    const rows = sublogShareEntries({
+      entries: [
+        e(SAT, 40, { id: "a", categoryId: "eats" }),
+        e(SAT, 900, { id: "b", categoryId: "__income", kind: "credit" }),
+        e(SAT, 50, { id: "c", categoryId: "__payments", kind: "payment", from: ME, to: "x" }),
+      ],
+      myUid: ME,
+      categoryId: "sublog-L1",
+      since: "2026-11",
+      sublogCategories: [],
+    });
+    expect(rows.map((r) => r.id)).toEqual(["sublog-L1:a"]);
   });
 });
