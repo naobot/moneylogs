@@ -693,7 +693,8 @@ service cloud.firestore {
       // so an entry naming someone who has since left can still be edited).
       function validEntry(d, ids) {
         // importSource / importBatchId are set only by the importLedgerEntries function,
-        // scheduleId only by logScheduledEntries.
+        // scheduleId by logScheduledEntries, or added once by the author to an entry their
+        // own new schedule repeats (marksOwnSchedule).
         // position: where the author dragged it within its day (utils/ledgerEntries.ts).
         // kind 'credit' is money in (functions/src/ledgerAggregate.ts): a refund against
         // its category, or income under the reserved '__income' id, which only credits use.
@@ -760,7 +761,22 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.get('importSource', null) == resource.data.get('importSource', null)
           && request.resource.data.get('importBatchId', null) == resource.data.get('importBatchId', null)
-          && request.resource.data.get('scheduleId', null) == resource.data.get('scheduleId', null);
+          && (request.resource.data.get('scheduleId', null) == resource.data.get('scheduleId', null)
+              || marksOwnSchedule(ledgerId));
+
+        // "Repeat this entry" (useLedgerScheduleQuery repeatEntry): the entry the author
+        // just logged by hand is marked as the schedule's, so it shows as scheduled. Only
+        // an unmarked entry, only scheduleId (and updatedAt), and only to the author's own
+        // schedule in this log, on the entry's category.
+        function marksOwnSchedule(ledgerId) {
+          let schedule = get(/databases/$(database)/documents/ledgers/$(ledgerId)/schedules/$(request.resource.data.scheduleId));
+          return !('scheduleId' in resource.data)
+            && request.resource.data.scheduleId is string
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['scheduleId', 'updatedAt'])
+            && schedule.data.ownerUid == request.auth.uid
+            && schedule.data.categoryId == resource.data.categoryId;
+        }
 
         allow delete: if isLedgerMember(ledgerId)
           && resource.data.authorUid == request.auth.uid;

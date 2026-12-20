@@ -237,3 +237,62 @@ export const scheduleCategoryState = (
   if (!isFixedCategory({ id: categoryId, fixed: category.fixed })) return "pause";
   return "log";
 };
+
+/** How long before its schedule an entry it repeats was logged (the add form: seconds). */
+export const REPEATED_ENTRY_WINDOW_MS = 5 * 60 * 1000;
+
+export type RepeatCandidate = {
+  id: string;
+  categoryId?: unknown;
+  authorUid?: unknown;
+  date?: unknown;
+  amount?: unknown;
+  currency?: unknown;
+  kind?: unknown;
+  scheduleId?: unknown;
+  createdAtMs: number | null;
+};
+
+export type RepeatedEntryMatch =
+  | { entryId: string; by: "after" | "timing" }
+  | { entryId: null; reason: "none" | "ambiguous"; candidates: string[] };
+
+/**
+ * The entry a schedule was set up to repeat from the add form ("repeat this entry"),
+ * for backfill-repeat-entry-schedules.ts: logged by hand just before it (within
+ * REPEATED_ENTRY_WINDOW_MS) by its owner, in its category, plain spending not yet marked.
+ * A schedule with `after` (the day it repeats) needs that day ("after"). One without
+ * (rules from before `after`, or set up from Categories) needs the same amount and
+ * currency as the schedule ("timing": worth a look). More than one fits: none is picked.
+ */
+export const repeatedEntryFor = (
+  schedule: {
+    categoryId: string;
+    ownerUid: string;
+    after?: string;
+    amount: number;
+    currency: string;
+    createdAtMs: number;
+  },
+  entries: ReadonlyArray<RepeatCandidate>,
+): RepeatedEntryMatch => {
+  const fits = entries.filter(
+    (e) =>
+      e.authorUid === schedule.ownerUid &&
+      e.categoryId === schedule.categoryId &&
+      e.scheduleId === undefined &&
+      e.kind === undefined &&
+      e.createdAtMs !== null &&
+      e.createdAtMs <= schedule.createdAtMs &&
+      e.createdAtMs >= schedule.createdAtMs - REPEATED_ENTRY_WINDOW_MS &&
+      (schedule.after !== undefined
+        ? e.date === schedule.after
+        : e.amount === schedule.amount && e.currency === schedule.currency),
+  );
+  if (fits.length === 1) return { entryId: fits[0].id, by: schedule.after ? "after" : "timing" };
+  return {
+    entryId: null,
+    reason: fits.length ? "ambiguous" : "none",
+    candidates: fits.map((e) => e.id),
+  };
+};

@@ -29,7 +29,7 @@ const BADGES: Record<
     icon: "↻",
     name: "scheduled",
     question: "What's a scheduled payment?",
-    help: "Logged by a scheduled payment: a fixed cost that logs itself. Change or stop it in its category's scheduled payments.",
+    help: "Part of a scheduled payment: a fixed cost that logs itself. Change or stop it in its category's scheduled payments.",
   },
 };
 

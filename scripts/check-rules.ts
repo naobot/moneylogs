@@ -589,6 +589,33 @@ async function main() {
   await denied("unmarking a scheduled entry", () =>
     updateDoc(scheduledEntry, { scheduleId: deleteField(), updatedAt: serverTimestamp() }),
   );
+  // "Repeat this entry": the entry logged by hand is marked as its new schedule's.
+  const handEntry = await addDoc(entries, entryData());
+  await denied("marking an entry with a schedule on another category", async () => {
+    const other = await addDoc(entries, entryData({ categoryId: "food", note: "lunch" }));
+    await updateDoc(other, { scheduleId: scheduleRef.id, updatedAt: serverTimestamp() });
+  });
+  await denied("marking an entry while changing it", () =>
+    updateDoc(handEntry, { scheduleId: scheduleRef.id, amount: 1, updatedAt: serverTimestamp() }),
+  );
+  await denied("marking an entry with a schedule that doesn't exist", () =>
+    updateDoc(handEntry, { scheduleId: "nope", updatedAt: serverTimestamp() }),
+  );
+  await allowed("the owner marking their entry with their own schedule", () =>
+    updateDoc(handEntry, { scheduleId: scheduleRef.id, updatedAt: serverTimestamp() }),
+  );
+  await denied("moving a marked entry to another schedule", () =>
+    updateDoc(handEntry, { scheduleId: "s-other", updatedAt: serverTimestamp() }),
+  );
+  await signInAs(bob);
+  await denied("another member marking their entry with someone else's schedule", async () => {
+    const bobs = await addDoc(
+      entries,
+      entryData({ author: bob.ref, authorUid: bob.uid, authorName: "bob" }),
+    );
+    await updateDoc(bobs, { scheduleId: scheduleRef.id, updatedAt: serverTimestamp() });
+  });
+  await signInAs(alice);
   await allowed("the owner deleting a scheduled entry", () => deleteDoc(scheduledEntry));
   await allowed("the owner deleting their schedule", () => deleteDoc(scheduleRef));
 

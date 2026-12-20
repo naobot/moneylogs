@@ -165,7 +165,7 @@ const LedgerEntries = ({
    * then schedule the next ones, starting after the entry's own day. The entry is saved
    * whatever happens here.
    */
-  const setUpRepeat = async (input: LedgerEntryInput, extras: EntryExtras) => {
+  const setUpRepeat = async (input: LedgerEntryInput, extras: EntryExtras, entryId: string) => {
     if (!user) return;
     const category = categories.find((c) => c.id === input.categoryId);
     if (!category) return;
@@ -191,6 +191,8 @@ const LedgerEntries = ({
           owner: { uid: user.userId, userDocId: user.id },
           date: input.date,
           timezone: user.timezone,
+          // Marked as the schedule's own, so it shows ↻ like the ones it logs next.
+          entryId,
         });
         track("schedule_payment", { action: "create", repeat: extras.repeat.every });
         showToast(
@@ -213,7 +215,7 @@ const LedgerEntries = ({
 
   const handleAdd = async (input: LedgerEntryInput, extras?: EntryExtras) => {
     if (!user) throw new Error("Not signed in");
-    await addEntry.mutate({
+    const entryId = await addEntry.mutate({
       ledgerId: ledger.id,
       input,
       author: { uid: user.userId, userDocId: user.id, displayName: user.displayName },
@@ -235,7 +237,7 @@ const LedgerEntries = ({
         paid_by_person: !!input.paidBy,
       });
     }
-    if (extras?.repeat || extras?.makeFixed) void setUpRepeat(input, extras);
+    if (extras?.repeat || extras?.makeFixed) void setUpRepeat(input, extras, entryId);
     // A first entry means they've got the hang of it.
     if (tour.activeTarget) tour.complete();
     // Logged into another month (e.g. a late receipt): jump there so it's visible.
