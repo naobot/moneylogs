@@ -139,12 +139,13 @@ export const CategoryDetail = ({
           <p className="CategoryDetail__sublog">
             This line is the <strong className="keep-case">{name}</strong> log&apos;s spending:
             entries by people who are in both logs. You log them there, and this line shows their
-            total.
+            total. Its fixed costs are the categories marked fixed in that log.
           </p>
         </Section>
       )}
 
-      {!archived && (
+      {/* A sublog's own categories say what of it is fixed (its roll-ups carry that). */}
+      {!archived && !linked && (
         <Section>
           <SectionLabel as="h3">spending</SectionLabel>
           <Switch
@@ -156,7 +157,7 @@ export const CategoryDetail = ({
         </Section>
       )}
 
-      {!archived && fixed && !linked && scheduled}
+      {!archived && fixed && scheduled}
 
       {!archived && !linked && split}
 

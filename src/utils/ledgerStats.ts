@@ -439,7 +439,7 @@ export const budgetSummary = ({
   month: string;
   today: string;
   currency: Currency;
-  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory">;
+  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory" | "sublogFixedByCategory">;
   categories: ReadonlyArray<LedgerCategory>;
   /** The log's monthly totals (Ledger.monthlyBudget), as they stood in `month`. */
   totals?: CurrencyAmounts;
@@ -447,7 +447,10 @@ export const budgetSummary = ({
    * The month before, for setting aside unbudgeted fixed costs at what they cost then
    * (budgetLines; needed only when needsLastMonth). Without it, what they've cost so far.
    */
-  previous?: Pick<MonthAggregate, "byCategory" | "oneOffByCategory"> | null;
+  previous?: Pick<
+    MonthAggregate,
+    "byCategory" | "oneOffByCategory" | "sublogFixedByCategory"
+  > | null;
 }): BudgetSummary | null => {
   const { total: allocated, byCategory } = budgetsFor(categories, currency);
   const monthlyTotal = totalIn(totals, currency);
@@ -455,6 +458,7 @@ export const budgetSummary = ({
   const {
     lines,
     spentIn,
+    isFixed,
     budget: total,
     oneOff,
   } = budgetLines({
@@ -466,6 +470,8 @@ export const budgetSummary = ({
     fixedIds: fixed,
     previousByCategory: previous?.byCategory,
     previousOneOffByCategory: previous?.oneOffByCategory,
+    sublogFixedByCategory: agg.sublogFixedByCategory,
+    previousSublogFixedByCategory: previous?.sublogFixedByCategory,
   });
   if (total <= 0) return null;
 
@@ -477,7 +483,7 @@ export const budgetSummary = ({
   const pace = budgetPace({
     budgets: lines,
     total,
-    isFixed: (id) => fixed.has(id),
+    isFixed,
     spentIn,
     elapsed,
     days: daysInMonth,
@@ -525,13 +531,22 @@ export const budgetSummary = ({
 
 /**
  * The biggest category that isn't a fixed cost (what the buddy calls "our favourite"),
- * one-offs left out.
+ * one-offs and sublogs' fixed costs left out.
  */
 export const topFlexibleCategory = (
-  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory">,
+  agg: Pick<MonthAggregate, "byCategory" | "oneOffByCategory" | "sublogFixedByCategory">,
   currency: Currency,
   categories: ReadonlyArray<LedgerCategory>,
-): Share | undefined =>
-  categoryShares({ byCategory: everydayByCategory(agg) }, currency, categories).find(
+): Share | undefined => {
+  const everyday = everydayByCategory(agg);
+  for (const [id, amounts] of Object.entries(agg.sublogFixedByCategory ?? {})) {
+    const row = everyday[id];
+    if (!row) continue;
+    for (const [c, n] of Object.entries(amounts)) {
+      if (row[c] !== undefined) row[c] = r2(row[c] - (n ?? 0));
+    }
+  }
+  return categoryShares({ byCategory: everyday }, currency, categories).find(
     (s) => !isFixedCategory(categories.find((c) => c.id === s.id) ?? { id: s.id }),
   );
+};

@@ -72,6 +72,7 @@ export const alertBudgetsIfCurrent = async ({
       month,
       byCategory: aggregate.byCategory,
       oneOffByCategory: aggregate.oneOffByCategory,
+      sublogFixedByCategory: aggregate.sublogFixedByCategory,
     });
   } catch (error) {
     reportError(error, { action: "budget_alerts", level: "warning", extra: { month } });

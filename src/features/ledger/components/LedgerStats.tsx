@@ -149,6 +149,8 @@ export const LedgerStatsPanel = ({
   const fixed = fixedIdsOf(categories);
   const hasPayments = entries.some(isPayment);
   const hasOneOffs = !!agg.oneOffByCategory;
+  // A sublog's fixed costs count too, though its line here never is one.
+  const hasFixed = fixed.size > 0 || !!agg.sublogFixedByCategory;
   const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
   const hiddenKey = [...hidden].join();
   const chartAgg = useMemo(
@@ -292,11 +294,11 @@ export const LedgerStatsPanel = ({
             />
           )}
 
-          {hasEntries && (fixed.size > 0 || hasOneOffs) && (
+          {hasEntries && (hasFixed || hasOneOffs) && (
             <FixedCostsSwitch
               checked={fixedShown}
               onChange={setFixedShown}
-              fixed={fixed.size > 0}
+              fixed={hasFixed}
               oneOffs={hasOneOffs}
             />
           )}

@@ -41,6 +41,8 @@ vi.mock("@/hooks/useLogActivity", () => ({
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
   useLastMonthSummaries: () => ({
     home: { totals: { JPY: 95000 }, byCategory: { housing: { JPY: 95000 } } },
+    // A budgeted sublog line reads last month too (its fixed costs' set-aside).
+    household: { totals: {}, byCategory: {} },
   }),
   useLedgerMonthSummaries: () => ({
     household: { totals: { JPY: 48210 }, byCategory: { food: { JPY: 48210 } } },

@@ -8,6 +8,7 @@ import {
   getFirestore,
   Timestamp,
 } from "firebase-admin/firestore";
+import { fixedCategoryIds } from "./ledgerBudget";
 import { alertBudgetsIfCurrent, recomputeMonth } from "./ledgerMonths";
 import {
   addLinkedCategory,
@@ -64,6 +65,15 @@ const asLedger = (
 const memberOf = (snap: FirebaseFirestore.DocumentSnapshot, uid: string) =>
   ((snap.get("memberUids") as string[] | undefined) ?? []).includes(uid);
 
+type CategoryList = Parameters<typeof fixedCategoryIds>[0];
+
+/** A sublog's own fixed categories: what of it the parent counts as fixed (rollupFor). */
+const childFixedIds = (child: FirebaseFirestore.DocumentSnapshot): ReadonlySet<string> =>
+  fixedCategoryIds((child.get("categories") as CategoryList | undefined) ?? []);
+
+const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size === b.size && [...a].every((id) => b.has(id));
+
 /**
  * Rebuild one month's roll-up for a sublog, through its link as it is right now: the
  * child's parentLink and the link record are read in the same transaction as the
@@ -96,6 +106,7 @@ const syncRollup = (
       entries.docs.map((d) => d.data()),
       (parent.get("memberUids") as string[] | undefined) ?? [],
       data.categoryId,
+      childFixedIds(child),
     );
     if (rollup.entryCount === 0) {
       if (existing.exists) tx.delete(rollupRef);
@@ -147,7 +158,7 @@ export const rollUpMonth = async (db: Firestore, childId: string, month: string)
  * roll-ups already in the parent (a month the child has since emptied), and `alsoMonths`
  * (months a handover just took from an earlier link, which may now be empty).
  */
-const rebuildLink = async (
+export const rebuildLink = async (
   db: Firestore,
   linkId: string,
   alsoMonths: ReadonlyArray<string> = [],
@@ -283,6 +294,7 @@ export const detachSublog = async (
         entries.docs.filter((d) => d.get("month") === month).map((d) => d.data()),
         memberUids,
         data.categoryId,
+        childFixedIds(child),
       );
       if (rollup.entryCount > 0) {
         tx.set(rollupRef(month), {
@@ -556,7 +568,9 @@ const sameMembers = (a: unknown, b: unknown): boolean => {
 /**
  * Who counts in a roll-up depends on both logs' members, so a join (or a removal) on
  * either side rebuilds the link's live months, and tells whoever it starts counting.
- * Frozen months stay as they were.
+ * What of it counts as fixed depends on the sublog's fixed categories, so a change to
+ * those rebuilds its live months too (quietly). Frozen months stay as they were. (The
+ * name predates the second job; renaming a deployed function deletes it first.)
  */
 export const rebuildSublogsOnMemberChange = onDocumentUpdated(
   "ledgers/{ledgerId}",
@@ -564,9 +578,19 @@ export const rebuildSublogsOnMemberChange = onDocumentUpdated(
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();
     if (!before || !after || after.deleting === true) return;
-    if (sameMembers(before.memberUids, after.memberUids)) return;
     const db = getFirestore();
     const { ledgerId } = event.params;
+    if (sameMembers(before.memberUids, after.memberUids)) {
+      // A sublog's fixed categories changed: its roll-ups say what of it is fixed.
+      const fixedBefore = fixedCategoryIds((before.categories as CategoryList) ?? []);
+      const fixedAfter = fixedCategoryIds((after.categories as CategoryList) ?? []);
+      if (!after.parentLink || sameIds(fixedBefore, fixedAfter)) return;
+      const asChild = await links(db).where("childId", "==", ledgerId).get();
+      for (const link of asChild.docs) {
+        if (!(link.data() as SublogLink).endedAt) await rebuildLink(db, link.id);
+      }
+      return;
+    }
 
     const [asChild, asParent] = await Promise.all([
       links(db).where("childId", "==", ledgerId).get(),

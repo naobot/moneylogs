@@ -44,6 +44,10 @@ export const aggregateWeek = (
         if (!amount) continue;
         addTo(((merged.oneOffByCategory ??= {})[r.categoryId] ??= {}), currency, amount);
       }
+      for (const [currency, amount] of Object.entries(r.fixedByDay?.[dd] ?? {})) {
+        if (!amount) continue;
+        addTo(((merged.sublogFixedByCategory ??= {})[r.categoryId] ??= {}), currency, amount);
+      }
       const count = r.countByDay?.[dd] ?? 0;
       if (count > 0) merged.rolledUp[r.categoryId] = (merged.rolledUp[r.categoryId] ?? 0) + count;
     }

@@ -544,3 +544,33 @@ describe("sortCategoryRows", () => {
     expect(monthElapsedShare("2026-12", "2026-11-15")).toBe(0);
   });
 });
+
+describe("a sublog's fixed costs in the parent's budget", () => {
+  const categories: LedgerCategory[] = [
+    { id: "food", name: "food", order: 0 },
+    // Marked fixed before the switch went: a linked line never is.
+    { id: "sublog-home", name: "home", order: 1, fixed: true, sublog: { linkId: "home" } },
+  ];
+  const agg = {
+    byCategory: { food: { JPY: 10000 }, "sublog-home": { JPY: 101000 } },
+    sublogFixedByCategory: { "sublog-home": { JPY: 100000 } },
+  };
+
+  it("sets them aside like the parent's own fixed costs", () => {
+    const s = budgetSummary({
+      month: "2026-11",
+      today: "2026-11-10",
+      currency: "JPY",
+      agg,
+      categories,
+      totals: { JPY: 160000 },
+      previous: { byCategory: {}, sublogFixedByCategory: { "sublog-home": { JPY: 100000 } } },
+    })!;
+    expect(s).toMatchObject({ budget: 160000, spent: 111000, fixedSetAside: 100000 });
+    expect(s.discretionary).toMatchObject({ budget: 60000, spent: 11000 });
+  });
+
+  it("aren't the buddy's favourite", () => {
+    expect(topFlexibleCategory(agg, "JPY", categories)?.id).toBe("food");
+  });
+});

@@ -310,6 +310,23 @@ describe("budgetFact", () => {
   });
 });
 
+describe("everydaySpent with a sublog's fixed costs", () => {
+  it("leaves them out, and calls them fixed costs", () => {
+    const parent = {
+      defaultCurrency: "JPY",
+      categories: [{ id: "sublog-home", name: "home", order: 0, sublog: { linkId: "home" } }],
+    } as unknown as Ledger;
+    expect(
+      everydaySpent({
+        ledger: parent,
+        totals: { JPY: 101200 },
+        byCategory: { "sublog-home": { JPY: 101200 } },
+        sublogFixedByCategory: { "sublog-home": { JPY: 100000 } },
+      }),
+    ).toBe("1,200 JPY without fixed costs");
+  });
+});
+
 describe("everydaySpent", () => {
   const ledger = {
     defaultCurrency: "JPY",

@@ -190,6 +190,11 @@ export type LedgerMonth = {
   byDayCategory?: Record<string, Record<string, CurrencyAmounts>>;
   /** One-offs per category, already inside byCategory (see isOneOff). Absent: none. */
   oneOffByCategory?: Record<string, CurrencyAmounts>;
+  /**
+   * A parent's only: its sublogs' fixed costs per linked line, already inside byCategory
+   * (MonthAggregate.sublogFixedByCategory). Absent: none.
+   */
+  sublogFixedByCategory?: Record<string, CurrencyAmounts>;
   /** Split costs: balances this month, per participant (+ owed, − owes). */
   splitNet?: Record<string, CurrencyAmounts>;
   computedAt: Timestamp;
@@ -212,6 +217,9 @@ export type LedgerRollup = Omit<LedgerMonth, "rolledUp"> & {
   oneOffByDay?: Record<string, CurrencyAmounts>;
   /** One-offs per member, already in byMember. Absent: none. */
   oneOffByMember?: Record<string, CurrencyAmounts>;
+  /** Spending in the sublog's own fixed categories per day / member, already in byDay / byMember. */
+  fixedByDay?: Record<string, CurrencyAmounts>;
+  fixedByMember?: Record<string, CurrencyAmounts>;
   names?: Record<string, string>; // counted authors' display names, by uid
   /** The link has ended: this month keeps its totals and is never rebuilt. */
   frozen?: boolean;
