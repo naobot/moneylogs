@@ -5,12 +5,14 @@ import { FirebaseError } from "firebase/app";
 
 const fb = vi.hoisted(() => ({ addDoc: vi.fn(), updateDoc: vi.fn() }));
 vi.mock("@/config/firebase-config", () => ({ db: {} }));
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/reportError", () => ({ reportError }));
 vi.mock("firebase/firestore", () => ({
   addDoc: fb.addDoc,
   updateDoc: fb.updateDoc,
   collection: vi.fn(),
   deleteDoc: vi.fn(),
-  doc: vi.fn(),
+  doc: (_db: unknown, ...path: string[]) => path.join("/"),
   serverTimestamp: () => "now",
 }));
 
@@ -25,7 +27,7 @@ const repeatEntry = () => {
     return null;
   };
   act(() => createRoot(document.createElement("div")).render(<Probe />));
-  return (date: string, day: number, timezone?: string) =>
+  return (date: string, day: number, timezone?: string, entryId?: string) =>
     hook.repeatEntry.mutate({
       ledgerId: "l",
       input: {
@@ -38,6 +40,7 @@ const repeatEntry = () => {
       owner: { uid: "u", userDocId: "d" },
       date,
       timezone,
+      entryId,
     });
 };
 
@@ -124,5 +127,47 @@ describe("useLedgerScheduleQuery: repeatEntry", () => {
     const run = repeatEntry();
     await expect(act(() => run("2026-12-06", 6))).rejects.toThrow("offline");
     expect(fb.addDoc).toHaveBeenCalledOnce();
+  });
+
+  describe("the entry it repeats", () => {
+    const marks = () =>
+      fb.updateDoc.mock.calls.filter((c) => "scheduleId" in (c[1] as Record<string, unknown>));
+
+    it("is marked as the schedule's, so it shows as scheduled", async () => {
+      const run = repeatEntry();
+      expect(await act(() => run("2026-11-05", 5, undefined, "e1"))).toBe("set");
+      expect(marks()).toEqual([["ledgers/l/entries/e1", { scheduleId: "s1", updatedAt: "now" }]]);
+    });
+
+    it("is marked when the schedule is resumed or left paused too", async () => {
+      const run = repeatEntry();
+      expect(await act(() => run("2026-12-06", 6, undefined, "e1"))).toBe("set");
+      expect(marks()).toHaveLength(1);
+    });
+
+    it("stays a fixed cost, quietly, where the rules don't take it yet", async () => {
+      fb.updateDoc.mockImplementation(async (_ref, data: Record<string, unknown>) => {
+        if ("scheduleId" in data) throw denied;
+      });
+      const run = repeatEntry();
+      expect(await act(() => run("2026-11-05", 5, undefined, "e1"))).toBe("set");
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it("doesn't undo the repeat when marking fails otherwise: it's reported", async () => {
+      reportError.mockReset();
+      fb.updateDoc.mockImplementation(async (_ref, data: Record<string, unknown>) => {
+        if ("scheduleId" in data) throw new Error("offline");
+      });
+      const run = repeatEntry();
+      expect(await act(() => run("2026-11-05", 5, undefined, "e1"))).toBe("set");
+      expect(reportError).toHaveBeenCalledOnce();
+    });
+
+    it("isn't touched without an entry id", async () => {
+      const run = repeatEntry();
+      await act(() => run("2026-11-05", 5));
+      expect(marks()).toHaveLength(0);
+    });
   });
 });

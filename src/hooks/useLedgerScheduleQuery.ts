@@ -1,6 +1,7 @@
 import { FirebaseError } from "firebase/app";
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/config/firebase-config";
+import { reportError } from "@/utils/reportError";
 import { repeatSetup, resumeSkips, ScheduleInput, schedulerToday } from "@/utils/schedules";
 import { useMutation } from "./useFirebase";
 
@@ -13,6 +14,20 @@ export type ScheduleChanges = Partial<Omit<ScheduleInput, "categoryId">> & { pau
  * Scheduled payments on a fixed category. Writes only what the owner sets: the functions
  * book its next due day (nextDue / nextDueAt) and log its entries.
  */
+/** Mark the entry a schedule repeats as its own (see repeatEntry). Never throws. */
+const markEntryScheduled = async (ledgerId: string, entryId: string, scheduleId: string) => {
+  try {
+    await updateDoc(doc(db, "ledgers", ledgerId, "entries", entryId), {
+      scheduleId,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Rules from before this refuse it: the entry stays a plain fixed cost.
+    if (err instanceof FirebaseError && err.code === "permission-denied") return;
+    reportError(err, { feature: "ledger", action: "mark_entry_scheduled", level: "warning" });
+  }
+};
+
 export const useLedgerScheduleQuery = () => {
   const addScheduleFn = async ({
     ledgerId,
@@ -81,6 +96,10 @@ export const useLedgerScheduleQuery = () => {
    * schedulerToday), it's also created paused and resumed, which every backend books
    * after today. "paused" when it had to be left paused: the deployed rules don't know
    * `after` yet, and a resume would still land on `date`.
+   *
+   * `entryId`, the entry it repeats, is then marked as the schedule's (scheduleId), so it
+   * shows as scheduled like the ones the schedule logs next. Best-effort: where the rules
+   * don't take it yet, or it fails, the entry just keeps showing as a fixed cost.
    */
   const repeatEntryFn = async ({
     ledgerId,
@@ -88,6 +107,7 @@ export const useLedgerScheduleQuery = () => {
     owner,
     date,
     timezone,
+    entryId,
   }: {
     ledgerId: string;
     input: ScheduleInput;
@@ -95,6 +115,8 @@ export const useLedgerScheduleQuery = () => {
     date: string;
     /** The owner's saved timezone: the scheduler's, so the decision matches it. */
     timezone?: string | null;
+    /** The entry logged by hand that this repeats. */
+    entryId?: string;
   }): Promise<"set" | "paused"> => {
     const today = schedulerToday(timezone);
     const resume = repeatSetup(input.repeat, today, date) === "resume";
@@ -110,6 +132,7 @@ export const useLedgerScheduleQuery = () => {
       knowsAfter = false;
       scheduleId = await create();
     }
+    if (entryId) await markEntryScheduled(ledgerId, entryId, scheduleId);
     if (!resume) return "set";
     if (!knowsAfter && !resumeSkips(input.repeat, today, date)) return "paused";
     await updateScheduleFn({ ledgerId, scheduleId, changes: { paused: false } });
