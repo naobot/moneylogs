@@ -241,14 +241,17 @@ export const BudgetWizard = ({
                 </p>
                 {/* Pie beside the figures on wide screens, stacked on narrow ones. */}
                 <div className="BudgetWizard__planLayout">
-                  <BudgetPie data={pieData(edited, currency)} summary={pieSummary(edited)} />
+                  <BudgetPie
+                    data={pieData(edited, currency, reset.fixed)}
+                    summary={pieSummary(edited, reset.fixed)}
+                  />
                   <div className="BudgetWizard__planDetails">
                     <ul className="BudgetWizard__plan" aria-label="Suggested budget">
                       {edited.rows.map((row) => (
                         <PlanRow
                           key={row.id}
                           name={NAME_OF.get(row.id) ?? row.id}
-                          group={planGroupOf(row.id)}
+                          group={planGroupOf(row.id, reset.fixed[row.id])}
                           pct={row.pct}
                         >
                           <span className="BudgetWizard__amount">
@@ -402,11 +405,15 @@ const AmountField = ({
 };
 
 /** Every category plus savings, for the pie. */
-const pieData = (edited: EditedPlan, currency: Currency): PieDatum[] => [
+const pieData = (
+  edited: EditedPlan,
+  currency: Currency,
+  fixed: Record<string, boolean>,
+): PieDatum[] => [
   ...edited.rows.map((r) => ({
     id: r.id,
     name: NAME_OF.get(r.id) ?? r.id,
-    group: planGroupOf(r.id),
+    group: planGroupOf(r.id, fixed[r.id]),
     value: r.amount,
     label: `${r.pct.toFixed(1)}% · ${formatAmount(r.amount, currency)}`,
   })),
@@ -420,11 +427,13 @@ const pieData = (edited: EditedPlan, currency: Currency): PieDatum[] => [
 ];
 
 /** The pie in words, for screen readers: each group's share of income. */
-const pieSummary = (edited: EditedPlan): string => {
+const pieSummary = (edited: EditedPlan, fixed: Record<string, boolean>): string => {
   const share = (group: PlanGroup) =>
     group === "savings"
       ? edited.savings.pct
-      : edited.rows.filter((r) => planGroupOf(r.id) === group).reduce((s, r) => s + r.pct, 0);
+      : edited.rows
+          .filter((r) => planGroupOf(r.id, fixed[r.id]) === group)
+          .reduce((s, r) => s + r.pct, 0);
   return `Income split: ${PLAN_GROUPS.map((g) => `${g.label} ${share(g.id).toFixed(1)}%`).join(", ")}`;
 };
 

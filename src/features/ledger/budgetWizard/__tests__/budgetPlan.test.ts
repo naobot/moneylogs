@@ -122,7 +122,7 @@ describe("resetToDefaultsOps", () => {
     expect(reset.summary).toEqual({ added: [], restored: [], renamed: [], archived: [] });
   });
 
-  it("adds deleted, restores archived, renames back, archives custom, and reorders", () => {
+  it("adds deleted, restores archived, archives custom and renamed, and reorders", () => {
     const categories: LedgerCategory[] = [
       { id: "coffee", name: "Coffee", order: 0 },
       ...defaults()
@@ -137,12 +137,65 @@ describe("resetToDefaultsOps", () => {
     const { reset, after, active } = resetResult(categories);
     expect(active.map((c) => c.name)).toEqual(defaultNames);
     expect(after.find((c) => c.id === "coffee")?.archived).toBe(true); // archived, not deleted
-    expect(reset.summary).toEqual({
-      added: ["Travel"],
-      restored: ["Health"],
-      renamed: ["Eating out → Food"],
-      archived: ["Coffee"],
+    // A renamed default keeps its name and entries, archived: a fresh Food plays its part.
+    expect(after.find((c) => c.id === "food")).toMatchObject({
+      name: "Eating out",
+      archived: true,
     });
+    expect(reset.idFor.food).toBe("food-2");
+    expect(reset.summary).toEqual({
+      added: ["Food", "Travel"],
+      restored: ["Health"],
+      renamed: [],
+      archived: ["Coffee", "Eating out"],
+    });
+  });
+
+  it('never repurposes a renamed default: "Food" now "Subscriptions" stays what it is', () => {
+    const categories = defaults().map((c) =>
+      c.id === "food" ? { ...c, name: "Subscriptions", fixed: true } : c,
+    );
+    const { reset, after, active } = resetResult(categories);
+    expect(active.map((c) => c.name)).toEqual(defaultNames);
+    expect(after.find((c) => c.id === "food")).toMatchObject({
+      name: "Subscriptions",
+      archived: true,
+    });
+    expect(reset.summary.renamed).toEqual([]);
+    // The fresh Food is everyday spending, whatever Subscriptions was.
+    expect(reset.fixed.food).toBe(false);
+  });
+
+  it("tidies a default's case and spacing without counting it as renamed away", () => {
+    const categories = defaults().map((c) => (c.id === "food" ? { ...c, name: " food " } : c));
+    const { reset, after } = resetResult(categories);
+    expect(reset.idFor.food).toBe("food");
+    expect(after.find((c) => c.id === "food")).toMatchObject({ name: "Food" });
+    expect(reset.summary.archived).toEqual([]);
+  });
+
+  it("adds housing back as a fixed cost, under a free id when its own is taken", () => {
+    const categories = defaults().map((c) =>
+      c.id === "housing" ? { ...c, name: "Storage unit" } : c,
+    );
+    const { reset, after } = resetResult(categories);
+    const housing = after.find((c) => c.id === reset.idFor.housing)!;
+    expect(housing).toMatchObject({ id: "housing-2", name: "Housing" });
+    expect(housing.archived).toBeFalsy();
+    expect(reset.fixed.housing).toBe(true);
+  });
+
+  it("says which parts are fixed costs in this log, as it has them marked", () => {
+    const categories = defaults().map((c) =>
+      c.id === "food" ? { ...c, fixed: true } : c.id === "utilities" ? { ...c, fixed: false } : c,
+    );
+    const { fixed } = resetToDefaultsOps(categories);
+    expect(fixed).toMatchObject({ housing: true, utilities: false, food: true, groceries: false });
+    expect(planGroupOf("food", fixed.food)).toBe("fixed");
+    expect(planGroupOf("utilities", fixed.utilities)).toBe("essentials");
+    // Without the log's say, the defaults.
+    expect(planGroupOf("housing")).toBe("fixed");
+    expect(planGroupOf("food")).toBe("lifestyle");
   });
 
   it("reuses a re-created default matched by name, keeping its id", () => {

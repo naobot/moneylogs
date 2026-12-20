@@ -6,8 +6,10 @@ import {
   applyCategoryOps,
   CategoryOp,
   DEFAULT_FIXED_IDS,
+  isFixedCategory,
   MAX_BUDGET,
   MAX_CATEGORIES,
+  newCategoryId,
 } from "@/utils/ledgerCategories";
 
 /**
@@ -75,17 +77,25 @@ const DISCRETIONARY = new Set(["food", "shopping", "entertainment", "travel"]);
 export type PlanGroup = "fixed" | "essentials" | "lifestyle" | "savings";
 
 export const PLAN_GROUPS: ReadonlyArray<{ id: PlanGroup; label: string }> = [
-  { id: "fixed", label: "Housing & utilities" },
+  { id: "fixed", label: "Fixed costs" },
   { id: "essentials", label: "Essentials" },
   { id: "lifestyle", label: "Lifestyle" },
   { id: "savings", label: "Left to save" },
 ];
 
-/** The chart group of a default category id ("savings" is its own pseudo-row). */
-export const planGroupOf = (id: string): PlanGroup =>
+/**
+ * The chart group of a default category id ("savings" is its own pseudo-row). `fixed`:
+ * whether the category playing that part is a fixed cost in this log
+ * (DefaultsReset.fixed), so the plan groups it as the budget, buddy and graphs count it;
+ * by default, housing and utilities are.
+ */
+export const planGroupOf = (
+  id: string,
+  fixed: boolean = (FIXED_IDS as ReadonlyArray<string>).includes(id),
+): PlanGroup =>
   id === "savings"
     ? "savings"
-    : (FIXED_IDS as ReadonlyArray<string>).includes(id)
+    : fixed
       ? "fixed"
       : DISCRETIONARY.has(id)
         ? "lifestyle"
@@ -257,6 +267,8 @@ export type DefaultsReset = {
   ops: CategoryOp[];
   /** Default category id → the id of the category playing that role in this log. */
   idFor: Record<string, string>;
+  /** Default category id → whether the category playing it is a fixed cost (planGroupOf). */
+  fixed: Record<string, boolean>;
   /** What will change, by category name, for the warning. */
   summary: { added: string[]; restored: string[]; renamed: string[]; archived: string[] };
   /** Adding the missing defaults would go over the category cap. */
@@ -265,9 +277,12 @@ export type DefaultsReset = {
 
 /**
  * The category ops that reset a log to the default categories: missing defaults added,
- * archived ones restored, renamed ones renamed back, other categories archived (never
- * deleted, so past entries keep them), and the default order restored. A default is
- * matched by id, else by name, so a re-created "Food" plays Food's part.
+ * archived ones restored, other categories archived (never deleted, so past entries keep
+ * them), and the default order restored. A default is played only by a category with its
+ * name (any case or spacing, which is tidied): by id first, so a re-created "Food" plays
+ * Food's part too. A renamed default ("Food" now "Subscriptions") isn't repurposed: its
+ * id says nothing of what it holds now, so it's archived like any other and a fresh
+ * default is added, under a free id.
  */
 export const resetToDefaultsOps = (categories: ReadonlyArray<LedgerCategory>): DefaultsReset => {
   const summary: DefaultsReset["summary"] = { added: [], restored: [], renamed: [], archived: [] };
@@ -276,13 +291,24 @@ export const resetToDefaultsOps = (categories: ReadonlyArray<LedgerCategory>): D
   const renaming: CategoryOp[] = [];
   const claimed = new Set<string>();
 
+  // Ids already used, by the log's categories and the defaults added back.
+  let taken: ReadonlyArray<LedgerCategory> = categories;
   for (const def of DEFAULT_CATEGORIES) {
-    const match =
-      categories.find((c) => c.id === def.id) ??
-      categories.find((c) => !claimed.has(c.id) && sameName(c.name, def.name));
+    const named = (c: LedgerCategory) => !claimed.has(c.id) && sameName(c.name, def.name);
+    const match = categories.find((c) => c.id === def.id && named(c)) ?? categories.find(named);
     if (!match) {
-      idFor[def.id] = def.id;
-      restoring.push({ type: "add", id: def.id, name: def.name, emoji: def.emoji });
+      const id = newCategoryId(def.name, taken);
+      taken = [...taken, { id, name: def.name, order: 0 }];
+      idFor[def.id] = id;
+      // Under another id (its own is a renamed category's), housing is still fixed.
+      const fixed = DEFAULT_FIXED_IDS.includes(def.id) && !DEFAULT_FIXED_IDS.includes(id);
+      restoring.push({
+        type: "add",
+        id,
+        name: def.name,
+        emoji: def.emoji,
+        ...(fixed ? { fixed: true } : {}),
+      });
       summary.added.push(def.name);
       continue;
     }
@@ -321,9 +347,17 @@ export const resetToDefaultsOps = (categories: ReadonlyArray<LedgerCategory>): D
     list = applyCategoryOps(list, [move]);
   });
 
+  const fixed = Object.fromEntries(
+    DEFAULT_CATEGORIES.map((def) => {
+      const category = list.find((c) => c.id === idFor[def.id]);
+      return [def.id, category ? isFixedCategory(category) : false];
+    }),
+  );
+
   return {
     ops,
     idFor,
+    fixed,
     summary,
     tooMany: categories.length + summary.added.length > MAX_CATEGORIES,
   };
