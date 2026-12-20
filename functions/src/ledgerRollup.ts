@@ -13,7 +13,7 @@
  * ledger id is enough to join a ledger with room, so it must not leak across a link.
  *
  * Shared by the Cloud Functions and the web app; keep it dependency-free apart from
- * ledgerAggregate.
+ * ledgerAggregate and ledgerBudget (both pure).
  */
 import {
   aggregateMonth,
@@ -28,6 +28,7 @@ import {
   ONE_OFF_LINE,
   SUBLOG_FIXED_LINE,
 } from "./ledgerAggregate";
+import { fixedCategoryIds } from "./ledgerBudget";
 
 /** Same cap as MAX_CATEGORIES in src/utils/ledgerCategories.ts (and firestore.rules). */
 export const MAX_LEDGER_CATEGORIES = 50;
@@ -288,6 +289,29 @@ export const mergeRollups = (
   }
   if (Object.keys(byDayCategory).length) merged.byDayCategory = byDayCategory;
   return merged;
+};
+
+/**
+ * Whether a ledger update changes what its parent counts as fixed (rollupFor's
+ * childFixedIds): it's a sublog (`parentLink`) and its fixed categories (fixedCategoryIds,
+ * defaults and archived ones included) aren't the same set. A rename, a budget or a new
+ * plain category doesn't; marking one fixed, unmarking one, or adding a default fixed
+ * one (housing) does.
+ */
+export const sublogFixedChanged = (
+  before: { categories?: unknown } | undefined,
+  after: { categories?: unknown; parentLink?: unknown } | undefined,
+): boolean => {
+  if (!after?.parentLink) return false;
+  const ids = (doc: { categories?: unknown } | undefined) =>
+    fixedCategoryIds(
+      Array.isArray(doc?.categories)
+        ? (doc.categories as Parameters<typeof fixedCategoryIds>[0])
+        : [],
+    );
+  const a = ids(before);
+  const b = ids(after);
+  return a.size !== b.size || [...a].some((id) => !b.has(id));
 };
 
 export type LinkError =

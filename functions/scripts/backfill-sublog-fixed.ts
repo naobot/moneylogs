@@ -9,8 +9,8 @@
 //
 // This rebuilds every live link's months (rebuildLink: the member-change trigger's own
 // code), which rewrites the roll-ups and then the parents' month summaries. Frozen
-// months (ended links) are never rebuilt and stay as they were. Budget alerts are only
-// sent if newly due (each has a fixed id per month), as on any rebuild.
+// months (ended links) are never rebuilt and stay as they were. No budget alerts are
+// sent: this only re-reads what was already spent; any now due go out with the next entry.
 //
 // Dry run by default. Uses the Admin SDK with Application Default Credentials:
 //   gcloud auth application-default login
@@ -37,7 +37,7 @@ const main = async () => {
   for (const link of live) {
     console.log(`  ${link.id} since ${String(link.get("since"))}`);
     if (!write) continue;
-    await rebuildLink(db, link.id);
+    await rebuildLink(db, link.id, [], "skip");
     rebuilt++;
   }
   console.log(write ? `${rebuilt} links rebuilt.` : "Pass --write to rebuild them.");

@@ -26,6 +26,7 @@ import {
   planLinkCleanup,
   rollupDocId,
   rollupFor,
+  sublogFixedChanged,
   SublogLink,
   sublogCountedNotificationId,
   validateLink,
@@ -70,9 +71,6 @@ type CategoryList = Parameters<typeof fixedCategoryIds>[0];
 /** A sublog's own fixed categories: what of it the parent counts as fixed (rollupFor). */
 const childFixedIds = (child: FirebaseFirestore.DocumentSnapshot): ReadonlySet<string> =>
   fixedCategoryIds((child.get("categories") as CategoryList | undefined) ?? []);
-
-const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
-  a.size === b.size && [...a].every((id) => b.has(id));
 
 /**
  * Rebuild one month's roll-up for a sublog, through its link as it is right now: the
@@ -122,13 +120,23 @@ const syncRollup = (
     return parentRef;
   });
 
+/**
+ * How a rebuild treats budget alerts. "send": any now due go out, as after spending.
+ * "skip": none, for a rebuild that only re-reads what was already spent (a sublog's fixed
+ * categories changed, a backfill): changing which categories are fixed sends no alert in
+ * any log, so it mustn't through a sublog either. Due ones go out with the next entry.
+ */
+export type RebuildAlerts = "send" | "skip";
+
 /** Recompute a parent's month with its roll-ups, then any budget alerts now due. */
 const refreshParentMonth = async (
   db: Firestore,
   parentRef: DocumentReference,
   month: string,
+  alerts: RebuildAlerts = "send",
 ): Promise<void> => {
   const aggregate = await recomputeMonth(db, parentRef, month);
+  if (alerts === "skip") return;
   const parent = await parentRef.get();
   await alertBudgetsIfCurrent({
     db,
@@ -144,10 +152,15 @@ const refreshParentMonth = async (
  * Best-effort: a failure is reported, never thrown, so it can't hold up the sublog's own
  * summary. The next write to that month, or a member change, rebuilds it.
  */
-export const rollUpMonth = async (db: Firestore, childId: string, month: string): Promise<void> => {
+export const rollUpMonth = async (
+  db: Firestore,
+  childId: string,
+  month: string,
+  alerts: RebuildAlerts = "send",
+): Promise<void> => {
   try {
     const parentRef = await syncRollup(db, childId, month);
-    if (parentRef) await refreshParentMonth(db, parentRef, month);
+    if (parentRef) await refreshParentMonth(db, parentRef, month, alerts);
   } catch (error) {
     reportError(error, { action: "sublog_rollup", extra: { month } });
   }
@@ -162,6 +175,7 @@ export const rebuildLink = async (
   db: Firestore,
   linkId: string,
   alsoMonths: ReadonlyArray<string> = [],
+  alerts: RebuildAlerts = "send",
 ): Promise<void> => {
   const data = (await links(db).doc(linkId).get()).data() as SublogLink | undefined;
   if (!data || data.endedAt) return;
@@ -179,7 +193,7 @@ export const rebuildLink = async (
     const month = doc.get("month") as string;
     if (month >= data.since && doc.get("frozen") !== true) months.add(month);
   }
-  for (const month of [...months].sort()) await rollUpMonth(db, data.childId, month);
+  for (const month of [...months].sort()) await rollUpMonth(db, data.childId, month, alerts);
 };
 
 /**
@@ -569,7 +583,8 @@ const sameMembers = (a: unknown, b: unknown): boolean => {
  * Who counts in a roll-up depends on both logs' members, so a join (or a removal) on
  * either side rebuilds the link's live months, and tells whoever it starts counting.
  * What of it counts as fixed depends on the sublog's fixed categories, so a change to
- * those rebuilds its live months too (quietly). Frozen months stay as they were. (The
+ * those rebuilds its live months too, sending no budget alerts (sublogFixedChanged).
+ * Frozen months stay as they were. (The
  * name predates the second job; renaming a deployed function deletes it first.)
  */
 export const rebuildSublogsOnMemberChange = onDocumentUpdated(
@@ -581,13 +596,12 @@ export const rebuildSublogsOnMemberChange = onDocumentUpdated(
     const db = getFirestore();
     const { ledgerId } = event.params;
     if (sameMembers(before.memberUids, after.memberUids)) {
-      // A sublog's fixed categories changed: its roll-ups say what of it is fixed.
-      const fixedBefore = fixedCategoryIds((before.categories as CategoryList) ?? []);
-      const fixedAfter = fixedCategoryIds((after.categories as CategoryList) ?? []);
-      if (!after.parentLink || sameIds(fixedBefore, fixedAfter)) return;
+      // A sublog's fixed categories changed: its roll-ups say what of it is fixed. Quietly:
+      // no budget alerts, as marking a category fixed sends none in any log.
+      if (!sublogFixedChanged(before, after)) return;
       const asChild = await links(db).where("childId", "==", ledgerId).get();
       for (const link of asChild.docs) {
-        if (!(link.data() as SublogLink).endedAt) await rebuildLink(db, link.id);
+        if (!(link.data() as SublogLink).endedAt) await rebuildLink(db, link.id, [], "skip");
       }
       return;
     }

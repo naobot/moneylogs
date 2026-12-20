@@ -23,6 +23,7 @@ import {
   planLinkCleanup,
   rollupDocId,
   rollupFor,
+  sublogFixedChanged,
   sublogCountedNotificationId,
   validateLink,
 } from "./ledgerRollup";
@@ -486,5 +487,42 @@ describe("fixed costs in roll-ups", () => {
     expect(
       mergeRollups(aggregateMonth([]), [{ categoryId: "l", ...plain }]).sublogFixedByCategory,
     ).toBeUndefined();
+  });
+});
+
+describe("sublogFixedChanged", () => {
+  const link = { linkId: "l1", categoryId: "sublog-l1", since: "2026-11", linkedBy: "u" };
+  const cats = [
+    { id: "food", name: "Food" },
+    { id: "rent", name: "Rent", fixed: true },
+  ];
+  const sublog = (categories: unknown[]) => ({ categories, parentLink: link });
+
+  it("is a sublog's fixed categories changing", () => {
+    const before = sublog(cats);
+    expect(sublogFixedChanged(before, sublog([cats[0], { ...cats[1], fixed: false }]))).toBe(true);
+    expect(sublogFixedChanged(before, sublog([{ ...cats[0], fixed: true }, cats[1]]))).toBe(true);
+    // A default fixed category (housing) added.
+    expect(sublogFixedChanged(before, sublog([...cats, { id: "housing", name: "Home" }]))).toBe(
+      true,
+    );
+  });
+
+  it("isn't a rename, a budget, a plain new category, or archiving a fixed one", () => {
+    const before = sublog(cats);
+    expect(sublogFixedChanged(before, sublog([{ ...cats[0], name: "Eats" }, cats[1]]))).toBe(false);
+    expect(
+      sublogFixedChanged(before, sublog([{ ...cats[0], budget: { CAD: 400 } }, cats[1]])),
+    ).toBe(false);
+    expect(sublogFixedChanged(before, sublog([...cats, { id: "fun", name: "Fun" }]))).toBe(false);
+    // Archived categories' spending is still fixed.
+    expect(sublogFixedChanged(before, sublog([cats[0], { ...cats[1], archived: true }]))).toBe(
+      false,
+    );
+  });
+
+  it("is never true for a log that isn't a sublog", () => {
+    expect(sublogFixedChanged({ categories: cats }, { categories: [] })).toBe(false);
+    expect(sublogFixedChanged(undefined, undefined)).toBe(false);
   });
 });
