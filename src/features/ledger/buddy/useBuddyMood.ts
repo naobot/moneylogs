@@ -2,6 +2,7 @@ import dayjs from "@/utils/configuredDayjs";
 import { useCurrentUser } from "@/contexts";
 import { useLedgerMonths } from "@/hooks/useLedgerMonths";
 import { useNoSpendDays } from "@/hooks/useNoSpendDays";
+import { useLoggedDaysElsewhere } from "@/hooks/useLoggedDaysElsewhere";
 import { useNow } from "@/hooks/useNow";
 import { Ledger } from "@/types/ledger";
 import { shiftMonth, todayInTz } from "@/utils/ledger";
@@ -41,9 +42,20 @@ export const useBuddyMood = (
 
   // Only confirmed days count as no-spend: an unlogged day may just have been forgotten.
   const noSpend = useNoSpendDays();
-  // Both have to be in: without the no-spend days, an already confirmed day looks
-  // unconfirmed.
-  const isSuccess = monthsLoaded && noSpend.isSuccess;
+  const shared = (ledger.memberUids?.length ?? 0) > 1;
+  // A no-spend day is the person's, not the log's: spending in another of their logs today
+  // (a sublog's main log, say) means this log being empty isn't one. Shared logs don't
+  // judge the day at all, so they don't look.
+  const elsewhere = useLoggedDaysElsewhere({
+    ledgerId: ledger.id,
+    from: today,
+    to: today,
+    enabled: !shared,
+  });
+  const spentElsewhere = elsewhere.days.get(today) ?? null;
+  // All have to be in: without the no-spend days, an already confirmed day looks
+  // unconfirmed; without the other logs, a day spent elsewhere looks empty.
+  const isSuccess = monthsLoaded && noSpend.isSuccess && !elsewhere.isLoading;
 
   // Where they live: the season from their city, the weather and holidays from the server.
   // Neither holds the buddy up.
@@ -64,8 +76,19 @@ export const useBuddyMood = (
     hemisphere,
     local,
     // Others' spending never moves the buddy (BuddyFacts.shared).
-    shared: (ledger.memberUids?.length ?? 0) > 1,
+    shared,
+    spentElsewhere,
   });
 
-  return { state, today, month, previousMonth, localHour, byMonth, noSpend, isSuccess };
+  return {
+    state,
+    today,
+    month,
+    previousMonth,
+    localHour,
+    byMonth,
+    noSpend,
+    spentElsewhere,
+    isSuccess,
+  };
 };

@@ -158,6 +158,15 @@ describe("lines about today", () => {
     expect(dayLines(day({ spending: "none", noSpend: true })).join(" ")).toMatch(/no-spend day/);
   });
 
+  it("never asks about a no-spend day when the person spent in another log", () => {
+    for (const partOfDay of ["morning", "afternoon", "evening"] as const) {
+      const lines = dayLines(day({ spending: "elsewhere", elsewhere: "Everyday", partOfDay }));
+      expect(lines.join(" ")).not.toMatch(/nothing spent today|no-spend|nothing logged/);
+      expect(lines.join(" ")).toMatch(/logged in Everyday/);
+      for (const line of lines) expect(line).not.toMatch(/proud|amazing|win|calm|balance/);
+    }
+  });
+
   it("knows the weekday, yesterday and the month's edges", () => {
     expect(dayLines(day({ weekday: 5 })).join(" ")).toMatch(/friday/);
     expect(dayLines(day({ weekday: 6 })).join(" ")).toMatch(/weekend/);

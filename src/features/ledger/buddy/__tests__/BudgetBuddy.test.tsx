@@ -13,6 +13,9 @@ const state = vi.hoisted(() => ({
   unseenFindArgs: [] as unknown[],
   noSpend: new Set<string>(),
   noSpendLoaded: true,
+  /** Days the person spent in another of their logs → that log's title. */
+  elsewhere: new Map<string, string>(),
+  elsewhereLoading: false,
 }));
 
 vi.mock("@/contexts", () => ({
@@ -27,6 +30,10 @@ vi.mock("@/hooks/useLedgerMonths", () => ({
 
 vi.mock("@/hooks/useNoSpendDays", () => ({
   useNoSpendDays: () => ({ days: state.noSpend, isSuccess: state.noSpendLoaded }),
+}));
+
+vi.mock("@/hooks/useLoggedDaysElsewhere", () => ({
+  useLoggedDaysElsewhere: () => ({ days: state.elsewhere, isLoading: state.elsewhereLoading }),
 }));
 
 vi.mock("../knickknacks/useUnseenFinds", () => ({
@@ -225,6 +232,8 @@ describe("BudgetBuddy evening check-in", () => {
     localStorage.clear();
     state.noSpend = new Set();
     state.noSpendLoaded = true;
+    state.elsewhere = new Map();
+    state.elsewhereLoading = false;
     state.isSuccess = true;
     state.byMonth = spending({ "10": 40, "12": 40 }); // nothing today (the 15th)
     container = document.createElement("div");
@@ -249,6 +258,27 @@ describe("BudgetBuddy evening check-in", () => {
     expect(CHECK_IN_LINES.quiet).toContain(bubbleText());
     expect(button().getAttribute("aria-expanded")).toBe("true");
     expect(FACES.happy.click).toContain(button().textContent);
+  });
+
+  it("doesn't ask about a no-spend day when the person spent in another log today", () => {
+    state.now = "2026-11-15T18:00:00Z";
+    state.elsewhere = new Map([["2026-11-15", "Everyday"]]);
+    render();
+    expect(bubbleText()).toBeNull();
+    // Clicked, it says where the spending went rather than "nothing logged".
+    act(() => button().click());
+    expect(bubbleText()).not.toMatch(/nothing spent today/);
+  });
+
+  it("waits for the other logs, so a day spent elsewhere isn't asked about", () => {
+    state.now = "2026-11-15T18:00:00Z";
+    state.elsewhereLoading = true;
+    render();
+    expect(bubbleText()).toBeNull();
+    state.elsewhere = new Map([["2026-11-15", "Everyday"]]);
+    state.elsewhereLoading = false;
+    render();
+    expect(bubbleText()).toBeNull();
   });
 
   it("cheers a confirmed no-spend day once, whichever log, instead of asking", () => {
@@ -307,10 +337,22 @@ describe("BudgetBuddy evening check-in", () => {
 
   it("cheers a day well under the usual", () => {
     state.now = "2026-11-15T19:00:00Z";
-    state.byMonth = spending({ "08": 90, "09": 90, "10": 90, "12": 90, "14": 90, "15": 20 });
+    state.byMonth = spending({
+      ...Object.fromEntries(
+        ["03", "04", "05", "06", "07", "08", "09", "10", "12", "14"].map((d) => [d, 90]),
+      ),
+      "15": 20,
+    });
     render();
     expect(CHECK_IN_LINES.light).toContain(bubbleText());
     expect(FACES.delighted.click).toContain(button().textContent);
+  });
+
+  it("doesn't call a day light in a log that rarely sees spending", () => {
+    state.now = "2026-11-15T19:00:00Z";
+    state.byMonth = spending({ "08": 90, "09": 90, "10": 90, "12": 90, "14": 90, "15": 20 });
+    render();
+    expect(bubbleText()).toBeNull();
   });
 
   it("says nothing on an ordinary day", () => {

@@ -27,6 +27,9 @@ vi.mock("@/hooks/useLedgerMonths", () => ({
 vi.mock("@/hooks/useNoSpendDays", () => ({
   useNoSpendDays: () => ({ days: new Set(), isSuccess: true }),
 }));
+vi.mock("@/hooks/useLoggedDaysElsewhere", () => ({
+  useLoggedDaysElsewhere: () => ({ days: new Map(), isLoading: false }),
+}));
 vi.mock("@/hooks/useMonthReview", () => ({
   useMonthReview: () => ({ state: null, isLoaded: true }),
   saveMonthReview: async () => {},

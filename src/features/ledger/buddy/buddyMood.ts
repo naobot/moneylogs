@@ -36,6 +36,11 @@ export type DayFacts = {
    */
   spending?: DaySpending;
   yesterday?: DaySpending;
+  /**
+   * With spending "elsewhere": the title of a log the person spent in today. Absent in
+   * shared logs, like spending.
+   */
+  elsewhere?: string;
   /** Today was confirmed as a no-spend day. */
   noSpend: boolean;
   /** 0 = Sunday. */
@@ -163,6 +168,7 @@ export const buddyMood = ({
   hemisphere,
   local,
   shared = false,
+  spentElsewhere,
   current: currentMonth,
   previous: previousMonth,
 }: {
@@ -183,6 +189,11 @@ export const buddyMood = ({
   local?: BuddyLocal | null;
   /** The log has other members (see BuddyFacts.shared). */
   shared?: boolean;
+  /**
+   * The title of another of the person's logs they spent in today (useLoggedDaysElsewhere),
+   * so an empty day here isn't taken for a no-spend day.
+   */
+  spentElsewhere?: string | null;
 }): BuddyState => {
   // Loans and paybacks (split costs) and fixed costs (rent, bills) are money out, but no
   // habit for the buddy to judge: they're out of the days and totals (everydayMonths).
@@ -245,7 +256,12 @@ export const buddyMood = ({
       ...(shared
         ? {}
         : {
-            spending: daySpending(today, { current, previous }),
+            spending: daySpending(
+              today,
+              { current, previous },
+              { spentElsewhere: !!spentElsewhere },
+            ),
+            ...(spentElsewhere ? { elsewhere: spentElsewhere } : {}),
             yesterday: daySpending(dayjs(today).subtract(1, "day").format("YYYY-MM-DD"), {
               current,
               previous,

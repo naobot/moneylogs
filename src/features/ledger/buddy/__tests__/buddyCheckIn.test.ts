@@ -7,6 +7,7 @@ import {
   daySpending,
   eveningCheckIn,
   everydayMonths,
+  LIGHT_MIN_SPEND_DAYS,
   markCheckedIn,
 } from "../buddyCheckIn";
 import { aggregateMonth } from "../../../../../functions/src/ledgerAggregate";
@@ -58,7 +59,7 @@ describe("eveningCheckIn", () => {
   });
 
   it("never checks in on a shared log", () => {
-    const byMonth = docs({ ...history(5, 90), "2026-11-20": { CAD: 1 } });
+    const byMonth = docs({ ...history(10, 90), "2026-11-20": { CAD: 1 } });
     const at = { today: "2026-11-20", localHour: 18, current: byMonth["2026-11"] };
     expect(eveningCheckIn(at)).toBe("light");
     expect(eveningCheckIn({ ...at, shared: true })).toBeNull();
@@ -70,14 +71,26 @@ describe("eveningCheckIn", () => {
     expect(check("2026-11-20", { ...history(10, 50), "2026-11-20": { CAD: 0 } })).toBe("quiet");
   });
 
-  it("needs five days with spending in the last two weeks to call a day light", () => {
-    expect(check("2026-11-20", { ...history(4, 90), "2026-11-20": { CAD: 1 } })).toBeNull();
-    expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 1 } })).toBe("light");
+  it(`needs ${LIGHT_MIN_SPEND_DAYS} days with spending in the last two weeks to call a day light`, () => {
+    const light = (n: number) =>
+      check("2026-11-20", { ...history(n, 90), "2026-11-20": { CAD: 1 } });
+    expect(light(LIGHT_MIN_SPEND_DAYS - 1)).toBeNull();
+    expect(light(LIGHT_MIN_SPEND_DAYS)).toBe("light");
+  });
+
+  it("never praises a light day in a log that usually sees little spending", () => {
+    // A sublog for the odd purchase: something on five of the last fourteen days.
+    expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 5 } })).toBeNull();
+    expect(
+      daySpending("2026-11-20", {
+        current: docs({ ...history(5, 90), "2026-11-20": { CAD: 5 } })["2026-11"],
+      }),
+    ).toBe("unknown");
   });
 
   it("ignores spending from before the two weeks", () => {
     const days = {
-      ...history(4, 90),
+      ...history(9, 90),
       "2026-11-05": { CAD: 90 }, // 15 days back
       "2026-11-20": { CAD: 1 },
     };
@@ -86,33 +99,48 @@ describe("eveningCheckIn", () => {
   });
 
   it("calls it light at a third of a typical spending day or less", () => {
-    expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 30 } })).toBe("light");
-    expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 30.01 } })).toBeNull();
+    expect(check("2026-11-20", { ...history(10, 90), "2026-11-20": { CAD: 30 } })).toBe("light");
+    expect(check("2026-11-20", { ...history(10, 90), "2026-11-20": { CAD: 30.01 } })).toBeNull();
   });
 
   it("averages over the days with spending, not the whole two weeks", () => {
-    // 5 days of 90: a typical spending day is 90, not 450 / 14 ≈ 32.
-    expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 25 } })).toBe("light");
+    // 10 days of 90: a typical spending day is 90, not 900 / 14 ≈ 64.
+    expect(check("2026-11-20", { ...history(10, 90), "2026-11-20": { CAD: 25 } })).toBe("light");
   });
 
   it("reaches back into last month", () => {
-    const days = {
-      "2026-10-28": { CAD: 60 },
-      "2026-10-30": { CAD: 60 },
-      "2026-10-31": { CAD: 60 },
-      "2026-11-01": { CAD: 60 },
-      "2026-11-02": { CAD: 60 },
-      "2026-11-03": { CAD: 10 },
-    };
+    const days: Record<string, CurrencyAmounts> = { "2026-11-03": { CAD: 10 } };
+    for (const d of ["10-23", "10-24", "10-25", "10-26", "10-27", "10-28", "10-30", "10-31"])
+      days[`2026-${d}`] = { CAD: 60 };
+    days["2026-11-01"] = { CAD: 60 };
+    days["2026-11-02"] = { CAD: 60 };
     expect(check("2026-11-03", days)).toBe("light");
   });
 
   it("only calls it light when every currency spent today is light", () => {
-    const base = { ...history(5, 90), "2026-11-18": { CAD: 90, JPY: 3000 } };
-    expect(check("2026-11-20", { ...base, "2026-11-20": { CAD: 5, JPY: 500 } })).toBe("light");
-    expect(check("2026-11-20", { ...base, "2026-11-20": { CAD: 5, JPY: 2000 } })).toBeNull();
+    const jpy = Object.fromEntries(
+      Object.entries(history(10, 90)).map(([day, a]) => [day, { ...a, JPY: 3000 }]),
+    );
+    expect(check("2026-11-20", { ...jpy, "2026-11-20": { CAD: 5, JPY: 500 } })).toBe("light");
+    expect(check("2026-11-20", { ...jpy, "2026-11-20": { CAD: 5, JPY: 2000 } })).toBeNull();
+    // A currency spent on only one day has no usual to be under.
+    const once = { ...history(10, 90), "2026-11-18": { CAD: 90, JPY: 3000 } };
+    expect(check("2026-11-20", { ...once, "2026-11-20": { CAD: 5, JPY: 500 } })).toBeNull();
     // Nothing to compare a new currency against.
-    expect(check("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: 5, EUR: 1 } })).toBeNull();
+    expect(
+      check("2026-11-20", { ...history(10, 90), "2026-11-20": { CAD: 5, EUR: 1 } }),
+    ).toBeNull();
+  });
+
+  it("doesn't ask about a no-spend day when the person spent in another log", () => {
+    const at = { today: "2026-11-20", localHour: 18 };
+    expect(eveningCheckIn(at)).toBe("quiet");
+    expect(eveningCheckIn({ ...at, spentElsewhere: true })).toBeNull();
+    // Spending here still counts as usual: the other log doesn't change this one's day.
+    const byMonth = docs({ ...history(10, 90), "2026-11-20": { CAD: 1 } });
+    expect(eveningCheckIn({ ...at, current: byMonth["2026-11"], spentElsewhere: true })).toBe(
+      "light",
+    );
   });
 });
 
@@ -124,6 +152,10 @@ describe("daySpending", () => {
 
   it("says none when nothing's logged, and unknown without enough history", () => {
     expect(spending("2026-11-20", history(5, 90))).toBe("none");
+    const byMonth = docs(history(5, 90));
+    expect(
+      daySpending("2026-11-20", { current: byMonth["2026-11"] }, { spentElsewhere: true }),
+    ).toBe("elsewhere");
     expect(spending("2026-11-20", { ...history(4, 90), "2026-11-20": { CAD: 500 } })).toBe(
       "unknown",
     );
@@ -131,7 +163,7 @@ describe("daySpending", () => {
 
   it("sorts a day into light, usual or heavy against a typical spending day", () => {
     const at = (amount: number) =>
-      spending("2026-11-20", { ...history(5, 90), "2026-11-20": { CAD: amount } });
+      spending("2026-11-20", { ...history(10, 90), "2026-11-20": { CAD: amount } });
     expect(at(30)).toBe("light");
     expect(at(90)).toBe("usual");
     expect(at(180)).toBe("usual");
@@ -176,8 +208,8 @@ describe("fixed costs in the day-level signals", () => {
       })),
     ),
   });
-  const usualFood: Array<[string, string, number]> = Array.from({ length: 6 }, (_, i) => [
-    `2026-11-${String(14 + i).padStart(2, "0")}`,
+  const usualFood: Array<[string, string, number]> = Array.from({ length: 10 }, (_, i) => [
+    `2026-11-${String(10 + i).padStart(2, "0")}`,
     "food",
     90,
   ]);
