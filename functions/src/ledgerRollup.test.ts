@@ -22,6 +22,7 @@ import {
   parseUnlinkRequest,
   planLinkCleanup,
   rollupDocId,
+  isStaleRollup,
   rollupFor,
   sublogFixedChanged,
   sublogCountedNotificationId,
@@ -62,6 +63,7 @@ describe("rollupFor", () => {
       byDay: { "03": { CAD: 42 }, "09": { USD: 5 } },
       countByDay: { "03": 2, "09": 1 },
       names: {},
+      fixedSplit: true,
     });
   });
 
@@ -524,5 +526,24 @@ describe("sublogFixedChanged", () => {
   it("is never true for a log that isn't a sublog", () => {
     expect(sublogFixedChanged({ categories: cats }, { categories: [] })).toBe(false);
     expect(sublogFixedChanged(undefined, undefined)).toBe(false);
+  });
+});
+
+describe("stale roll-ups", () => {
+  it("are live ones from before the fixed split; every new one has it, fixed costs or not", () => {
+    expect(
+      rollupFor([e(30, "CAD", "coffee", "alice", "2026-11-01")], ["alice"], "l"),
+    ).toMatchObject({ fixedSplit: true });
+    expect(isStaleRollup({})).toBe(true);
+    expect(isStaleRollup({ fixedSplit: true })).toBe(false);
+    // Frozen ones are never rebuilt: kept as they were, not stale.
+    expect(isStaleRollup({ frozen: true })).toBe(false);
+  });
+
+  it("don't carry the marker into the parent's month", () => {
+    const rollup = rollupFor([e(30, "CAD", "coffee", "alice", "2026-11-01")], ["alice"], "l");
+    expect(mergeRollups(aggregateMonth([]), [{ categoryId: "l", ...rollup }])).not.toHaveProperty(
+      "fixedSplit",
+    );
   });
 });

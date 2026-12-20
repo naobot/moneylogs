@@ -220,6 +220,8 @@ export type LedgerRollup = Omit<LedgerMonth, "rolledUp"> & {
   /** Spending in the sublog's own fixed categories per day / member, already in byDay / byMember. */
   fixedByDay?: Record<string, CurrencyAmounts>;
   fixedByMember?: Record<string, CurrencyAmounts>;
+  /** Worked out with the sublog's fixed categories (absent on roll-ups before Dec 2026). */
+  fixedSplit?: true;
   names?: Record<string, string>; // counted authors' display names, by uid
   /** The link has ended: this month keeps its totals and is never rebuilt. */
   frozen?: boolean;

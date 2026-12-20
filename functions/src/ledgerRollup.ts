@@ -99,6 +99,12 @@ export type RollupAggregate = MonthAggregate & {
    */
   fixedByDay?: { [day: string]: Amounts };
   fixedByMember?: { [uid: string]: Amounts };
+  /**
+   * Set on every roll-up worked out with the sublog's fixed categories (Dec 2026 on), so
+   * an older one, whose fixed costs still count as everyday spending in the parent, can
+   * be told from one with none (isStaleRollup, backfill-sublog-fixed.ts).
+   */
+  fixedSplit: true;
   names: { [uid: string]: string };
 };
 
@@ -185,6 +191,7 @@ export const rollupFor = (
     ...aggregate,
     countByDay,
     names,
+    fixedSplit: true,
     ...(Object.keys(oneOffByDay).length ? { oneOffByDay } : {}),
     ...(Object.keys(oneOffByMember).length ? { oneOffByMember } : {}),
     ...(Object.keys(fixed.totals).length
@@ -290,6 +297,14 @@ export const mergeRollups = (
   if (Object.keys(byDayCategory).length) merged.byDayCategory = byDayCategory;
   return merged;
 };
+
+/**
+ * A live roll-up from before roll-ups split out the sublog's fixed costs (no fixedSplit):
+ * the parent counts those as everyday spending until it's rebuilt. Frozen ones (ended
+ * links) are never rebuilt, so they're not stale, just as they were.
+ */
+export const isStaleRollup = (doc: { fixedSplit?: unknown; frozen?: unknown }): boolean =>
+  doc.fixedSplit !== true && doc.frozen !== true;
 
 /**
  * Whether a ledger update changes what its parent counts as fixed (rollupFor's
