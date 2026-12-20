@@ -2,7 +2,12 @@ import dayjs from "@/utils/configuredDayjs";
 import { Currency } from "@/types/user";
 import { CurrencyAmounts, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { resolveCategory, shiftMonth } from "@/utils/ledger";
-import { spendingEffect } from "../../../functions/src/ledgerAggregate";
+import {
+  isIncome,
+  isOneOff,
+  isPayment,
+  spendingEffect,
+} from "../../../functions/src/ledgerAggregate";
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import {
   aggregateEntries,
@@ -71,6 +76,24 @@ export const shareMonths = (today: string): string[] => {
   return Array.from({ length: SHARE_MONTHS }, (_, i) => shiftMonth(month, i - SHARE_MONTHS + 1));
 };
 
+/**
+ * An entry a card reads. Entries from a sublog are filed under the parent's linked line,
+ * so they carry whether they were a fixed cost in the sublog itself (the linked line is
+ * never fixed).
+ */
+export type ShareEntry = LedgerEntry & { fixed?: boolean };
+
+const isFixedEntry = (e: ShareEntry, categories: ReadonlyArray<LedgerCategory>) =>
+  e.fixed ?? isFixedCategory(resolveCategory(e.categoryId, categories));
+
+/**
+ * Spending a habit brag can be about: not a fixed cost (rent, bills; a sublog's too) nor
+ * a one-off, which are paid in lumps or once, as the buddy leaves them out of its days
+ * (withoutFixedCosts). A rent day eight weeks ago would make a usual Saturday look big.
+ */
+const isEverydayEntry = (e: ShareEntry, categories: ReadonlyArray<LedgerCategory>) =>
+  !isFixedEntry(e, categories) && !isOneOff(e);
+
 const dailyTotals = (entries: ReadonlyArray<LedgerEntry>, currency: Currency) => {
   const byDate = new Map<string, number>();
   for (const e of entries) {
@@ -92,7 +115,8 @@ export const formatTimes = (ratio: number): string => {
 
 /**
  * Today against the same weekday over the last USUAL_DAY_WEEKS weeks. Only weeks since the
- * first entry count (before that there was no logging to compare with). Spending more than
+ * first entry count (before that there was no logging to compare with). `byDate` is
+ * everyday spending only (isEverydayEntry: see shareLines). Spending more than
  * usual says nothing; spending nothing only counts on a confirmed no-spend day, because an
  * unlogged day might just be a forgotten one.
  */
@@ -150,7 +174,8 @@ export const noSpendLine = (
 
 /**
  * This month so far against the same point last month. Needs logging from the start of
- * last month (a late start would make last month look small), and a real drop.
+ * last month (a late start would make last month look small), and a real drop. `entries`
+ * are everyday spending only (isEverydayEntry: see shareLines).
  */
 export const monthPaceLine = ({
   entries,
@@ -189,6 +214,24 @@ export const monthPaceLine = ({
  * On track to stay under the month's budget. Budgets are for the whole log, so this is
  * only said when the sharer is its only member (their entries are all of it).
  */
+/**
+ * One month of entries summarised as the log's months/ doc would be: a sublog's fixed
+ * costs (its entries marked `fixed`, one-offs aside) kept apart, as its roll-up does.
+ */
+const monthOf = (entries: ReadonlyArray<ShareEntry>, month: string) => {
+  const inMonth = entries.filter((e) => e.month === month);
+  const sublogFixedByCategory: Record<string, CurrencyAmounts> = {};
+  for (const e of inMonth) {
+    if (e.fixed !== true || isOneOff(e)) continue;
+    const n = spendingEffect(e);
+    if (n === 0) continue;
+    const line = (sublogFixedByCategory[e.categoryId] ??= {} as CurrencyAmounts);
+    line[e.currency] = Math.round(((line[e.currency] ?? 0) + n) * 100) / 100;
+  }
+  const agg = aggregateEntries(inMonth);
+  return Object.keys(sublogFixedByCategory).length ? { ...agg, sublogFixedByCategory } : agg;
+};
+
 export const budgetLine = ({
   entries,
   today,
@@ -197,7 +240,7 @@ export const budgetLine = ({
   totals,
   isSoleMember,
 }: {
-  entries: ReadonlyArray<LedgerEntry>;
+  entries: ReadonlyArray<ShareEntry>;
   today: string;
   currency: Currency;
   categories: ReadonlyArray<LedgerCategory>;
@@ -211,9 +254,11 @@ export const budgetLine = ({
     month,
     today,
     currency,
-    agg: aggregateEntries(entries.filter((e) => e.month === month)),
+    agg: monthOf(entries, month),
     categories,
     totals,
+    // Unbudgeted fixed costs are set aside at last month's, as on the log's own meter.
+    previous: monthOf(entries, shiftMonth(month, -1)),
   });
   if (!summary || summary.over || summary.projected === null) return null;
   return summary.projected <= summary.budget
@@ -237,7 +282,7 @@ export const shareLines = ({
   isSoleMember,
   dayWord = "today",
 }: {
-  entries: ReadonlyArray<LedgerEntry>;
+  entries: ReadonlyArray<ShareEntry>;
   myUid: string;
   /** The day the card covers (shareDayOf). */
   today: string;
@@ -257,10 +302,12 @@ export const shareLines = ({
     null,
   );
   const confirmedToday = noSpendDays.has(today);
+  // Habit brags compare everyday spending only; the budget line goes by the whole budget.
+  const everyday = mine.filter((e) => isEverydayEntry(e, categories));
   const lines = [
-    usualDayLine({ byDate: dailyTotals(mine, currency), firstDate, today, confirmedToday }),
+    usualDayLine({ byDate: dailyTotals(everyday, currency), firstDate, today, confirmedToday }),
     noSpendLine(noSpendDays, today, dayWord),
-    monthPaceLine({ entries: mine, firstDate, today, currency }),
+    monthPaceLine({ entries: everyday, firstDate, today, currency }),
     budgetLine({ entries: mine, today, currency, categories, totals, isSoleMember }),
   ].filter((l): l is ShareLine => l !== null);
   if (lines.length) return lines.slice(0, MAX_SHARE_LINES);
@@ -271,14 +318,8 @@ export const shareLines = ({
 };
 
 /**
- * An entry a card reads. Entries from a sublog are filed under the parent's linked line,
- * so they carry whether they were a fixed cost in the sublog itself (the linked line is
- * never fixed).
- */
-export type ShareEntry = LedgerEntry & { fixed?: boolean };
-
-/**
  * My entries in one sublog, as the parent counts them: from the link's first month on,
+ * its spending only (income and loans & paybacks stay the sublog's, as in rollupFor),
  * under the parent's linked category, each marked fixed or not by the sublog's own
  * categories. Ids are prefixed so they can't clash with the parent's.
  */
@@ -298,16 +339,13 @@ export const sublogShareEntries = ({
   sublogCategories: ReadonlyArray<LedgerCategory>;
 }): ShareEntry[] =>
   entries
-    .filter((e) => e.authorUid === myUid && e.month >= since)
+    .filter((e) => e.authorUid === myUid && e.month >= since && !isIncome(e) && !isPayment(e))
     .map((e) => ({
       ...e,
       id: `${categoryId}:${e.id}`,
       categoryId,
       fixed: isFixedCategory(resolveCategory(e.categoryId, sublogCategories)),
     }));
-
-const isFixedEntry = (e: ShareEntry, categories: ReadonlyArray<LedgerCategory>) =>
-  e.fixed ?? isFixedCategory(resolveCategory(e.categoryId, categories));
 
 /** A pie slice: its share, and the amount behind it (shown only when the sharer opts in). */
 export type BreakdownSlice = { id: string; name: string; share: number; amount: number };
