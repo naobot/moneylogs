@@ -13,6 +13,11 @@ import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
 import ShareCardModal from "@/features/share/ShareCardModal";
 import { monthName } from "@/features/ledger/buddy/monthReview";
+import {
+  useStatsReviewYear,
+  YearReviewLink,
+  YearReviewNotice,
+} from "@/features/yearReview/YearReviewEntry";
 
 type LedgerStatsViewProps = {
   ledger: Ledger;
@@ -71,6 +76,7 @@ const MonthStats = ({
   const isLoading = entriesQuery.isLoading || rollupsQuery.isLoading;
   const isError = entriesQuery.isError || rollupsQuery.isError;
   const [sharing, setSharing] = useState(false);
+  const reviewYear = useStatsReviewYear(Number(month.slice(0, 4)));
   // Mine here, or in a sublog that rolls up into this month: the card counts both.
   const hasMine =
     entries.some((e) => e.authorUid === user?.userId) ||
@@ -90,21 +96,23 @@ const MonthStats = ({
         periodNav={periodNav}
         buddy={buddy}
         aside={aside}
-        // The month review is the buddy's: none in a log this person untracked.
-        review={
-          isTracked(user, ledger.id)
-            ? (budget, currency) => (
-                <MonthReviewCard
-                  ledger={ledger}
-                  month={month}
-                  today={today}
-                  budget={budget}
-                  currency={currency}
-                  onEditBudget={openBudgetsForReview}
-                />
-              )
-            : undefined
-        }
+        // Fresh news under the summary: the year in review (every stats view), and the
+        // month review, which is the buddy's: none in a log this person untracked.
+        review={(budget, currency) => (
+          <>
+            <YearReviewNotice year={reviewYear} from="stats" />
+            {isTracked(user, ledger.id) && (
+              <MonthReviewCard
+                ledger={ledger}
+                month={month}
+                today={today}
+                budget={budget}
+                currency={currency}
+                onEditBudget={openBudgetsForReview}
+              />
+            )}
+          </>
+        )}
         ledger={ledger}
         month={month}
         today={today}
@@ -114,11 +122,12 @@ const MonthStats = ({
         onEditBudget={openBudgets}
         onEditTotal={openTotal}
       />
-      {hasMine && (
-        <div className="LedgerStats__share">
+      <div className="LedgerStats__end">
+        <YearReviewLink year={reviewYear} from="stats" />
+        {hasMine && (
           <RowButton onClick={() => setSharing(true)}>share {monthName(month)}</RowButton>
-        </div>
-      )}
+        )}
+      </div>
       {sharing && (
         <ShareCardModal
           card="breakdown"

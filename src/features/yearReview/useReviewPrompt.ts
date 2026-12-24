@@ -35,6 +35,59 @@ const hasEnoughEntries = async (ledgerIds: ReadonlyArray<string>, uid: string, y
 };
 
 /**
+ * Counts already asked for, by person, year and logs: the dashboard's pop-up and its
+ * year-in-review row ask the same question, and it needs asking once a session.
+ */
+const counted = new Map<string, Promise<boolean>>();
+
+/** Forgets the counts (tests). */
+export const resetReviewCounts = () => counted.clear();
+
+/**
+ * Whether the person logged enough of `year` (PROMPT_MIN_ENTRIES of their own entries, in
+ * their tracked logs among `ledgerIds`) for the dashboard to offer its review. Null while
+ * counting, and when not `enabled` (nothing is counted then).
+ */
+export const useReviewEligible = (
+  ledgerIds: ReadonlyArray<string>,
+  year: number | null,
+  enabled = true,
+): boolean | null => {
+  const { user } = useCurrentUser();
+  const uid = user?.userId;
+  // Logs the person untracked (utils/trackedLogs) are left out of the review, so of the
+  // count that decides whether to offer it too.
+  const key = `${uid}|${year}|${trackedOnly(user, ledgerIds).join(",")}`;
+  const [result, setResult] = useState<{ key: string; yes: boolean } | null>(null);
+  const wanted = enabled && !!uid && year != null;
+
+  useEffect(() => {
+    if (!wanted || !uid || year == null || result?.key === key) return;
+    let cancelled = false;
+    const ids = key.split("|")[2];
+    let pending = counted.get(key);
+    if (!pending) {
+      pending = hasEnoughEntries(ids ? ids.split(",") : [], uid, year).catch((error: unknown) => {
+        reportError(error, {
+          feature: "year_review",
+          action: "count_prompt_entries",
+          level: "warning",
+        });
+        counted.delete(key);
+        return false;
+      });
+      counted.set(key, pending);
+    }
+    void pending.then((yes) => !cancelled && setResult({ key, yes }));
+    return () => {
+      cancelled = true;
+    };
+  }, [wanted, uid, year, key, result?.key]);
+
+  return wanted && result?.key === key ? result.yes : null;
+};
+
+/**
  * The year the dashboard should offer the review for, once it's time: 24 Dec to 31 Jan
  * (local), never answered or opened, with enough of the year logged. It waits for any
  * other sheet (a gift waiting, a reveal) to close first. Null until then, and after.
@@ -44,36 +97,11 @@ export const useReviewPrompt = (ledgerIds: ReadonlyArray<string>): number | null
   const year = user ? promptYear(reviewToday(user.timezone)) : null;
   const wanted =
     !!user && year != null && !hasBeenPrompted(user, year) && !hasOpenedReview(user, year);
-  const uid = user?.userId;
-  // Logs the person untracked (utils/trackedLogs) are left out of the review, so of the
-  // count that decides whether to offer it too.
-  const key = trackedOnly(user, ledgerIds).join(",");
-  const [eligible, setEligible] = useState<{ key: string; yes: boolean } | null>(null);
+  const eligible = useReviewEligible(ledgerIds, year, wanted);
   const [clear, setClear] = useState(false);
 
-  // Counted once per set of logs, only when the pop-up could show at all.
-  useEffect(() => {
-    if (!wanted || !uid || year == null || eligible?.key === key) return;
-    let cancelled = false;
-    hasEnoughEntries(key ? key.split(",") : [], uid, year).then(
-      (yes) => !cancelled && setEligible({ key, yes }),
-      (error: unknown) => {
-        if (cancelled) return;
-        reportError(error, {
-          feature: "year_review",
-          action: "count_prompt_entries",
-          level: "warning",
-        });
-        setEligible({ key, yes: false });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [wanted, uid, year, key, eligible?.key]);
-
   // Then wait for the screen to be free of other sheets.
-  const ready = wanted && eligible?.key === key && eligible.yes;
+  const ready = wanted && eligible === true;
   useEffect(() => {
     if (!ready) return;
     let timer = window.setTimeout(function check() {

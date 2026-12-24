@@ -1,4 +1,5 @@
 import type { YearReviewFrom } from "@/utils/analytics";
+import { isReviewOpen, promptYear } from "@/utils/yearReviewWindow";
 
 /** `?review=2026` on any page opens that year's review over it (YearReviewHost). */
 export const REVIEW_PARAM = "review";
@@ -30,5 +31,16 @@ export const reviewYearIn = (search: string): number | null => {
 /** Where the review was opened from, from router state; a plain link otherwise. */
 export const reviewFrom = (state: unknown): YearReviewFrom => {
   const from = (state as Partial<ReviewLinkState> | null)?.reviewFrom;
-  return from === "stats" || from === "popup" ? from : "link";
+  return from === "stats" || from === "dashboard" || from === "popup" ? from : "link";
+};
+
+/**
+ * The review a stats view offers, for a period in `periodYear` on a local `today`: that
+ * year's, once it's open. A period in the year still going (this January's, say) offers
+ * the review that's just come out while the pop-up season lasts (24 Dec to 31 Jan); an
+ * older year with no review offers none.
+ */
+export const statsReviewYear = (periodYear: number, today: string): number | null => {
+  if (isReviewOpen(periodYear, today)) return periodYear;
+  return periodYear === Number(today.slice(0, 4)) ? promptYear(today) : null;
 };

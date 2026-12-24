@@ -30,6 +30,11 @@ import { isOneOff, isPayment } from "../../../../functions/src/ledgerAggregate";
 import { chartHiddenIds, fixedIdsOf, rollupsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
 import StatsSummary from "./StatsSummary";
 import Totals from "./Totals";
+import {
+  useStatsReviewYear,
+  YearReviewLink,
+  YearReviewNotice,
+} from "@/features/yearReview/YearReviewEntry";
 
 type WeekStatsProps = {
   ledger: Ledger;
@@ -65,6 +70,8 @@ export const WeekStats = ({
   const days = useMemo(() => weekDays({ kind: "week", key: period.key }), [period.key]);
   const [first, second] = periodMonths(period);
   const label = formatPeriod(period);
+  // A week across new year belongs to the year it ends in (statsReviewYear).
+  const reviewYear = useStatsReviewYear(Number(days[days.length - 1].slice(0, 4)));
 
   const firstEntries = useGetLedgerEntries({ ledgerId: ledger.id, month: first });
   const secondEntries = useGetLedgerEntries({
@@ -162,6 +169,8 @@ export const WeekStats = ({
         compare={previous > 0 && `${formatAmount(previous, currency)} last week`}
       />
 
+      <YearReviewNotice year={reviewYear} from="stats" />
+
       {currencies.length > 1 && (
         <Segmented
           weight="sub"
@@ -236,6 +245,10 @@ export const WeekStats = ({
           )}
         </>
       )}
+
+      <div className="LedgerStats__end">
+        <YearReviewLink year={reviewYear} from="stats" />
+      </div>
     </section>
   );
 };

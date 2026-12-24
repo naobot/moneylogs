@@ -11,6 +11,7 @@ import { PersonalLogNudge } from "@/features/ledger/tour/PersonalLogNudge";
 import { GuestBanner } from "@/features/dashboard/GuestBanner";
 import { HomeSublogIntro } from "@/features/ledger/sublogs/HomeSublogIntro";
 import YearReviewPrompt from "@/features/yearReview/YearReviewPrompt";
+import HomeYearReview from "@/features/yearReview/HomeYearReview";
 import { partitionArchived } from "@/utils/archivedLogs";
 import BuddyAlerts from "@/features/ledger/buddy/BuddyAlerts";
 import { homeReviewLogs } from "@/features/ledger/buddy/alertFinds";
@@ -88,6 +89,7 @@ export const Home = () => {
         {/* No logs on now, but finds (a first friend's bracelet) and tracked archived
             logs' reviews still wait here, as at the top of the dashboard. */}
         <BuddyAlerts ledgers={homeReviewLogs(user, ledgers)} scope="home" />
+        <HomeYearReview ledgerIds={ledgers.map((l) => l.id)} />
         <h3>
           {archivedCount > 0
             ? "All your logs are archived"

@@ -16,11 +16,14 @@ vi.mock("@/config/firebase-config", () => ({
 // Which logs this person untracked (utils/trackedLogs); reset after each test.
 const tracking = vi.hoisted(() => ({
   logTracking: undefined as Record<string, boolean> | undefined,
+  /** users.yearReview, for the year in review's scenes. */
+  yearReview: undefined as Record<string, { openedAt?: unknown }> | undefined,
 }));
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
     user: {
       logTracking: tracking.logTracking,
+      yearReview: tracking.yearReview,
       id: "doc-u1",
       userId: "u1",
       displayName: "Momo",
@@ -1008,6 +1011,83 @@ describe("financial log screen (visual)", () => {
     } finally {
       review.status = null;
     }
+  });
+
+  describe("the year in review", () => {
+    const stats = (search: string) => (
+      <MemoryRouter key={search} initialEntries={[`/l/l1/stats${search}`]}>
+        <LedgerStatsView ledger={LEDGER} />
+      </MemoryRouter>
+    );
+    const notice = () => v.container.querySelector<HTMLElement>(".YearReviewNotice");
+    const end = () =>
+      [...v.container.querySelectorAll(".LedgerStats__end button")].map((b) => b.textContent);
+
+    afterEach(() => {
+      tracking.yearReview = undefined;
+    });
+
+    it("isn't offered before 24 Dec", async () => {
+      await v.viewport(PHONE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      expect(notice()).toBeNull();
+      expect(end()).toEqual(["share november"]);
+    });
+
+    it("a month's stats: fresh under the summary, on every period", async () => {
+      vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
+      await v.viewport(PHONE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      const row = notice()!;
+      expect(row.textContent).toContain("your 2026 in review");
+      // Under the summary, before the rest of the view.
+      const summary = v.container.querySelector(".LedgerSummary")!.getBoundingClientRect();
+      expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(summary.bottom);
+      const firstSection = v.container.querySelector(".LedgerStats__section")!;
+      expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        firstSection.getBoundingClientRect().top,
+      );
+      expect(getComputedStyle(row).borderLeftWidth).toBe("4px");
+      // Not opened yet: nothing quiet at the end.
+      expect(end()).toEqual(["share november"]);
+      await v.sizes("financial log stats phone · year in review");
+
+      for (const period of ["?week=2026-11-23", "?year=2026"]) {
+        v.render(stats(period));
+        await v.settled();
+        expect(notice(), period).not.toBeNull();
+      }
+    });
+
+    it("next January's stats point back at the year just out", async () => {
+      vi.setSystemTime(new Date("2027-01-10T09:00:00Z"));
+      await v.viewport(PHONE);
+      v.render(stats("?month=2027-01"));
+      await v.settled();
+      expect(notice()!.textContent).toContain("your 2026 in review");
+    });
+
+    it("once opened: a quiet button at the end, beside share", async () => {
+      vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
+      tracking.yearReview = { "2026": { openedAt: { seconds: 1 } } };
+      await v.viewport(PHONE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      expect(notice()).toBeNull();
+      expect(end()).toEqual(["2026 in review", "share november"]);
+      const [link, share] = [...v.container.querySelectorAll(".LedgerStats__end button")].map((b) =>
+        b.getBoundingClientRect(),
+      );
+      expect(link.top).toBe(share.top);
+      v.container.querySelector(".LedgerStats__end")!.scrollIntoView();
+      await v.sizes("financial log stats phone · year in review, opened");
+
+      v.render(stats("?year=2026"));
+      await v.settled();
+      expect(end()).toEqual(["2026 in review"]);
+    });
   });
 
   it("an upright tablet (820px): one column, no sidebar, nothing off the edge", async () => {

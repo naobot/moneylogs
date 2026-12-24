@@ -1793,9 +1793,16 @@ $budget-pinned-top: 10px;
   }
 
   // "share <month>" under the stats.
-  &__share {
+  // The view's closing actions, right-aligned: the year in review (once opened), share.
+  &__end {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: var(--gap-between);
+
+    &:empty {
+      display: none;
+    }
   }
 
   // Stacked category bar in the strip: chart colours, or 1-bit fills in mono.

@@ -23,7 +23,8 @@ vi.mock("@/components/Modal", () => ({ anyModalOpen: () => state.modalOpen }));
 vi.mock("../reviewDate", () => ({ reviewToday: () => state.today }));
 vi.mock("@/utils/reportError", () => ({ reportError: () => {} }));
 
-import { useReviewPrompt } from "../useReviewPrompt";
+import { resetReviewCounts, useReviewEligible, useReviewPrompt } from "../useReviewPrompt";
+import { getCountFromServer } from "firebase/firestore";
 
 let root: Root | undefined;
 
@@ -54,6 +55,8 @@ describe("useReviewPrompt", () => {
     state.user = { id: "me", userId: "uid-me", timezone: "UTC" };
     state.counts = [3, 5];
     state.modalOpen = false;
+    resetReviewCounts();
+    vi.mocked(getCountFromServer).mockClear();
   });
   afterEach(() => {
     act(() => root?.unmount());
@@ -72,6 +75,7 @@ describe("useReviewPrompt", () => {
     expect((await run()).result.current).toBeNull();
     state.today = "2027-01-15";
     state.counts = [3, 3];
+    resetReviewCounts();
     expect((await run()).result.current).toBeNull();
   });
 
@@ -91,5 +95,42 @@ describe("useReviewPrompt", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(result.current).toBe(2026);
+  });
+});
+
+describe("useReviewEligible", () => {
+  beforeEach(() => {
+    state.user = { id: "me", userId: "uid-me", timezone: "UTC" };
+    state.counts = [3, 5];
+    resetReviewCounts();
+    vi.mocked(getCountFromServer).mockClear();
+  });
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+  });
+
+  it("counts once for the pop-up and the row together", async () => {
+    const seen: Array<boolean | null> = [];
+    const Probe = () => {
+      seen.push(useReviewEligible(["l0", "l1"], 2026), useReviewEligible(["l0", "l1"], 2026));
+      return null;
+    };
+    root = createRoot(document.createElement("div"));
+    await act(async () => root!.render(<Probe />));
+    expect(seen.slice(-2)).toEqual([true, true]);
+    expect(getCountFromServer).toHaveBeenCalledTimes(2); // one per log, not per caller
+  });
+
+  it("counts nothing when not wanted", async () => {
+    const seen: Array<boolean | null> = [];
+    const Probe = () => {
+      seen.push(useReviewEligible(["l0"], 2026, false));
+      return null;
+    };
+    root = createRoot(document.createElement("div"));
+    await act(async () => root!.render(<Probe />));
+    expect(seen.at(-1)).toBeNull();
+    expect(getCountFromServer).not.toHaveBeenCalled();
   });
 });
