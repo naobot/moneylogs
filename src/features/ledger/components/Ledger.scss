@@ -311,19 +311,21 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 }
 
 // The entry form (2026-11 audit): the one container per view (2px on sheet). Every width
-// folds it into a dashed bar and opens it with the date (as text, PR #336 review) and [-]
-// on top, category | amount, then the note with the action under it on phones and at its
+// folds it into a dashed bar and opens it with [-] and the date (as text, PR #336 review)
+// on top, the entry's tools across, category | amount, then the note with the action under it on phones and at its
 // right on wider screens. Editing an entry on a wide screen puts everything in one row.
 .EntryForm {
   position: relative;
   display: flex;
   flex-direction: column;
+  // Its side padding, which [-] reaches back across to sit where the bar's [+] was.
+  --form-pad-x: 16px;
   gap: var(--gap-between);
-  padding: 12px 16px 14px;
+  padding: 12px var(--form-pad-x) 14px;
   border: var(--border-rule) solid var(--ink);
   background-color: var(--sheet);
 
-  // Opened from its bar: the date and [-] on a 44px line on top, so the padding above goes.
+  // Opened from its bar: [-] and the date on a 44px line on top, so the padding above goes.
   &--unfolded {
     padding-top: 0;
   }
@@ -367,13 +369,25 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     text-transform: lowercase;
   }
 
-  // [↻] (repeat this entry) and [-], across from the date.
+  // [-] then the date, at the top left of the add form.
+  &__head {
+    grid-area: date;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+
+    > .EntryForm__cell--date {
+      min-width: 0;
+    }
+  }
+
+  // [1×] [÷] [↻]: what the entry is, across from the date.
   &__tools {
     grid-area: fold;
     justify-self: end;
     display: flex;
-    // Phones pull the tap area into the padding so [-] lines up with the edge of the
-    // boxes; wider screens leave it the padding (PR #336 review: too close to the edge).
+    // Phones pull the tap area into the padding so the last one lines up with the edge of
+    // the boxes; wider screens leave it the padding (PR #336 review: too close to the edge).
     margin-right: -14px;
 
     @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
@@ -397,6 +411,19 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       color: var(--inverse-ink);
       outline: none;
     }
+  }
+
+  // [-] where the bar's [+] was: its tap area reaches back to the form's border, and its
+  // text starts where the bar's did (the bar's 14px padding and hairline, not the form's
+  // padding and rule), so opening and closing the form leave the toggle in place.
+  // After __fold, whose padding it replaces.
+  &__foldClose {
+    flex-shrink: 0;
+    width: auto;
+    min-width: var(--tap-target);
+    margin-left: calc(-1 * var(--form-pad-x));
+    padding: 0 var(--gap-inside) 0 calc(14px + var(--border-hairline) - var(--border-rule));
+    text-align: left;
   }
 
   // [1×] is a character wider than [↻] and [÷]: it keeps their height and grows sideways.
@@ -490,7 +517,7 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 
   // Set to repeat: the chip gets its own row on phones, and sits between the date and
-  // [↻] [-] on wider screens.
+  // the tools on wider screens.
   &__fields--repeat {
     grid-template-areas:
       "date fold"
@@ -587,8 +614,9 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
   // (they ran Close and Save off the entry's edge).
   @media #{constants.$wide-mouse} {
     --tap-target: 30px;
+    --form-pad-x: 12px;
     gap: var(--gap-inside);
-    padding: 10px 12px;
+    padding: 10px var(--form-pad-x);
 
     &--edit {
       padding: 8px 10px;

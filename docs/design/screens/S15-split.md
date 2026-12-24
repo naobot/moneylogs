@@ -44,7 +44,7 @@ the code wins.
 2. **Category default.** Categories → a category → "split": the log's proportions (named), or its own.
 3. **Entry form.**
    - An entry that isn't split looks as it did before split costs (split costs review): the only addition is `[÷]`
-     beside `[↻] [-]` in the add form, and beside Save when editing. It opens the split sheet.
+     beside `[↻]` at the top right of the add form, and beside Save when editing. It opens the split sheet.
    - Someone else paid, or a split picked by hand: a dotted chip where a repeat's goes, "Mum paid · you owe CAD 23",
      "÷ custom" or "just mine", with × back to the log's split, paid by you. `[÷]` stays pressed while it's set. An
      entry on the log's split (a stamped default included) shows no chip.

@@ -477,16 +477,18 @@ describe("financial log screen (visual)", () => {
     }
   });
 
-  it("on a phone, the opened form: the date as text with [-] across, then boxes", async () => {
+  it("on a phone, the opened form: [-] where [+] was, the date beside it, then boxes", async () => {
     await v.viewport(PHONE);
     v.render(screen());
     click(v.container.querySelector(".EntryForm__bar"));
     await v.settled();
     const form = v.container.querySelector<HTMLElement>("form.EntryForm")!;
     const date = form.querySelector(".PickerText")!.getBoundingClientRect();
-    const fold = form.querySelector(".EntryForm__fold")!.getBoundingClientRect();
-    // One line: the date on the left, [-] on the right, no "date" label.
+    const fold = form.querySelector('[aria-label="Close entry form"]')!.getBoundingClientRect();
+    // One line: [-] at the left, the date right after it, no "date" label.
     expect(Math.abs(date.top + date.height / 2 - (fold.top + fold.height / 2))).toBeLessThan(2);
+    expect(fold.left).toBeCloseTo(form.getBoundingClientRect().left + 2, 0);
+    expect(date.left).toBeGreaterThanOrEqual(fold.right - 1);
     expect(form.querySelector("input[type=date]")).toHaveAttribute("aria-label", "date");
     // The note has its row to itself; Add fills its row, label centred.
     const fields = form.querySelector(".EntryForm__fields")!.getBoundingClientRect();
@@ -498,7 +500,7 @@ describe("financial log screen (visual)", () => {
     await v.sizes("financial log phone · new entry");
   });
 
-  it("on a phone, repeating an entry: [↻] beside [-], its window, then the chip", async () => {
+  it("on a phone, repeating an entry: [↻] across from the date, its window, then the chip", async () => {
     await v.viewport(PHONE);
     v.render(screen());
     click(v.container.querySelector(".EntryForm__bar"));
@@ -550,18 +552,20 @@ describe("financial log screen (visual)", () => {
     v.render(screen());
     const c = v.container;
     expect(c.querySelector("form.EntryForm")).toBeNull();
+    const plus = c.querySelector(".EntryForm__barTitle > span")!.getBoundingClientRect();
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
     const form = c.querySelector<HTMLElement>("form.EntryForm")!;
-    const box = form.getBoundingClientRect();
     const note = form.querySelector(".EntryForm__cell--note")!.getBoundingClientRect();
     const add = form.querySelector(".EntryForm__actions .Button")!.getBoundingClientRect();
     // Add shares the note's row, at the far right.
     expect(Math.abs(add.bottom - note.bottom)).toBeLessThan(2);
     expect(add.left).toBeGreaterThan(note.right);
-    // [-] keeps the form's padding between it and the edge.
-    const fold = form.querySelector(".EntryForm__fold")!.getBoundingClientRect();
-    expect(box.right - fold.right).toBeGreaterThanOrEqual(10);
+    // [-] at the top left, its text where the bar's [+] was.
+    const fold = form.querySelector<HTMLElement>('[aria-label="Close entry form"]')!;
+    const foldText =
+      fold.getBoundingClientRect().left + parseFloat(getComputedStyle(fold).paddingLeft);
+    expect(Math.abs(foldText - plus.left)).toBeLessThan(1);
     await v.snapshot("financial log wide · new entry");
   });
 
@@ -790,7 +794,7 @@ describe("financial log screen (visual)", () => {
     expect(note.textContent).toMatch(/^new laptop 1× · /);
     expect(note.querySelector(".EntryBadge")).toHaveAccessibleName("one-off");
 
-    // The add form: [1×] beside [↻] [-]; pressed, a badge right after the date: on a
+    // The add form: [1×] at the top right; pressed, a badge right after the date: on a
     // phone just its icon, as in the list.
     click(c.querySelector(".EntryForm__bar"));
     await v.settled();
