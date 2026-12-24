@@ -9,6 +9,7 @@ import { LedgerStatsPanel } from "./LedgerStats";
 import PeriodStats from "./PeriodStats";
 import WeekStats from "./WeekStats";
 import MonthReviewCard from "./MonthReviewCard";
+import ShareActions from "./ShareActions";
 import RowButton from "@/components/RowButton";
 import { useCurrentUser } from "@/contexts";
 import ShareCardModal from "@/features/share/ShareCardModal";
@@ -38,6 +39,7 @@ export const LedgerStatsView = ({ ledger }: LedgerStatsViewProps) => (
           periodNav={ctx.periodNav}
           buddy={ctx.buddy}
           aside={ctx.aside}
+          shareActions={ctx.shareActions}
           onManageCategories={ctx.manageCategories}
         />
       ) : (
@@ -50,6 +52,7 @@ export const LedgerStatsView = ({ ledger }: LedgerStatsViewProps) => (
           periodNav={ctx.periodNav}
           buddy={ctx.buddy}
           aside={ctx.aside}
+          shareActions={ctx.shareActions}
           onManageCategories={ctx.manageCategories}
         />
       )
@@ -67,6 +70,7 @@ const MonthStats = ({
   periodNav,
   buddy,
   aside,
+  shareActions,
   manageCategories,
 }: LedgerStatsViewProps & LedgerShellContext) => {
   const { user } = useCurrentUser();
@@ -122,12 +126,12 @@ const MonthStats = ({
         onEditBudget={openBudgets}
         onEditTotal={openTotal}
       />
-      <div className="LedgerStats__end">
-        <YearReviewLink year={reviewYear} from="stats" />
+      <ShareActions target={shareActions}>
         {hasMine && (
           <RowButton onClick={() => setSharing(true)}>share {monthName(month)}</RowButton>
         )}
-      </div>
+        <YearReviewLink year={reviewYear} from="stats" />
+      </ShareActions>
       {sharing && (
         <ShareCardModal
           card="breakdown"

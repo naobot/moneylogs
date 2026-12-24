@@ -1020,8 +1020,9 @@ describe("financial log screen (visual)", () => {
       </MemoryRouter>
     );
     const notice = () => v.container.querySelector<HTMLElement>(".YearReviewNotice");
-    const end = () =>
-      [...v.container.querySelectorAll(".LedgerStats__end button")].map((b) => b.textContent);
+    // The buddy's share buttons, at the top beside the total (Ledger__shares).
+    const shares = () =>
+      [...v.container.querySelectorAll(".Ledger__shares button")].map((b) => b.textContent);
 
     afterEach(() => {
       tracking.yearReview = undefined;
@@ -1032,7 +1033,7 @@ describe("financial log screen (visual)", () => {
       v.render(stats("?month=2026-11"));
       await v.settled();
       expect(notice()).toBeNull();
-      expect(end()).toEqual(["share november"]);
+      expect(shares()).toEqual(["share today", "share november"]);
     });
 
     it("a month's stats: fresh under the summary, on every period", async () => {
@@ -1050,8 +1051,8 @@ describe("financial log screen (visual)", () => {
         firstSection.getBoundingClientRect().top,
       );
       expect(getComputedStyle(row).borderLeftWidth).toBe("4px");
-      // Not opened yet: nothing quiet at the end.
-      expect(end()).toEqual(["share november"]);
+      // Not opened yet: no quiet button beside share.
+      expect(shares()).toEqual(["share today", "share november"]);
       await v.sizes("financial log stats phone · year in review");
 
       for (const period of ["?week=2026-11-23", "?year=2026"]) {
@@ -1059,6 +1060,19 @@ describe("financial log screen (visual)", () => {
         await v.settled();
         expect(notice(), period).not.toBeNull();
       }
+    });
+
+    it("wide: the share buttons stay with the buddy in the aside", async () => {
+      vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
+      tracking.yearReview = { "2026": { openedAt: { seconds: 1 } } };
+      await v.viewport(WIDE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      const aside = v.container.querySelector(".Ledger__aside")!;
+      expect(
+        [...aside.querySelectorAll(".Ledger__shares button")].map((b) => b.textContent),
+      ).toEqual(["share today", "share november", "2026 in review"]);
+      await v.snapshot("financial log stats wide · share buttons");
     });
 
     it("next January's stats point back at the year just out", async () => {
@@ -1069,24 +1083,29 @@ describe("financial log screen (visual)", () => {
       expect(notice()!.textContent).toContain("your 2026 in review");
     });
 
-    it("once opened: a quiet button at the end, beside share", async () => {
+    it("once opened: a quiet button under the share buttons, by the total", async () => {
       vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
       tracking.yearReview = { "2026": { openedAt: { seconds: 1 } } };
       await v.viewport(PHONE);
       v.render(stats("?month=2026-11"));
       await v.settled();
       expect(notice()).toBeNull();
-      expect(end()).toEqual(["2026 in review", "share november"]);
-      const [link, share] = [...v.container.querySelectorAll(".LedgerStats__end button")].map((b) =>
+      expect(shares()).toEqual(["share today", "share november", "2026 in review"]);
+      // In the summary's row, one under another, right-aligned.
+      const summary = v.container.querySelector(".LedgerSummary")!.getBoundingClientRect();
+      const boxes = [...v.container.querySelectorAll(".Ledger__shares button")].map((b) =>
         b.getBoundingClientRect(),
       );
-      expect(link.top).toBe(share.top);
-      v.container.querySelector(".LedgerStats__end")!.scrollIntoView();
+      for (const box of boxes) {
+        expect(box.bottom).toBeLessThanOrEqual(summary.bottom);
+        expect(box.right).toBe(boxes[0].right);
+      }
+      expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
       await v.sizes("financial log stats phone · year in review, opened");
 
       v.render(stats("?year=2026"));
       await v.settled();
-      expect(end()).toEqual(["2026 in review"]);
+      expect(shares()).toEqual(["share today", "2026 in review"]);
     });
   });
 

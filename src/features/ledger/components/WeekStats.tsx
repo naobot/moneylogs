@@ -30,6 +30,7 @@ import { isOneOff, isPayment } from "../../../../functions/src/ledgerAggregate";
 import { chartHiddenIds, fixedIdsOf, rollupsWithoutFixed, withoutFixed } from "@/utils/fixedCosts";
 import StatsSummary from "./StatsSummary";
 import Totals from "./Totals";
+import ShareActions from "./ShareActions";
 import {
   useStatsReviewYear,
   YearReviewLink,
@@ -43,6 +44,8 @@ type WeekStatsProps = {
   periodNav: ReactNode;
   buddy: ReactNode;
   aside: HTMLElement | null;
+  /** The buddy's share buttons, for the year in review's (LedgerShellContext). */
+  shareActions: HTMLElement | null;
   onManageCategories?: () => void;
 };
 
@@ -65,6 +68,7 @@ export const WeekStats = ({
   periodNav,
   buddy,
   aside,
+  shareActions,
   onManageCategories,
 }: WeekStatsProps) => {
   const days = useMemo(() => weekDays({ kind: "week", key: period.key }), [period.key]);
@@ -246,9 +250,9 @@ export const WeekStats = ({
         </>
       )}
 
-      <div className="LedgerStats__end">
+      <ShareActions target={shareActions}>
         <YearReviewLink year={reviewYear} from="stats" />
-      </div>
+      </ShareActions>
     </section>
   );
 };

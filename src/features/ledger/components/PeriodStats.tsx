@@ -36,6 +36,7 @@ import StatsInsights from "./StatsInsights";
 import StatsSummary from "./StatsSummary";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import Totals from "./Totals";
+import ShareActions from "./ShareActions";
 import { CategorySection } from "./LedgerStats";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import FixedCostsSwitch from "./FixedCostsSwitch";
@@ -62,6 +63,8 @@ type PeriodStatsProps = {
   buddy: ReactNode;
   /** The aside on medium and wide screens: insights go there, open. */
   aside: HTMLElement | null;
+  /** The buddy's share buttons, for the year in review's (LedgerShellContext). */
+  shareActions: HTMLElement | null;
   onManageCategories?: () => void;
 };
 
@@ -80,6 +83,7 @@ export const PeriodStats = ({
   periodNav,
   buddy,
   aside,
+  shareActions,
   onManageCategories,
 }: PeriodStatsProps) => {
   const months = periodMonths(period);
@@ -268,9 +272,9 @@ export const PeriodStats = ({
         </>
       )}
 
-      <div className="LedgerStats__end">
+      <ShareActions target={shareActions}>
         <YearReviewLink year={reviewYear} from="stats" />
-      </div>
+      </ShareActions>
     </section>
   );
 };
