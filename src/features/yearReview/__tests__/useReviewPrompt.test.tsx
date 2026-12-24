@@ -22,6 +22,13 @@ vi.mock("@/contexts", () => ({ useCurrentUser: () => ({ user: state.user }) }));
 vi.mock("@/components/Modal", () => ({ anyModalOpen: () => state.modalOpen }));
 vi.mock("../reviewDate", () => ({ reviewToday: () => state.today }));
 vi.mock("@/utils/reportError", () => ({ reportError: () => {} }));
+const marked = vi.hoisted(() => ({ eligible: [] as Array<[string, number]> }));
+vi.mock("../reviewSeen", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../reviewSeen")>()),
+  markReviewEligible: async (id: string, year: number) => {
+    marked.eligible.push([id, year]);
+  },
+}));
 
 import { resetReviewCounts, useReviewEligible, useReviewPrompt } from "../useReviewPrompt";
 import { getCountFromServer } from "firebase/firestore";
@@ -57,6 +64,8 @@ describe("useReviewPrompt", () => {
     state.modalOpen = false;
     resetReviewCounts();
     vi.mocked(getCountFromServer).mockClear();
+    marked.eligible = [];
+    localStorage.clear();
   });
   afterEach(() => {
     act(() => root?.unmount());
@@ -76,6 +85,7 @@ describe("useReviewPrompt", () => {
     state.today = "2027-01-15";
     state.counts = [3, 3];
     resetReviewCounts();
+    localStorage.clear();
     expect((await run()).result.current).toBeNull();
   });
 
@@ -101,9 +111,12 @@ describe("useReviewPrompt", () => {
 describe("useReviewEligible", () => {
   beforeEach(() => {
     state.user = { id: "me", userId: "uid-me", timezone: "UTC" };
+    state.today = "2026-12-24";
     state.counts = [3, 5];
     resetReviewCounts();
     vi.mocked(getCountFromServer).mockClear();
+    marked.eligible = [];
+    localStorage.clear();
   });
   afterEach(() => {
     act(() => root?.unmount());
@@ -132,5 +145,52 @@ describe("useReviewEligible", () => {
     await act(async () => root!.render(<Probe />));
     expect(seen.at(-1)).toBeNull();
     expect(getCountFromServer).not.toHaveBeenCalled();
+  });
+
+  const mount = async (ids = ["l0", "l1"]) => {
+    const seen: Array<boolean | null> = [];
+    const Probe = () => {
+      seen.push(useReviewEligible(ids, 2026));
+      return null;
+    };
+    act(() => root?.unmount());
+    root = createRoot(document.createElement("div"));
+    await act(async () => root!.render(<Probe />));
+    return seen.at(-1);
+  };
+
+  it("remembers a yes on the user doc, and doesn't count once it's there", async () => {
+    expect(await mount()).toBe(true);
+    expect(marked.eligible).toEqual([["me", 2026]]);
+    // Another session or device: the user doc already says so.
+    resetReviewCounts();
+    vi.mocked(getCountFromServer).mockClear();
+    state.user = { ...state.user, yearReview: { "2026": { eligibleAt: { seconds: 1 } } } };
+    expect(await mount()).toBe(true);
+    expect(getCountFromServer).not.toHaveBeenCalled();
+  });
+
+  it("doesn't count for someone who already opened the review", async () => {
+    state.user = { ...state.user, yearReview: { "2026": { openedAt: { seconds: 1 } } } };
+    expect(await mount()).toBe(true);
+    expect(getCountFromServer).not.toHaveBeenCalled();
+  });
+
+  it("counts a short year once a day on this device", async () => {
+    state.counts = [3, 3];
+    state.today = "2026-12-26";
+    expect(await mount()).toBe(false);
+    expect(getCountFromServer).toHaveBeenCalledTimes(2);
+    expect(marked.eligible).toEqual([]);
+    // Reloaded the same day: the answer stands, nothing counted.
+    resetReviewCounts();
+    vi.mocked(getCountFromServer).mockClear();
+    expect(await mount()).toBe(false);
+    expect(getCountFromServer).not.toHaveBeenCalled();
+    // The next day (more may be logged): counted again.
+    state.today = "2026-12-27";
+    state.counts = [3, 5];
+    expect(await mount()).toBe(true);
+    expect(getCountFromServer).toHaveBeenCalledTimes(2);
   });
 });

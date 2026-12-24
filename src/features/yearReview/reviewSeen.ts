@@ -13,11 +13,16 @@ import { reportError } from "@/utils/reportError";
 export const hasOpenedReview = (user: Pick<UserData, "yearReview"> | undefined, year: number) =>
   !!user?.yearReview?.[String(year)]?.openedAt;
 
+/** A count already found enough of the year logged: no device needs to count again. */
+export const isKnownEligible = (user: Pick<UserData, "yearReview"> | undefined, year: number) =>
+  !!user?.yearReview?.[String(year)]?.eligibleAt;
+
 export const hasBeenPrompted = (user: Pick<UserData, "yearReview"> | undefined, year: number) =>
   !!user?.yearReview?.[String(year)]?.promptedAt;
 
 const mark =
-  (field: "openedAt" | "promptedAt", action: string) => (userDocId: string, year: number) =>
+  (field: "openedAt" | "promptedAt" | "eligibleAt", action: string) =>
+  (userDocId: string, year: number) =>
     // A FieldPath, so the year is one segment of the map.
     updateDoc(
       doc(db, "users", userDocId),
@@ -30,3 +35,4 @@ const mark =
 
 export const markReviewOpened = mark("openedAt", "mark_review_opened");
 export const markReviewPrompted = mark("promptedAt", "mark_review_prompted");
+export const markReviewEligible = mark("eligibleAt", "mark_review_eligible");
