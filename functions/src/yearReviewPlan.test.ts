@@ -14,6 +14,7 @@ import {
   longestRun,
   mainCurrencyOf,
   REVIEW_CACHE_MS,
+  REVIEW_PLAN_VERSION,
   ReviewEntry,
   weekdayOf,
   YearReviewInput,
@@ -166,15 +167,15 @@ describe("buildYearReview", () => {
       base({
         entries: [
           entry({ categoryId: "food", amount: 80 }),
-          entry({ categoryId: "housing", amount: 20 }),
-          entry({ categoryId: "old", amount: 100, kind: "credit" }),
+          entry({ categoryId: "old", amount: 20 }),
+          entry({ categoryId: "food", ledgerId: "shared", amount: 100, kind: "credit" }),
         ],
       }),
     );
     expect(r.categorySpend).toBe(100);
     expect(r.topCategories.map((c) => [c.name, c.share])).toEqual([
       ["Food", 0.8],
-      ["Housing", 0.2],
+      ["Old thing", 0.2],
     ]);
   });
 
@@ -211,7 +212,7 @@ describe("buildYearReview", () => {
     expect(r.categoryCount).toBe(3);
   });
 
-  it("works out months, weekdays, weekend share, runs and fixed costs", () => {
+  it("works out months, weekdays, weekend share, runs and fixed costs apart", () => {
     const r = buildYearReview(
       base({
         entries: [
@@ -225,23 +226,86 @@ describe("buildYearReview", () => {
       }),
     );
     expect(r.entryCount).toBe(5);
-    expect(r.months[2]).toBe(100);
+    // Housing (fixed by default) is in the total, but not the everyday stats.
+    expect(r.totals[0]).toEqual({ currency: "CAD", amount: 105 });
+    expect(r.months[2]).toBe(40);
     expect(r.months[6]).toBe(5);
     expect(r.biggestMonth).toBe(2);
     expect(r.quietestMonth).toBe(6);
     expect(r.busiestWeekday).toBe(0);
-    expect(r.weekendShare).toBe(0.38);
-    expect(r.weekdays).toEqual([3, 0, 0, 0, 0, 1, 1]);
+    expect(r.weekendShare).toBe(0.89);
+    expect(r.weekdays).toEqual([2, 0, 0, 0, 0, 1, 1]);
+    expect(r.fixedSpend).toBe(60);
     expect(r.fixedShare).toBe(0.57);
     expect(r.daysLogged).toBe(4);
     expect(r.longestLoggingRun).toBe(3);
     expect(r.firstEntryDate).toBe("2026-03-07");
     expect(r.biggestEntry).toEqual({
-      amount: 60,
+      amount: 30,
       note: null,
-      date: "2026-03-09",
-      category: "Housing",
+      date: "2026-03-07",
+      category: "Food",
     });
+  });
+
+  it("keeps fixed costs out of the categories, habits and biggest spend", () => {
+    const ledgers = [
+      {
+        ...base().ledgers[0],
+        categories: [
+          { id: "food", name: "Food" },
+          { id: "housing", name: "Rent" },
+          { id: "phone", name: "Phone", fixed: true },
+          { id: "utilities", name: "Bills", fixed: false }, // opted out of the default
+          { id: "fun", name: "Fun" },
+        ],
+      },
+    ];
+    const r = buildYearReview(
+      base({
+        ledgers,
+        entries: [
+          ...Array.from({ length: 12 }, (_, i) =>
+            entry({
+              amount: 1500,
+              categoryId: "housing",
+              note: "rent",
+              date: `2026-${String(i + 1).padStart(2, "0")}-01`,
+            }),
+          ),
+          entry({ amount: 80, categoryId: "phone" }),
+          entry({ amount: 50, categoryId: "fun", scheduleId: "s1" }), // scheduled: fixed
+          entry({ amount: 900, categoryId: "housing", oneOff: true, note: "new sofa" }),
+          entry({ amount: 40, categoryId: "utilities" }),
+          entry({ amount: 20, note: "coffee" }),
+          entry({ amount: 10, categoryId: "housing", kind: "credit" }), // a refund on rent
+        ],
+      }),
+    );
+    expect(r.fixedSpend).toBe(18000 + 80 + 50 - 10);
+    expect(r.totals[0].amount).toBe(18000 + 80 + 50 + 900 + 40 + 20 - 10);
+    // The one-off is everyday spending, under its category's name.
+    expect(r.topCategories.map((c) => [c.name, c.amount, c.fixed])).toEqual([
+      ["Rent", 900, false],
+      ["Bills", 40, false],
+      ["Food", 20, false],
+    ]);
+    expect(r.categorySpend).toBe(960);
+    expect(r.categoryCount).toBe(3);
+    expect(r.biggestEntry?.note).toBe("new sofa");
+    expect(r.habits.map((h) => h.term)).not.toContain("rent");
+    expect(r.months[0]).toBe(0);
+    expect(r.months[2]).toBe(960);
+  });
+
+  it("has no everyday stats when everything was fixed", () => {
+    const r = buildYearReview(base({ entries: [entry({ amount: 1500, categoryId: "housing" })] }));
+    expect(r.totals[0].amount).toBe(1500);
+    expect(r.fixedShare).toBe(1);
+    expect(r.biggestEntry).toBeNull();
+    expect(r.topCategories).toEqual([]);
+    expect(r.biggestMonth).toBeNull();
+    expect(r.weekendShare).toBeNull();
   });
 
   it("gives a December-only person one month and no quietest month", () => {
@@ -428,14 +492,54 @@ describe("helpers", () => {
 
   it("serves the cache while recent: a few hours, or a day once final", () => {
     const now = ms("2026-12-25T00:00:00Z");
-    expect(isCacheFresh({ final: true, computedAtMs: now - REVIEW_CACHE_MS, now })).toBe(true);
-    expect(isCacheFresh({ final: true, computedAtMs: now - FINAL_REVIEW_CACHE_MS, now })).toBe(
-      false,
-    );
-    expect(isCacheFresh({ final: true, computedAtMs: null, now })).toBe(false);
-    expect(isCacheFresh({ final: false, computedAtMs: now - REVIEW_CACHE_MS + 1, now })).toBe(true);
-    expect(isCacheFresh({ final: false, computedAtMs: now - REVIEW_CACHE_MS, now })).toBe(false);
-    expect(isCacheFresh({ final: false, computedAtMs: null, now })).toBe(false);
+    expect(
+      isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
+        final: true,
+        computedAtMs: now - REVIEW_CACHE_MS,
+        now,
+      }),
+    ).toBe(true);
+    expect(
+      isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
+        final: true,
+        computedAtMs: now - FINAL_REVIEW_CACHE_MS,
+        now,
+      }),
+    ).toBe(false);
+    expect(
+      isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
+        final: true,
+        computedAtMs: null,
+        now,
+      }),
+    ).toBe(false);
+    expect(
+      isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
+        final: false,
+        computedAtMs: now - REVIEW_CACHE_MS + 1,
+        now,
+      }),
+    ).toBe(true);
+    expect(
+      isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
+        final: false,
+        computedAtMs: now - REVIEW_CACHE_MS,
+        now,
+      }),
+    ).toBe(false);
+    expect(
+      isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
+        final: false,
+        computedAtMs: null,
+        now,
+      }),
+    ).toBe(false);
   });
 });
 
@@ -470,6 +574,7 @@ describe("isCacheFresh with untracked logs", () => {
   it("is stale once the untracked logs change, even when final", () => {
     expect(
       isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
         final: true,
         computedAtMs: now - 1000,
         now,
@@ -479,6 +584,7 @@ describe("isCacheFresh with untracked logs", () => {
     ).toBe(false);
     expect(
       isCacheFresh({
+        cachedPlanVersion: REVIEW_PLAN_VERSION,
         final: true,
         computedAtMs: now - 1000,
         now,
@@ -486,6 +592,13 @@ describe("isCacheFresh with untracked logs", () => {
         cachedUntrackedKey: "a",
       }),
     ).toBe(true);
+  });
+
+  it("rebuilds a review cached before the plan's current version", () => {
+    const fresh = { final: true, computedAtMs: now - 1000, now };
+    expect(isCacheFresh(fresh)).toBe(false);
+    expect(isCacheFresh({ ...fresh, cachedPlanVersion: REVIEW_PLAN_VERSION - 1 })).toBe(false);
+    expect(isCacheFresh({ ...fresh, cachedPlanVersion: REVIEW_PLAN_VERSION })).toBe(true);
   });
 
   it("compares the set, not its order", () => {

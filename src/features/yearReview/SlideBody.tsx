@@ -150,7 +150,7 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
     </>
   ),
 
-  total: ({ r }) => {
+  total: ({ r, money }) => {
     const [main, ...others] = r.totals.filter((t) => t.amount > 0);
     return (
       <>
@@ -167,6 +167,9 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
               .replace(/, ([^,]*)$/, " and $1")}
             .
           </p>
+        )}
+        {main && main.currency === r.mainCurrency && r.fixedSpend > 0 && (
+          <p className="YearReview__muted">{money(r.fixedSpend)} of it on fixed costs</p>
         )}
         <p className="YearReview__muted">
           {plural(r.entryCount, "entry", "entries")} · your own, in every log you're in
@@ -220,6 +223,9 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
             </li>
           ))}
         </ul>
+        {r.fixedSpend > 0 && (
+          <p className="YearReview__muted">plus {money(r.fixedSpend)} on fixed costs</p>
+        )}
         {first && (
           <Buddy face={FACES.happy.resting[0]}>
             <span className="keep-case">{first.name}</span> came first

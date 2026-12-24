@@ -14,6 +14,7 @@ import {
   buildYearReview,
   FIRST_REVIEW_YEAR,
   isCacheFresh,
+  REVIEW_PLAN_VERSION,
   isReviewFinal,
   isReviewOpen,
   untrackedKey,
@@ -39,6 +40,8 @@ export type StoredYearReview = YearReview & {
   final: boolean;
   /** The logs left out as untracked (yearReviewPlan untrackedKey), so a change recomputes. */
   untrackedKey?: string;
+  /** REVIEW_PLAN_VERSION when it was built, so a change to the plan rebuilds it. */
+  planVersion?: number;
 };
 
 const ms = (v: unknown): number | null => (v instanceof Timestamp ? v.toMillis() : null);
@@ -130,6 +133,7 @@ export const yearReviewFor = async ({
       now,
       untrackedKey: currentUntrackedKey,
       cachedUntrackedKey: (cached.get("untrackedKey") as string | undefined) ?? "",
+      cachedPlanVersion: cached.get("planVersion") as number | undefined,
     })
   ) {
     return cached.data() as StoredYearReview;
@@ -189,6 +193,10 @@ export const yearReviewFor = async ({
       ...(typeof d.get("kind") === "string" ? { kind: d.get("kind") as string } : {}),
       ...(typeof d.get("note") === "string" ? { note: d.get("note") as string } : {}),
       ...(typeof d.get("paidBy") === "string" ? { paidBy: d.get("paidBy") as string } : {}),
+      ...(typeof d.get("scheduleId") === "string"
+        ? { scheduleId: d.get("scheduleId") as string }
+        : {}),
+      ...(d.get("oneOff") === true ? { oneOff: true } : {}),
     })),
   );
 
@@ -243,6 +251,7 @@ export const yearReviewFor = async ({
     computedAt: Timestamp.fromMillis(now),
     final: isReviewFinal(year, today),
     untrackedKey: currentUntrackedKey,
+    planVersion: REVIEW_PLAN_VERSION,
   };
   await cacheRef.set(stored);
   return stored;

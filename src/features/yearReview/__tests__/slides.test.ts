@@ -24,6 +24,7 @@ const empty: YearReview = {
   topCategories: [],
   categorySpend: 0,
   categoryCount: 0,
+  fixedSpend: 0,
   fixedShare: null,
   habits: [],
   biggestEntry: null,
