@@ -40,7 +40,7 @@ describe("year cards", () => {
     });
     expect(spec.total).toContain("CAD");
     expect(spec.slices[0].figure).toContain("4,120");
-    expect(yearCardSpec("everything", FULL_YEAR, keepsakes, percent).slices[0].figure).toBe("23%");
+    expect(yearCardSpec("everything", FULL_YEAR, keepsakes, percent).slices[0].figure).toBe("30%");
   });
 
   it("the everything card: top four and the rest, months, the habit, three small stats", () => {
@@ -48,9 +48,9 @@ describe("year cards", () => {
     expect(spec.heading).toBe("my 2026");
     expect(spec.slices.map((s) => s.name)).toEqual([
       "Groceries",
-      "Rent",
       "Eating out",
       "Transport",
+      "Travel",
       "other",
     ]);
     expect(spec.extras?.bars?.on).toBe(6);
