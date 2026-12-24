@@ -32,6 +32,7 @@ vi.mock("../reviewSeen", async (importOriginal) => ({
 
 import { resetReviewCounts, useReviewEligible, useReviewPrompt } from "../useReviewPrompt";
 import { getCountFromServer } from "firebase/firestore";
+import { forgetShortCount } from "../reviewCounts";
 
 let root: Root | undefined;
 
@@ -192,5 +193,26 @@ describe("useReviewEligible", () => {
     state.counts = [3, 5];
     expect(await mount()).toBe(true);
     expect(getCountFromServer).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts again the same day once an entry is logged here", async () => {
+    state.counts = [3, 3];
+    expect(await mount()).toBe(false);
+    // The 7th entry, logged on this device.
+    state.counts = [3, 4];
+    forgetShortCount("me", "2026-12-24");
+    vi.mocked(getCountFromServer).mockClear();
+    expect(await mount()).toBe(true);
+    expect(getCountFromServer).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts no more than the cap of logs, the personal log first", async () => {
+    state.counts = [];
+    state.user = { ...state.user, personalLedgerId: "l11" };
+    const ids = Array.from({ length: 14 }, (_, i) => `l${i}`);
+    expect(await mount(ids)).toBe(false);
+    const calls = vi.mocked(getCountFromServer).mock.calls.map(([ref]) => String(ref));
+    expect(calls).toHaveLength(10);
+    expect(calls[0]).toContain("l11");
   });
 });

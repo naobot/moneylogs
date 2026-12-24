@@ -11,6 +11,8 @@ import { PROMPT_MIN_ENTRIES, promptYear } from "@/utils/yearReviewWindow";
 import { reviewToday } from "./reviewDate";
 import { storage } from "@/platform";
 
+import { countedLogs, sessionCounts, shortCountKey } from "./reviewCounts";
+
 import {
   hasBeenPrompted,
   hasOpenedReview,
@@ -41,32 +43,26 @@ const hasEnoughEntries = async (ledgerIds: ReadonlyArray<string>, uid: string, y
   return false;
 };
 
-/**
- * Counts already asked for, by person, year and logs: the dashboard's pop-up and its
- * year-in-review row ask the same question, and it needs asking once a session.
- */
-const counted = new Map<string, Promise<boolean>>();
+/** The logs a count key names (its last part). */
+const idsOf = (key: string): string[] => {
+  const ids = key.split("|")[2];
+  return ids ? ids.split(",") : [];
+};
 
-/** Forgets the counts (tests). */
-export const resetReviewCounts = () => counted.clear();
-
-/**
- * A count that came out short, kept on the device for the rest of that day: someone
- * under PROMPT_MIN_ENTRIES isn't counted again on every load, only once a day (they may
- * log more in January). A yes is kept on the user doc instead (eligibleAt).
- */
-export const notYetKey = (userDocId: string, year: number) =>
-  `ML__year_review_short_${userDocId}_${year}`;
+/** Forgets the session's counts (tests). */
+export const resetReviewCounts = () => sessionCounts.clear();
 
 /**
  * Whether the person logged enough of `year` (PROMPT_MIN_ENTRIES of their own entries, in
  * their tracked logs among `ledgerIds`) for the dashboard to offer its review. Null while
  * counting, and when not `enabled`.
  *
- * Counting costs a count query per log (stopping at enough), so it's skipped whenever
+ * Counting costs a count query per log (at most MAX_COUNTED_LOGS, the personal log first,
+ * stopping at enough), so it's skipped whenever
  * the answer is already known: the review was opened (they've found it), a count said
  * yes before (users.yearReview.{year}.eligibleAt, written on the first yes), or one said
- * no on this device today. So a person is counted about once, not on every visit.
+ * no on this device today and nothing's been logged here since (forgetShortCount). So a
+ * person is counted about once, not on every visit.
  */
 export const useReviewEligible = (
   ledgerIds: ReadonlyArray<string>,
@@ -83,10 +79,12 @@ export const useReviewEligible = (
     known == null &&
     !!userDocId &&
     year != null &&
-    storage.get(notYetKey(userDocId, year)) === today;
+    storage.get(shortCountKey(userDocId, year)) === today;
   // Logs the person untracked (utils/trackedLogs) are left out of the review, so of the
   // count that decides whether to offer it too.
-  const key = `${uid}|${year}|${trackedOnly(user, ledgerIds).join(",")}`;
+  // Keyed by user doc first, so logging an entry can forget it (forgetShortCount).
+  const logs = countedLogs(trackedOnly(user, ledgerIds), user?.personalLedgerId);
+  const key = `${userDocId}|${year}|${logs.join(",")}`;
   const [result, setResult] = useState<{ key: string; yes: boolean } | null>(null);
   const wanted = enabled && !!uid && year != null;
   const needsCount = wanted && known == null && !shortToday;
@@ -94,13 +92,12 @@ export const useReviewEligible = (
   useEffect(() => {
     if (!needsCount || !uid || !userDocId || year == null || result?.key === key) return;
     let cancelled = false;
-    const ids = key.split("|")[2];
-    let pending = counted.get(key);
+    let pending = sessionCounts.get(key);
     if (!pending) {
-      pending = hasEnoughEntries(ids ? ids.split(",") : [], uid, year).then(
+      pending = hasEnoughEntries(idsOf(key), uid, year).then(
         (yes) => {
           if (yes) void markReviewEligible(userDocId, year);
-          else storage.set(notYetKey(userDocId, year), today);
+          else storage.set(shortCountKey(userDocId, year), today);
           return yes;
         },
         (error: unknown) => {
@@ -109,11 +106,11 @@ export const useReviewEligible = (
             action: "count_prompt_entries",
             level: "warning",
           });
-          counted.delete(key);
+          sessionCounts.delete(key);
           return false;
         },
       );
-      counted.set(key, pending);
+      sessionCounts.set(key, pending);
     }
     void pending.then((yes) => !cancelled && setResult({ key, yes }));
     return () => {

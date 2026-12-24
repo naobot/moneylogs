@@ -20,6 +20,8 @@ export type EntryAuthor = {
 };
 
 /** Normalise user input into the stored entry fields (month derived, note trimmed). */
+import { forgetShortCount } from "@/features/yearReview/reviewCounts";
+
 export const entryFields = (input: LedgerEntryInput) => {
   const note = input.note?.trim();
   return {
@@ -57,6 +59,8 @@ export const useLedgerEntryQuery = () => {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    // A year that counted short for its review may have just reached enough.
+    forgetShortCount(author.userDocId, input.date);
     return res.id;
   };
 
