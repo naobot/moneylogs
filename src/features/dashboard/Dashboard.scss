@@ -65,6 +65,18 @@
 
   // The striped "home" bar, then the buddy's banner (BuddyAlerts) right under it. Phones
   // have no bar (the nav's home icon is lit), so the banner is the page's first thing.
+  // The buddy's banner and the year in review: one group of news, close together.
+  &__news {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-between);
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
   &__top {
     display: contents;
 

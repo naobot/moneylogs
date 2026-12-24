@@ -233,8 +233,11 @@ export type ShareCardName =
   | "year_habit"
   | "year_shelf";
 
-/** Where the year in review was opened: year stats, the dashboard pop-up, or a link (a notification). */
-export type YearReviewFrom = "stats" | "popup" | "link";
+/**
+ * Where the year in review was opened: any stats view, the dashboard's row or pop-up, or a
+ * link (a notification).
+ */
+export type YearReviewFrom = "stats" | "dashboard" | "popup" | "link";
 
 /** Log kinds as the app names them: notifications say "ledger", the UI "financial". */
 export type LogKindParam = "social" | "financial";

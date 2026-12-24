@@ -74,6 +74,12 @@ export type LedgerShellContext = {
   buddy: ReactNode;
   /** The aside on medium and wide screens, for the view to portal into; null on phones. */
   aside: HTMLElement | null;
+  /**
+   * The buddy's share buttons, under "share today", for a view to add its own to
+   * (ShareActions): "share november", "2026 in review". Wherever the buddy is (the
+   * summary on phones, the aside on wider screens); null while it isn't mounted.
+   */
+  shareActions: HTMLElement | null;
   /** Opens the categories window (from the entry form's picker). */
   openCategories: () => void;
   /** Opens the categories window from stats ("manage" on its categories section). */
@@ -150,6 +156,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
     showManageModal && !!ledger.split,
   );
   const [showShareToday, setShowShareToday] = useState(false);
+  const [shareSlot, setShareSlot] = useState<HTMLElement | null>(null);
   const { saveCategoryOps, isCategoryUsed } = useLedgerCategoryQuery();
   // Read only while the Categories window is open: it's the one place they're shown.
   const { schedules } = useLedgerSchedules(showCategories ? ledger.id : undefined);
@@ -209,9 +216,12 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
           bubbleBounds={wide ? aside : null}
         />
       )}
-      <RowButton className="Ledger__share" onClick={() => setShowShareToday(true)}>
-        share {shareDayOf(today, hourInTz(user?.timezone)).word}
-      </RowButton>
+      <div className="Ledger__shares">
+        <RowButton className="Ledger__share" onClick={() => setShowShareToday(true)}>
+          share {shareDayOf(today, hourInTz(user?.timezone)).word}
+        </RowButton>
+        <div ref={setShareSlot} className="Ledger__sharesSlot" />
+      </div>
     </div>
   );
 
@@ -378,6 +388,7 @@ const LedgerShellFrame = ({ ledger, view, children }: LedgerShellProps) => {
               periodNav,
               buddy: wide ? null : buddy,
               aside: wide ? asideSlot : null,
+              shareActions: shareSlot,
               openCategories: () => openCategories("entry_picker"),
               manageCategories: () => openCategories("stats"),
               openBudgets: () => openCategories("budget"),

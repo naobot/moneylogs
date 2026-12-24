@@ -105,6 +105,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 
     > .Ledger__buddy {
       flex-direction: column;
+
+      // Under the face, centred like it.
+      .Ledger__shares {
+        align-items: center;
+      }
     }
   }
 
@@ -150,6 +155,21 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     display: flex;
     align-items: center;
     gap: var(--gap-between);
+  }
+
+  // "share today", then what the view adds (ShareActions: "share november", "2026 in
+  // review"), one under another at the buddy's side.
+  &__shares {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    // Far enough apart that each button's 44px hit area stays clear of the next, as
+    // between the face and "share today".
+    gap: 24px;
+  }
+
+  &__sharesSlot {
+    display: contents;
   }
 }
 
@@ -1793,10 +1813,6 @@ $budget-pinned-top: 10px;
   }
 
   // "share <month>" under the stats.
-  &__share {
-    display: flex;
-    justify-content: flex-end;
-  }
 
   // Stacked category bar in the strip: chart colours, or 1-bit fills in mono.
   &__bar {

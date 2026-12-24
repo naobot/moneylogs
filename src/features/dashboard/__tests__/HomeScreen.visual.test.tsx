@@ -27,13 +27,25 @@ const fixtures = vi.hoisted(() => ({
   friends: [] as string[],
   finds: [] as unknown[],
   activity: {} as Record<string, number>,
+  /** users.yearReview, for the year-in-review row's scenes. */
+  yearReview: undefined as Record<string, { openedAt?: unknown }> | undefined,
 }));
 
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
-    user: { id: "me", userId: "uid-me", timezone: "Asia/Tokyo", displayName: "nao" },
+    user: {
+      id: "me",
+      userId: "uid-me",
+      timezone: "Asia/Tokyo",
+      displayName: "nao",
+      yearReview: fixtures.yearReview,
+    },
     isLoading: false,
   }),
+}));
+// Enough of the year logged for the year in review's row (counted from the server).
+vi.mock("@/features/yearReview/useReviewPrompt", () => ({
+  useReviewEligible: (_ids: unknown, year: number | null) => (year == null ? null : true),
 }));
 vi.mock("@/hooks/useLogActivity", () => ({
   useLogActivity: () => ({ activity: fixtures.activity, isLoading: false }),
@@ -188,6 +200,7 @@ describe("home screen (visual)", () => {
     localStorage.clear();
     fixtures.friends = ["mika", "ken", "sora"];
     fixtures.activity = { household: 3 };
+    fixtures.yearReview = undefined;
     fixtures.finds = [
       "persimmon",
       "acorn",
@@ -414,5 +427,61 @@ describe("home screen (visual)", () => {
       lists[0].getBoundingClientRect().bottom,
     );
     await v.snapshot("home wide");
+  });
+
+  it("before 24 Dec: no year-in-review row", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    expect(v.container.querySelector(".YearReviewNotice")).toBeNull();
+  });
+
+  it("on a phone, from 24 Dec: the year in review, fresh, under the buddy's news", async () => {
+    vi.setSystemTime(new Date("2026-12-26T19:00:00+09:00"));
+    fixtures.finds = [{ ...find(1, "acorn"), seenAt: null }];
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    const news = c.querySelector(".Dashboard__news")!;
+    const row = news.querySelector<HTMLElement>(".YearReviewNotice")!;
+    expect(text(row)).toBe("your 2026 in review · every log, your finds, your friends›");
+    // One group of news: the buddy's find first, the review close under it.
+    const find1 = news.querySelector(".BuddyAlerts__find")!.getBoundingClientRect();
+    expect(row.getBoundingClientRect().top - find1.bottom).toBeLessThan(12);
+    expect(getComputedStyle(row).borderLeftWidth).toBe("4px");
+    await v.sizes("home phone · year in review");
+  });
+
+  it("once opened: a quiet way back until the season ends", async () => {
+    vi.setSystemTime(new Date("2027-01-10T19:00:00+09:00"));
+    fixtures.yearReview = { "2026": { openedAt: stamp(NOW) } };
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    expect(c.querySelector(".YearReviewNotice")).toBeNull();
+    expect(text(c.querySelector(".HomeYearReview--seen"))).toBe("your 2026 in review ›");
+    await v.sizes("home phone · year in review, opened");
+
+    vi.setSystemTime(new Date("2027-02-05T10:00:00+09:00"));
+    v.render(screen());
+    await v.settled();
+    expect(c.querySelector(".HomeYearReview--seen")).toBeNull();
+  });
+
+  it("wide: the year in review under the title bar", async () => {
+    vi.setSystemTime(new Date("2026-12-26T19:00:00+09:00"));
+    await v.viewport(WIDE);
+    v.render(screen());
+    await v.settled();
+    const c = v.container;
+    const bar = c.querySelector(".Dashboard__title")!.getBoundingClientRect();
+    const row = c.querySelector(".YearReviewNotice")!.getBoundingClientRect();
+    expect(row.top).toBeGreaterThan(bar.bottom);
+    expect(row.bottom).toBeLessThan(
+      c.querySelector(".Dashboard__now")!.getBoundingClientRect().top,
+    );
+    await v.snapshot("home wide · year in review");
   });
 });

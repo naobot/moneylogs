@@ -1,0 +1,6 @@
+// The dashboard's quiet way back once the review's been opened (HomeYearReview): its
+// words line up with the column's edge, the button's own padding hanging outside it.
+.HomeYearReview--seen {
+  align-self: flex-start;
+  margin-inline-start: -10px;
+}

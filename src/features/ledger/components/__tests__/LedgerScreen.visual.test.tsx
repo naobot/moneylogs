@@ -16,11 +16,14 @@ vi.mock("@/config/firebase-config", () => ({
 // Which logs this person untracked (utils/trackedLogs); reset after each test.
 const tracking = vi.hoisted(() => ({
   logTracking: undefined as Record<string, boolean> | undefined,
+  /** users.yearReview, for the year in review's scenes. */
+  yearReview: undefined as Record<string, { openedAt?: unknown }> | undefined,
 }));
 vi.mock("@/contexts", () => ({
   useCurrentUser: () => ({
     user: {
       logTracking: tracking.logTracking,
+      yearReview: tracking.yearReview,
       id: "doc-u1",
       userId: "u1",
       displayName: "Momo",
@@ -1008,6 +1011,102 @@ describe("financial log screen (visual)", () => {
     } finally {
       review.status = null;
     }
+  });
+
+  describe("the year in review", () => {
+    const stats = (search: string) => (
+      <MemoryRouter key={search} initialEntries={[`/l/l1/stats${search}`]}>
+        <LedgerStatsView ledger={LEDGER} />
+      </MemoryRouter>
+    );
+    const notice = () => v.container.querySelector<HTMLElement>(".YearReviewNotice");
+    // The buddy's share buttons, at the top beside the total (Ledger__shares).
+    const shares = () =>
+      [...v.container.querySelectorAll(".Ledger__shares button")].map((b) => b.textContent);
+
+    afterEach(() => {
+      tracking.yearReview = undefined;
+    });
+
+    it("isn't offered before 24 Dec", async () => {
+      await v.viewport(PHONE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      expect(notice()).toBeNull();
+      expect(shares()).toEqual(["share today", "share november"]);
+    });
+
+    it("a month's stats: fresh under the summary, on every period", async () => {
+      vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
+      await v.viewport(PHONE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      const row = notice()!;
+      expect(row.textContent).toContain("your 2026 in review");
+      // Under the summary, before the rest of the view.
+      const summary = v.container.querySelector(".LedgerSummary")!.getBoundingClientRect();
+      expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(summary.bottom);
+      const firstSection = v.container.querySelector(".LedgerStats__section")!;
+      expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        firstSection.getBoundingClientRect().top,
+      );
+      expect(getComputedStyle(row).borderLeftWidth).toBe("4px");
+      // Not opened yet: no quiet button beside share.
+      expect(shares()).toEqual(["share today", "share november"]);
+      await v.sizes("financial log stats phone · year in review");
+
+      for (const period of ["?week=2026-11-23", "?year=2026"]) {
+        v.render(stats(period));
+        await v.settled();
+        expect(notice(), period).not.toBeNull();
+      }
+    });
+
+    it("wide: the share buttons stay with the buddy in the aside", async () => {
+      vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
+      tracking.yearReview = { "2026": { openedAt: { seconds: 1 } } };
+      await v.viewport(WIDE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      const aside = v.container.querySelector(".Ledger__aside")!;
+      expect(
+        [...aside.querySelectorAll(".Ledger__shares button")].map((b) => b.textContent),
+      ).toEqual(["share today", "share november", "2026 in review"]);
+      await v.snapshot("financial log stats wide · share buttons");
+    });
+
+    it("next January's stats point back at the year just out", async () => {
+      vi.setSystemTime(new Date("2027-01-10T09:00:00Z"));
+      await v.viewport(PHONE);
+      v.render(stats("?month=2027-01"));
+      await v.settled();
+      expect(notice()!.textContent).toContain("your 2026 in review");
+    });
+
+    it("once opened: a quiet button under the share buttons, by the total", async () => {
+      vi.setSystemTime(new Date("2026-12-26T09:00:00Z"));
+      tracking.yearReview = { "2026": { openedAt: { seconds: 1 } } };
+      await v.viewport(PHONE);
+      v.render(stats("?month=2026-11"));
+      await v.settled();
+      expect(notice()).toBeNull();
+      expect(shares()).toEqual(["share today", "share november", "2026 in review"]);
+      // In the summary's row, one under another, right-aligned.
+      const summary = v.container.querySelector(".LedgerSummary")!.getBoundingClientRect();
+      const boxes = [...v.container.querySelectorAll(".Ledger__shares button")].map((b) =>
+        b.getBoundingClientRect(),
+      );
+      for (const box of boxes) {
+        expect(box.bottom).toBeLessThanOrEqual(summary.bottom);
+        expect(box.right).toBe(boxes[0].right);
+      }
+      expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
+      await v.sizes("financial log stats phone · year in review, opened");
+
+      v.render(stats("?year=2026"));
+      await v.settled();
+      expect(shares()).toEqual(["share today", "2026 in review"]);
+    });
   });
 
   it("an upright tablet (820px): one column, no sidebar, nothing off the edge", async () => {

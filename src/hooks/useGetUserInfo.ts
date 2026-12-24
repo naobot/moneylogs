@@ -23,7 +23,13 @@ export type MoneyLog = {
 
 export type YearReviewSeen = Record<
   string,
-  { openedAt?: { seconds: number }; promptedAt?: { seconds: number } } | undefined
+  | {
+      openedAt?: { seconds: number };
+      promptedAt?: { seconds: number };
+      /** When a count first found enough of the year logged (useReviewEligible). */
+      eligibleAt?: { seconds: number };
+    }
+  | undefined
 >;
 
 export type UserTutorials = {
