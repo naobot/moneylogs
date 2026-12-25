@@ -42,8 +42,9 @@ export const FINAL_REVIEW_CACHE_MS = 24 * 60 * 60 * 1000;
  * Bumped whenever what a review holds changes, so cached ones built the old way are
  * rebuilt (isCacheFresh) rather than served without the new fields.
  * 2: fixed costs kept out of the everyday stats (fixedSpend).
+ * 3: categoriesWithFixed, the categories again with fixed costs counted.
  */
-export const REVIEW_PLAN_VERSION = 2;
+export const REVIEW_PLAN_VERSION = 3;
 
 /** How many top categories, habits and shared logs the review keeps. */
 export const TOP_CATEGORIES = 5;
@@ -139,7 +140,10 @@ export type ReviewCategory = {
   /** Of everything spent in the main currency's categories (YearReview.categorySpend). */
   share: number;
   entryCount: number;
-  /** Always false now: fixed costs aren't among the categories (YearReview.fixedSpend). */
+  /**
+   * Some of it was a fixed cost. Always false in topCategories, which leaves fixed costs
+   * out; in categoriesWithFixed, the rows with rent, bills or scheduled payments in them.
+   */
   fixed: boolean;
 };
 
@@ -203,6 +207,13 @@ export type YearReview = {
   categorySpend: number;
   /** How many (everyday) categories they spent in. */
   categoryCount: number;
+  /**
+   * The top categories again with fixed costs counted, shown quietly under the everyday
+   * ones (user, 25 Dec 2026). Shares are of categoryWithFixedSpend. Empty with no fixed
+   * costs, where it would only repeat topCategories.
+   */
+  categoriesWithFixed: ReviewCategory[];
+  categoryWithFixedSpend: number;
   /** Fixed costs in the main currency, net of refunds, and their share of its total. */
   fixedSpend: number;
   fixedShare: number | null;
@@ -319,6 +330,47 @@ const isValidEntry = (e: ReviewEntry, year: number): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
   e.date.startsWith(`${year}-`);
 
+/**
+ * Spending per category (`${ledgerId}:${categoryId}`) in the main currency, net of
+ * refunds, the top TOP_CATEGORIES with their share of what was spent; `fixed` marks a row
+ * holding any entry `isFixed` says is a fixed cost.
+ */
+const rankCategories = (
+  entries: ReviewEntry[],
+  main: string | null,
+  ledgers: Map<string, ReviewLedger>,
+  isFixed: (e: ReviewEntry) => boolean,
+): { top: ReviewCategory[]; spend: number; count: number } => {
+  const categories = new Map<string, ReviewCategory>();
+  for (const e of entries) {
+    if (e.currency !== main || e.categoryId === INCOME_CATEGORY) continue;
+    const ledger = ledgers.get(e.ledgerId);
+    const category = ledger?.categories.find((c) => c.id === e.categoryId);
+    const key = `${e.ledgerId}:${e.categoryId}`;
+    const row = categories.get(key) ?? {
+      key,
+      name: category?.name ?? e.categoryId,
+      logTitle: ledger?.title ?? "",
+      amount: 0,
+      share: 0,
+      entryCount: 0,
+      fixed: false,
+    };
+    row.amount = round2(row.amount + spendingEffect(e));
+    // Counted as the amount is: a cost someone else paid is in neither (#422).
+    if (!isCredit(e) && spendingEffect(e) !== 0) row.entryCount += 1;
+    if (isFixed(e) && spendingEffect(e) !== 0) row.fixed = true;
+    categories.set(key, row);
+  }
+  const spent = [...categories.values()].filter((c) => c.amount > 0);
+  const spend = round2(spent.reduce((n, c) => n + c.amount, 0));
+  const top = spent
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, TOP_CATEGORIES)
+    .map((c) => ({ ...c, share: spend > 0 ? c.amount / spend : 0 }));
+  return { top, spend, count: spent.length };
+};
+
 export const buildYearReview = (input: YearReviewInput): YearReview => {
   const { year } = input;
   // Payments (split costs: loans and paybacks) move money between people; the review is
@@ -384,32 +436,12 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
 
   // Everyday categories, in the main currency, across logs (each log's categories are its
   // own). A one-off in a fixed category stays under that category's name.
-  const categories = new Map<string, ReviewCategory>();
-  for (const e of everyday) {
-    if (e.currency !== main || e.categoryId === INCOME_CATEGORY) continue;
-    const ledger = ledgers.get(e.ledgerId);
-    const category = ledger?.categories.find((c) => c.id === e.categoryId);
-    const key = `${e.ledgerId}:${e.categoryId}`;
-    const row = categories.get(key) ?? {
-      key,
-      name: category?.name ?? e.categoryId,
-      logTitle: ledger?.title ?? "",
-      amount: 0,
-      share: 0,
-      entryCount: 0,
-      fixed: false,
-    };
-    row.amount = round2(row.amount + spendingEffect(e));
-    // Counted as the amount is: a cost someone else paid is in neither (#422).
-    if (!isCredit(e) && spendingEffect(e) !== 0) row.entryCount += 1;
-    categories.set(key, row);
-  }
-  const spentCategories = [...categories.values()].filter((c) => c.amount > 0);
-  const categorySpend = round2(spentCategories.reduce((n, c) => n + c.amount, 0));
-  const topCategories = spentCategories
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, TOP_CATEGORIES)
-    .map((c) => ({ ...c, share: categorySpend > 0 ? c.amount / categorySpend : 0 }));
+  const everydayCategories = rankCategories(everyday, main, ledgers, () => false);
+  const topCategories = everydayCategories.top;
+  const categorySpend = everydayCategories.spend;
+  // And with fixed costs back in, for the quiet second list.
+  const withFixed =
+    fixedSpend > 0 ? rankCategories(entries, main, ledgers, isFixed) : { top: [], spend: 0 };
 
   // Habits: words and phrases inside notes, not only whole notes repeated.
   const habits = topHabits(
@@ -512,7 +544,9 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     weekendShare: everydayTotal > 0 ? round2(weekendSpend / everydayTotal) : null,
     topCategories,
     categorySpend,
-    categoryCount: spentCategories.length,
+    categoryCount: everydayCategories.count,
+    categoriesWithFixed: withFixed.top,
+    categoryWithFixedSpend: withFixed.spend,
     fixedSpend,
     fixedShare: mainTotal > 0 ? round2(fixedSpend / mainTotal) : null,
     habits,
