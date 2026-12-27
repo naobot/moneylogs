@@ -81,6 +81,7 @@ describe("buildYearReview", () => {
     expect(r.busiestWeekday).toBeNull();
     expect(r.weekendShare).toBeNull();
     expect(r.fixedShare).toBeNull();
+    expect(r.categoriesWithFixed).toEqual([]);
     expect(r.firstEntryDate).toBeNull();
     expect(r.biggestEntry).toBeNull();
     expect(r.income).toBeNull();
@@ -292,6 +293,15 @@ describe("buildYearReview", () => {
     ]);
     expect(r.categorySpend).toBe(960);
     expect(r.categoryCount).toBe(3);
+    // The quiet second list counts them, the one-off in with its fixed category's costs.
+    expect(r.categoriesWithFixed.map((c) => [c.name, c.amount, c.fixed])).toEqual([
+      ["Rent", 18000 + 900 - 10, true],
+      ["Phone", 80, true],
+      ["Fun", 50, true],
+      ["Bills", 40, false],
+      ["Food", 20, false],
+    ]);
+    expect(r.categoryWithFixedSpend).toBe(18000 + 80 + 50 + 900 + 40 + 20 - 10);
     expect(r.biggestEntry?.note).toBe("new sofa");
     expect(r.habits.map((h) => h.term)).not.toContain("rent");
     expect(r.months[0]).toBe(0);

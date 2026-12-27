@@ -223,8 +223,33 @@ const BODIES: Record<SlideId, (args: BodyArgs) => ReactNode> = {
             </li>
           ))}
         </ul>
-        {r.fixedSpend > 0 && (
-          <p className="YearReview__muted">plus {money(r.fixedSpend)} on fixed costs</p>
+        {/* Cached reviews from before plan version 3 have no second list. */}
+        {(r.categoriesWithFixed?.length ?? 0) > 0 ? (
+          <div className="YearReview__withFixed">
+            <p className="YearReview__withFixedTitle">
+              with fixed costs too (plus {money(r.fixedSpend)})
+            </p>
+            <ul className="YearReview__categories">
+              {r.categoriesWithFixed.map((c) => (
+                <li key={c.key} className="YearReview__category">
+                  <span className="YearReview__categoryName keep-case">
+                    {c.name}
+                    {c.fixed && " · fixed"}
+                  </span>
+                  <span className="YearReview__categoryAmount">
+                    {money(c.amount)} · {percent(c.share)}
+                  </span>
+                  <span className="YearReview__track">
+                    <span style={{ width: percent(c.share) }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          r.fixedSpend > 0 && (
+            <p className="YearReview__muted">plus {money(r.fixedSpend)} on fixed costs</p>
+          )
         )}
         {first && (
           <Buddy face={FACES.happy.resting[0]}>
