@@ -18,17 +18,12 @@ import {
   goalWhat,
 } from "./goalPlan";
 import { fixedCategoryIds } from "./ledgerBudget";
+import { recomputeMonth } from "./ledgerMonths";
+import { syncLiveRollups } from "./sublogs";
 import { reportError, withSentry } from "./sentry";
 
 /** Goals closed per hourly run. Anything left over is still due next hour. */
 const GOALS_PER_RUN = 200;
-
-/**
- * A log must have been quiet this long before a goal on it closes: no entry written and
- * no month rebuilt. recomputeLedgerMonth runs after each entry write, so a summary read
- * mid-write could leave out a late entry, and a result can't change once written.
- */
-export const GOAL_QUIET_MS = 15 * 60_000;
 
 const toMillis = (value: unknown): number | undefined =>
   value instanceof Timestamp ? value.toMillis() : undefined;
@@ -70,7 +65,14 @@ const goalInput = (data: FirebaseFirestore.DocumentData): GoalInput => ({
   target: data.target,
 });
 
-/** What the goal's log says it came to: its months' summaries, or a keyword goal's entries. */
+/**
+ * What the goal's log came to, read from its entries rather than the stored summaries: a
+ * result is final, and a summary can lag an entry written moments before (the month
+ * triggers run after the write), or still count one just deleted. Each month is rebuilt
+ * the way recomputeLedgerMonth does (one-offs, refunds, fixed costs and payments kept
+ * apart), after first rebuilding its sublogs' roll-ups from their own entries. A keyword
+ * goal reads its months' entries.
+ */
 const readSpending = async (db: Firestore, ledgerRef: DocumentReference, goal: GoalInput) => {
   const months = goalMonths(goal);
   if (goal.scope.kind === "keyword") {
@@ -79,31 +81,16 @@ const readSpending = async (db: Firestore, ledgerRef: DocumentReference, goal: G
       .where("month", ">=", months[0])
       .where("month", "<=", months[months.length - 1])
       .get();
-    return {
-      byMonth: {},
-      entries: entries.docs.map((d) => d.data() as GoalEntry),
-      lastComputedAt: 0,
-    };
+    return { byMonth: {}, entries: entries.docs.map((d) => d.data() as GoalEntry) };
   }
-  const snaps = await db.getAll(...months.map((m) => ledgerRef.collection("months").doc(m)));
   const byMonth: Record<string, GoalMonth | null> = {};
-  let lastComputedAt = 0;
-  for (const snap of snaps) {
-    byMonth[snap.id] = snap.exists ? (snap.data() as GoalMonth) : null;
-    lastComputedAt = Math.max(lastComputedAt, toMillis(snap.get("computedAt")) ?? 0);
+  for (const month of months) {
+    await syncLiveRollups(db, ledgerRef.id, month);
+    const aggregate = await recomputeMonth(db, ledgerRef, month);
+    byMonth[month] = aggregate as GoalMonth;
   }
-  return { byMonth, entries: [] as GoalEntry[], lastComputedAt };
+  return { byMonth, entries: [] as GoalEntry[] };
 };
-
-/** Whether anything was written to the log's entries within GOAL_QUIET_MS of `now`. */
-const recentlyWritten = async (ledgerRef: DocumentReference, now: number) =>
-  !(
-    await ledgerRef
-      .collection("entries")
-      .where("updatedAt", ">", Timestamp.fromMillis(now - GOAL_QUIET_MS))
-      .limit(1)
-      .get()
-  ).empty;
 
 /**
  * Closes one goal that's due: works out how it went from its log, then in one
@@ -114,7 +101,6 @@ const recentlyWritten = async (ledgerRef: DocumentReference, now: number) =>
  * A result is final, so it waits (returning false, for a later run) unless:
  * - its deadline, worked out again from its period and its owner's zone now, has passed
  *   (a moved end or a new zone the booking hasn't caught up with is rebooked instead);
- * - its log has been quiet for GOAL_QUIET_MS, so the summaries include every entry;
  * - the goal hasn't changed since it was scored (checked in the transaction, which also
  *   makes overlapping runs close it once).
  */
@@ -150,13 +136,7 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
   const categories = logAvailable ? (ledger.get("categories") ?? []) : [];
   const spending = logAvailable
     ? await readSpending(db, ledger.ref, goal)
-    : { byMonth: {}, entries: [] as GoalEntry[], lastComputedAt: 0 };
-  if (
-    logAvailable &&
-    (spending.lastComputedAt > now - GOAL_QUIET_MS || (await recentlyWritten(ledger.ref, now)))
-  ) {
-    return false;
-  }
+    : { byMonth: {}, entries: [] as GoalEntry[] };
   const names = new Map<string, string>(
     (categories as { id: string; name?: unknown }[]).map((c) => [
       c.id,

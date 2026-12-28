@@ -167,6 +167,23 @@ export const rollUpMonth = async (
 };
 
 /**
+ * Rebuild a parent's roll-ups for one month straight from each live child's entries, for
+ * a reader that needs them exact rather than as the triggers last left them (closing a
+ * goal: functions/src/goals.ts). Frozen months and ended links are left as they are.
+ */
+export const syncLiveRollups = async (
+  db: Firestore,
+  parentId: string,
+  month: string,
+): Promise<void> => {
+  const live = await links(db).where("parentId", "==", parentId).get();
+  for (const link of live.docs) {
+    const data = link.data() as SublogLink;
+    if (!data.endedAt) await syncRollup(db, data.childId, month);
+  }
+};
+
+/**
  * Rebuild every month a link covers: the child's months from `since` on, any of its live
  * roll-ups already in the parent (a month the child has since emptied), and `alsoMonths`
  * (months a handover just took from an earlier link, which may now be empty).
