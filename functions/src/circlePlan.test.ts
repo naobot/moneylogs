@@ -1,0 +1,228 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  checkInDue,
+  circleGoal,
+  circleMemberState,
+  circlePace,
+  circleShare,
+  cleanText,
+  isoWeekday,
+  joinError,
+  MAX_CIRCLE_INVITES_PER_CALL,
+  openCircleCount,
+  parseCircleInvite,
+  parseCreateCircle,
+  parseJoinCircle,
+  parseRenameCircle,
+  validateCircle,
+  validateCircleGoal,
+} from "./circlePlan";
+
+const january = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
+const goal = {
+  ledgerId: "personal",
+  scope: { kind: "categories" as const, categoryIds: ["eat"] },
+  currency: "JPY",
+  target: { kind: "amount" as const, amount: 30000 },
+};
+const create = {
+  title: "  january,   gently ",
+  period: january,
+  rhythm: "weekly",
+  weekday: 7,
+  goal,
+  label: "less eating out",
+  friendIds: ["mika", "sam", "mika"],
+};
+
+describe("parseCreateCircle", () => {
+  it("cleans the name and drops repeated friends", () => {
+    expect(parseCreateCircle(create)).toEqual({
+      circle: { title: "january, gently", period: january, rhythm: "weekly", weekday: 7 },
+      goal,
+      label: "less eating out",
+      friendIds: ["mika", "sam"],
+    });
+  });
+
+  it("takes a daily circle without a weekday, and no friends yet", () => {
+    const { weekday: _, friendIds: __, ...daily } = { ...create, rhythm: "daily" };
+    expect(parseCreateCircle(daily)?.circle).toEqual({
+      title: "january, gently",
+      period: january,
+      rhythm: "daily",
+    });
+    expect(parseCreateCircle(daily)?.friendIds).toEqual([]);
+  });
+
+  it("refuses what's malformed", () => {
+    expect(parseCreateCircle(null)).toBeNull();
+    expect(parseCreateCircle({ ...create, title: "   " })).toBeNull();
+    expect(parseCreateCircle({ ...create, title: "x".repeat(41) })).toBeNull();
+    expect(parseCreateCircle({ ...create, label: "" })).toBeNull();
+    expect(parseCreateCircle({ ...create, weekday: 0 })).toBeNull();
+    expect(parseCreateCircle({ ...create, rhythm: "daily", weekday: 3 })).toBeNull();
+    expect(parseCreateCircle({ ...create, rhythm: "hourly" })).toBeNull();
+    expect(parseCreateCircle({ ...create, period: { ...january, kind: "week" } })).toBeNull();
+    expect(parseCreateCircle({ ...create, goal: { ...goal, ledgerId: "a/b" } })).toBeNull();
+    expect(
+      parseCreateCircle({
+        ...create,
+        friendIds: Array.from({ length: MAX_CIRCLE_INVITES_PER_CALL + 1 }, (_, i) => `f${i}`),
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("the other requests", () => {
+  it("join needs a circle, a goal and a label", () => {
+    expect(parseJoinCircle({ circleId: "c1", goal, label: " treats " })).toEqual({
+      circleId: "c1",
+      goal,
+      label: "treats",
+    });
+    expect(parseJoinCircle({ circleId: "c1", goal })).toBeNull();
+    expect(parseJoinCircle({ circleId: "../x", goal, label: "x" })).toBeNull();
+  });
+
+  it("invite needs at least one friend", () => {
+    expect(parseCircleInvite({ circleId: "c1", friendIds: ["kai"] })).toEqual({
+      circleId: "c1",
+      friendIds: ["kai"],
+    });
+    expect(parseCircleInvite({ circleId: "c1", friendIds: [] })).toBeNull();
+  });
+
+  it("rename cleans the name", () => {
+    expect(parseRenameCircle({ circleId: "c1", title: " feb " })).toEqual({
+      circleId: "c1",
+      title: "feb",
+    });
+    expect(parseRenameCircle({ circleId: "c1", title: "" })).toBeNull();
+  });
+
+  it("cleanText collapses spaces and caps the length", () => {
+    expect(cleanText(" a \n b ", 10)).toBe("a b");
+    expect(cleanText("abc", 2)).toBeNull();
+    expect(cleanText(3, 10)).toBeNull();
+  });
+});
+
+describe("validateCircle", () => {
+  const circle = { title: "january", period: january, rhythm: "weekly" as const, weekday: 7 };
+
+  it("accepts a new circle with a period a goal could have", () => {
+    expect(validateCircle(circle, "2026-12-28")).toBeNull();
+  });
+
+  it("follows a new goal's rules for its days", () => {
+    expect(validateCircle(circle, "2027-02-03")).toBe("start");
+    expect(
+      validateCircle(
+        { ...circle, period: { kind: "month", start: "2026-11-01", end: "2026-11-30" } },
+        "2026-11-15",
+      ),
+    ).toBeNull();
+    expect(
+      validateCircle(
+        { ...circle, period: { kind: "month", start: "2026-12-01", end: "2027-01-31" } },
+        "2026-12-28",
+      ),
+    ).toBe("period");
+  });
+
+  it("needs a weekday for a weekly circle", () => {
+    expect(validateCircle({ ...circle, weekday: undefined }, "2026-12-28")).toBe("rhythm");
+    expect(validateCircle({ ...circle, title: " " }, "2026-12-28")).toBe("title");
+  });
+});
+
+describe("goals in circles", () => {
+  it("take the circle's days", () => {
+    expect(circleGoal(goal, january)).toEqual({ ...goal, period: january });
+  });
+
+  it("are checked as goals", () => {
+    expect(validateCircleGoal(goal, january, "2026-12-28", { joining: false })).toBeNull();
+    expect(
+      validateCircleGoal({ ...goal, currency: "yen" }, january, "2026-12-28", { joining: false }),
+    ).toBe("currency");
+    const custom = { kind: "custom" as const, start: "2027-01-04", end: "2027-02-14" };
+    expect(
+      validateCircleGoal(
+        { ...goal, target: { kind: "relative", percent: 80, baseline: "previous" } },
+        custom,
+        "2026-12-28",
+        { joining: false },
+      ),
+    ).toBe("relative");
+  });
+
+  it("can join a circle that started in an earlier month, from its first day", () => {
+    const quarter = { kind: "quarter" as const, start: "2027-01-01", end: "2027-03-31" };
+    expect(validateCircleGoal(goal, quarter, "2027-02-10", { joining: true })).toBeNull();
+    expect(joinError(quarter, "2027-02-10")).toBeNull();
+  });
+});
+
+describe("joinError", () => {
+  it("is open until the last day", () => {
+    expect(joinError(january, "2026-12-28")).toBeNull();
+    expect(joinError(january, "2027-01-31")).toBeNull();
+    expect(joinError(january, "2027-02-01")).toBe("ended");
+  });
+
+  it("closes a circle that began partway into an earlier month", () => {
+    const custom = { kind: "custom" as const, start: "2027-01-15", end: "2027-02-14" };
+    expect(joinError(custom, "2027-01-20")).toBeNull();
+    expect(joinError(custom, "2027-02-01")).toBe("ended");
+  });
+});
+
+describe("openCircleCount", () => {
+  it("leaves out circles that are over", () => {
+    expect(
+      openCircleCount(
+        [{ end: "2026-12-31" }, { end: "2026-12-27" }, { end: "2027-01-31" }],
+        "2026-12-28",
+      ),
+    ).toBe(2);
+  });
+});
+
+describe("what others see", () => {
+  it("is a whole percentage, never below zero", () => {
+    expect(circleShare(8700, 30000)).toBe(29);
+    expect(circleShare(31200, 30000)).toBe(104);
+    expect(circleShare(-500, 30000)).toBe(0);
+    expect(circleShare(100, null)).toBeNull();
+    expect(circleShare(100, 0)).toBeNull();
+  });
+
+  it("works out the state from the share and the days", () => {
+    // sun 10 jan: 10 of 31 days, a pace of 32%.
+    expect(circlePace(january, "2027-01-10")).toBe(32);
+    expect(circleMemberState(29, january, "2027-01-10")).toBe("onTrack");
+    expect(circleMemberState(47, january, "2027-01-10")).toBe("ahead");
+    expect(circleMemberState(104, january, "2027-01-10")).toBe("over");
+    expect(circleMemberState(100, january, "2027-01-31")).toBe("onTrack");
+    expect(circleMemberState(40, january, "2026-12-30")).toBe("onTrack");
+    expect(circleMemberState(null, january, "2027-01-10")).toBe("onTrack");
+  });
+});
+
+describe("check-ins", () => {
+  it("counts weekdays from Monday", () => {
+    expect(isoWeekday("2027-01-04")).toBe(1);
+    expect(isoWeekday("2027-01-10")).toBe(7);
+  });
+
+  it("are due daily, or on the circle's weekday, while it runs", () => {
+    const weekly = { rhythm: "weekly" as const, weekday: 7, period: january };
+    expect(checkInDue(weekly, "2027-01-10")).toBe(true);
+    expect(checkInDue(weekly, "2027-01-11")).toBe(false);
+    expect(checkInDue({ rhythm: "daily", period: january }, "2027-01-11")).toBe(true);
+    expect(checkInDue({ rhythm: "daily", period: january }, "2026-12-31")).toBe(false);
+    expect(checkInDue({ rhythm: "daily", period: january }, "2027-02-01")).toBe(false);
+  });
+});

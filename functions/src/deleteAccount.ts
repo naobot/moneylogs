@@ -21,6 +21,7 @@ import { friendAcceptedNotificationId, friendRequestNotificationId } from "./fri
 import { purgeLog } from "./purgeLog";
 import { reportError, withSentryCall } from "./sentry";
 import { deleteTreeRootLast } from "./deleteTree";
+import { removeFromCircle } from "./circles";
 
 type Failures = { count: number; record: (what: string) => (err: unknown) => void };
 
@@ -235,6 +236,39 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
         .catch(failures.record(`anonymise post ${post.id}`));
     }
     await bulk.close();
+  }
+
+  // Goal circles: they leave each one (a circle left empty goes with its talk; their
+  // messages in the others stay and show as "deleted user"), and invites to them go.
+  if (!failures.count) {
+    const memberOf = await db
+      .collection("circles")
+      .where("memberUids", "array-contains", uid)
+      .get();
+    for (const circle of memberOf.docs) {
+      await removeFromCircle(db, circle.id, userDocIds).catch(
+        failures.record(`leave circle ${circle.id}`),
+      );
+    }
+    // Best effort: an invite holds nothing of theirs but their ids, can't be used once
+    // they're gone, and goes with its circle anyway. The query needs the circleInvites.uid
+    // collection-group index; if it isn't there (not deployed, or still building), the
+    // account is deleted all the same and the miss is reported.
+    try {
+      const invites = await db.collectionGroup("circleInvites").where("uid", "==", uid).get();
+      const bulk = db.bulkWriter();
+      for (const invite of invites.docs) {
+        bulk.delete(invite.ref).catch((err) =>
+          reportError(err, {
+            action: "delete_account_circle_invite",
+            extra: { path: invite.ref.path },
+          }),
+        );
+      }
+      await bulk.close();
+    } catch (err) {
+      reportError(err, { action: "delete_account_circle_invites" });
+    }
   }
 
   // Friendships and requests, and the friend notifications they left in the other

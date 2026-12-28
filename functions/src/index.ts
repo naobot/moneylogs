@@ -637,4 +637,13 @@ export { sendPushOnNotification } from "./sendPush";
 export { bookEveningReminder, sendEveningReminders } from "./eveningReminder";
 export { bookSchedule, logScheduledEntries } from "./scheduledEntries";
 export { closeGoals, stampGoalClose } from "./goals";
+export {
+  createCircle,
+  inviteToCircle,
+  previewCircleInvite,
+  joinCircle,
+  declineCircleInvite,
+  leaveCircle,
+  renameCircle,
+} from "./circles";
 export { ensureUserDoc } from "./ensureUserDoc";

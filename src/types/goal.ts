@@ -23,6 +23,12 @@ export type Goal = GoalInput & {
   updatedAt: Timestamp;
   /** When the server closes it: the start of the day after `period.end`, in the owner's zone. */
   closesAt?: Timestamp;
+  /**
+   * The goal circle it was brought into (functions/src/circlePlan.ts), set by the server.
+   * Its days are then the circle's, and it can't be deleted until it closes or its owner
+   * leaves the circle.
+   */
+  circleId?: string;
   /** How it came out; set once, after which the goal can't change. */
   result?: GoalOutcome & { closedAt: Timestamp };
 };
