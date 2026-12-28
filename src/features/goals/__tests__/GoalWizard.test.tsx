@@ -16,12 +16,15 @@ vi.mock("@/config/firebase-config", () => ({
 const DECEMBER = { "2026-12": { month: "2026-12", byCategory: { food: { JPY: 20000 } } } };
 const months = vi.hoisted(() => ({ byMonth: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useLedgerMonths", () => ({
-  useLedgerMonths: ({ ledgerId }: { ledgerId?: string }) => ({
-    isSuccess: !!ledgerId,
+  // Only the months in the asked-for range, as the real range query on month ids.
+  useLedgerMonths: ({ ledgerId, from, to }: { ledgerId?: string; from: string; to: string }) => ({
+    isSuccess: true,
     isError: false,
     isLoading: false,
     data: [],
-    byMonth: ledgerId ? months.byMonth : {},
+    byMonth: ledgerId
+      ? Object.fromEntries(Object.entries(months.byMonth).filter(([m]) => m >= from && m <= to))
+      : {},
   }),
 }));
 vi.mock("@/hooks/useGoals", () => ({
@@ -193,6 +196,35 @@ describe("GoalWizard", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ target: { kind: "amount", amount: 323000 } }),
     );
+  });
+
+  it("imported spending from before a quiet start still counts as on record", () => {
+    const food = (JPY: number) => ({ byCategory: { food: { JPY } } });
+    // Imported 2025, nothing in january–february 2026, then from march.
+    months.byMonth = {
+      "2025-06": { month: "2025-06", ...food(25000) },
+      "2026-03": { month: "2026-03", ...food(30000) },
+      "2026-11": { month: "2026-11", ...food(30000) },
+      ...DECEMBER,
+    };
+    render([ledger("l1", "personal")]);
+    click(button("categories"));
+    click([...container.querySelectorAll<HTMLInputElement>(".Check input")][0]);
+    click(main());
+    click(button("next year"));
+    click(main());
+    expect(container.querySelector(".GoalWizard__reference")?.textContent).not.toContain(
+      "data from",
+    );
+    expect(button("a percentage").disabled).toBe(false);
+
+    // Without the import, 2026's record starts in march: no percentage of it.
+    delete months.byMonth["2025-06"];
+    render([ledger("l1", "personal")]);
+    expect(container.querySelector(".GoalWizard__reference")?.textContent).toContain(
+      "data from march",
+    );
+    expect(button("a percentage").disabled).toBe(true);
   });
 
   it("for the rest of a month, the reference is the last whole month", () => {

@@ -42,6 +42,7 @@ import {
   MAX_GOAL_CATEGORIES,
   monthsOf,
   resolvePreset,
+  shiftMonthKey,
   spentBetween,
   validateGoal,
 } from "../../../functions/src/goalPlan";
@@ -670,6 +671,12 @@ export const GoalWizard = ({
   );
 };
 
+/**
+ * How far before the references the wizard looks for the log's record: a log with any
+ * data in the year before them counts as on record from then.
+ */
+const RECORD_LOOKBACK_MONTHS = 12;
+
 /** What the complete months of a reference came to: whole months the log has a record of. */
 type CompleteSpan = { start: string; end: string; spent: number };
 type CompleteSpans = Partial<Record<LimitReference["key"], CompleteSpan | null>>;
@@ -878,8 +885,17 @@ const useReferenceSpent = ({
     to,
     enabled: enabled && keyword,
   });
+  // The year before those months, only to see whether the log's record reaches back past
+  // them: spending imported from before the log was made can sit there with quiet months
+  // after it, and must still count as on record. A plain range on month docs (at most 12).
+  const before = useLedgerMonths({
+    ledgerId: enabled ? ledger?.id : undefined,
+    from: shiftMonthKey(from, -RECORD_LOOKBACK_MONTHS),
+    to: shiftMonthKey(from, -1),
+  });
   const source = keyword ? entries : summaries;
-  if (!enabled || !scope || !source.isSuccess) return { spent: {}, complete: {}, firstMonth: null };
+  if (!enabled || !scope || !source.isSuccess || !before.isSuccess)
+    return { spent: {}, complete: {}, firstMonth: null };
   const fixedIds = fixedIdsOf(ledger?.categories ?? []);
   const categories = ledger?.categories ?? [];
   const between = (range: { start: string; end: string }) =>
@@ -897,11 +913,15 @@ const useReferenceSpent = ({
         : undefined,
     });
 
-  // The log's record starts at its first month with any data here (imports can reach back
-  // before the log was made), or the month it was made, whichever is earlier.
-  const dataMonths = keyword
-    ? entries.data.map((e) => e.month)
-    : Object.keys(summaries.byMonth).filter((m) => summaries.byMonth[m]);
+  // The log's record starts at its first month with any data here or in the year before
+  // (imports can reach back before the log was made), or the month it was made, whichever
+  // is earlier.
+  const dataMonths = [
+    ...(keyword
+      ? entries.data.map((e) => e.month)
+      : Object.keys(summaries.byMonth).filter((m) => summaries.byMonth[m])),
+    ...Object.keys(before.byMonth).filter((m) => before.byMonth[m]),
+  ];
   const created = ledger?.createdAt?.toDate
     ? dayjs(ledger.createdAt.toDate()).format("YYYY-MM")
     : null;

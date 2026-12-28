@@ -63,8 +63,8 @@ shipped. Where the canvas wording differs, the code wins.
      or your own dates, it shows the last whole month, plus "at that pace, about 5,467 JPY over these 4 days". Nothing
      spent reads "nothing in JPY". Under a typed amount, the hint adds "That's 78% of december so far." (or "of
      november's pace" for the last whole month).
-     When the log's record starts partway through a reference (its first month with any data, or the month it was
-     made, whichever is earlier: imports can reach back further), that line adds "data from november · at november's
+     When the log's record starts partway through a reference (its first month with any data, looking back a year
+     before the references too, or the month it was made, whichever is earlier: imports can reach back further), that line adds "data from november · at november's
      pace, about 499,000 JPY for the year", from the whole months on record ("only data from december" with none yet).
      Under the card, "suggested limits, from november's pace": three 1px tiles, "same pace", "10% less" and "20% less",
      rounded to three significant digits, from the first reference with a whole month on record. Tapping one picks
