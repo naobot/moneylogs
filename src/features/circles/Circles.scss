@@ -12,6 +12,16 @@
   gap: var(--gap-between);
   text-align: left;
 
+  // Phones: no Window frame (design-system README, Layout): the title bar is the header
+  // and the page runs edge to edge inside .Content's inset.
+  // (&.Window: App.scss's .Window loads later at the same specificity.)
+  &.Window {
+    @media (max-width: constants.$breakpoint-sm) {
+      padding: 0;
+      border: 0;
+    }
+  }
+
   // Under the title bar on phones, where its meta line doesn't fit.
   &__meta {
     margin: 0;
