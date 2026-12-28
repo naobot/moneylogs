@@ -30,6 +30,8 @@ vi.mock("@/hooks/useGoals", () => ({
 }));
 
 import Modal from "@/components/Modal";
+import SectionLabel from "@/components/SectionLabel";
+import TitleBar from "@/components/TitleBar";
 import { GoalRowView, PastGoalRow } from "@/features/goals/GoalRow";
 import { GoalWizard } from "@/features/goals/GoalWizard";
 import { useVisualHarness } from "@/test/visual";
@@ -61,13 +63,17 @@ const goal = (id: string, extra: Partial<Goal>): Goal =>
     ...extra,
   }) as Goal;
 
-/** The goals page (mockups: GoalsPage), its rows only: the shell is the app's. */
+/** The goals page (mockups: GoalsPage): its title bar, section labels and rows. */
 describe("goals (visual)", () => {
   const v = useVisualHarness();
 
   it("open goals: on track, ahead of pace, over, upcoming; and past ones", async () => {
     v.render(
       <div className="Window GoalsPage" style={{ maxWidth: 560 }}>
+        <TitleBar title="goals" meta="4 open">
+          <TitleBar.Action label="new goal" glyph="+" onClick={() => {}} />
+        </TitleBar>
+        <SectionLabel count={4}>open</SectionLabel>
         <ul className="GoalList">
           <GoalRowView
             goal={goal("a", { scope: { kind: "total", everydayOnly: true } })}
@@ -139,6 +145,7 @@ describe("goals (visual)", () => {
             }}
           />
         </ul>
+        <SectionLabel count={2}>past</SectionLabel>
         <ul className="GoalList GoalList--past">
           <PastGoalRow
             goal={goal("e", {

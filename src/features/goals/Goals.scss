@@ -5,6 +5,12 @@
 // its sheet. Shared wizard chrome is in components/Wizard/Wizard.scss.
 
 .GoalsPage {
+  // Room between the title bar and the first section label, as on home (the rhythm's
+  // group step: 18px, 12px on wide screens with a mouse).
+  > .TitleBar {
+    margin-bottom: var(--gap-group);
+  }
+
   &__loading,
   &__empty {
     padding: ui(0.8em) 0;
