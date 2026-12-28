@@ -127,6 +127,8 @@ export type AnalyticsEvents = {
   split_intro: { from: "home" | "manage"; result: "finished" | "skipped" };
   /** The "one-offs" slides closed: opened by themselves on Home, or from a one-off's tip. */
   one_off_intro: { from: "home" | "badge"; result: "finished" | "skipped" };
+  /** The "goals" slides closed (they open by themselves on Home, once). */
+  goals_intro: { from: "home"; result: "finished" | "skipped" };
 
   // Social / profile
   update_profile: Record<string, never>;

@@ -162,6 +162,7 @@ async function register(persona: Persona) {
       currenciesIntro: serverTimestamp(),
       splitIntro: serverTimestamp(),
       oneOffIntro: serverTimestamp(),
+      goalsIntro: serverTimestamp(),
     },
   });
   await updateProfile(user, { displayName: persona.displayName });
@@ -249,13 +250,14 @@ async function lapse(
     { merge: true },
   );
   await ownerWrite(`ledgers/${ledgerId}`, { createdAt: joined }, { merge: true });
-  // An account from before category emoji, every currency, split costs and one-offs: the
+  // An account from before category emoji, every currency, split costs, one-offs and goals: the
   // one-time announcements are still to come.
   await updateDoc(userRef, {
     "tutorials.categoryEmojiIntro": deleteField(),
     "tutorials.currenciesIntro": deleteField(),
     "tutorials.splitIntro": deleteField(),
     "tutorials.oneOffIntro": deleteField(),
+    "tutorials.goalsIntro": deleteField(),
   });
 }
 

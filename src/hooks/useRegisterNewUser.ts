@@ -24,12 +24,14 @@ export const useRegisterNewUser = () => {
       // New logs already come with category emoji, the wizard asks for their currencies
       // and offers split costs: nothing to announce (categoryEmojiIntro, currenciesIntro,
       // splitIntro). Manage still links to the split slides. One-offs explain themselves
-      // through [1×] and the badge's "?" (oneOffIntro).
+      // through [1×] and the badge's "?" (oneOffIntro). Goals are in the menu and on Home
+      // from the start (goalsIntro).
       tutorials: {
         categoryEmojiIntro: serverTimestamp(),
         currenciesIntro: serverTimestamp(),
         splitIntro: serverTimestamp(),
         oneOffIntro: serverTimestamp(),
+        goalsIntro: serverTimestamp(),
       },
     });
 

@@ -1,0 +1,37 @@
+// Pictures in the goals slides (GoalsIntro.tsx): goal rows and circle members drawn
+// with their real classes (Goals.scss, Circles.scss), small, inside the intro art.
+
+@use "@/ui-size" as *;
+
+.GoalsIntro {
+  // The announcement's mark: the nav's flag, framed like the other intros' marks.
+  &__mark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 4.5em;
+    height: 4.5em;
+    border: var(--border-rule) solid var(--ink);
+    background: var(--sheet);
+  }
+
+  // A row, not a list item: no button around it, the same parts.
+  &__goal {
+    display: grid;
+    gap: ui(0.25em);
+    padding: ui(0.4em) ui(0.5em);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    list-style: none;
+  }
+
+  // Name over its options: two columns wrap badly on a phone.
+  &__choice {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  &__member {
+    list-style: none;
+  }
+}
