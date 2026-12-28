@@ -23,6 +23,12 @@ import { reportError, withSentry } from "./sentry";
 
 /** Goals closed per hourly run. Anything left over is still due next hour. */
 const GOALS_PER_RUN = 200;
+/**
+ * A run starts no new goal after this long (its timeout is 540 s). Scoring reads a goal's
+ * whole period from its entries (at most MAX_GOAL_DAYS, plus a comparison period), so a
+ * run of big logs stops cleanly here and the rest wait an hour, instead of being cut off.
+ */
+export const CLOSE_RUN_BUDGET_MS = 6 * 60_000;
 
 const toMillis = (value: unknown): number | undefined =>
   value instanceof Timestamp ? value.toMillis() : undefined;
@@ -208,13 +214,16 @@ export const closeGoals = onSchedule(
       .limit(GOALS_PER_RUN)
       .get();
     let closed = 0;
+    let tried = 0;
     for (const snap of due.docs) {
+      if (Date.now() - now > CLOSE_RUN_BUDGET_MS) break;
+      tried += 1;
       try {
         if (await closeDueGoal(db, snap.ref, now)) closed += 1;
       } catch (err) {
         reportError(err, { action: "close_goal", extra: { path: snap.ref.path } });
       }
     }
-    console.log(`closeGoals: ${due.size} due, ${closed} closed`);
+    console.log(`closeGoals: ${due.size} due, ${tried} tried, ${closed} closed`);
   }),
 );
