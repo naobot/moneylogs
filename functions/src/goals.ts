@@ -18,8 +18,7 @@ import {
   goalWhat,
 } from "./goalPlan";
 import { fixedCategoryIds } from "./ledgerBudget";
-import { recomputeMonth } from "./ledgerMonths";
-import { handoverPending, syncLiveRollups } from "./sublogs";
+import { readMonthsFromEntries } from "./sublogs";
 import { reportError, withSentry } from "./sentry";
 
 /** Goals closed per hourly run. Anything left over is still due next hour. */
@@ -66,14 +65,13 @@ const goalInput = (data: FirebaseFirestore.DocumentData): GoalInput => ({
 });
 
 /**
- * What the goal's log came to, read from its entries rather than the stored summaries: a
- * result is final, and a summary can lag an entry written moments before (the month
- * triggers run after the write), or still count one just deleted. Each month is rebuilt
- * the way recomputeLedgerMonth does (one-offs, refunds, fixed costs and payments kept
- * apart), after first rebuilding its sublogs' roll-ups from their own entries. A keyword
- * goal reads its months' entries.
+ * What the goal's log came to, worked out from its entries (and its sublogs') rather than
+ * the stored summaries: a result is final, and a summary can lag an entry written
+ * moments before (the month triggers run after the write) or still count one just
+ * deleted. Read only (readMonthsFromEntries), so closing never competes with the log's
+ * own writes. A keyword goal reads its months' entries.
  */
-const readSpending = async (db: Firestore, ledgerRef: DocumentReference, goal: GoalInput) => {
+const readSpending = async (ledgerRef: DocumentReference, goal: GoalInput, db: Firestore) => {
   const months = goalMonths(goal);
   if (goal.scope.kind === "keyword") {
     const entries = await ledgerRef
@@ -81,23 +79,12 @@ const readSpending = async (db: Firestore, ledgerRef: DocumentReference, goal: G
       .where("month", ">=", months[0])
       .where("month", "<=", months[months.length - 1])
       .get();
-    return {
-      byMonth: {},
-      entries: entries.docs.map((d) => d.data() as GoalEntry),
-      settled: true,
-    };
+    return { byMonth: {}, entries: entries.docs.map((d) => d.data() as GoalEntry) };
   }
+  const built = await readMonthsFromEntries(db, ledgerRef, months);
   const byMonth: Record<string, GoalMonth | null> = {};
-  for (const month of months) {
-    await syncLiveRollups(db, ledgerRef.id, month);
-    const aggregate = await recomputeMonth(db, ledgerRef, month);
-    // A relink part-way through its handover counts the sublog twice: wait for it.
-    if (await handoverPending(db, ledgerRef.id, month)) {
-      return { byMonth, entries: [] as GoalEntry[], settled: false };
-    }
-    byMonth[month] = aggregate as GoalMonth;
-  }
-  return { byMonth, entries: [] as GoalEntry[], settled: true };
+  for (const month of months) byMonth[month] = (built.get(month) as GoalMonth | undefined) ?? null;
+  return { byMonth, entries: [] as GoalEntry[] };
 };
 
 /**
@@ -143,9 +130,8 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
     ledger.exists && !ledger.get("deleting") && Array.isArray(members) && members.includes(uid);
   const categories = logAvailable ? (ledger.get("categories") ?? []) : [];
   const spending = logAvailable
-    ? await readSpending(db, ledger.ref, goal)
-    : { byMonth: {}, entries: [] as GoalEntry[], settled: true };
-  if (!spending.settled) return false;
+    ? await readSpending(ledger.ref, goal, db)
+    : { byMonth: {}, entries: [] as GoalEntry[] };
   const names = new Map<string, string>(
     (categories as { id: string; name?: unknown }[]).map((c) => [
       c.id,

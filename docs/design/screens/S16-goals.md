@@ -66,13 +66,13 @@ shipped. Where the canvas wording differs, the code wins.
    entries count: yesterday's spending logged in the morning, members of a shared log in zones behind, and the month
    summaries catching up. Until then the row reads "ended · late entries still count today". The hourly `closeGoals`
    then works out how it went and writes `result` (met / missed, or void when its log is gone or they left it). A goal
-   whose owner can't be read yet waits for a later run. Its spending is worked out from the log's entries at close
-   (each month rebuilt, after its sublogs' roll-ups), not from the stored summaries, which can lag a late entry. The deadline is worked out again from the goal's end and the owner's zone at close
+   whose owner can't be read yet waits for a later run. Its spending is worked out from the log's entries (and its
+   sublogs') at close, without writing anything, not from the stored summaries, which can lag a late entry. The deadline is worked out again from the goal's end and the owner's zone at close
    time (a moved end or a new zone the booking missed is rebooked). A goal edited while it was being scored is scored
    again next run. Once it closes it can't change, and it moves to "past". A goal on a log they've left gets no log
    title or category names in its notification. A void goal says why: its log isn't open to them any more, or (a percentage goal) its
-   comparison period came to nothing ("nothing to compare with"). The close waits while a relinked sublog's old
-   roll-ups are still being handed over, and rechecks membership in the closing transaction.
+   comparison period came to nothing ("nothing to compare with"). A relinked sublog counts once even while its old
+   roll-ups are still being handed over, and membership is rechecked in the closing transaction.
    `goal_ended` lands in the inbox, as push, and in the email digest by default: "goal met: Eating out" / "goal missed:
    …", with "24,000 JPY of 30,000 JPY", linking to `/goals`. It's switched on or off under /me → notifications →
    budgets.
