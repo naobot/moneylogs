@@ -1,0 +1,65 @@
+# S16 goals: the goals page, its rows, and the new-goal wizard
+
+Source: the "goals" mockups canvas (https://claude.ai/artifact/QafK7quQSaduPYjQq59urV), made after the audit
+(2026-12). Its boards aren't exported to `../boards/`; the canvas is the markup reference. Built in PRs #459 (model,
+math, rules) and the goals page PR. The home section and goals closing come after them. The copy below is what
+shipped. Where the canvas wording differs, the code wins.
+
+## Decisions made in review (these win over the notes below)
+
+- **A goal is a one-time limit, not a budget.** It has a period (a month, quarter or year; the rest of one; or the
+  person's own dates), what counts, and a limit. It ends once, with an outcome. Budgets repeat every month.
+- **One log per goal.** Goals are private (`users/{id}/goals`), even on a shared log, where they count everyone's
+  spending, like the log's budgets.
+- **What counts:** the log's total (with an "everyday only" switch that leaves out fixed costs), one or more
+  categories, or a **keyword**, matched like log search (`functions/src/entrySearchPlan.ts`: OR / AND / NOT / -,
+  phrases). One-offs never count. Refunds come off. Payments and income never count. A goal is in one currency.
+- **The limit is an amount or a percentage.** Only after picking "a percentage" does the person choose what it
+  compares with ("the one before" or "the same time a year before"). Percentages need a whole month, quarter or year.
+  A year's "one before" and "a year before" are the same, so it shows only one.
+- **A wizard, not one pane** (goals review): log · count · when · limit (· compared with) · check. The log step is
+  left out when there's only one log. "Compared with" is a sub-step that keeps the "limit" square lit.
+- **Goals start this month or later**, last at most a year, and end within two years. At most 20 are open at once.
+- **How it's going** is shown on the meter: the dashed frame is the limit, a tick marks how much of the period has
+  gone by. Spending past the tick is "ahead of pace". Over the limit gets a heavy frame and an inverted %. An
+  upcoming goal's frame is dotted. Past goals sit below, with dotted separators.
+
+## Notes
+
+1. **`/goals`** (signed in). Striped title bar "goals · N open" with "+ new goal" (hidden at 20 open).
+   - **open**: ending soonest first. Each row shows:
+     - its sentence ("Eating out + Coffee under 80% of november"), with the % at the right
+     - the period, plus the log's name when there's more than one log
+     - the meter
+     - one line: "84,200 JPY of 120,000 JPY · on track · 4 days left". It reads "ahead of pace" or "1,350 JPY over"
+       when those apply, "last day" on its last day, and "starts 1 jan" for an upcoming goal (which shows no figures).
+
+     Tapping a row opens the wizard on its check step, to change or delete it. A goal whose log can't be read any more
+     says so and doesn't open.
+
+   - **Empty:** "A goal is a spending limit for a while: a month, a year, or dates you pick. Count a whole log, a few
+     categories, or anything a search finds." plus "set a goal".
+   - **past**: newest first. Each row shows its sentence, then "✓ met" / "missed" / "ended with its log", and what was
+     spent of the limit.
+2. **New-goal sheet.** Black header "new goal · step N of M", with × to leave.
+   - **log**: ChoiceCards, one per log ("just you" / "shared with N", with its currency). A note under them says goals
+     are only yours.
+   - **count**: total | categories | keyword.
+     - Total shows the "everyday only" switch (on by default).
+     - Categories shows `[x]` checks.
+     - Keyword shows a "look for" field with the search hint, and a live count of what it finds since the 1st two
+       months back, with up to three examples.
+   - **when**: radio rows of presets with their dates at the right (this month, rest of this month, next month, this or
+     next quarter, this year, rest of this year, next year), leaving out ones that start before this month and ones
+     that come to the same dates. "my own dates…" opens from / to date fields.
+   - **limit**: "an amount" (an Amount field, its currency pickable) or "a percentage". A percentage is greyed out,
+     with the reason, outside whole months, quarters and years.
+   - **compared with**: ChoiceCards for each baseline, with what it came to ("… so far" while it's still running). Then
+     "spend at most (%)" (80 by default), whose hint is "That's 30,600 JPY." When the baseline isn't over yet, it adds
+     "It settles once that period is over." When nothing was spent then, it says there's nothing to take a percentage
+     of, and Next stays off.
+   - **check**: the sentence in bold, rows for log / counting / when / limit, each with "change" (it jumps back to that
+     step). A percentage limit reads "80% of december · 30,600 JPY". "One-offs never count. You'll hear how it went
+     when it ends." Editing adds "delete goal", which asks first.
+3. **Analytics:** `goal_created` / `goal_edited` (`scope`, `period`, `target` kinds) and `goal_deleted` (`open`).
+   Never amounts, categories or keywords.

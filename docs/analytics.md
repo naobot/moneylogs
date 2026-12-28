@@ -64,6 +64,9 @@ amounts or free text.
 | `no_spend_day`           | No-spend day confirmed                                               | `past_day` (an earlier day of the month, not today)                                                                                                                                                                                                 |
 | `categories_opened`      | Categories window (also the budget editor) opened in a financial log | `from` (`header`, `entry_picker`, `stats`, `budget`, `month_review`, `total`)                                                                                                                                                                       |
 | `delete_category`        | Category deleted from a financial log                                | —                                                                                                                                                                                                                                                   |
+| `goal_created`           | A goal set (src/features/goals)                                      | `scope`, `period`, `target`                                                                                                                                                                                                                         |
+| `goal_edited`            | An open goal changed                                                 | `scope`, `period`, `target`                                                                                                                                                                                                                         |
+| `goal_deleted`           | A goal removed, open or past                                         | `open`                                                                                                                                                                                                                                              |
 | `schedule_payment`       | Scheduled payment set up, paused, resumed or removed                 | `action`, `repeat`                                                                                                                                                                                                                                  |
 | `remove_budget`          | A category's monthly budget removed                                  | —                                                                                                                                                                                                                                                   |
 | `monthly_total`          | A log's monthly total set or removed                                 | `action` (`set`, `remove`)                                                                                                                                                                                                                          |
@@ -117,7 +120,8 @@ In the Firebase console → Analytics (or analytics.google.com, property for mon
    scope **Event**, one for each param below (dimension name can match the param):
    `log_kind`, `tutorial`, `archived`, `travelling`, `has_comments`, `shared_log`,
    `has_note`, `source`, `drawer`, `signed_in`, `period`, `action`, `kind`, `from`,
-   `include_past`, `shared_parent`, `result`, `repeat`, `visibility`.
+   `include_past`, `shared_parent`, `result`, `repeat`, `visibility`, `scope`, `target`,
+   `open`.
    And as custom **metrics** (unit: standard): `invited_friends`, `created`, `slides`.
    `method` and `content_type` are built in. Dimensions only apply to data from the
    time they're created, not before.

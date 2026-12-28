@@ -81,6 +81,10 @@ export type AnalyticsEvents = {
   no_spend_day: { past_day: boolean };
   delete_category: Record<string, never>;
   /** A scheduled payment on a fixed category: set up, paused or resumed, removed. */
+  // Goals (src/features/goals): what counts, the period's kind and the limit's kind only.
+  goal_created: GoalParams;
+  goal_edited: GoalParams;
+  goal_deleted: { open: boolean };
   schedule_payment: { action: "create" | "pause" | "resume" | "delete"; repeat: "month" | "year" };
   remove_budget: Record<string, never>;
   monthly_total: { action: "set" | "remove" };
@@ -206,6 +210,11 @@ export type AnalyticsEvents = {
 };
 
 export type AnalyticsEvent = keyof AnalyticsEvents;
+type GoalParams = {
+  scope: "total" | "categories" | "keyword";
+  period: "month" | "quarter" | "year" | "rest" | "custom";
+  target: "amount" | "relative";
+};
 /** Where a display setting was changed: the /me drawer or the nav menu's quick panel. */
 export type DisplayFrom = "me" | "nav";
 export type ShareContent = "log_invite" | "friend_invite" | "friend_code" | "profile" | "log";
@@ -294,6 +303,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/welcome", title: "welcome" },
   { pattern: "/me", title: "me" },
   { pattern: "/notifications", title: "notifications" },
+  { pattern: "/goals", title: "goals" },
   { pattern: "/admin", title: "admin" },
   { pattern: "/u/:userDocId", title: "profile" },
   { pattern: "/invite/:code", title: "friend invite" },

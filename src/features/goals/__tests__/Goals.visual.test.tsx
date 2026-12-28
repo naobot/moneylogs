@@ -1,0 +1,224 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import { act } from "react";
+import type { Goal } from "@/types/goal";
+import type { Ledger } from "@/types/ledger";
+
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+vi.mock("@/hooks/useLedgerMonths", () => ({
+  useLedgerMonths: ({ ledgerId }: { ledgerId?: string }) => ({
+    isSuccess: !!ledgerId,
+    isError: false,
+    isLoading: false,
+    data: [],
+    byMonth: ledgerId
+      ? {
+          "2026-11": { month: "2026-11", byCategory: { food: { JPY: 41000 } } },
+          "2026-12": { month: "2026-12", byCategory: { food: { JPY: 38250 } } },
+        }
+      : {},
+  }),
+}));
+vi.mock("@/hooks/useGoals", () => ({
+  useGoalProgress: () => undefined,
+  useLedgerEntriesBetween: () => ({ isSuccess: true, isError: false, data: [] }),
+}));
+
+import Modal from "@/components/Modal";
+import { GoalRowView, PastGoalRow } from "@/features/goals/GoalRow";
+import { GoalWizard } from "@/features/goals/GoalWizard";
+import { useVisualHarness } from "@/test/visual";
+import { resolvePreset } from "../../../../functions/src/goalPlan";
+
+const TODAY = "2026-12-28";
+const personal = {
+  id: "l1",
+  title: "personal",
+  defaultCurrency: "JPY",
+  memberUids: ["me"],
+  categories: [
+    { id: "food", name: "Eating out", order: 0 },
+    { id: "groceries", name: "Groceries", order: 1 },
+    { id: "coffee", name: "Coffee", order: 2 },
+    { id: "housing", name: "Housing", order: 3 },
+  ],
+} as unknown as Ledger;
+const trip = { ...personal, id: "l2", title: "Kyoto with Sam & Kai", memberUids: ["me", "s", "k"] };
+
+const goal = (id: string, extra: Partial<Goal>): Goal =>
+  ({
+    id,
+    ledgerId: "l1",
+    scope: { kind: "total" },
+    currency: "JPY",
+    period: resolvePreset("thisMonth", TODAY),
+    target: { kind: "amount", amount: 120000 },
+    ...extra,
+  }) as Goal;
+
+/** The goals page (mockups: GoalsPage), its rows only: the shell is the app's. */
+describe("goals (visual)", () => {
+  const v = useVisualHarness();
+
+  it("open goals: on track, ahead of pace, over, upcoming; and past ones", async () => {
+    v.render(
+      <div className="Window GoalsPage" style={{ maxWidth: 560 }}>
+        <ul className="GoalList">
+          <GoalRowView
+            goal={goal("a", { scope: { kind: "total", everydayOnly: true } })}
+            ledger={personal}
+            today={TODAY}
+            onOpen={() => {}}
+            progress={{
+              phase: "running",
+              spent: 84200,
+              limit: 120000,
+              share: 0.702,
+              elapsedShare: 28 / 31,
+              daysLeft: 4,
+              state: "onTrack",
+            }}
+          />
+          <GoalRowView
+            goal={goal("b", {
+              scope: { kind: "categories", categoryIds: ["food", "coffee"] },
+              target: { kind: "relative", percent: 80, baseline: "previous" },
+            })}
+            ledger={personal}
+            today={TODAY}
+            showLog
+            onOpen={() => {}}
+            progress={{
+              phase: "running",
+              spent: 31000,
+              limit: 32800,
+              share: 0.945,
+              elapsedShare: 28 / 31,
+              daysLeft: 4,
+              state: "ahead",
+            }}
+          />
+          <GoalRowView
+            goal={goal("c", {
+              ledgerId: "l2",
+              scope: { kind: "keyword", query: "coffee OR cafe" },
+              target: { kind: "amount", amount: 6000 },
+            })}
+            ledger={trip}
+            today={TODAY}
+            showLog
+            onOpen={() => {}}
+            progress={{
+              phase: "running",
+              spent: 7350,
+              limit: 6000,
+              share: 1.225,
+              elapsedShare: 28 / 31,
+              daysLeft: 4,
+              state: "over",
+            }}
+          />
+          <GoalRowView
+            goal={goal("d", { period: resolvePreset("nextYear", TODAY) })}
+            ledger={personal}
+            today={TODAY}
+            onOpen={() => {}}
+            progress={{
+              phase: "upcoming",
+              spent: 0,
+              limit: 120000,
+              share: 0,
+              elapsedShare: 0,
+              daysLeft: 365,
+              state: "onTrack",
+            }}
+          />
+        </ul>
+        <ul className="GoalList GoalList--past">
+          <PastGoalRow
+            goal={goal("e", {
+              period: { kind: "month", start: "2026-11-01", end: "2026-11-30" },
+              result: { status: "met", spent: 98500, limit: 120000 } as Goal["result"],
+            })}
+            ledger={personal}
+            today={TODAY}
+          />
+          <PastGoalRow
+            goal={goal("f", {
+              scope: { kind: "categories", categoryIds: ["food"] },
+              period: { kind: "month", start: "2026-10-01", end: "2026-10-31" },
+              target: { kind: "amount", amount: 25000 },
+              result: { status: "missed", spent: 31200, limit: 25000 } as Goal["result"],
+            })}
+            ledger={personal}
+            today={TODAY}
+          />
+        </ul>
+      </div>,
+    );
+    const text = v.container.textContent ?? "";
+    expect(text).toContain("everyday spending under 120,000 JPY");
+    expect(text).toContain("ahead of pace · 4 days left");
+    expect(text).toContain("1,350 JPY over");
+    expect(text).toContain("starts 1 jan");
+    expect(text).toContain("✓ met");
+    await v.sizes("goals · open and past");
+  });
+
+  it("the new-goal wizard: what counts, a percentage's baseline, and the check", async () => {
+    v.render(
+      <Modal isOpen onClose={() => {}} className="GoalSheet">
+        <Modal.Header title="new goal · step 2 of 5" />
+        <Modal.Body>
+          <GoalWizard
+            ledgers={[personal, trip]}
+            today={TODAY}
+            onCancel={() => {}}
+            onSave={() => {}}
+          />
+        </Modal.Body>
+      </Modal>,
+    );
+    const body = () => document.getElementById("modal-root")!;
+    const button = (text: string) =>
+      [...body().querySelectorAll("button")].find((b) =>
+        b.textContent
+          ?.replace(/\(•\)|\( \)/, "")
+          .trim()
+          .toLowerCase()
+          .startsWith(text),
+      )!;
+    const next = () =>
+      act(() =>
+        body().querySelector<HTMLButtonElement>(".Wizard__actions .Button--primary")!.click(),
+      );
+
+    act(() => button("personal").click());
+    next();
+    act(() => button("categories").click());
+    for (const input of [...body().querySelectorAll<HTMLInputElement>(".Check input")].slice(
+      0,
+      2,
+    )) {
+      act(() => input.click());
+    }
+    await v.sizes("goals · wizard · count");
+    next();
+    act(() => button("next month").click());
+    await v.sizes("goals · wizard · when");
+    next();
+    act(() => button("a percentage").click());
+    next();
+    expect(body().textContent).toContain("Compared with");
+    await v.sizes("goals · wizard · compared with");
+    next();
+    expect(body().textContent).toContain("Eating out + Groceries under 80% of december");
+    expect(body().textContent).toContain("80% of december · 30,600 JPY");
+    await v.sizes("goals · wizard · check");
+  });
+});
