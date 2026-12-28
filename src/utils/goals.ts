@@ -192,3 +192,50 @@ export const atThatPace = (
   Math.round(
     ((spent * daysBetween(period.start, period.end)) / daysBetween(ref.start, ref.end)) * 100,
   ) / 100;
+
+/** "YYYY-MM-DD", the last day of a "YYYY-MM" month. */
+const monthEnd = (month: string) => `${month}-${String(daysInMonthKey(month)).padStart(2, "0")}`;
+
+/**
+ * The part of a reference span there's a full record of: from the log's first month with
+ * any data (`firstMonth`) to the last month that's over before today's, as whole months.
+ * Null when no whole month of it qualifies.
+ */
+export const completeSpan = (
+  ref: Pick<LimitReference, "start" | "end">,
+  firstMonth: string | null,
+  today: string,
+): { start: string; end: string } | null => {
+  if (!firstMonth) return null;
+  const from = firstMonth > ref.start.slice(0, 7) ? firstMonth : ref.start.slice(0, 7);
+  const lastOver = shiftMonthKey(today.slice(0, 7), -1);
+  const to = lastOver < ref.end.slice(0, 7) ? lastOver : ref.end.slice(0, 7);
+  return from > to ? null : { start: `${from}-01`, end: monthEnd(to) };
+};
+
+/**
+ * Whether the log's record starts partway through a reference span, so what it came to
+ * is only part of the story: a percentage of it would be far too low a limit.
+ */
+export const isPartlyCovered = (
+  ref: Pick<LimitReference, "start" | "end">,
+  firstMonth: string | null,
+): boolean =>
+  !!firstMonth && firstMonth > ref.start.slice(0, 7) && firstMonth <= ref.end.slice(0, 7);
+
+/** A figure rounded to three significant digits: 541,234 → 541,000; 5,467 → 5,470. */
+export const roundFigure = (n: number): number => {
+  if (!(n > 0)) return 0;
+  const step = 10 ** Math.max(-2, Math.floor(Math.log10(n)) - 2);
+  return Math.round(Math.round(n / step) * step * 100) / 100;
+};
+
+/** The limits the step suggests from a pace: the same pace, then 10% and 20% less. */
+export const suggestedLimits = (base: number): { label: string; amount: number }[] =>
+  base > 0
+    ? [
+        { label: "same pace", amount: roundFigure(base) },
+        { label: "10% less", amount: roundFigure(base * 0.9) },
+        { label: "20% less", amount: roundFigure(base * 0.8) },
+      ]
+    : [];

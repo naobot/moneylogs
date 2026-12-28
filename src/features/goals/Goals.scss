@@ -218,6 +218,52 @@
     font-variant-numeric: tabular-nums;
   }
 
+  // Suggested limits from the pace above: three tappable figures that fill in the amount.
+  &__suggestions {
+    margin: 0 0 ui(0.8em);
+    font-size: type-floor(0.85em);
+  }
+
+  &__suggestionRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap-between);
+    margin-top: ui(0.3em);
+  }
+
+  &__suggestion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-height: var(--tap-target);
+    padding: ui(0.4em) ui(0.5em);
+    border: var(--border-hairline) solid var(--ink);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    span {
+      color: var(--ink-muted);
+    }
+
+    strong {
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    &--on {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+
+      span {
+        color: inherit;
+      }
+    }
+  }
+
   &__referencePace {
     flex-basis: 100%;
     color: var(--ink-muted);
