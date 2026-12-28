@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import Button from "@/components/Button";
 import Modal from "@/components/Modal";
@@ -27,7 +28,8 @@ type Sheet = { kind: "new" } | { kind: "edit"; goal: Goal } | null;
 /**
  * Your goals (mockups: GoalsPage): open ones ending soonest first, each with how it's
  * going, then past ones and how they went. "+ new goal" opens the wizard in a sheet;
- * an open goal opens it on its check step to change or delete it.
+ * an open goal opens it on its check step to change or delete it. /goals?new opens it
+ * straight away (home's "+ new goal").
  */
 export const GoalsPage = () => {
   const { user } = useCurrentUser();
@@ -46,10 +48,17 @@ export const GoalsPage = () => {
   const showLog = new Set(open.map((g) => g.ledgerId)).size > 1 || choosable.length > 1;
   const full = open.length >= MAX_OPEN_GOALS;
 
+  // Home's "+ new goal" links to /goals?new: the wizard is open while the param is there
+  // (once the logs are in), and closing it drops the param so back doesn't reopen it.
+  const [params, setParams] = useSearchParams();
+  const wantsNew =
+    params.has("new") && !isLoading && !ledgersLoading && choosable.length > 0 && !full;
+  const shown: Sheet = sheet ?? (wantsNew ? { kind: "new" } : null);
   const onStep = useCallback((index: number, count: number) => setStep({ index, count }), []);
   const close = () => {
     setSheet(null);
     setStep(null);
+    if (params.has("new")) setParams((p) => (p.delete("new"), p), { replace: true });
   };
   const save = async (input: GoalInput) => {
     try {
@@ -146,19 +155,19 @@ export const GoalsPage = () => {
         </>
       )}
 
-      {sheet && (
+      {shown && (
         <GoalSheet
-          sheet={sheet}
+          sheet={shown}
           step={step}
           ledgers={choosable}
-          editLedger={sheet.kind === "edit" ? ledgerOf(sheet.goal.ledgerId) : undefined}
+          editLedger={shown.kind === "edit" ? ledgerOf(shown.goal.ledgerId) : undefined}
           defaultLedgerId={user ? personalLedgerId(user.userId) : undefined}
           today={today}
           busy={busy}
           onStep={onStep}
           onClose={close}
           onSave={save}
-          onDelete={sheet.kind === "edit" ? () => remove(sheet.goal) : undefined}
+          onDelete={shown.kind === "edit" ? () => remove(shown.goal) : undefined}
         />
       )}
     </div>

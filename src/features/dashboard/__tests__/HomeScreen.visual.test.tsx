@@ -27,6 +27,9 @@ const fixtures = vi.hoisted(() => ({
   friends: [] as string[],
   finds: [] as unknown[],
   activity: {} as Record<string, number>,
+  /** Open goals, and how each is going (by id). */
+  goals: [] as unknown[],
+  progress: {} as Record<string, unknown>,
   /** users.yearReview, for the year-in-review row's scenes. */
   yearReview: undefined as Record<string, { openedAt?: unknown }> | undefined,
 }));
@@ -77,6 +80,10 @@ vi.mock("@/features/dashboard/useFriendsByActivity", () => ({
 }));
 vi.mock("@/hooks/useNotifications", () => ({
   useLatestNotifications: () => ({ items: [], unreadCount: 0, isLoading: false, isError: false }),
+}));
+vi.mock("@/hooks/useGoals", () => ({
+  useGoals: () => ({ open: fixtures.goals, past: [], goals: fixtures.goals, isLoading: false }),
+  useGoalProgress: (goal: { id: string }) => fixtures.progress[goal.id],
 }));
 vi.mock("@/features/nudges/useNudges", () => ({
   useNudges: () =>
@@ -162,6 +169,48 @@ const LEDGERS = [
   ledger("bills", "flat bills"),
 ];
 
+// Goals on 26 Nov: on track, over, and one that starts next month.
+const GOALS = [
+  {
+    id: "g1",
+    ledgerId: "household",
+    scope: { kind: "categories", categoryIds: ["food"] },
+    currency: "JPY",
+    period: { kind: "month", start: "2026-11-01", end: "2026-11-30" },
+    target: { kind: "amount", amount: 60000 },
+  },
+  {
+    id: "g2",
+    ledgerId: "household",
+    scope: { kind: "keyword", query: "coffee" },
+    currency: "JPY",
+    period: { kind: "month", start: "2026-11-01", end: "2026-11-30" },
+    target: { kind: "amount", amount: 5000 },
+  },
+  {
+    id: "g3",
+    ledgerId: "household",
+    scope: { kind: "total", everydayOnly: true },
+    currency: "JPY",
+    period: { kind: "month", start: "2026-12-01", end: "2026-12-31" },
+    target: { kind: "relative", percent: 80, baseline: "previous" },
+  },
+];
+const running = { phase: "running", elapsedShare: 26 / 30, daysLeft: 5 };
+const PROGRESS = {
+  g1: { ...running, spent: 48210, limit: 60000, share: 0.8035, state: "onTrack" },
+  g2: { ...running, spent: 5600, limit: 5000, share: 1.12, state: "over" },
+  g3: {
+    phase: "upcoming",
+    spent: 0,
+    limit: 91000,
+    share: 0,
+    elapsedShare: 0,
+    daysLeft: 31,
+    state: "onTrack",
+  },
+};
+
 const find = (n: number, item: string) => ({
   id: `f${n}`,
   item,
@@ -201,6 +250,8 @@ describe("home screen (visual)", () => {
     fixtures.friends = ["mika", "ken", "sora"];
     fixtures.activity = { household: 3 };
     fixtures.yearReview = undefined;
+    fixtures.goals = GOALS;
+    fixtures.progress = PROGRESS;
     fixtures.finds = [
       "persimmon",
       "acorn",
@@ -375,6 +426,34 @@ describe("home screen (visual)", () => {
     expect(v.container.querySelector(".KnickKnackDrawer__items")).toBeNull();
     v.container.querySelector(".KnickKnackDrawer")!.scrollIntoView();
     await v.snapshot("home phone · drawer folded");
+  });
+
+  it("on a phone: goals under now, up to three, linking to /goals", async () => {
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const goals = v.container.querySelector(".DashboardGoals")!;
+    expect(goals.querySelectorAll(".GoalRow")).toHaveLength(3);
+    expect(text(goals.querySelector(".GoalRow"))).toContain("food under 60,000 JPY");
+    expect(text(goals)).toContain("november · 600 JPY over · 5 days left");
+    expect(text(goals)).toContain("starts 1 dec");
+    // Under "now" on phones: the lists column comes right after it.
+    const now = v.container.querySelector(".Dashboard__now")!;
+    expect(now.nextElementSibling?.firstElementChild).toBe(goals);
+    await v.sizes("home phone · goals");
+  });
+
+  it("on a phone: no goals yet, one line and + new goal", async () => {
+    fixtures.goals = [];
+    await v.viewport(PHONE);
+    v.render(screen());
+    await v.settled();
+    const goals = v.container.querySelector(".DashboardGoals")!;
+    expect(text(goals.querySelector(".Dashboard__empty"))).toBe(
+      "Set a goal for a month, a year or a stretch of your own.",
+    );
+    expect(goals.querySelector('a[href="/goals?new"]')).not.toBeNull();
+    await v.snapshot("home phone · no goals");
   });
 
   it("on a phone: nothing on now, no friends", async () => {
