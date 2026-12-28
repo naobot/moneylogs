@@ -224,6 +224,8 @@ describe("goals (visual)", () => {
     });
     expect(body().textContent).toContain("december, the one before");
     expect(body().textContent).toContain("That's 78% of december so far.");
+    // December isn't over and january 2026 is before the log's record: november's pace.
+    expect(body().textContent).toContain("suggested limits, from november's pace");
     await v.sizes("goals · wizard · limit");
     act(() => button("a percentage").click());
     next();
@@ -266,5 +268,40 @@ describe("goals (visual)", () => {
     expect(body().textContent).toContain("november, the last whole month");
     expect(body().textContent).toContain("at that pace, about 5,467 JPY over these 4 days");
     await v.sizes("goals · wizard · limit · rest of month");
+  });
+
+  it("the limit step for next year, on a log with data only from november", async () => {
+    v.render(
+      <Modal isOpen onClose={() => {}} className="GoalSheet">
+        <Modal.Header title="new goal · step 3 of 4" />
+        <Modal.Body>
+          <GoalWizard ledgers={[personal]} today={TODAY} onCancel={() => {}} onSave={() => {}} />
+        </Modal.Body>
+      </Modal>,
+    );
+    const body = () => document.getElementById("modal-root")!;
+    const button = (text: string) =>
+      [...body().querySelectorAll("button")].find((b) =>
+        b.textContent
+          ?.replace(/\(•\)|\( \)/, "")
+          .trim()
+          .toLowerCase()
+          .startsWith(text),
+      )!;
+    const next = () =>
+      act(() =>
+        body().querySelector<HTMLButtonElement>(".Wizard__actions .Button--primary")!.click(),
+      );
+    act(() => button("categories").click());
+    act(() => body().querySelector<HTMLInputElement>(".Check input")!.click());
+    next();
+    act(() => button("next year").click());
+    next();
+    // November's 41,000 JPY over 30 days, for 365: about 499,000 JPY.
+    expect(body().textContent).toContain(
+      "data from november · at november's pace, about 499,000 JPY for the year",
+    );
+    act(() => button("10% less").click());
+    await v.sizes("goals · wizard · limit · next year, little history");
   });
 });
