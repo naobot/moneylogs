@@ -85,7 +85,7 @@ describe("HomeGoalsIntro", () => {
     expect(open()).toBe(false);
     settle();
     expect(open()).toBe(true);
-    expect(heading()).toBe("introducing goals!");
+    expect(heading()).toBe("new year, new goals!");
     expect(dots()).toBe("slide 1 of 5");
     expect(updateUserFields).toHaveBeenCalledWith("doc-1", {
       "tutorials.goalsIntro": expect.anything(),
