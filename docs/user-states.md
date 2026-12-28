@@ -383,6 +383,9 @@ As: `empty@test.com` for the first-run case, then any seeded user with a few mon
   tick. Log an entry that counts toward one and its % moves without a reload. Tapping it on `/goals` opens the check
   step to change or delete it.
 - On a shared log the goal counts everyone's spending, and nobody else sees it.
+- Ending (needs the functions emulator; set a goal on own dates ending today): after midnight in your zone, the next
+  hourly `closeGoals` moves it to "past" with ✓ met / missed, and the inbox has `goal_ended` linking to `/goals`. Its
+  check step no longer opens. A goal on a log you've left ends "ended with its log".
 
 ### F7. Leaving
 

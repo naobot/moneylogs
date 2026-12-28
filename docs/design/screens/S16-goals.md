@@ -61,5 +61,10 @@ shipped. Where the canvas wording differs, the code wins.
    - **check**: the sentence in bold, rows for log / counting / when / limit, each with "change" (it jumps back to that
      step). A percentage limit reads "80% of december · 30,600 JPY". "One-offs never count. You'll hear how it went
      when it ends." Editing adds "delete goal", which asks first.
-3. **Analytics:** `goal_created` / `goal_edited` (`scope`, `period`, `target` kinds) and `goal_deleted` (`open`).
+3. **When a goal ends.** At midnight after its last day, in the owner's zone (`closesAt`, stamped by
+   `stampGoalClose`), the hourly `closeGoals` works out how it went and writes `result` (met / missed, or void when its
+   log is gone or they left it). After that the goal can't change, and it moves to "past". `goal_ended` lands in the
+   inbox, as push, and in the email digest by default: "goal met: Eating out" / "goal missed: …", with "24,000 JPY of
+   30,000 JPY", linking to `/goals`. It's switched on or off under /me → notifications → budgets.
+4. **Analytics:** `goal_created` / `goal_edited` (`scope`, `period`, `target` kinds) and `goal_deleted` (`open`).
    Never amounts, categories or keywords.

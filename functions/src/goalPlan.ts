@@ -566,3 +566,24 @@ export const goalOutcome = ({
   if (limit === null) return { status: "void", spent, limit: 0 };
   return { status: spent <= limit ? "met" : "missed", spent, limit };
 };
+
+// ---- closing ----------------------------------------------------------------------------
+
+/**
+ * What a goal counts, in words, for its goal_ended notification: "Eating out + Coffee",
+ * "everyday spending", "“coffee”". A category that's gone keeps its id.
+ */
+export const goalWhat = (
+  scope: GoalScope,
+  categories: ReadonlyArray<{ id: string; name?: unknown }>,
+): string => {
+  if (scope.kind === "total") return scope.everydayOnly ? "everyday spending" : "all spending";
+  if (scope.kind === "keyword") return `“${scope.query.trim()}”`;
+  const names = new Map(
+    categories.map((c) => [c.id, typeof c.name === "string" && c.name ? c.name : c.id]),
+  );
+  return scope.categoryIds.map((id) => names.get(id) ?? id).join(" + ");
+};
+
+/** goal_ended's id: one per goal, so a run that repeats can't notify twice. */
+export const goalEndedId = (goalId: string): string => `goal_ended_${goalId}`;

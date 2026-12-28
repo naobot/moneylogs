@@ -29,6 +29,7 @@ export const NOTIFICATION_PREF_DEFAULTS = {
   achievement_earned: true,
   scheduled_logged: true,
   year_review_ready: true,
+  goal_ended: true,
   // Per-category budget alerts are noisier than the month's total, so they're opt-in.
   budget_category: false,
 } as const;
@@ -102,6 +103,8 @@ export const EMAIL_PREF_DEFAULTS = {
   achievement_earned: false,
   scheduled_logged: false,
   year_review_ready: false,
+  // How a goal you set came out: once per goal, worth an email.
+  goal_ended: true,
 } as const;
 
 export type EmailPrefKey = keyof typeof EMAIL_PREF_DEFAULTS;

@@ -30,7 +30,8 @@ export type NotificationType =
   | "milestone_earned"
   | "achievement_earned"
   | "scheduled_logged"
-  | "year_review_ready";
+  | "year_review_ready"
+  | "goal_ended";
 
 /** Which collection `groupId` points into. Missing on older docs, which are all social. */
 export type LogKind = "social" | "ledger";
@@ -213,6 +214,21 @@ export type YearReviewNotification = Omit<Base, "groupId" | "groupName" | "logKi
   logKind?: undefined;
 };
 
+/** A goal of yours is over, and how it went (functions/src/goals.ts closeGoals). */
+export type GoalEndedNotification = Base & {
+  type: "goal_ended";
+  logKind: "ledger";
+  goalId: string;
+  status: "met" | "missed" | "void";
+  /** What it counted, in words: "Eating out + Coffee", "everyday spending", "“coffee”". */
+  what: string;
+  spent: number;
+  limit: number;
+  currency: string;
+  /** Its last day, "YYYY-MM-DD". */
+  periodEnd: string;
+};
+
 export type AppNotification =
   | FriendNotification
   | MilestoneNotification
@@ -228,7 +244,8 @@ export type AppNotification =
   | PaymentRecordedNotification
   | BudgetNotification
   | ScheduledLoggedNotification
-  | YearReviewNotification;
+  | YearReviewNotification
+  | GoalEndedNotification;
 
 /** The notification shape for one type, even where a variant covers several types. */
 export type NotificationOf<T extends NotificationType> = AppNotification extends infer N

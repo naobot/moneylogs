@@ -270,6 +270,7 @@ describe("isEmailEnabled", () => {
     ).toEqual([
       "budget_exceeded",
       "friend_request",
+      "goal_ended",
       "log_ended",
       "log_ending",
       "log_invite",

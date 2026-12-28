@@ -101,6 +101,13 @@ export const pushCopy = (data: Data): PushCopy | null => {
       return { title, body: `${actor} invited you to join` };
     case "split_changed":
       return { title, body: `${actor} ${splitChangeWords(data.change)}` };
+    case "goal_ended": {
+      const what = str(data.what);
+      const figures = `${money(num(data.spent), str(data.currency))} of ${money(num(data.limit), str(data.currency))}`;
+      if (data.status === "met") return { title, body: `Goal met: ${what}, ${figures}.` };
+      if (data.status === "missed") return { title, body: `Goal missed: ${what}, ${figures}.` };
+      return { title, body: "A goal ended: its log isn't open to you any more." };
+    }
     case "payment_recorded":
       return {
         title,
