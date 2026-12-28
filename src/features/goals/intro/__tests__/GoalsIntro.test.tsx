@@ -113,6 +113,16 @@ describe("HomeGoalsIntro", () => {
     expect(where()).toBe("/goals?new");
   });
 
+  it("later, on the last slide, closes without opening the wizard", () => {
+    render("/dashboard");
+    settle();
+    for (let i = 0; i < 4; i++) click("next");
+    click("later");
+    expect(open()).toBe(false);
+    expect(track).toHaveBeenCalledWith("goals_intro", { from: "home", result: "finished" });
+    expect(where()).toBe("/dashboard");
+  });
+
   it("stays closed for the rest of the visit once skipped", () => {
     render("/dashboard");
     settle();

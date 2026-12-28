@@ -28,7 +28,10 @@ type SlidesProps = {
   title: ReactNode;
   slides: ReadonlyArray<Slide>;
   onClose: (result: SlidesResult) => void;
-  /** An extra button on the last slide, e.g. to start doing the thing just explained. */
+  /**
+   * An extra button on the last slide, e.g. to start doing the thing just explained. A
+   * "later" text button sits beside it, so closing without it doesn't depend on the ×.
+   */
   action?: { text: string; onClick: () => void };
 };
 
@@ -37,7 +40,8 @@ type SlidesProps = {
  * audit): a tall bottom sheet on phones, a centred box on wide screens, under the
  * modal's black header. Each slide: a picture, a sentence or two, an example in a 1px
  * card. Footer: square dots for where you are, skip (a TextButton) until the end, back
- * (1px) after the first, next (2px), which the last slide swaps for its action. For features whose screens are familiar but whose idea
+ * (1px) after the first, next (2px), which the last slide swaps for its action (with
+ * "later" in skip's place, to close without it). For features whose screens are familiar but whose idea
  * is new; for pointing at controls on a page, use TutorialTooltip instead.
  */
 export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) => {
@@ -77,10 +81,17 @@ export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) 
             <span key={s.id} className={cx("Slides__dot", { "Slides__dot--on": i === index })} />
           ))}
         </span>
-        {!atEnd && (
+        {!atEnd ? (
           <TextButton className="Slides__skip" onClick={() => onClose("skipped")}>
             skip
           </TextButton>
+        ) : (
+          action && (
+            // Read to the end, but not now: a plain way out beside the action.
+            <TextButton className="Slides__skip" onClick={() => onClose("finished")}>
+              later
+            </TextButton>
+          )
         )}
         {index > 0 && (
           <Button
@@ -93,7 +104,7 @@ export const Slides = ({ isOpen, title, slides, onClose, action }: SlidesProps) 
         {!atEnd ? (
           <Button text="Next" size="sm" onClick={() => setIndex((i) => Math.min(last, i + 1))} />
         ) : action ? (
-          // The last slide swaps next for its action; × still closes without it.
+          // The last slide swaps next for its action; "later" and × close without it.
           <Button
             text={action.text}
             size="sm"
