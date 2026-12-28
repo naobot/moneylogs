@@ -344,7 +344,7 @@ export const NOTIFICATION_TYPES: Specs = {
     label: "How a goal of yours went",
     defaultEnabled: true,
     email: "on",
-    icon: "star",
+    icon: "goal",
     describe: (n) =>
       n.status === "void"
         ? n.voidReason === "baseline"

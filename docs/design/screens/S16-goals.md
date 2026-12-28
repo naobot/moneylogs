@@ -26,6 +26,9 @@ shipped. Where the canvas wording differs, the code wins.
 
 ## Notes
 
+0. **Main nav.** While any goal is open (or on `/goals` itself), the logs row ends with a "goals" toggle that has
+   the checkered-flag icon (`moneylogs-goal.svg`, in-house, on the home icon's 2.45 grid) and is lit on `/goals`.
+   With no open goals it's left out, as social logs are once they end. `goal_ended` uses the same flag.
 1. **`/goals`** (signed in). Striped title bar "goals · N open" with "+ new goal" (hidden at 20 open).
    - **open**: ending soonest first. Each row shows:
      - its sentence ("Eating out + Coffee under 80% of november"), with the % at the right
