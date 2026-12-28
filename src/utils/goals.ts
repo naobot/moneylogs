@@ -112,7 +112,7 @@ export const progressDetail = (
   }
   const left =
     progress.phase === "ended"
-      ? "ended"
+      ? "ended · late entries still count today"
       : progress.daysLeft === 1
         ? "last day"
         : `${progress.daysLeft} days left`;

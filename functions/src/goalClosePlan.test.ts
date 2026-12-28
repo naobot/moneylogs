@@ -3,19 +3,23 @@ import { goalClosesAt } from "./goalClosePlan";
 import { goalEndedId, goalWhat } from "./goalPlan";
 
 describe("goalClosesAt", () => {
-  it("is midnight after the last day, in the owner's zone", () => {
+  it("leaves the whole day after the last day for late entries, in the owner's zone", () => {
     expect(new Date(goalClosesAt("2026-12-31", "Asia/Tokyo")).toISOString()).toBe(
-      "2026-12-31T15:00:00.000Z",
+      "2027-01-01T15:00:00.000Z",
     );
+    // Across a month's end, and a daylight-saving zone's.
     expect(new Date(goalClosesAt("2027-01-31", "America/Toronto")).toISOString()).toBe(
-      "2027-02-01T05:00:00.000Z",
+      "2027-02-02T05:00:00.000Z",
+    );
+    expect(new Date(goalClosesAt("2027-03-13", "America/Toronto")).toISOString()).toBe(
+      "2027-03-15T04:00:00.000Z",
     );
   });
 
   it("falls back to UTC without a zone it knows", () => {
-    expect(new Date(goalClosesAt("2026-12-31")).toISOString()).toBe("2027-01-01T00:00:00.000Z");
+    expect(new Date(goalClosesAt("2026-12-31")).toISOString()).toBe("2027-01-02T00:00:00.000Z");
     expect(new Date(goalClosesAt("2026-12-31", "Mars/Olympus")).toISOString()).toBe(
-      "2027-01-01T00:00:00.000Z",
+      "2027-01-02T00:00:00.000Z",
     );
   });
 });

@@ -27,8 +27,8 @@ const toMillis = (value: unknown): number | undefined =>
   value instanceof Timestamp ? value.toMillis() : undefined;
 
 /**
- * Books when a goal closes (`closesAt`, server-only): the start of the day after its last
- * day, in its owner's zone. Rebooked when its owner moves the end; never once it has a
+ * Books when a goal closes (`closesAt`, server-only): midnight after the grace day that
+ * follows its last day (GOAL_GRACE_DAYS), in its owner's zone. Rebooked when its owner moves the end; never once it has a
  * result. Writing the same instant again is skipped, so its own write doesn't loop.
  */
 export const stampGoalClose = onDocumentWritten(
@@ -94,13 +94,13 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
     db.collection("ledgers").doc(String(goal.ledgerId)).get(),
   ]);
   const uid = user.get("userId");
+  // Without its owner we can't tell whether they still belong to the log, and a void
+  // result would stick: leave it for a later run (a missing user doc heals itself, and
+  // deleting an account deletes its goals).
+  if (!user.exists || typeof uid !== "string" || !uid) return false;
   const members = ledger.get("memberUids");
   const logAvailable =
-    ledger.exists &&
-    !ledger.get("deleting") &&
-    Array.isArray(members) &&
-    typeof uid === "string" &&
-    members.includes(uid);
+    ledger.exists && !ledger.get("deleting") && Array.isArray(members) && members.includes(uid);
   const categories = logAvailable ? (ledger.get("categories") ?? []) : [];
   const spending = logAvailable
     ? await readSpending(db, ledger.ref, goal)
@@ -149,7 +149,8 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
 };
 
 /**
- * Hourly: closes the goals whose last day is over in their owner's zone. Due goals come
+ * Hourly: closes the goals whose last day, and the grace day after it, are over in their
+ * owner's zone. Due goals come
  * from one collection-group range on `closesAt` (fieldOverride in firestore.indexes.json),
  * which only open goals carry, capped per run with the rest picked up next hour.
  */
