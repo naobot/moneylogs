@@ -224,6 +224,8 @@ describe("goals (visual)", () => {
     });
     expect(body().textContent).toContain("december, the one before");
     expect(body().textContent).toContain("That's 78% of december so far.");
+    // December isn't over and january 2026 is before the log's record: november's pace.
+    expect(body().textContent).toContain("suggested limits, from november's pace");
     await v.sizes("goals · wizard · limit");
     act(() => button("a percentage").click());
     next();

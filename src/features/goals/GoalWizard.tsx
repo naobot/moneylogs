@@ -693,8 +693,8 @@ const SPAN_NOUN: Partial<Record<GoalPeriod["kind"], string>> = {
 
 /**
  * The pace the step suggests limits from, over the goal's days: the complete months of
- * the first reference that has any (the period before, then a year before, or the last
- * whole month), as a daily rate. Null with no complete month that spent anything.
+ * the first reference that has any (the period before, then a year before), else the last
+ * whole month, as a daily rate. Null with no complete month that spent anything.
  */
 const paceFrom = (
   references: LimitReference[],
@@ -702,8 +702,10 @@ const paceFrom = (
   period: GoalPeriod,
   today: string,
 ): { base: number; source: string } | null => {
-  for (const ref of references) {
-    const span = complete[ref.key];
+  // The references in order, then the last whole month (read for this even when it isn't one).
+  const keys = [...references.map((ref) => ref.key), "lastMonth" as const];
+  for (const key of keys) {
+    const span = complete[key];
     if (span && span.spent > 0)
       return { base: atThatPace(span.spent, span, period), source: spanWord(span, today) };
   }
@@ -851,7 +853,15 @@ const useReferenceSpent = ({
   /** The log's first month with any data, as far as these reads (and its creation) show. */
   firstMonth: string | null;
 } => {
-  const ranges = references.map((ref) => [ref.key, ref] as const);
+  // Also the last whole month, when it isn't a reference: the pace suggestions fall back
+  // to it when no reference has a whole month on record (paceFrom).
+  const lastMonth = limitReferences({ kind: "rest", start: today, end: today }, today)[0];
+  const ranges = [
+    ...references.map((ref) => [ref.key, ref] as const),
+    ...(references.some((ref) => ref.key === "lastMonth")
+      ? []
+      : [[lastMonth.key, lastMonth] as const]),
+  ];
   const months = ranges.flatMap(([, r]) => monthsOf(r.start, r.end)).sort();
   const from = months[0] ?? "0000-00";
   const to = months[months.length - 1] ?? "0000-00";
