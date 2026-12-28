@@ -492,7 +492,8 @@ export const GoalWizard = ({
           </dl>
           {error && <p className="error-message">! {ERRORS[error]}</p>}
           <p className="Wizard__hint">
-            One-offs never count. You'll hear how it went when it ends.
+            One-offs never count. You'll hear how it went the day after it ends, so late entries
+            still count.
           </p>
           {onDelete &&
             (confirmDelete ? (

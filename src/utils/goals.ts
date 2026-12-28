@@ -112,7 +112,7 @@ export const progressDetail = (
   }
   const left =
     progress.phase === "ended"
-      ? "ended"
+      ? "ended · late entries still count today"
       : progress.daysLeft === 1
         ? "last day"
         : `${progress.daysLeft} days left`;
@@ -142,3 +142,9 @@ export const OUTCOME_WORDS = {
   missed: "missed",
   void: "ended with its log",
 } as const;
+
+/** A past goal's outcome in words: a void one says why. */
+export const outcomeWords = (result: { status: keyof typeof OUTCOME_WORDS; voidReason?: string }) =>
+  result.status === "void" && result.voidReason === "baseline"
+    ? "nothing to compare with"
+    : OUTCOME_WORDS[result.status];

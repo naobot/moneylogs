@@ -4,6 +4,7 @@ import type { LedgerCategory } from "@/types/ledger";
 import {
   arrangeGoals,
   baselineLabel,
+  outcomeWords,
   goalSentence,
   periodLabel,
   presetOf,
@@ -105,6 +106,12 @@ describe("progressDetail", () => {
     ).toBe("250.5 JPY over · 4 days left");
   });
 
+  it("says an ended goal still counts late entries until it closes", () => {
+    expect(
+      progressDetail({ ...base, phase: "ended", state: "onTrack", daysLeft: 0 }, period, "JPY"),
+    ).toBe("on track · ended · late entries still count today");
+  });
+
   it("says when an upcoming goal starts, and when there's nothing to compare with", () => {
     const next = resolvePreset("nextMonth", TODAY);
     expect(progressDetail({ ...base, phase: "upcoming", state: "onTrack" }, next, "JPY", DMY)).toBe(
@@ -134,5 +141,16 @@ describe("arrangeGoals", () => {
     ]);
     expect(open.map((x) => x.id)).toEqual(["b", "a"]);
     expect(past.map((x) => x.id)).toEqual(["d", "c"]);
+  });
+});
+
+describe("outcomeWords", () => {
+  it("says why a void goal ended", () => {
+    expect(outcomeWords({ status: "met" })).toBe("✓ met");
+    expect(outcomeWords({ status: "void" })).toBe("ended with its log");
+    expect(outcomeWords({ status: "void", voidReason: "log" })).toBe("ended with its log");
+    expect(outcomeWords({ status: "void", voidReason: "baseline" })).toBe(
+      "nothing to compare with",
+    );
   });
 });

@@ -59,7 +59,22 @@ shipped. Where the canvas wording differs, the code wins.
      "It settles once that period is over." When nothing was spent then, it says there's nothing to take a percentage
      of, and Next stays off.
    - **check**: the sentence in bold, rows for log / counting / when / limit, each with "change" (it jumps back to that
-     step). A percentage limit reads "80% of december · 30,600 JPY". "One-offs never count. You'll hear how it went
-     when it ends." Editing adds "delete goal", which asks first.
-3. **Analytics:** `goal_created` / `goal_edited` (`scope`, `period`, `target` kinds) and `goal_deleted` (`open`).
+     step). A percentage limit reads "80% of december · 30,600 JPY". "One-offs never count. You'll hear how it went the
+     day after it ends, so late entries still count." Editing adds "delete goal", which asks first.
+3. **When a goal ends.** A goal closes a day after its last day: at midnight after the following day, in the owner's
+   zone (`closesAt`, stamped by `stampGoalClose`). A result can't change once it's written, so that grace day lets late
+   entries count: yesterday's spending logged in the morning, members of a shared log in zones behind, and the month
+   summaries catching up. Until then the row reads "ended · late entries still count today". The hourly `closeGoals`
+   then works out how it went and writes `result` (met / missed, or void when its log is gone or they left it). A goal
+   whose owner can't be read yet waits for a later run. Its spending is worked out from the log's entries (and its
+   sublogs') at close, without writing anything, not from the stored summaries, which can lag a late entry. The deadline is worked out again from the goal's end and the owner's zone at close
+   time (a moved end or a new zone the booking missed is rebooked). A goal edited while it was being scored is scored
+   again next run. Once it closes it can't change, and it moves to "past". A goal on a log they've left gets no log
+   title or category names in its notification. A void goal says why: its log isn't open to them any more, or (a percentage goal) its
+   comparison period came to nothing ("nothing to compare with"). A relinked sublog counts once even while its old
+   roll-ups are still being handed over, and membership is rechecked in the closing transaction.
+   `goal_ended` lands in the inbox, as push, and in the email digest by default: "goal met: Eating out" / "goal missed:
+   …", with "24,000 JPY of 30,000 JPY", linking to `/goals`. It's switched on or off under /me → notifications →
+   budgets.
+4. **Analytics:** `goal_created` / `goal_edited` (`scope`, `period`, `target` kinds) and `goal_deleted` (`open`).
    Never amounts, categories or keywords.

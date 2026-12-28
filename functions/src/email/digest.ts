@@ -75,6 +75,11 @@ export type DigestNotification = {
   change?: unknown;
   /** payment_recorded: which way it went, and how much. */
   direction?: unknown;
+  /** goal_ended: how it went, what it counted, and its figures (spent, currency above). */
+  status?: unknown;
+  voidReason?: unknown;
+  what?: unknown;
+  limit?: unknown;
   /** sublog_counted: where it counts, and as what. */
   parentTitle?: unknown;
   lineName?: unknown;
@@ -263,6 +268,20 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
         ? `about ${formatMoney(n.projected, n.currency)} by month end, against ${formatMoney(n.budget, n.currency)}`
         : undefined,
     href: budgetHref(n),
+  }),
+  goal_ended: (n) => ({
+    section: "budgets",
+    parts:
+      n.status === "void"
+        ? n.voidReason === "baseline"
+          ? ["a goal ended: ", name(n.what, "a goal"), " had nothing to compare with"]
+          : ["a goal ended: its log isn't open to you any more"]
+        : [n.status === "met" ? "goal met: " : "goal missed: ", name(n.what, "a goal")],
+    detail:
+      n.status === "void"
+        ? undefined
+        : `${formatMoney(n.spent, n.currency)} of ${formatMoney(n.limit, n.currency)}`,
+    href: "/goals",
   }),
   scheduled_logged: (n) => ({
     section: "budgets",

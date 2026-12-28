@@ -157,6 +157,32 @@ describe("split_changed push", () => {
   });
 });
 
+describe("goal_ended push", () => {
+  it("says how a goal went, with its figures", () => {
+    const goal = {
+      type: "goal_ended",
+      groupName: "personal",
+      what: "Eating out",
+      spent: 24000,
+      limit: 30000,
+      currency: "JPY",
+    };
+    expect(pushCopy({ ...goal, status: "met" })).toEqual({
+      title: "personal",
+      body: "Goal met: Eating out, 24,000 JPY of 30,000 JPY.",
+    });
+    expect(pushCopy({ ...goal, status: "missed" })?.body).toBe(
+      "Goal missed: Eating out, 24,000 JPY of 30,000 JPY.",
+    );
+    expect(pushCopy({ ...goal, status: "void" })?.body).toBe(
+      "A goal ended: its log isn't open to you any more.",
+    );
+    expect(pushCopy({ ...goal, status: "void", voidReason: "baseline" })?.body).toBe(
+      "A goal ended: Eating out had nothing to compare with.",
+    );
+  });
+});
+
 describe("payment_recorded push", () => {
   it("says who paid whom, and how much", () => {
     expect(

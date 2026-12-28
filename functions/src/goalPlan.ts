@@ -64,7 +64,18 @@ export type GoalInput = {
 export type GoalStatus = "met" | "missed" | "void";
 
 /** Written by the server when the goal's period is over. */
-export type GoalOutcome = { status: GoalStatus; spent: number; limit: number };
+/**
+ * Why a goal ended void: its log is gone or no longer the person's ("log"), or a
+ * relative goal's comparison period came to nothing, so there was no limit ("baseline").
+ */
+export type GoalVoidReason = "log" | "baseline";
+export type GoalOutcome = {
+  status: GoalStatus;
+  spent: number;
+  limit: number;
+  /** Only on void. Absent on results written before it existed: read as "log". */
+  voidReason?: GoalVoidReason;
+};
 
 /** Rules can't count docs, so this is the form's cap on open goals. */
 export const MAX_OPEN_GOALS = 20;
@@ -559,10 +570,31 @@ export const goalOutcome = ({
   keyword?: GoalEntries;
   logAvailable: boolean;
 }): GoalOutcome => {
-  if (!logAvailable) return { status: "void", spent: 0, limit: 0 };
+  if (!logAvailable) return { status: "void", spent: 0, limit: 0, voidReason: "log" };
   const { period, scope, currency } = goal;
   const spent = spentBetween({ ...period, scope, currency, byMonth, fixedIds, keyword });
   const limit = goalLimit(goal, baselineSpent(goal, byMonth, fixedIds, keyword));
-  if (limit === null) return { status: "void", spent, limit: 0 };
+  if (limit === null) return { status: "void", spent, limit: 0, voidReason: "baseline" };
   return { status: spent <= limit ? "met" : "missed", spent, limit };
 };
+
+// ---- closing ----------------------------------------------------------------------------
+
+/**
+ * What a goal counts, in words, for its goal_ended notification: "Eating out + Coffee",
+ * "everyday spending", "“coffee”". A category that's gone keeps its id.
+ */
+export const goalWhat = (
+  scope: GoalScope,
+  categories: ReadonlyArray<{ id: string; name?: unknown }>,
+): string => {
+  if (scope.kind === "total") return scope.everydayOnly ? "everyday spending" : "all spending";
+  if (scope.kind === "keyword") return `“${scope.query.trim()}”`;
+  const names = new Map(
+    categories.map((c) => [c.id, typeof c.name === "string" && c.name ? c.name : c.id]),
+  );
+  return scope.categoryIds.map((id) => names.get(id) ?? id).join(" + ");
+};
+
+/** goal_ended's id: one per goal, so a run that repeats can't notify twice. */
+export const goalEndedId = (goalId: string): string => `goal_ended_${goalId}`;

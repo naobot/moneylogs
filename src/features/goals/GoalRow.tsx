@@ -6,7 +6,7 @@ import type { Ledger } from "@/types/ledger";
 import { useGoalProgress } from "@/hooks/useGoals";
 import { useDateFormat } from "@/utils/dateFormat";
 import { formatAmount } from "@/utils/ledgerEntries";
-import { goalSentence, OUTCOME_WORDS, periodLabel, progressDetail } from "@/utils/goals";
+import { goalSentence, outcomeWords, periodLabel, progressDetail } from "@/utils/goals";
 import type { GoalProgress } from "../../../functions/src/goalPlan";
 
 import "./Goals.scss";
@@ -142,7 +142,7 @@ export const PastGoalRow = ({
           <span className="GoalRow__sentence">
             {goalSentence(goal, ledger?.categories ?? [], today)}
           </span>
-          <strong className="GoalRow__outcome">{OUTCOME_WORDS[result.status]}</strong>
+          <strong className="GoalRow__outcome">{outcomeWords(result)}</strong>
         </span>
         <span className="GoalRow__meta">
           {periodLabel(goal.period, today, prefs)}

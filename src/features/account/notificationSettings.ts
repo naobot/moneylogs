@@ -53,6 +53,7 @@ export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
       "budget_projected",
       "budget_category",
       "scheduled_logged",
+      "goal_ended",
     ],
   },
   {

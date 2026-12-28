@@ -340,6 +340,23 @@ export const NOTIFICATION_TYPES: Specs = {
     // Opens over the dashboard (YearReviewHost).
     href: (n) => `/dashboard?review=${n.year}`,
   },
+  goal_ended: {
+    label: "How a goal of yours went",
+    defaultEnabled: true,
+    email: "on",
+    icon: "star",
+    describe: (n) =>
+      n.status === "void"
+        ? n.voidReason === "baseline"
+          ? ["a goal ended: ", { keep: n.what }, " had nothing to compare with"]
+          : ["a goal ended: its log isn't open to you any more"]
+        : [n.status === "met" ? "goal met: " : "goal missed: ", { keep: n.what }],
+    detail: (n) =>
+      n.status === "void"
+        ? undefined
+        : `${amount(n.spent, n.currency)} of ${amount(n.limit, n.currency)}`,
+    href: () => "/goals",
+  },
 };
 
 const specOf = <N extends AppNotification>(n: N) =>

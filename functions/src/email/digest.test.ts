@@ -136,6 +136,36 @@ describe("digest copy", () => {
     expect(lineText(counted.parts)).toBe("your spending in Tokyo Trip now counts in household");
     expect(counted.detail).toBe("it shows there as one line, trip, that its members can see");
     expect(counted.href).toBe("/l/g1");
+    const goal = digestLine(
+      item({
+        type: "goal_ended",
+        logKind: "ledger",
+        status: "met",
+        what: "Eating out",
+        spent: 24000,
+        limit: 30000,
+        currency: "JPY",
+      }),
+    );
+    expect(lineText(goal.parts)).toBe("goal met: Eating out");
+    expect(goal.detail).toBe("¥24,000 of ¥30,000");
+    expect(goal.href).toBe("/goals");
+    expect(
+      digestLine(item({ type: "goal_ended", status: "void", what: "x" })).detail,
+    ).toBeUndefined();
+    expect(
+      lineText(
+        digestLine(item({ type: "goal_ended", status: "void", voidReason: "log", what: "x" }))
+          .parts,
+      ),
+    ).toBe("a goal ended: its log isn't open to you any more");
+    expect(
+      lineText(
+        digestLine(
+          item({ type: "goal_ended", status: "void", voidReason: "baseline", what: "Coffee" }),
+        ).parts,
+      ),
+    ).toBe("a goal ended: Coffee had nothing to compare with");
     expect(lineText(digestLine(item({ type: "brand_new" })).parts)).toBe(
       "something happened in Tokyo Trip",
     );

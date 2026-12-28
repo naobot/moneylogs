@@ -27,10 +27,13 @@ import {
   rollupDocId,
   rollupFor,
   sublogFixedChanged,
+  RollupDoc,
   SublogLink,
   sublogCountedNotificationId,
   validateLink,
 } from "./ledgerRollup";
+import { MonthAggregate } from "./ledgerAggregate";
+import { freshMonth } from "./ledgerRepair";
 import { reportError, withSentry, withSentryCall } from "./sentry";
 import { callerUserDoc, inbox } from "./friends";
 
@@ -164,6 +167,99 @@ export const rollUpMonth = async (
   } catch (error) {
     reportError(error, { action: "sublog_rollup", extra: { month } });
   }
+};
+
+/**
+ * A log's months worked out from its entries and its sublogs' entries as they are now,
+ * without writing anything: for a reader that needs them exact rather than as the
+ * triggers last left them (closing a goal: functions/src/goals.ts), and that shouldn't
+ * compete with the log's own writes. The same sums recomputeLedgerMonth stores
+ * (freshMonth, rollupFor), with the roll-ups chosen the way the triggers settle them:
+ * - a live link's months from `since` on: built from the sublog's entries now (a frozen
+ *   one kept, as syncRollup keeps it);
+ * - an ended link's frozen months: kept, unless a live link between the same two logs
+ *   has taken the month over (handOverFrozenMonths removes those), so a relink part-way
+ *   through its handover counts the sublog once.
+ * Months with nothing in them are absent.
+ */
+export const readMonthsFromEntries = async (
+  db: Firestore,
+  ledgerRef: DocumentReference,
+  months: ReadonlyArray<string>,
+): Promise<Map<string, MonthAggregate>> => {
+  const first = months[0];
+  const last = months[months.length - 1];
+  const inRange = <Q extends FirebaseFirestore.Query>(q: Q) =>
+    q.where("month", ">=", first).where("month", "<=", last);
+  const [ledger, entries] = await Promise.all([
+    ledgerRef.get(),
+    inRange(ledgerRef.collection("entries")).get(),
+  ]);
+  const rollupsByMonth = new Map<string, Partial<RollupDoc>[]>();
+  const add = (month: string, rollup: Partial<RollupDoc>) =>
+    rollupsByMonth.set(month, [...(rollupsByMonth.get(month) ?? []), rollup]);
+
+  if (ledger.get("hasRollups") === true) {
+    const [all, stored] = await Promise.all([
+      links(db).where("parentId", "==", ledgerRef.id).get(),
+      inRange(ledgerRef.collection("rollups")).get(),
+    ]);
+    const byId = new Map(all.docs.map((d) => [d.id, d.data() as SublogLink]));
+    const live = [...byId.entries()].filter(([, link]) => !link.endedAt);
+    const liveFor = new Map(live.map(([id, link]) => [link.childId, { id, link }]));
+    const frozenLive = new Set<string>();
+    for (const doc of stored.docs) {
+      const month = doc.get("month") as string;
+      const linkId = doc.get("linkId") as string;
+      const link = byId.get(linkId);
+      if (!link) continue;
+      if (!link.endedAt) {
+        if (doc.get("frozen") === true) {
+          frozenLive.add(`${linkId}__${month}`);
+          add(month, doc.data() as Partial<RollupDoc>);
+        }
+        continue;
+      }
+      const taker = liveFor.get(link.childId);
+      if (taker && taker.link.since <= month) continue;
+      add(month, doc.data() as Partial<RollupDoc>);
+    }
+    const parentMembers = (ledger.get("memberUids") as string[] | undefined) ?? [];
+    for (const [linkId, link] of live) {
+      const childRef = ledgers(db).doc(link.childId);
+      const [child, childEntries] = await Promise.all([
+        childRef.get(),
+        inRange(childRef.collection("entries")).get(),
+      ]);
+      const parentLinkId = (child.get("parentLink") as ParentLink | undefined)?.linkId;
+      if (!child.exists || parentLinkId !== linkId) continue;
+      const byMonth = new Map<string, FirebaseFirestore.DocumentData[]>();
+      for (const d of childEntries.docs) {
+        const month = d.get("month") as string;
+        byMonth.set(month, [...(byMonth.get(month) ?? []), d.data()]);
+      }
+      for (const [month, list] of byMonth) {
+        if (month < link.since || frozenLive.has(`${linkId}__${month}`)) continue;
+        const rollup = rollupFor(list, parentMembers, link.categoryId, childFixedIds(child));
+        if (rollup.entryCount > 0)
+          add(month, { month, linkId, categoryId: link.categoryId, ...rollup });
+      }
+    }
+  }
+
+  const entriesByMonth = new Map<string, FirebaseFirestore.DocumentData[]>();
+  for (const d of entries.docs) {
+    const month = d.get("month") as string;
+    entriesByMonth.set(month, [...(entriesByMonth.get(month) ?? []), d.data()]);
+  }
+  const out = new Map<string, MonthAggregate>();
+  for (const month of months) {
+    const own = entriesByMonth.get(month) ?? [];
+    const rollups = rollupsByMonth.get(month) ?? [];
+    if (!own.length && !rollups.length) continue;
+    out.set(month, freshMonth(own, rollups));
+  }
+  return out;
 };
 
 /**
