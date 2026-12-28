@@ -85,6 +85,11 @@ vi.mock("@/hooks/useGoals", () => ({
   useGoals: () => ({ open: fixtures.goals, past: [], goals: fixtures.goals, isLoading: false }),
   useGoalProgress: (goal: { id: string }) => fixtures.progress[goal.id],
 }));
+// The goals section's circles: none here (Circles.visual.test.tsx covers them).
+vi.mock("@/hooks/useCircles", () => ({
+  useCirclesAndInvites: () => ({ circles: [], invites: [], isLoading: false }),
+  useCircleMembers: () => ({ data: [], isLoading: false, isSuccess: true }),
+}));
 vi.mock("@/features/nudges/useNudges", () => ({
   useNudges: () =>
     new Map([
