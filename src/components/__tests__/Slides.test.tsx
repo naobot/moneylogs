@@ -86,6 +86,22 @@ describe("Slides", () => {
     expect(start).toHaveBeenCalled();
   });
 
+  it("offers later beside the action, which closes without it", () => {
+    expect(button("later")).toBeUndefined();
+    click("next");
+    click("next");
+    click("later");
+    expect(onClose).toHaveBeenLastCalledWith("finished");
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("no later when the last slide only has done", () => {
+    render(true, false);
+    click("next");
+    click("next");
+    expect(button("later")).toBeUndefined();
+  });
+
   it("starts from the first slide each time it opens", () => {
     click("next");
     render(false);

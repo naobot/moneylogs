@@ -47,6 +47,7 @@ describe("HomeGoalsIntro", () => {
   let root: Root;
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 10, 12));
     me.tutorials = {};
     me.onboardingPending = false;
     updateUserFields.mockClear();
@@ -85,11 +86,19 @@ describe("HomeGoalsIntro", () => {
     expect(open()).toBe(false);
     settle();
     expect(open()).toBe(true);
-    expect(heading()).toBe("introducing goals!");
+    expect(heading()).toBe("new year, new goals!");
     expect(dots()).toBe("slide 1 of 5");
     expect(updateUserFields).toHaveBeenCalledWith("doc-1", {
       "tutorials.goalsIntro": expect.anything(),
     });
+  });
+
+  it("from February 2027, the plain announcement", () => {
+    vi.setSystemTime(new Date(2027, 1, 1, 9));
+    render("/dashboard");
+    settle();
+    expect(heading()).toBe("introducing goals!");
+    expect(document.body.textContent).not.toMatch(/new year|january/i);
   });
 
   it("walks to the end and closes as finished", () => {
@@ -102,6 +111,16 @@ describe("HomeGoalsIntro", () => {
     expect(track).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledWith("goals_intro", { from: "home", result: "finished" });
     expect(where()).toBe("/goals?new");
+  });
+
+  it("later, on the last slide, closes without opening the wizard", () => {
+    render("/dashboard");
+    settle();
+    for (let i = 0; i < 4; i++) click("next");
+    click("later");
+    expect(open()).toBe(false);
+    expect(track).toHaveBeenCalledWith("goals_intro", { from: "home", result: "finished" });
+    expect(where()).toBe("/dashboard");
   });
 
   it("stays closed for the rest of the visit once skipped", () => {

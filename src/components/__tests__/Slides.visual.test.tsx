@@ -46,7 +46,7 @@ describe("Slides (visual)", () => {
     v.render(<SublogIntro isOpen from="help" onClose={() => {}} onStart={() => {}} />);
     for (let i = 0; i < 6; i++) click("next");
 
-    expect(footerButtons()).toEqual(["back", "start a sublog"]);
+    expect(footerButtons()).toEqual(["later", "back", "start a sublog"]);
     await v.sizes("last slide with action");
   });
 

@@ -9,6 +9,7 @@ import Slides, { Slide, SlidesResult } from "@/components/Slides/Slides";
 import { useCurrentUser } from "@/contexts";
 import { MOODS } from "@/features/circles/circleFeed";
 import { isPreviewBuild } from "@/features/ledger/split/intro/splitIntroRules";
+import { isNewYearCopy } from "./goalsIntroRules";
 import { updateUserFields } from "@/hooks/useUserQuery";
 import { track } from "@/utils/analytics";
 import { reportError } from "@/utils/reportError";
@@ -22,7 +23,9 @@ import "./GoalsIntro.scss";
 /**
  * "Goals": what's new and how to use it, in slides drawn from the app's own pieces (goal
  * rows with their meter and pace tick, a circle's members with their moods), with Mia's
- * eating out as the example throughout.
+ * eating out as the example throughout. Until the end of January 2027 (see isNewYearCopy)
+ * the copy ties in with the new year, with Mia's examples in January; after that it's the
+ * plain copy, with her examples in December.
  */
 
 /** Where the slides were opened from, for analytics. */
@@ -104,9 +107,9 @@ const Member = ({
 
 // ---- the slides ----------------------------------------------------------------
 
-const WELCOME_SLIDE: Slide = {
+const welcomeSlide = (newYear: boolean): Slide => ({
   id: "welcome",
-  heading: "introducing goals!",
+  heading: newYear ? "new year, new goals!" : "introducing goals!",
   art: (
     <Art>
       <div className="IntroWelcome">
@@ -117,17 +120,19 @@ const WELCOME_SLIDE: Slide = {
           <span className="IntroWelcome__new">new</span>
           <strong>goals</strong>
           <span className="IntroArt__caption">
-            eating out under $240 in december · spend 80% of last month · no taxis this month
+            {newYear
+              ? "eating out under $240 in january · spend 80% of december · no taxis this month"
+              : "eating out under $240 in december · spend 80% of last month · no taxis this month"}
           </span>
         </div>
       </div>
     </Art>
   ),
-  text: "A goal is a one-time spending target on one of your logs: a limit for a set stretch of days. Unlike a budget, it doesn't repeat: when the days are up, it's met or missed. You can also take one on together with friends, in a goal circle.",
-  example: "Goals are optional, and yours alone. The next few slides show how they work.",
-};
+  text: `${newYear ? "A new year can be a good moment to set yourself a goal or two. " : ""}A goal is a one-time spending target on one of your logs: a limit for a set stretch of days. Unlike a budget, it doesn't repeat: when the days are up, it's met or missed. You can also take one on with friends, in a goal circle.`,
+  example: `Goals are optional, and yours alone${newYear ? ": no resolutions required" : ""}. The next few slides show how they work.`,
+});
 
-const GOALS_SLIDES: ReadonlyArray<Slide> = [
+const goalsSlides = (newYear: boolean): ReadonlyArray<Slide> => [
   {
     id: "set-one",
     heading: "set one up",
@@ -155,8 +160,10 @@ const GOALS_SLIDES: ReadonlyArray<Slide> = [
     text: "Goals are in the menu and on Home. “+ new goal” asks which log, what counts (everything, some categories, or entries matching a keyword, as in search), which days, and the limit.",
     example: (
       <>
-        <b>For example:</b> Mia spent $300 eating out in November. For December she sets “eating
-        out, 80% of november”: a $240 limit.
+        <b>For example:</b>{" "}
+        {newYear
+          ? "Mia spent $300 eating out over the holidays. For January she sets “eating out, 80% of december”: a $240 limit, a gentle start to the year."
+          : "Mia spent $300 eating out in November. For December she sets “eating out, 80% of november”: a $240 limit."}
       </>
     ),
   },
@@ -182,8 +189,8 @@ const GOALS_SLIDES: ReadonlyArray<Slide> = [
     text: "Each goal fills a meter towards its limit. The tick marks how much of the time has gone: under it you're on track, past it you're ahead of pace, and over the limit, it says by how much. When the days are up, you hear whether you made it.",
     example: (
       <>
-        <b>For example:</b> halfway through December, Mia&apos;s eating out sits under the tick. Her
-        taxis are past it, so she walks home a few times.
+        <b>For example:</b> halfway through {newYear ? "January" : "December"}, Mia&apos;s eating
+        out sits under the tick. Her taxis are past it, so she walks home a few times.
       </>
     ),
   },
@@ -193,7 +200,7 @@ const GOALS_SLIDES: ReadonlyArray<Slide> = [
     art: (
       <Art>
         <span className="IntroArt__caption">
-          <b className="keep-case">december, gently</b> · sundays
+          <b className="keep-case">{newYear ? "january, gently" : "december, gently"}</b> · sundays
         </span>
         <Member name="Mia" label="less eating out" pct={42} mood="good" words="on track" />
         <Member name="Sam" label="no taxis" pct={63} mood="wobbly" words="ahead of pace" />
@@ -202,8 +209,9 @@ const GOALS_SLIDES: ReadonlyArray<Slide> = [
     text: "In a circle, a few friends each bring their own goal for the same days. You see each other's %, how it's going and a few chosen words, never amounts, logs or what counts. Check in daily or weekly with a face, and talk and cheer each other on.",
     example: (
       <>
-        <b>For example:</b> Mia starts “december, gently” with Sam and Kai, with check-ins on
-        sundays. Sam&apos;s goal is about taxis; nobody sees what he&apos;s spent.
+        <b>For example:</b> Mia starts “{newYear ? "january" : "december"}, gently” with Sam and
+        Kai, with check-ins on sundays. Sam&apos;s goal is about taxis; nobody sees what he&apos;s
+        spent.
       </>
     ),
   },
@@ -229,8 +237,10 @@ const GOALS_SLIDES: ReadonlyArray<Slide> = [
     text: "Goals are optional. They sit beside your budgets and change nothing in them, and leaving them alone is just as fine. A goal is private unless you bring it to a circle, and even then the others only see your % and your words.",
     example: (
       <>
-        <b>For example:</b> Mia sets a goal for the odd month she wants to go easier. Kai only joins
-        circles when friends ask.
+        <b>For example:</b>{" "}
+        {newYear
+          ? "Mia starts the year with a goal and sets one for the odd month after. Kai skips the resolutions and only joins circles when friends ask."
+          : "Mia sets a goal for the odd month she wants to go easier. Kai only joins circles when friends ask."}
       </>
     ),
   },
@@ -247,10 +257,13 @@ export const GoalsIntro = ({
   isOpen,
   from,
   onClose,
+  newYear = isNewYearCopy(),
 }: {
   isOpen: boolean;
   from: GoalsIntroFrom;
   onClose: () => void;
+  /** The new-year copy (by default until the end of January 2027); tests pin it. */
+  newYear?: boolean;
 }) => {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
@@ -279,7 +292,7 @@ export const GoalsIntro = ({
     <Slides
       isOpen={isOpen}
       title="goals"
-      slides={[WELCOME_SLIDE, ...GOALS_SLIDES]}
+      slides={[welcomeSlide(newYear), ...goalsSlides(newYear)]}
       onClose={close}
       action={{ text: "Set a goal", onClick: start }}
     />
