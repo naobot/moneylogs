@@ -647,4 +647,11 @@ export {
   renameCircle,
 } from "./circles";
 export { circleSharesOnMonth, circleShareOnGoal } from "./circleProgress";
+export {
+  circleMessageNotice,
+  circleMessageRemoved,
+  circleEndedNotice,
+  sendCircleCheckInReminders,
+  clearEndedCircleTalk,
+} from "./circleNotify";
 export { ensureUserDoc } from "./ensureUserDoc";

@@ -44,6 +44,16 @@ const budgetSubject = (data: Data) =>
 const spentOfBudget = (data: Data) =>
   `${money(num(data.spent), str(data.currency))} of ${money(num(data.budget), str(data.currency))}`;
 
+/** "3 of 4 met their goals" (a goal that ended with its log isn't counted). */
+export const circleOutcomeWords = (data: Data): string => {
+  const counted = num(data.counted);
+  const met = num(data.met);
+  if (!counted) return "nobody's goal could be counted";
+  if (counted === 1)
+    return met ? "the one goal counted was met" : "the one goal counted was missed";
+  return met === counted ? `all ${counted} goals met` : `${met} of ${counted} met their goals`;
+};
+
 /** What someone did to a log's split costs, after their name (keep in step with the app's). */
 export const splitChangeWords = (change: unknown): string => {
   switch (change) {
@@ -101,6 +111,23 @@ export const pushCopy = (data: Data): PushCopy | null => {
       return { title, body: `${actor} invited you to join` };
     case "split_changed":
       return { title, body: `${actor} ${splitChangeWords(data.change)}` };
+    case "circle_invite":
+      return { title, body: `${actor} asked you into a goal circle` };
+    case "circle_message": {
+      // Only a fresh note is pushed (circleNotify.ts), so this is the first since you read.
+      const excerpt = str(data.excerpt);
+      return { title, body: excerpt ? `${actor}: ${excerpt}` : `${actor} said something` };
+    }
+    case "circle_checkin_due":
+      return {
+        title,
+        body:
+          data.rhythm === "weekly"
+            ? "How's the week going? Tell the circle with a face."
+            : "How's it going today? Tell the circle with a face.",
+      };
+    case "circle_ended":
+      return { title, body: `It's over: ${circleOutcomeWords(data)}.` };
     case "goal_ended": {
       const what = str(data.what);
       const figures = `${money(num(data.spent), str(data.currency))} of ${money(num(data.limit), str(data.currency))}`;
@@ -175,11 +202,17 @@ export const deadDevices = (
 /**
  * Where a tap goes if the notification is gone by then. A split change replaces the
  * log's earlier one in the inbox, so an older push for it still opens the log
- * (PR #419 review).
+ * (PR #419 review); circle notes likewise open their circle.
  */
-export const fallbackPath = (data: Record<string, unknown>): { path?: string } =>
-  data.type === "split_changed" &&
-  typeof data.groupId === "string" &&
-  /^[A-Za-z0-9_-]{1,128}$/.test(data.groupId)
-    ? { path: `/l/${data.groupId}` }
-    : {};
+export const fallbackPath = (data: Record<string, unknown>): { path?: string } => {
+  const id =
+    typeof data.groupId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(data.groupId)
+      ? data.groupId
+      : null;
+  if (!id) return {};
+  if (data.type === "split_changed") return { path: `/l/${id}` };
+  // A circle's talk note is replaced as more is said, and its invite note goes once it's
+  // answered: an older push still opens the circle.
+  if (typeof data.type === "string" && data.type.startsWith("circle_")) return { path: `/c/${id}` };
+  return {};
+};

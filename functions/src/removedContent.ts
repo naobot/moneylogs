@@ -8,6 +8,8 @@ import {
   Transaction,
 } from "firebase-admin/firestore";
 import { audit, requireAdmin } from "./admin";
+import { talkCleanupDue } from "./circleNotifyPlan";
+import { dayIn } from "./knickknacks";
 import {
   authorIdsIn,
   type CopiedDoc,
@@ -141,8 +143,9 @@ export const adminRemovedList = onCall(
 );
 
 /**
- * Put a removed post or comment back as it was, with everything under it, and reopen
- * nothing: its reports are marked restored. A comment needs its post to still exist.
+ * Put a removed post, comment or circle message back as it was, with everything under it,
+ * and reopen nothing: its reports are marked restored. A comment needs its post to still
+ * exist; a circle message, its circle with the talk not yet cleared.
  */
 export const adminRestoreRemoved = onCall(
   withSentryCall("adminRestoreRemoved", async (request) => {
@@ -178,7 +181,30 @@ export const adminRestoreRemoved = onCall(
     // restoredAt tells the onDocumentCreated triggers (index.ts) to leave them be: no
     // fresh createdAt, no comment notifications sent again.
     const restoredAt = FieldValue.serverTimestamp();
-    for (const d of docs) await db.doc(d.path).set({ ...d.data, restoredAt });
+    if (targetType === "circleMessage") {
+      // Only into talk that's still kept: checked with the write, in one transaction,
+      // against the stamp the clean-up puts on first (circleNotify.ts clearCircleTalk).
+      // Refused, the copy stays.
+      const circleRef = target.parent.parent!;
+      await db.runTransaction(async (tx) => {
+        const circle = await tx.get(circleRef);
+        if (!circle.exists) {
+          throw new HttpsError("failed-precondition", "Its circle is gone, so it can't go back.");
+        }
+        if (
+          circle.get("talkClearedAt") ||
+          talkCleanupDue(circle.get("period")?.end, dayIn(Date.now(), "UTC"))
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "Its circle's talk has been cleared (a month after it ended), so it can't go back.",
+          );
+        }
+        for (const d of docs) tx.set(db.doc(d.path), { ...d.data, restoredAt });
+      });
+    } else {
+      for (const d of docs) await db.doc(d.path).set({ ...d.data, restoredAt });
+    }
     if (parentPost) await parentPost.update({ commentCount: FieldValue.increment(1) });
     await copyRef.delete();
 

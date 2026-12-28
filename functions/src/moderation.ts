@@ -65,6 +65,10 @@ export const MODERATION_EMAIL = defineSecret("MODERATION_EMAIL");
 const authorOf = (targetType: ReportTarget, snap: DocumentSnapshot): string | null => {
   if (!snap.exists) return null;
   if (targetType === "profile") return snap.id;
+  if (targetType === "circleMessage") {
+    const author = snap.get("authorDocId");
+    return typeof author === "string" ? author : null;
+  }
   const ref = snap.get(targetType === "post" ? "author" : "authorId") as
     | { id?: unknown }
     | undefined;
@@ -74,7 +78,7 @@ const authorOf = (targetType: ReportTarget, snap: DocumentSnapshot): string | nu
 const dayKey = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Report a post, comment or profile. Anyone signed in can report, guests too: reporting
+ * Report a post, comment, profile or circle message. Anyone signed in can report, guests too: reporting
  * is never gated on a confirmed email.
  */
 export const reportContent = onCall(
@@ -105,7 +109,14 @@ export const reportContent = onCall(
       | null;
     // Only what you can see: someone who lost access to a members-only log (or never had
     // it) gets the same answer as for something deleted.
-    if (req.targetType !== "profile") {
+    if (req.targetType === "circleMessage") {
+      // Only someone in the circle can see its talk.
+      const circle = await db.collection("circles").doc(req.targetId).get();
+      const memberUids = circle.get("memberUids");
+      if (!Array.isArray(memberUids) || !memberUids.includes(uid)) {
+        throw new HttpsError("not-found", "That's no longer there.");
+      }
+    } else if (req.targetType !== "profile") {
       const log = logId ? await db.collection("log_groups").doc(logId).get() : null;
       const viewer = {
         uid,
@@ -136,6 +147,7 @@ export const reportContent = onCall(
         targetPath,
         targetUserDocId,
         logId,
+        ...(req.targetType === "circleMessage" ? { circleId: req.targetId } : {}),
         reason: req.reason,
         ...(req.note ? { note: req.note } : {}),
         // As reported, so an edit afterwards can't hide it from the moderator.

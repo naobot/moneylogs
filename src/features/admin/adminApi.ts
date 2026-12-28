@@ -103,7 +103,7 @@ export const adminCleanupDelete = httpsCallable<
 /** One open report (functions/src/moderation.ts), with a short look at what it points at. */
 export type AdminReport = {
   id: string;
-  targetType: "post" | "comment" | "profile";
+  targetType: "post" | "comment" | "profile" | "circleMessage";
   targetPath: string;
   targetUserDocId: string;
   targetUid: string | null;
@@ -168,7 +168,7 @@ export const adminResolveReport = httpsCallable<
 /** A deleted post or comment still restorable (functions/src/removedContent.ts). */
 export type AdminRemoved = {
   id: string;
-  targetType: "post" | "comment";
+  targetType: "post" | "comment" | "circleMessage";
   targetPath: string;
   logId: string | null;
   authorName: string | null;

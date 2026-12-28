@@ -11,7 +11,9 @@ export type ReportReason = "spam" | "harassment" | "sexual_violent" | "other";
 export type ReportTarget =
   | { targetType: "post"; targetId: string }
   | { targetType: "comment"; targetId: string; commentId: string }
-  | { targetType: "profile"; targetId: string };
+  | { targetType: "profile"; targetId: string }
+  /** targetId: the circle's id. */
+  | { targetType: "circleMessage"; targetId: string; messageId: string };
 
 export const REPORT_REASONS: ReadonlyArray<{ id: ReportReason; label: string }> = [
   { id: "spam", label: "spam or scam" },

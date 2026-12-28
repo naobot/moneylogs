@@ -5,6 +5,8 @@ import Button from "@/components/Button";
 import Field from "@/components/Field";
 import Modal from "@/components/Modal";
 import FriendPicker from "@/features/invites/FriendPicker";
+import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
+import ReportModal from "@/features/moderation/ReportModal";
 import { CHEERS } from "@/features/nudges/cheers";
 import type { Circle, CircleMessage } from "@/types/circle";
 import {
@@ -21,13 +23,17 @@ export type CircleSheet =
   | { kind: "invite" }
   | { kind: "label" }
   | { kind: "rename" }
-  | { kind: "leave" };
+  | { kind: "leave" }
+  | { kind: "report"; message: CircleMessage }
+  | { kind: "block"; userDocId: string };
 
 type CircleSheetsProps = {
   sheet: CircleSheet;
   circle: Circle;
   me: { uid: string; userDocId: string };
   myLabel: string;
+  /** You've muted this circle's notifications. */
+  muted: boolean;
   /** Names by user doc id ("…" while loading). */
   nameOf: (userDocId: string) => string;
   busy?: boolean;
@@ -40,18 +46,20 @@ type CircleSheetsProps = {
   onLabel: (label: string) => void;
   onRename: (title: string) => void;
   onLeave: () => void;
+  onMute: (muted: boolean) => void;
 };
 
 /**
  * The circle page's sheets (mockups: CircleMenus): a message's (react, cheer its author
- * on, delete your own), the ⋯ menu, cheering someone on, inviting friends, your label,
- * renaming (the creator's) and leaving.
+ * on, report it or block them, delete your own), the ⋯ menu, cheering someone on,
+ * inviting friends, your label, renaming (the creator's), muting and leaving.
  */
 export const CircleSheets = ({
   sheet,
   circle,
   me,
   myLabel,
+  muted,
   nameOf,
   busy,
   onClose,
@@ -63,6 +71,7 @@ export const CircleSheets = ({
   onLabel,
   onRename,
   onLeave,
+  onMute,
 }: CircleSheetsProps) => {
   const others = circle.members.filter((id) => id !== me.userDocId);
   switch (sheet.kind) {
@@ -101,6 +110,24 @@ export const CircleSheets = ({
                   cheer {who} on…
                 </button>
               )}
+              {!mine && (
+                <>
+                  <button
+                    type="button"
+                    className="CircleSheet__row"
+                    onClick={() => onOpen({ kind: "report", message: m })}
+                  >
+                    report this message
+                  </button>
+                  <button
+                    type="button"
+                    className="CircleSheet__row CircleSheet__row--strong"
+                    onClick={() => onOpen({ kind: "block", userDocId: m.authorDocId })}
+                  >
+                    block {who}
+                  </button>
+                </>
+              )}
               {mine && (
                 <button
                   type="button"
@@ -112,6 +139,12 @@ export const CircleSheets = ({
                 </button>
               )}
             </div>
+            {!mine && (
+              <p className="CircleSheet__note">
+                Blocking hides {who}'s messages from you, and stops either of you hearing about the
+                other's. You both stay in the circle.
+              </p>
+            )}
           </Modal.Body>
         </Modal>
       );
@@ -169,6 +202,17 @@ export const CircleSheets = ({
               )}
               <button
                 type="button"
+                className="CircleSheet__row"
+                role="switch"
+                aria-checked={muted}
+                disabled={busy}
+                onClick={() => onMute(!muted)}
+              >
+                <span>{muted ? "unmute notifications" : "mute notifications"}</span>
+                <span className="CircleSheet__aside">{muted ? "muted" : ""}</span>
+              </button>
+              <button
+                type="button"
                 className="CircleSheet__row CircleSheet__row--strong"
                 onClick={() => onOpen({ kind: "leave" })}
               >
@@ -176,8 +220,9 @@ export const CircleSheets = ({
               </button>
             </div>
             <p className="CircleSheet__note">
-              Leaving keeps your goal as a private one and takes your % and label out of the circle;
-              your messages stay, under your name.
+              Muting stops the notes about the talk and the evening reminder; you still hear when
+              it's over. Leaving keeps your goal as a private one and takes your % and label out of
+              the circle; your messages stay, under your name.
             </p>
           </Modal.Body>
         </Modal>
@@ -222,6 +267,28 @@ export const CircleSheets = ({
           onClose={onClose}
           onBack={() => onOpen({ kind: "menu" })}
           onSave={onRename}
+        />
+      );
+
+    case "report":
+      return (
+        <ReportModal
+          target={{
+            targetType: "circleMessage",
+            targetId: circle.id,
+            messageId: sheet.message.id,
+          }}
+          onClose={onClose}
+          onBlock={() => onOpen({ kind: "block", userDocId: sheet.message.authorDocId })}
+        />
+      );
+
+    case "block":
+      return (
+        <BlockConfirmModal
+          userDocId={sheet.userDocId}
+          name={nameOf(sheet.userDocId)}
+          onClose={onClose}
         />
       );
 

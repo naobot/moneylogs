@@ -90,10 +90,23 @@ canvas wording differs, the code wins.
 5. **Home's goals section** lists invites and up to two open circles under the goals, as compact rows linking to
    `/c/:id`.
 
-## Not yet (circles-4)
+## Notifications, moderation and clean-up (circles-4)
 
-- Notifications: `circle_invite`, `circle_message` (one per circle while unread), `circle_checkin_due` (an evening
-  push on check-in days), `circle_ended`.
-- Report a message and block its author (the message sheet's rows in the mockup); hiding blocked members' messages.
-- Mute notifications in ⋯.
-- Deleting a circle's talk and invites 30 days after it ends.
+- `circle_invite`: one per circle (`circle_invite_{id}`), push + email; deleted when you join or decline.
+- `circle_message`: one unread note per circle, kept in step through a server-only
+  `circles/{id}/notices/{userDocId}` doc in a transaction (messages at once can't both push; a redelivered
+  event isn't counted twice; a late one only adds to the count). Deleting the quoted message (its author or a
+  moderator) empties the excerpt. A moderator's restore notifies no one and can't go into cleared talk. The first message pushes; later ones update it (count, latest speaker,
+  excerpt) without pushing; once it's read, the next message starts a fresh note. Cheers don't notify. Opening the
+  circle marks its talk and reminder notes read. Push only by default.
+- `circle_checkin_due`: hourly; 19:00–21:59 in your zone on a check-in day you haven't answered
+  (`members.lastCheckIn`, set by the server from your check-in message). Once per circle and day.
+- `circle_ended`: once every member's goal has closed: "2 of 3 met their goals" (goals that ended with their log don't
+  count).
+- Muting (⋯ → "mute notifications", `members.muted`) stops talk notes and reminders, not invites or the ending.
+- Blocks: no talk notes either way between a blocked pair; a blocked member's messages fold behind "show" (HiddenByBlock).
+  The message sheet adds "report this message" and "block {name}"; reports go to the existing admin queue as a
+  "circleMessage".
+- Daily at 04:00 UTC, circles that ended over 30 days ago lose their talk and open invites (`talkClearedAt`); the
+  page then says "The talk was cleared a month after the circle ended" and has no composer.
+- Once a circle has ended, a member with no mood shows no "no word yet".

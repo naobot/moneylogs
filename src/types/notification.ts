@@ -31,7 +31,11 @@ export type NotificationType =
   | "achievement_earned"
   | "scheduled_logged"
   | "year_review_ready"
-  | "goal_ended";
+  | "goal_ended"
+  | "circle_invite"
+  | "circle_message"
+  | "circle_checkin_due"
+  | "circle_ended";
 
 /** Which collection `groupId` points into. Missing on older docs, which are all social. */
 export type LogKind = "social" | "ledger";
@@ -234,6 +238,55 @@ export type GoalEndedNotification = Base & {
   periodEnd: string;
 };
 
+/**
+ * Goal circles (functions/src/circleNotify.ts, circles.ts). `groupId` is the circle's id
+ * and `groupName` its name; there's no logKind: they open /c/:id.
+ */
+type CircleBase = Omit<Base, "logKind"> & { logKind?: undefined };
+
+/** A friend asked you into a circle: one per circle, gone once you've answered. */
+export type CircleInviteNotification = CircleBase & {
+  type: "circle_invite";
+  actorId: string;
+  actorName: string;
+};
+
+/**
+ * What's been said since you last read the circle's note: one unread note per circle,
+ * brought up to date as more is said (only the first is pushed).
+ */
+export type CircleMessageNotification = CircleBase & {
+  type: "circle_message";
+  /** Who said the latest. */
+  actorId: string;
+  actorName: string;
+  /** Everyone it covers, latest first. */
+  actorIds?: string[];
+  count: number;
+  /**
+   * The latest message's start, or a check-in's "feeling good: …"; empty once that
+   * message was deleted.
+   */
+  excerpt: string;
+};
+
+/** Your check-in day, in your evening, and you haven't said how it's going yet. */
+export type CircleCheckInDueNotification = CircleBase & {
+  type: "circle_checkin_due";
+  rhythm: "daily" | "weekly";
+  day: string;
+};
+
+/** Every member's goal has closed: how the circle came out. */
+export type CircleEndedNotification = CircleBase & {
+  type: "circle_ended";
+  met: number;
+  /** Goals that could be counted (ones that ended with their log aren't). */
+  counted: number;
+  total: number;
+  periodEnd: string;
+};
+
 export type AppNotification =
   | FriendNotification
   | MilestoneNotification
@@ -250,7 +303,11 @@ export type AppNotification =
   | BudgetNotification
   | ScheduledLoggedNotification
   | YearReviewNotification
-  | GoalEndedNotification;
+  | GoalEndedNotification
+  | CircleInviteNotification
+  | CircleMessageNotification
+  | CircleCheckInDueNotification
+  | CircleEndedNotification;
 
 /** The notification shape for one type, even where a variant covers several types. */
 export type NotificationOf<T extends NotificationType> = AppNotification extends infer N

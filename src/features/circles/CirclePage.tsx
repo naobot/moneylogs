@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useMemo, useState } from "react";
 import cx from "classnames";
 
 import dayjs from "@/utils/configuredDayjs";
@@ -7,6 +7,7 @@ import Field from "@/components/Field";
 import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
 import { LoadingDots } from "@/components/LoadingDots";
+import HiddenByBlock from "@/features/moderation/HiddenByBlock";
 import type { ProfilesState } from "@/hooks/useProfiles";
 import { profileName } from "@/hooks/useProfiles";
 import type { CircleSay } from "@/hooks/useCircles";
@@ -43,7 +44,13 @@ export type CirclePageViewProps = {
   onOpenMessage: (message: CircleMessage) => void;
   onOpenMenu: () => void;
   onOpenCheer: () => void;
+  /** Someone you've blocked: their messages are hidden behind "show". */
+  isBlocked?: (userDocId: string) => boolean;
 };
+
+/** A blocked person's message, folded away; anyone else's as it is. */
+const MaybeHidden = ({ hidden, children }: { hidden: boolean; children: ReactNode }) =>
+  hidden ? <HiddenByBlock what="message">{children}</HiddenByBlock> : <>{children}</>;
 
 /** "1–31 jan · sundays · day 10 of 31". */
 const circleMeta = (
@@ -83,11 +90,13 @@ export const CirclePageView = ({
   onOpenMessage,
   onOpenMenu,
   onOpenCheer,
+  isBlocked = () => false,
 }: CirclePageViewProps) => {
   const { prefs, formatShortDate, formatTime } = useDateFormat();
   const label = (p: Circle["period"]) => periodLabel(p, today, prefs);
   const pace = circlePace(circle.period, today);
   const running = circlePhase(circle.period, today) === "running";
+  const ended = circlePhase(circle.period, today) === "ended";
   const moods = useMemo(() => latestMoods(messages ?? [], timezone), [messages, timezone]);
   const due =
     !!messages &&
@@ -132,7 +141,10 @@ export const CirclePageView = ({
         <ul className="CircleMembers">
           {ordered.map((m) => {
             const standing = memberStanding(m, circle.period, today);
-            const mood = moods.get(m.userDocId);
+            // The loaded talk first; past it (or once it's cleared), what the server kept.
+            const mood =
+              moods.get(m.userDocId) ??
+              (m.lastCheckIn && MOODS[m.lastCheckIn.mood] ? m.lastCheckIn : undefined);
             const name = profileName(profiles, m.userDocId);
             const profile = profiles.profiles.get(m.userDocId);
             return (
@@ -178,7 +190,8 @@ export const CirclePageView = ({
                     )}
                   </span>
                   <span className="GoalRow__detail">
-                    {standing.words} · {moodWords(mood)}
+                    {standing.words}
+                    {mood || !ended ? ` · ${moodWords(mood)}` : ""}
                   </span>
                 </span>
               </li>
@@ -193,6 +206,10 @@ export const CirclePageView = ({
           <p className="CircleTalk__empty">
             loading
             <LoadingDots label="" />
+          </p>
+        ) : circle.talkClearedAt ? (
+          <p className="CircleTalk__empty">
+            The talk was cleared a month after the circle ended. How everyone did stays above.
           </p>
         ) : messages.length === 0 ? (
           <p className="CircleTalk__empty">
@@ -222,56 +239,58 @@ export const CirclePageView = ({
                     "CircleMessage--mine": mine,
                   })}
                 >
-                  <button
-                    type="button"
-                    className="CircleMessage__open"
-                    onClick={() => onOpenMessage(m)}
-                    aria-label={`${who}'s message: react${mine ? " or delete" : " or cheer"}`}
-                  >
-                    {m.kind === "text" && (
-                      <>
-                        <span className="CircleMessage__who">
-                          {who} · {time}
-                        </span>
-                        <span className="CircleMessage__text">{m.text}</span>
-                      </>
-                    )}
-                    {m.kind === "checkIn" && m.mood && (
-                      <>
-                        <span className="CircleMessage__face" aria-hidden="true">
-                          {MOODS[m.mood]?.face}
-                        </span>
-                        <span className="CircleMessage__checkIn">
-                          <span>
-                            <strong>{mine ? "you" : who}</strong> {mine ? "are" : "is"} feeling{" "}
-                            {MOODS[m.mood]?.word ?? m.mood}
+                  <MaybeHidden hidden={!mine && isBlocked(m.authorDocId)}>
+                    <button
+                      type="button"
+                      className="CircleMessage__open"
+                      onClick={() => onOpenMessage(m)}
+                      aria-label={`${who}'s message: react${mine ? " or delete" : ", cheer or report"}`}
+                    >
+                      {m.kind === "text" && (
+                        <>
+                          <span className="CircleMessage__who">
+                            {who} · {time}
                           </span>
-                          {m.text && <span className="CircleMessage__line">{m.text}</span>}
+                          <span className="CircleMessage__text">{m.text}</span>
+                        </>
+                      )}
+                      {m.kind === "checkIn" && m.mood && (
+                        <>
+                          <span className="CircleMessage__face" aria-hidden="true">
+                            {MOODS[m.mood]?.face}
+                          </span>
+                          <span className="CircleMessage__checkIn">
+                            <span>
+                              <strong>{mine ? "you" : who}</strong> {mine ? "are" : "is"} feeling{" "}
+                              {MOODS[m.mood]?.word ?? m.mood}
+                            </span>
+                            {m.text && <span className="CircleMessage__line">{m.text}</span>}
+                          </span>
+                        </>
+                      )}
+                      {m.kind === "cheer" && (
+                        <span className="CircleMessage__cheer">
+                          {who} cheered {m.to === "all" ? "everyone" : nameOf(m.to ?? "")}:{" "}
+                          <em>{cheerWords(m.cheer)}</em>
                         </span>
-                      </>
-                    )}
-                    {m.kind === "cheer" && (
-                      <span className="CircleMessage__cheer">
-                        {who} cheered {m.to === "all" ? "everyone" : nameOf(m.to ?? "")}:{" "}
-                        <em>{cheerWords(m.cheer)}</em>
+                      )}
+                    </button>
+                    {tallies.length > 0 && (
+                      <span className="CircleMessage__reactions">
+                        {tallies.map((t) => (
+                          <button
+                            key={t.reaction}
+                            type="button"
+                            aria-pressed={t.mine}
+                            className="CircleMessage__reaction"
+                            onClick={() => onReact(m.id, t.mine ? null : t.reaction)}
+                          >
+                            {t.reaction} {t.count}
+                          </button>
+                        ))}
                       </span>
                     )}
-                  </button>
-                  {tallies.length > 0 && (
-                    <span className="CircleMessage__reactions">
-                      {tallies.map((t) => (
-                        <button
-                          key={t.reaction}
-                          type="button"
-                          aria-pressed={t.mine}
-                          className="CircleMessage__reaction"
-                          onClick={() => onReact(m.id, t.mine ? null : t.reaction)}
-                        >
-                          {t.reaction} {t.count}
-                        </button>
-                      ))}
-                    </span>
-                  )}
+                  </MaybeHidden>
                 </li>
               );
             })}
@@ -279,7 +298,7 @@ export const CirclePageView = ({
         )}
       </section>
 
-      <Composer busy={busy} onSay={onSay} onOpenCheer={onOpenCheer} />
+      {!circle.talkClearedAt && <Composer busy={busy} onSay={onSay} onOpenCheer={onOpenCheer} />}
     </div>
   );
 };

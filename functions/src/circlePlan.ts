@@ -75,6 +75,12 @@ export type CircleDoc = CircleInput & {
   members: string[];
   /** The creator's user doc id. Only they may rename it. */
   createdBy: string;
+  /**
+   * True until the talk is cleared (circleNotify.ts clearEndedCircleTalk), so the
+   * clean-up finds every circle due however late it runs. Circles made before it
+   * existed lack it and are caught by the window query instead.
+   */
+  talkKept?: true;
 };
 
 /** circles/{id}/members/{userDocId}: what the others see of one member. */
@@ -91,6 +97,8 @@ export type CircleMemberDoc = {
   lastCheckIn?: { mood: CircleMood; day: string };
   /** How their goal came out, once it's closed (goals.ts closeDueGoal). */
   outcome?: GoalStatus;
+  /** They've muted the circle: no talk notes or check-in reminders (circleNotify.ts). */
+  muted?: boolean;
 };
 
 /**

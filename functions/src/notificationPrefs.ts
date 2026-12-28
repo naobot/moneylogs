@@ -30,6 +30,10 @@ export const NOTIFICATION_PREF_DEFAULTS = {
   scheduled_logged: true,
   year_review_ready: true,
   goal_ended: true,
+  circle_invite: true,
+  circle_message: true,
+  circle_checkin_due: true,
+  circle_ended: true,
   // Per-category budget alerts are noisier than the month's total, so they're opt-in.
   budget_category: false,
 } as const;
@@ -105,6 +109,13 @@ export const EMAIL_PREF_DEFAULTS = {
   year_review_ready: false,
   // How a goal you set came out: once per goal, worth an email.
   goal_ended: true,
+  // A friend asking you into a goal circle: worth hearing about away from the app.
+  circle_invite: true,
+  // The talk and the evening's "how's it going?" are for now; goal_ended already says
+  // how your own goal went.
+  circle_message: false,
+  circle_checkin_due: false,
+  circle_ended: false,
 } as const;
 
 export type EmailPrefKey = keyof typeof EMAIL_PREF_DEFAULTS;

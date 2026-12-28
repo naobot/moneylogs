@@ -17,6 +17,8 @@ import {
   useMyCircleInvites,
 } from "@/hooks/useCircles";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
+import { useReadCircleNotes } from "@/hooks/useNotifications";
+import { useBlocks } from "@/features/moderation/useBlocks";
 import { useNow } from "@/hooks/useNow";
 import { profileName, useProfile, useProfiles } from "@/hooks/useProfiles";
 import { useToastContext } from "@/hooks/useToastContext";
@@ -104,10 +106,15 @@ const MemberView = ({ circle }: { circle: Circle }) => {
   const profiles = useProfiles(circle.members);
   const talk = useCircleTalk(circle.id, me);
   const actions = useCircleActions();
+  const blocks = useBlocks();
   const [sheet, setSheet] = useState<CircleSheet | null>(null);
   const close = useCallback(() => setSheet(null), []);
   const nameOf = (id: string) => (id === me.userDocId ? "you" : (profileName(profiles, id) ?? "…"));
-  const myLabel = members.data.find((m) => m.userDocId === me.userDocId)?.label ?? "";
+  const mine = members.data.find((m) => m.userDocId === me.userDocId);
+  const myLabel = mine?.label ?? "";
+
+  // Looking at the circle reads its talk and check-in notes as they come.
+  useReadCircleNotes(me.userDocId, circle.id);
 
   const attempt =
     (action: string, failed: string, done?: () => void) => async (run: () => Promise<unknown>) => {
@@ -124,6 +131,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
     talk.say.isLoading ||
     talk.removeMessage.isLoading ||
     talk.setLabel.isLoading ||
+    talk.setMuted.isLoading ||
     actions.leaveCircle.isLoading ||
     actions.inviteToCircle.isLoading ||
     actions.renameCircle.isLoading;
@@ -151,6 +159,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
         onOpenMessage={(message) => setSheet({ kind: "message", message })}
         onOpenMenu={() => setSheet({ kind: "menu" })}
         onOpenCheer={() => setSheet({ kind: "cheer" })}
+        isBlocked={blocks.has}
       />
       {sheet && (
         <CircleSheets
@@ -158,6 +167,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
           circle={circle}
           me={me}
           myLabel={myLabel}
+          muted={mine?.muted === true}
           nameOf={nameOf}
           busy={busy}
           onClose={close}
@@ -210,6 +220,14 @@ const MemberView = ({ circle }: { circle: Circle }) => {
               "Couldn't leave the circle. Try again in a moment.",
               () => void navigate("/goals"),
             )(() => actions.leaveCircle.mutate(circle.id))
+          }
+          onMute={(muted) =>
+            void attempt("mute", "Couldn't change that. Try again in a moment.", () =>
+              showToast(
+                muted ? "Muted: no notes about the talk or the evening reminder." : "Unmuted.",
+                "success",
+              ),
+            )(() => talk.setMuted.mutate(muted))
           }
         />
       )}

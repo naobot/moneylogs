@@ -16,6 +16,7 @@ import { requireConfirmedEmail } from "./confirmEmail";
 import { withSentryCall } from "./sentry";
 import { dayIn } from "./knickknacks";
 import { deleteTreeRootLast } from "./deleteTree";
+import { deleteCircleInvites } from "./circleNotify";
 import { MAX_OPEN_GOALS } from "./goalPlan";
 import {
   CircleDoc,
@@ -33,6 +34,7 @@ import {
   parseRenameCircle,
   validateCircle,
   validateCircleGoal,
+  circleInviteNotificationId,
 } from "./circlePlan";
 
 /**
@@ -49,6 +51,12 @@ import {
 const circles = (db: Firestore) => db.collection("circles");
 const membersOf = (ref: DocumentReference) => ref.collection("members");
 const invitesOf = (ref: DocumentReference) => ref.collection("circleInvites");
+const inviteNotification = (db: Firestore, userDocId: string, circleId: string) =>
+  db
+    .collection("users")
+    .doc(userDocId)
+    .collection("notifications")
+    .doc(circleInviteNotificationId(circleId));
 const goalsOf = (db: Firestore, userDocId: string) =>
   db.collection("users").doc(userDocId).collection("goals");
 
@@ -178,14 +186,25 @@ const sendInvites = async (
     const uid = friend.get("userId");
     if (!friend.exists || typeof uid !== "string") continue;
     invited.push(friend.id);
+    const invitedByName = (me.get("displayName") as string | undefined) ?? "someone";
     batch.set(invitesOf(circleRef).doc(friend.id), {
       userDocId: friend.id,
       uid,
       circleId: circleRef.id,
       title: circle.title,
       invitedBy: me.id,
-      invitedByName: (me.get("displayName") as string | undefined) ?? "someone",
+      invitedByName,
       createdAt: FieldValue.serverTimestamp(),
+    });
+    // One per circle in their inbox: inviting again replaces it (and doesn't push again).
+    batch.set(inviteNotification(db, friend.id, circleRef.id), {
+      type: "circle_invite",
+      groupId: circleRef.id,
+      groupName: circle.title,
+      actorId: me.id,
+      actorName: invitedByName,
+      createdAt: FieldValue.serverTimestamp(),
+      readAt: null,
     });
   }
   await batch.commit();
@@ -214,6 +233,7 @@ export const createCircle = onCall(
       memberUids: [uid],
       members: [me.id],
       createdBy: me.id,
+      talkKept: true,
     };
     const batch = db.batch();
     batch.set(circleRef, { ...doc, createdAt: FieldValue.serverTimestamp() });
@@ -348,6 +368,7 @@ export const joinCircle = onCall(
         memberUids: [...circle.memberUids, uid],
       });
       tx.delete(inviteRef);
+      tx.delete(inviteNotification(db, me.id, circleRef.id));
     });
     return { circleId: circleRef.id, goalId: goalRef.id };
   }),
@@ -360,7 +381,10 @@ export const declineCircleInvite = onCall(
     if (!req) throw new HttpsError("invalid-argument", "Expected { circleId }.");
     const db = getFirestore();
     const { me } = await signedInCaller(request.auth);
-    await invitesOf(circles(db).doc(req.circleId)).doc(me.id).delete();
+    const batch = db.batch();
+    batch.delete(invitesOf(circles(db).doc(req.circleId)).doc(me.id));
+    batch.delete(inviteNotification(db, me.id, req.circleId));
+    await batch.commit();
     return { ok: true };
   }),
 );
@@ -409,7 +433,11 @@ export const removeFromCircle = async (
     });
     return false;
   });
-  if (empty) await deleteTreeRootLast(db, circleRef);
+  if (empty) {
+    // Invites go with it, and the notes about them in their invitees' inboxes.
+    await deleteCircleInvites(db, circleRef);
+    await deleteTreeRootLast(db, circleRef);
+  }
 };
 
 /** Leave a circle. Your goal carries on as your own. */
