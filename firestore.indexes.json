@@ -159,6 +159,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "circles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "talkKept",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "period.end",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

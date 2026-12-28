@@ -75,6 +75,12 @@ export type CircleDoc = CircleInput & {
   members: string[];
   /** The creator's user doc id. Only they may rename it. */
   createdBy: string;
+  /**
+   * True until the talk is cleared (circleNotify.ts clearEndedCircleTalk), so the
+   * clean-up finds every circle due however late it runs. Circles made before it
+   * existed lack it and are caught by the window query instead.
+   */
+  talkKept?: true;
 };
 
 /** circles/{id}/members/{userDocId}: what the others see of one member. */

@@ -8,6 +8,7 @@ import {
   messageExcerpt,
   messageNotice,
   messageRecipients,
+  talkCleanupDue,
   talkCleanupRange,
 } from "./circleNotifyPlan";
 
@@ -140,5 +141,21 @@ describe("talk clean-up", () => {
   it("dates a check-in in its author's own day", () => {
     expect(checkInDay(Date.parse("2027-01-10T20:00:00Z"), "Asia/Tokyo")).toBe("2027-01-11");
     expect(checkInDay(Date.parse("2027-01-10T20:00:00Z"), "nowhere")).toBe("2027-01-10");
+  });
+});
+
+describe("talkCleanupDue", () => {
+  it("is only for circles over a month past their last day", () => {
+    expect(talkCleanupDue("2027-01-31", "2027-03-03")).toBe(true);
+    expect(talkCleanupDue("2027-01-31", "2027-03-02")).toBe(false);
+    expect(talkCleanupDue("2027-03-31", "2027-03-03")).toBe(false);
+  });
+
+  it("refuses anything that isn't a real day", () => {
+    expect(talkCleanupDue(undefined, "2027-03-03")).toBe(false);
+    expect(talkCleanupDue("", "2027-03-03")).toBe(false);
+    expect(talkCleanupDue("2027-1-31", "2027-03-03")).toBe(false);
+    expect(talkCleanupDue("2027-01-31", "Invalid Date")).toBe(false);
+    expect(talkCleanupDue("2027-13-45", "2027-03-03")).toBe(false);
   });
 });

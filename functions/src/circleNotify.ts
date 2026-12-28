@@ -19,6 +19,7 @@ import {
   messageExcerpt,
   messageNotice,
   messageRecipients,
+  talkCleanupDue,
   talkCleanupRange,
 } from "./circleNotifyPlan";
 import { dayIn } from "./knickknacks";
@@ -223,21 +224,35 @@ const remindCircle = async (
 };
 
 /**
- * Daily: a circle's talk and any invites left go CIRCLE_TALK_KEEP_DAYS after it ends
- * (talkCleanupRange). The circle and its members' outcomes stay; the circle carries
- * `talkClearedAt` so the page can say why the talk is empty.
+ * Daily: a circle's talk and any invites left go CIRCLE_TALK_KEEP_DAYS after it ends.
+ * Circles are found by `talkKept` (so missed runs catch up), plus a window
+ * (talkCleanupRange) for circles from before the marker; each is checked again with
+ * talkCleanupDue before anything goes. The circle and its members' outcomes stay; it
+ * carries `talkClearedAt` so the page can say why the talk is empty.
  */
 export const clearEndedCircleTalk = onSchedule(
   { schedule: "every day 04:00", timeZone: "UTC", timeoutSeconds: 540 },
   withSentry("clearEndedCircleTalk", async () => {
     const db = getFirestore();
-    const { from, to } = talkCleanupRange(dayIn(Date.now(), "UTC"));
-    const due = await circles(db)
-      .where("period.end", ">=", from)
-      .where("period.end", "<=", to)
-      .get();
-    for (const circle of due.docs) {
+    const today = dayIn(Date.now(), "UTC");
+    const { from, to } = talkCleanupRange(today);
+    const [marked, recent] = await Promise.all([
+      // Every circle still holding its talk that's due, however many runs were missed.
+      circles(db).where("talkKept", "==", true).where("period.end", "<=", to).get(),
+      // Circles made before talkKept existed, as they come due.
+      circles(db).where("period.end", ">=", from).where("period.end", "<=", to).get(),
+    ]);
+    const due = new Map([...recent.docs, ...marked.docs].map((d) => [d.id, d]));
+    for (const circle of due.values()) {
       if (circle.get("talkClearedAt")) continue;
+      // Never on the query's word alone: a bad range mustn't clear a recent circle.
+      if (!talkCleanupDue(circle.get("period")?.end, today)) {
+        reportError(new Error("Circle talk clean-up skipped a circle that isn't due"), {
+          action: "clear_circle_talk",
+          extra: { circleId: circle.id, today },
+        });
+        continue;
+      }
       try {
         await clearCircleTalk(db, circle.ref);
       } catch (error) {
@@ -251,7 +266,10 @@ export const clearEndedCircleTalk = onSchedule(
 export const clearCircleTalk = async (db: Firestore, circleRef: DocumentReference) => {
   await deleteCircleInvites(db, circleRef);
   await db.recursiveDelete(circleRef.collection("messages"));
-  await circleRef.update({ talkClearedAt: FieldValue.serverTimestamp() });
+  await circleRef.update({
+    talkClearedAt: FieldValue.serverTimestamp(),
+    talkKept: FieldValue.delete(),
+  });
 };
 
 /** A circle's invites, and the invite notes in their invitees' inboxes. */

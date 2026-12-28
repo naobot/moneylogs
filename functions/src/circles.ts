@@ -233,6 +233,7 @@ export const createCircle = onCall(
       memberUids: [uid],
       members: [me.id],
       createdBy: me.id,
+      talkKept: true,
     };
     const batch = db.batch();
     batch.set(circleRef, { ...doc, createdAt: FieldValue.serverTimestamp() });

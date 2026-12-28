@@ -174,6 +174,20 @@ export const talkCleanupRange = (today: string): { from: string; to: string } =>
   return { from: daysBefore(to, CIRCLE_CLEANUP_WINDOW_DAYS), to };
 };
 
+/**
+ * Whether a circle's talk may be deleted today: a second check, apart from the
+ * clean-up's query, so that a bad range can never clear a running or recent circle.
+ * The circle must have a real last day, over CIRCLE_TALK_KEEP_DAYS before today.
+ */
+export const talkCleanupDue = (periodEnd: unknown, today: string): boolean => {
+  if (typeof periodEnd !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(periodEnd)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
+  const end = Date.parse(`${periodEnd}T00:00:00Z`);
+  const now = Date.parse(`${today}T00:00:00Z`);
+  if (!Number.isFinite(end) || !Number.isFinite(now)) return false;
+  return (now - end) / 86_400_000 > CIRCLE_TALK_KEEP_DAYS;
+};
+
 /** The member's own day for a check-in's lastCheckIn (UTC without a usable zone). */
 export const checkInDay = (atMs: number, timezone: unknown): string =>
   dayIn(atMs, typeof timezone === "string" && timezone && isValidZone(timezone) ? timezone : "UTC");
