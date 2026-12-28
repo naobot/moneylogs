@@ -212,6 +212,19 @@ describe("goals (visual)", () => {
     act(() => button("next month").click());
     await v.sizes("goals · wizard · when");
     next();
+    // The limit step's reference: december (still running) and a year before.
+    act(() => button("an amount").click());
+    const amount = body().querySelector<HTMLInputElement>(".GoalWizard__detail input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        amount,
+        "30,000",
+      );
+      amount.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(body().textContent).toContain("december, the one before");
+    expect(body().textContent).toContain("That's 78% of december so far.");
+    await v.sizes("goals · wizard · limit");
     act(() => button("a percentage").click());
     next();
     expect(body().textContent).toContain("Compared with");
@@ -220,5 +233,38 @@ describe("goals (visual)", () => {
     expect(body().textContent).toContain("Eating out + Groceries under 80% of december");
     expect(body().textContent).toContain("80% of december · 30,600 JPY");
     await v.sizes("goals · wizard · check");
+  });
+
+  it("the limit step for the rest of a month: the last whole month, at its pace", async () => {
+    v.render(
+      <Modal isOpen onClose={() => {}} className="GoalSheet">
+        <Modal.Header title="new goal · step 3 of 4" />
+        <Modal.Body>
+          <GoalWizard ledgers={[personal]} today={TODAY} onCancel={() => {}} onSave={() => {}} />
+        </Modal.Body>
+      </Modal>,
+    );
+    const body = () => document.getElementById("modal-root")!;
+    const button = (text: string) =>
+      [...body().querySelectorAll("button")].find((b) =>
+        b.textContent
+          ?.replace(/\(•\)|\( \)/, "")
+          .trim()
+          .toLowerCase()
+          .startsWith(text),
+      )!;
+    const next = () =>
+      act(() =>
+        body().querySelector<HTMLButtonElement>(".Wizard__actions .Button--primary")!.click(),
+      );
+    act(() => button("categories").click());
+    act(() => body().querySelector<HTMLInputElement>(".Check input")!.click());
+    next();
+    act(() => button("rest of this month").click());
+    next();
+    // November's 41,000 JPY over 30 days, for 28–31 december's 4.
+    expect(body().textContent).toContain("november, the last whole month");
+    expect(body().textContent).toContain("at that pace, about 5,467 JPY over these 4 days");
+    await v.sizes("goals · wizard · limit · rest of month");
   });
 });

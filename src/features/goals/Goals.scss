@@ -186,6 +186,43 @@
     margin-top: ui(0.8em);
   }
 
+  // The limit step's reference point: what counts came to before, in a 1px card.
+  &__reference {
+    margin: ui(0.6em) 0 ui(0.8em);
+    padding: ui(0.5em) ui(0.7em);
+    border: var(--border-hairline) solid var(--ink);
+    font-size: type-floor(0.85em);
+
+    ul {
+      list-style: none;
+      margin: ui(0.3em) 0 0;
+      padding: 0;
+      display: grid;
+      gap: ui(0.3em);
+    }
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      column-gap: ui(0.8em);
+    }
+  }
+
+  &__referenceLabel {
+    color: var(--ink-muted);
+  }
+
+  &__referenceValue {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__referencePace {
+    flex-basis: 100%;
+    color: var(--ink-muted);
+  }
+
   &__found {
     margin-top: ui(0.6em) !important;
     font-size: type-floor(0.85em);

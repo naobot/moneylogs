@@ -3,6 +3,8 @@ import type { Goal, GoalInput } from "@/types/goal";
 import type { LedgerCategory } from "@/types/ledger";
 import {
   arrangeGoals,
+  atThatPace,
+  limitReferences,
   baselineLabel,
   outcomeWords,
   goalSentence,
@@ -152,5 +154,46 @@ describe("outcomeWords", () => {
     expect(outcomeWords({ status: "void", voidReason: "baseline" })).toBe(
       "nothing to compare with",
     );
+  });
+});
+
+describe("limitReferences", () => {
+  const today = "2026-12-28";
+
+  it("a month: the one before and a year before, as a percentage would", () => {
+    expect(
+      limitReferences({ kind: "month", start: "2027-01-01", end: "2027-01-31" }, today),
+    ).toEqual([
+      { key: "previous", start: "2026-12-01", end: "2026-12-31" },
+      { key: "lastYear", start: "2026-01-01", end: "2026-01-31" },
+    ]);
+  });
+
+  it("a year: only the one before", () => {
+    expect(
+      limitReferences({ kind: "year", start: "2027-01-01", end: "2027-12-31" }, today),
+    ).toEqual([{ key: "previous", start: "2026-01-01", end: "2026-12-31" }]);
+  });
+
+  it("the rest of a month, or your own dates: the last whole month", () => {
+    const lastMonth = [{ key: "lastMonth", start: "2026-11-01", end: "2026-11-30" }];
+    expect(limitReferences({ kind: "rest", start: today, end: "2026-12-31" }, today)).toEqual(
+      lastMonth,
+    );
+    expect(
+      limitReferences({ kind: "custom", start: "2027-01-10", end: "2027-02-20" }, today),
+    ).toEqual(lastMonth);
+    // January: the last whole month is the year before's December.
+    expect(
+      limitReferences({ kind: "rest", start: "2027-01-05", end: "2027-01-31" }, "2027-01-05"),
+    ).toEqual([{ key: "lastMonth", start: "2026-12-01", end: "2026-12-31" }]);
+  });
+});
+
+describe("atThatPace", () => {
+  it("scales a span's spending to the goal's days", () => {
+    const november = { start: "2026-11-01", end: "2026-11-30" };
+    expect(atThatPace(30000, november, { start: "2026-12-28", end: "2026-12-31" })).toBe(4000);
+    expect(atThatPace(30000, november, { start: "2027-01-01", end: "2027-02-14" })).toBe(45000);
   });
 });

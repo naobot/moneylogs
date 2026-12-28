@@ -118,6 +118,40 @@ const render = (ledgers: Ledger[], onSave = vi.fn<(g: GoalInput) => void>()) => 
 };
 
 describe("GoalWizard", () => {
+  it("shows a reference point on the limit step, whichever kind of limit", () => {
+    render([ledger("l1", "personal")]);
+    click(button("categories"));
+    click([...container.querySelectorAll<HTMLInputElement>(".Check input")][0]);
+    click(main());
+    click(button("next month"));
+    click(main());
+
+    // Before a kind is picked: the month before (still running) and a year before.
+    const reference = () => container.querySelector(".GoalWizard__reference")?.textContent;
+    expect(reference()).toContain("december, the one before");
+    expect(reference()).toContain("20,000 JPY so far");
+    expect(reference()).toContain("january 2026, a year before");
+    expect(reference()).toContain("nothing in JPY");
+
+    click(button("an amount"));
+    expect(reference()).toContain("20,000 JPY so far");
+    type(input("spend under"), "15,000");
+    expect(container.textContent).toContain(
+      "Only JPY counts toward it. That's 75% of december so far.",
+    );
+  });
+
+  it("for the rest of a month, the reference is the last whole month", () => {
+    render([ledger("l1", "personal")]);
+    click(button("total"));
+    click(main());
+    click(button("rest of this month"));
+    click(main());
+    const reference = container.querySelector(".GoalWizard__reference")?.textContent;
+    expect(reference).toContain("november, the last whole month");
+    expect(reference).toContain("nothing in JPY");
+  });
+
   it("skips the log step with one log, and saves an amount goal on categories", () => {
     const onSave = render([ledger("l1", "personal")]);
     expect(steps()).toEqual(["count", "when", "limit", "check"]);

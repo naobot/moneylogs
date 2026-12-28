@@ -16,11 +16,21 @@ import { useDateFormat } from "@/utils/dateFormat";
 import { fixedIdsOf } from "@/utils/fixedCosts";
 import { entryCategories, resolveCategory, shiftMonth } from "@/utils/ledger";
 import { formatAmount, parseAmount } from "@/utils/ledgerEntries";
-import { goalSentence, periodLabel, PRESET_NAMES, presetOf, scopeLabel } from "@/utils/goals";
+import {
+  atThatPace,
+  goalSentence,
+  LimitReference,
+  limitReferences,
+  periodLabel,
+  PRESET_NAMES,
+  presetOf,
+  scopeLabel,
+} from "@/utils/goals";
 import {
   availablePresets,
   baselineRange,
   canBeRelative,
+  daysBetween,
   earliestGoalStart,
   GoalError,
   GoalPreset,
@@ -192,10 +202,14 @@ export const GoalWizard = ({
       : null;
   const error = draft ? validateGoal(draft, today, { isNew: !editing && !joining }) : null;
 
-  // "Year" periods: the year before and a year earlier are the same year.
-  const baselines: GoalBaseline[] =
-    shownPeriod?.kind === "year" ? ["previous"] : ["previous", "lastYear"];
-  const spent = useBaselineSpent({ ledger, scope, currency, period: shownPeriod, baselines });
+  // What the limit step shows for reference, whichever kind of limit; for a whole period
+  // these are also a percentage's baselines ("year": the year before and a year earlier
+  // are the same year, so only one).
+  const references = shownPeriod ? limitReferences(shownPeriod, today) : [];
+  const baselines: GoalBaseline[] = references.flatMap((ref) =>
+    ref.key === "lastMonth" ? [] : [ref.key],
+  );
+  const spent = useReferenceSpent({ ledger, scope, currency, references });
 
   const flow: Step[] = [
     ...(editing || ledgers.length < 2 ? [] : (["log"] as Step[])),
@@ -376,6 +390,15 @@ export const GoalWizard = ({
       body = (
         <>
           <h3 className="Wizard__question">How much?</h3>
+          {shownPeriod && (
+            <LimitReferences
+              references={references}
+              spent={spent}
+              period={shownPeriod}
+              currency={currency}
+              today={today}
+            />
+          )}
           <ChoiceCards
             aria-label="Limit"
             value={limitKind}
@@ -404,7 +427,13 @@ export const GoalWizard = ({
               onCurrencyChange={setCurrency}
               extraCurrencies={ledger ? [ledger.defaultCurrency] : undefined}
               inputMode="decimal"
-              hint={`Only ${currency} counts toward it.`}
+              hint={`Only ${currency} counts toward it.${amountShare(
+                parseAmount(amount),
+                references[0],
+                spent,
+                shownPeriod,
+                today,
+              )}`}
             />
           )}
         </>
@@ -576,29 +605,115 @@ export const GoalWizard = ({
   );
 };
 
+/** What a reference is called: "november, the one before". */
+const referenceName = (ref: LimitReference, kind: GoalPeriod["kind"], today: string) => {
+  const name = periodLabel(
+    { kind: ref.key === "lastMonth" ? "month" : kind, start: ref.start, end: ref.end },
+    today,
+  );
+  // A year before always says which year: "january 2026", not a bare "january".
+  const named =
+    ref.key === "lastYear" && !name.includes(ref.start.slice(0, 4))
+      ? `${name} ${ref.start.slice(0, 4)}`
+      : name;
+  const what = {
+    previous: "the one before",
+    lastYear: "a year before",
+    lastMonth: "the last whole month",
+  }[ref.key];
+  return `${named}, ${what}`;
+};
+
 /**
- * What the period before (and a year before) came to, for the "compared with" step:
- * read from those months' summaries, or a keyword goal's entries.
+ * The limit step's reference point, whichever kind of limit: what counts came to in the
+ * period before (and a year before), or, for periods a percentage can't take, in the
+ * last whole month, with what that pace comes to over the goal's days.
  */
-const useBaselineSpent = ({
+const LimitReferences = ({
+  references,
+  spent,
+  period,
+  currency,
+  today,
+}: {
+  references: LimitReference[];
+  spent: Partial<Record<LimitReference["key"], number>>;
+  period: GoalPeriod;
+  currency: string;
+  today: string;
+}) => {
+  if (references.length === 0) return null;
+  const days = daysBetween(period.start, period.end);
+  return (
+    <div className="GoalWizard__reference" aria-live="polite">
+      <p className="GoalWizard__referenceLabel">for reference, what counts came to</p>
+      <ul>
+        {references.map((ref) => {
+          const value = spent[ref.key];
+          return (
+            <li key={ref.key}>
+              <span>{referenceName(ref, period.kind, today)}</span>
+              <span className="GoalWizard__referenceValue">
+                {value === undefined
+                  ? "…"
+                  : value === 0
+                    ? `nothing in ${currency}`
+                    : `${formatAmount(value, currency)}${ref.end >= today ? " so far" : ""}`}
+              </span>
+              {ref.key === "lastMonth" && value !== undefined && value > 0 && (
+                <span className="GoalWizard__referencePace">
+                  at that pace, about{" "}
+                  {formatAmount(Math.round(atThatPace(value, ref, period)), currency)} over{" "}
+                  {days === 1 ? "this day" : `these ${days} days`}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+/** " That's 82% of november." under the amount, against the first reference. */
+const amountShare = (
+  amount: number,
+  ref: LimitReference | undefined,
+  spent: Partial<Record<LimitReference["key"], number>>,
+  period: GoalPeriod | null,
+  today: string,
+): string => {
+  const value = ref ? spent[ref.key] : undefined;
+  if (!ref || !period || !value || !(amount > 0)) return "";
+  const base = ref.key === "lastMonth" ? atThatPace(value, ref, period) : value;
+  if (!(base > 0)) return "";
+  const name = periodLabel(
+    { kind: ref.key === "lastMonth" ? "month" : period.kind, start: ref.start, end: ref.end },
+    today,
+  );
+  const pct = Math.round((amount / base) * 100);
+  return ref.key === "lastMonth"
+    ? ` That's ${pct}% of ${name}'s pace.`
+    : ` That's ${pct}% of ${name}${ref.end >= today ? " so far" : ""}.`;
+};
+
+/**
+ * What the limit step's references came to (the period before and a year before, which
+ * are also a percentage's baselines, or the last whole month): read from those months'
+ * summaries, or a keyword goal's entries.
+ */
+const useReferenceSpent = ({
   ledger,
   scope,
   currency,
-  period,
-  baselines,
+  references,
 }: {
   ledger: Ledger | undefined;
   scope: GoalScope | null;
   currency: string;
-  period: GoalPeriod | null;
-  baselines: GoalBaseline[];
-}): Partial<Record<GoalBaseline, number>> => {
-  const ranges = period
-    ? baselines.flatMap((b) => {
-        const r = baselineRange(period, b);
-        return r ? [[b, r] as const] : [];
-      })
-    : [];
+  references: LimitReference[];
+}): Partial<Record<LimitReference["key"], number>> => {
+  const ranges = references.map((ref) => [ref.key, ref] as const);
   const months = ranges.flatMap(([, r]) => monthsOf(r.start, r.end)).sort();
   const from = months[0] ?? "0000-00";
   const to = months[months.length - 1] ?? "0000-00";

@@ -7,9 +7,13 @@ import { formatShortDate } from "@/utils/dateFormat";
 import type { DisplayPrefs } from "@/utils/displayPrefs";
 import {
   baselineRange,
+  canBeRelative,
+  daysBetween,
+  daysInMonthKey,
   GoalPreset,
   GoalProgress,
   resolvePreset,
+  shiftMonthKey,
 } from "../../functions/src/goalPlan";
 
 /**
@@ -148,3 +152,43 @@ export const outcomeWords = (result: { status: keyof typeof OUTCOME_WORDS; voidR
   result.status === "void" && result.voidReason === "baseline"
     ? "nothing to compare with"
     : OUTCOME_WORDS[result.status];
+
+/**
+ * A span of days the limit step shows for reference: what the goal's scope came to then.
+ * "previous" and "lastYear" are a percentage's baselines; "lastMonth" stands in for
+ * periods that can't take a percentage (the rest of a month or year, your own dates).
+ */
+export type LimitReference = {
+  key: "previous" | "lastYear" | "lastMonth";
+  start: string;
+  end: string;
+};
+
+/**
+ * What the limit step compares with, whichever kind of limit is picked: for a whole
+ * month, quarter or year, the one before and (but for years) the same one a year before,
+ * as a percentage would; otherwise the last whole month before today's.
+ */
+export const limitReferences = (period: GoalPeriod, today: string): LimitReference[] => {
+  if (canBeRelative(period)) {
+    const keys =
+      period.kind === "year" ? (["previous"] as const) : (["previous", "lastYear"] as const);
+    return keys.flatMap((key) => {
+      const range = baselineRange(period, key);
+      return range ? [{ key, ...range }] : [];
+    });
+  }
+  const month = shiftMonthKey(today.slice(0, 7), -1);
+  const last = `${month}-${String(daysInMonthKey(month)).padStart(2, "0")}`;
+  return [{ key: "lastMonth", start: `${month}-01`, end: last }];
+};
+
+/** What `spent` over `ref` comes to over the goal's own days, at the same daily pace. */
+export const atThatPace = (
+  spent: number,
+  ref: Pick<LimitReference, "start" | "end">,
+  period: Pick<GoalPeriod, "start" | "end">,
+): number =>
+  Math.round(
+    ((spent * daysBetween(period.start, period.end)) / daysBetween(ref.start, ref.end)) * 100,
+  ) / 100;
