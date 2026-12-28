@@ -411,6 +411,68 @@ service cloud.firestore {
       // The year in review, built and cached by getYearReview; the owner only reads it.
       allow read: if ownsUserDoc(userDocId);
     }
+    // Goals (functions/src/goalPlan.ts): one-time spending targets on one of the owner's
+    // financial logs, private to the owner. The owner writes what they set; `closesAt`
+    // and `result` are the server's. Once closed (`result`), a goal can only be deleted.
+    // The form checks what rules can't: the period's shape, its start, MAX_OPEN_GOALS.
+    match /users/{userDocId}/goals/{goalId} {
+      function validGoalScope(s) {
+        return s is map
+          && ((s.kind == 'total'
+                && s.keys().hasOnly(['kind', 'everydayOnly'])
+                && (!('everydayOnly' in s) || s.everydayOnly is bool))
+            || (s.kind == 'categories'
+                && s.keys().hasOnly(['kind', 'categoryIds'])
+                && s.categoryIds is list
+                && s.categoryIds.size() >= 1 && s.categoryIds.size() <= 30)
+            || (s.kind == 'keyword'
+                && s.keys().hasOnly(['kind', 'query'])
+                && s.query is string && s.query.size() >= 1 && s.query.size() <= 100));
+      }
+      function validGoalPeriod(p) {
+        return p is map
+          && p.keys().hasOnly(['kind', 'start', 'end']) && p.keys().hasAll(['kind', 'start', 'end'])
+          && p.kind in ['month', 'quarter', 'year', 'rest', 'custom']
+          && p.start is string && p.start.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && p.end is string && p.end.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && p.start <= p.end;
+      }
+      // A relative target needs a whole calendar period to compare with (canBeRelative).
+      function validGoalTarget(t, p) {
+        return t is map
+          && ((t.kind == 'amount'
+                && t.keys().hasOnly(['kind', 'amount']) && validAmount(t.amount))
+            || (t.kind == 'relative'
+                && t.keys().hasOnly(['kind', 'percent', 'baseline'])
+                && (t.percent is int || t.percent is float)
+                && t.percent > 0 && t.percent <= 1000
+                && t.baseline in ['previous', 'lastYear']
+                && p.kind in ['month', 'quarter', 'year']));
+      }
+      function validGoal(d) {
+        return d.keys().hasOnly(['ledgerId', 'scope', 'currency', 'period', 'target',
+                                 'createdAt', 'updatedAt', 'closesAt', 'result'])
+          && d.ledgerId is string && d.ledgerId.size() > 0 && d.ledgerId.size() <= 64
+          && d.currency is string && d.currency.matches('^[A-Z]{3}$')
+          && validGoalScope(d.scope)
+          && validGoalPeriod(d.period)
+          && validGoalTarget(d.target, d.period)
+          && d.updatedAt == request.time;
+      }
+
+      allow read, delete: if ownsUserDoc(userDocId);
+      allow create: if ownsUserDoc(userDocId)
+        && request.resource.data.keys().hasOnly(['ledgerId', 'scope', 'currency', 'period',
+                                                 'target', 'createdAt', 'updatedAt'])
+        && validGoal(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && isLedgerMember(request.resource.data.ledgerId);
+      allow update: if ownsUserDoc(userDocId)
+        && !('result' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['scope', 'currency', 'period', 'target', 'updatedAt'])
+        && validGoal(request.resource.data);
+    }
     match /users/{userDocId}/knickknacks/{findId} {
       // Owner only: how many of anything someone has is private. Other people see the
       // shelves/ mirror instead, which lists each kept item once. The one exception: a

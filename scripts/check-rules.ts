@@ -1200,6 +1200,109 @@ async function main() {
     getDoc(doc(db, "users", alice.id, "blocks", mallory.id)),
   );
 
+  // Goals (functions/src/goalPlan.ts): the owner's own, on a log they're in; closesAt and
+  // result are the server's.
+  console.log("\ngoals");
+  await signInAs(alice);
+  const goalLog = doc(collection(db, "ledgers"));
+  await setDoc(goalLog, {
+    title: "goals",
+    max_participants: 3,
+    members: [alice.ref],
+    memberUids: [alice.uid],
+    categories: [{ id: "food", name: "Food", order: 0 }],
+    defaultCurrency: "JPY",
+    createdAt: serverTimestamp(),
+    createdBy: alice.uid,
+  });
+  const goalData = (overrides: Record<string, unknown> = {}) => ({
+    ledgerId: goalLog.id,
+    scope: { kind: "categories", categoryIds: ["food"] },
+    currency: "JPY",
+    period: { kind: "month", start: "2027-01-01", end: "2027-01-31" },
+    target: { kind: "amount", amount: 30000 },
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+  const goals = collection(db, "users", alice.id, "goals");
+  const goalRef = doc(goals);
+  await allowed("setting a goal on your own log", () => setDoc(goalRef, goalData()));
+  await allowed("a relative goal on everyday spending", () =>
+    addDoc(
+      goals,
+      goalData({
+        scope: { kind: "total", everydayOnly: true },
+        target: { kind: "relative", percent: 80, baseline: "previous" },
+      }),
+    ),
+  );
+  await allowed("a keyword goal", () =>
+    addDoc(goals, goalData({ scope: { kind: "keyword", query: "coffee OR cafe -beans" } })),
+  );
+  await denied("a keyword goal with nothing to look for", () =>
+    addDoc(goals, goalData({ scope: { kind: "keyword", query: "" } })),
+  );
+  await allowed("reading your goals", () => getDocs(goals));
+  await allowed("changing a goal's amount", () =>
+    updateDoc(goalRef, { target: { kind: "amount", amount: 25000 }, updatedAt: serverTimestamp() }),
+  );
+  await denied("a goal on a log you're not in", () =>
+    addDoc(goals, goalData({ ledgerId: "missing-log" })),
+  );
+  await denied("a relative goal on days of your own", () =>
+    addDoc(
+      goals,
+      goalData({
+        period: { kind: "custom", start: "2027-01-01", end: "2027-02-14" },
+        target: { kind: "relative", percent: 80, baseline: "previous" },
+      }),
+    ),
+  );
+  await denied("a goal that ends before it starts", () =>
+    addDoc(goals, goalData({ period: { kind: "custom", start: "2027-02-01", end: "2027-01-01" } })),
+  );
+  await denied("a goal with no categories", () =>
+    addDoc(goals, goalData({ scope: { kind: "categories", categoryIds: [] } })),
+  );
+  await denied("a goal with its own result", () =>
+    addDoc(goals, goalData({ result: { status: "met", spent: 0, limit: 1 } })),
+  );
+  await denied("moving a goal to another log", () =>
+    updateDoc(goalRef, { ledgerId: "elsewhere", updatedAt: serverTimestamp() }),
+  );
+  await denied("pushing back when a goal closes", () =>
+    updateDoc(goalRef, { closesAt: Timestamp.now(), updatedAt: serverTimestamp() }),
+  );
+  await denied("marking your own goal met", () =>
+    updateDoc(goalRef, {
+      result: { status: "met", spent: 0, limit: 1 },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  const closedRef = doc(goals);
+  await ownerWrite(closedRef.path, {
+    ledgerId: goalLog.id,
+    scope: { kind: "total" },
+    currency: "JPY",
+    period: { kind: "month", start: "2026-11-01", end: "2026-11-30" },
+    target: { kind: "amount", amount: 1 },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    result: { status: "missed", spent: 2, limit: 1, closedAt: new Date() },
+  });
+  await denied("changing a goal once it's closed", () =>
+    updateDoc(closedRef, { target: { kind: "amount", amount: 5 }, updatedAt: serverTimestamp() }),
+  );
+  await allowed("deleting a closed goal", () => deleteDoc(closedRef));
+  await signInAs(mallory);
+  await denied("reading someone else's goals", () => getDocs(goals));
+  await denied("setting a goal for someone else", () =>
+    addDoc(collection(db, "users", alice.id, "goals"), goalData()),
+  );
+  await signInAs(alice);
+  await allowed("deleting a goal", () => deleteDoc(goalRef));
+
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");
   process.exit(failures ? 1 : 0);
 }
