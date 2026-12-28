@@ -97,7 +97,19 @@ export const circleSharesOnMonth = onDocumentWritten(
   withSentry("circleSharesOnMonth", async (event) => {
     const { ledgerId, month } = event.params;
     const db = getFirestore();
-    const goals = await db.collectionGroup("goals").where("circleLedgerId", "==", ledgerId).get();
+    let goals: FirebaseFirestore.QuerySnapshot;
+    try {
+      goals = await db.collectionGroup("goals").where("circleLedgerId", "==", ledgerId).get();
+    } catch (err) {
+      // FAILED_PRECONDITION: the circleLedgerId index isn't built yet (just deployed).
+      // This runs on every month write in the app, so don't flood Sentry meanwhile;
+      // shares catch up at the next write once the index is there.
+      if ((err as { code?: unknown }).code === 9) {
+        console.warn("circleSharesOnMonth: circleLedgerId index not ready");
+        return;
+      }
+      throw err;
+    }
     for (const goal of goals.docs) {
       if (goal.get("result") || !monthBearsOn(goalInput(goal.data()), month)) continue;
       try {
