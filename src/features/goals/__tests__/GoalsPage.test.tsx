@@ -34,6 +34,12 @@ vi.mock("@/hooks/useGoals", () => ({
   useLedgerEntriesBetween: () => ({ isSuccess: true, isError: false, data: [] }),
 }));
 
+vi.mock("@/hooks/useCircles", () => ({
+  useCirclesAndInvites: () => ({ circles: [], invites: [], isLoading: false }),
+  useCircleMembers: () => ({ data: [], isLoading: false, isSuccess: true }),
+  useCircleActions: () => ({}),
+}));
+
 import { GoalsPage } from "@/features/goals/GoalsPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

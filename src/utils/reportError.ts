@@ -7,6 +7,7 @@ export type Feature =
   | "onboarding"
   | "default_currency"
   | "goals"
+  | "circles"
   | "currencies"
   | "personal_ledger"
   | "ledger_tour"

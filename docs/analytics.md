@@ -67,6 +67,13 @@ amounts or free text.
 | `goal_created`           | A goal set (src/features/goals)                                      | `scope`, `period`, `target`                                                                                                                                                                                                                         |
 | `goal_edited`            | An open goal changed                                                 | `scope`, `period`, `target`                                                                                                                                                                                                                         |
 | `goal_deleted`           | A goal removed, open or past                                         | `open`                                                                                                                                                                                                                                              |
+| `circle_created` | A goal circle started (src/features/circles) | `rhythm`, `invited_friends` |
+| `circle_joined` | Joined a goal circle from an invite | — |
+| `circle_left` | Left a goal circle | — |
+| `circle_invite_declined` | Turned down a circle invite | — |
+| `circle_invited` | Invited more friends into a circle | `invited_friends` |
+| `circle_message_sent` | Said something in a circle: text, how it's going, or a cheer | `kind` |
+| `circle_reacted` | Reacted to a circle message | — |
 | `schedule_payment`       | Scheduled payment set up, paused, resumed or removed                 | `action`, `repeat`                                                                                                                                                                                                                                  |
 | `remove_budget`          | A category's monthly budget removed                                  | —                                                                                                                                                                                                                                                   |
 | `monthly_total`          | A log's monthly total set or removed                                 | `action` (`set`, `remove`)                                                                                                                                                                                                                          |

@@ -1,0 +1,381 @@
+import { FormEvent, useMemo, useState } from "react";
+import cx from "classnames";
+
+import dayjs from "@/utils/configuredDayjs";
+import Avatar from "@/components/Avatar";
+import Field from "@/components/Field";
+import SectionLabel from "@/components/SectionLabel";
+import TitleBar from "@/components/TitleBar";
+import { LoadingDots } from "@/components/LoadingDots";
+import type { ProfilesState } from "@/hooks/useProfiles";
+import { profileName } from "@/hooks/useProfiles";
+import type { CircleSay } from "@/hooks/useCircles";
+import type { Circle, CircleMember, CircleMessage, CircleMood } from "@/types/circle";
+import { useDateFormat } from "@/utils/dateFormat";
+import { periodLabel } from "@/utils/goals";
+import { checkInDue, circlePace, MAX_CIRCLE_MESSAGE } from "../../../functions/src/circlePlan";
+import {
+  checkedInOn,
+  cheerWords,
+  feedItems,
+  latestMoods,
+  LatestMood,
+  MOOD_ORDER,
+  MOODS,
+  reactionTallies,
+} from "./circleFeed";
+import { checkInQuestion, circlePhase, memberStanding, rhythmLabel } from "./circleWords";
+
+import "./Circles.scss";
+
+export type CirclePageViewProps = {
+  circle: Circle;
+  members: ReadonlyArray<CircleMember>;
+  /** undefined while the talk is loading. */
+  messages: ReadonlyArray<CircleMessage> | undefined;
+  profiles: ProfilesState;
+  me: { uid: string; userDocId: string };
+  today: string;
+  timezone?: string | null;
+  busy?: boolean;
+  onSay: (what: CircleSay) => Promise<void> | void;
+  onReact: (messageId: string, reaction: string | null) => void;
+  onOpenMessage: (message: CircleMessage) => void;
+  onOpenMenu: () => void;
+  onOpenCheer: () => void;
+};
+
+/** "1–31 jan · sundays · day 10 of 31". */
+const circleMeta = (
+  circle: Circle,
+  today: string,
+  label: (p: Circle["period"]) => string,
+): string => {
+  const phase = circlePhase(circle.period, today);
+  const days = dayjs(circle.period.end).diff(circle.period.start, "day") + 1;
+  const day = dayjs(today).diff(circle.period.start, "day") + 1;
+  const where =
+    phase === "upcoming"
+      ? `starts in ${dayjs(circle.period.start).diff(today, "day")} days`
+      : phase === "ended"
+        ? "ended"
+        : `day ${day} of ${days}`;
+  return `${label(circle.period)} · ${rhythmLabel(circle.rhythm, circle.weekday)} · ${where}`;
+};
+
+/**
+ * A goal circle (mockups: CirclePage): its name and days in the title bar, "how's it
+ * going?" when it's asked today, everyone in it (a mood in a bubble over their avatar,
+ * their own label, the % of their limit against today's pace, on track or not), and the
+ * talk: messages, check-ins and cheers with reactions, oldest first, with a composer.
+ */
+export const CirclePageView = ({
+  circle,
+  members,
+  messages,
+  profiles,
+  me,
+  today,
+  timezone,
+  busy,
+  onSay,
+  onReact,
+  onOpenMessage,
+  onOpenMenu,
+  onOpenCheer,
+}: CirclePageViewProps) => {
+  const { prefs, formatShortDate, formatTime } = useDateFormat();
+  const label = (p: Circle["period"]) => periodLabel(p, today, prefs);
+  const pace = circlePace(circle.period, today);
+  const running = circlePhase(circle.period, today) === "running";
+  const moods = useMemo(() => latestMoods(messages ?? [], timezone), [messages, timezone]);
+  const due =
+    !!messages &&
+    checkInDue(circle, today) &&
+    !checkedInOn(messages, me.userDocId, today, timezone);
+  const nameOf = (id: string) => (id === me.userDocId ? "you" : (profileName(profiles, id) ?? "…"));
+  const ordered = [...members].sort(
+    (a, b) =>
+      Number(b.userDocId === me.userDocId) - Number(a.userDocId === me.userDocId) ||
+      circle.members.indexOf(a.userDocId) - circle.members.indexOf(b.userDocId),
+  );
+  const dayWord = (day: string) =>
+    day === today
+      ? "today"
+      : day === dayjs(today).subtract(1, "day").format("YYYY-MM-DD")
+        ? "yesterday"
+        : formatShortDate(dayjs(day)).toLowerCase();
+  const moodWords = (m: LatestMood | undefined) =>
+    m ? `${MOODS[m.mood].word}, ${m.day ? dayWord(m.day) : "today"}` : "no word yet";
+
+  return (
+    <div className="Window CirclePage">
+      <TitleBar
+        title={<span className="keep-case">{circle.title}</span>}
+        titleText={circle.title}
+        meta={circleMeta(circle, today, label)}
+      >
+        <TitleBar.Action label="circle menu" glyph="⋯" onClick={onOpenMenu} />
+      </TitleBar>
+      <p className="CirclePage__meta">{circleMeta(circle, today, label)}</p>
+
+      {due && <CheckInCard rhythm={circle.rhythm} busy={busy} onSay={onSay} />}
+
+      <section aria-labelledby="circle-members">
+        <SectionLabel
+          id="circle-members"
+          count={members.length}
+          aside={running ? <span className="CirclePage__pace">pace today {pace}%</span> : undefined}
+        >
+          in it
+        </SectionLabel>
+        <ul className="CircleMembers">
+          {ordered.map((m) => {
+            const standing = memberStanding(m, circle.period, today);
+            const mood = moods.get(m.userDocId);
+            const name = profileName(profiles, m.userDocId);
+            const profile = profiles.profiles.get(m.userDocId);
+            return (
+              <li
+                key={m.userDocId}
+                className={cx("CircleMember", { "CircleMember--over": standing.over })}
+              >
+                <span className="CircleMember__who" aria-hidden="true">
+                  <span
+                    className={cx("CircleMember__bubble", { "CircleMember__bubble--empty": !mood })}
+                  >
+                    {mood ? MOODS[mood.mood].face : ""}
+                  </span>
+                  <Avatar avatar={profile?.avatar} name={name} size={30} />
+                </span>
+                <span className="CircleMember__body">
+                  <span className="CircleMember__top">
+                    <span className="CircleMember__name">
+                      <strong>
+                        {name ?? "…"}
+                        {m.userDocId === me.userDocId ? " (you)" : ""}
+                      </strong>
+                      {" · "}
+                      <span className="keep-case">{m.label}</span>
+                    </span>
+                    <span className={cx("GoalRow__pct", { "GoalRow__pct--over": standing.over })}>
+                      {standing.pct === null ? "" : `${standing.pct}%`}
+                    </span>
+                  </span>
+                  <span
+                    className={cx("GoalRow__track", {
+                      "GoalRow__track--over": standing.over,
+                      "GoalRow__track--upcoming": !running && !m.outcome,
+                    })}
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="GoalRow__fill"
+                      style={{ width: `${Math.min(100, standing.pct ?? 0)}%` }}
+                    />
+                    {running && !m.outcome && (
+                      <span className="GoalRow__pace" style={{ left: `${pace}%` }} />
+                    )}
+                  </span>
+                  <span className="GoalRow__detail">
+                    {standing.words} · {moodWords(mood)}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section aria-labelledby="circle-talk" className="CircleTalk">
+        <SectionLabel id="circle-talk">talk</SectionLabel>
+        {messages === undefined ? (
+          <p className="CircleTalk__empty">
+            loading
+            <LoadingDots label="" />
+          </p>
+        ) : messages.length === 0 ? (
+          <p className="CircleTalk__empty">
+            Nothing said yet. Say hello, or cheer someone on with ♡.
+          </p>
+        ) : (
+          <ol className="CircleTalk__list">
+            {feedItems(messages, timezone, today).map((item) => {
+              if (item.kind === "day") {
+                return (
+                  <li key={item.key} className="CircleTalk__day">
+                    {dayWord(item.day)}
+                  </li>
+                );
+              }
+              const m = item.message;
+              const mine = m.authorDocId === me.userDocId;
+              const who = nameOf(m.authorDocId);
+              const time = m.createdAt?.toMillis
+                ? formatTime(dayjs(m.createdAt.toMillis()).tz(timezone || undefined))
+                : "";
+              const tallies = reactionTallies(m.reactions, me.uid);
+              return (
+                <li
+                  key={item.key}
+                  className={cx("CircleMessage", `CircleMessage--${m.kind}`, {
+                    "CircleMessage--mine": mine,
+                  })}
+                >
+                  <button
+                    type="button"
+                    className="CircleMessage__open"
+                    onClick={() => onOpenMessage(m)}
+                    aria-label={`${who}'s message: react${mine ? " or delete" : " or cheer"}`}
+                  >
+                    {m.kind === "text" && (
+                      <>
+                        <span className="CircleMessage__who">
+                          {who} · {time}
+                        </span>
+                        <span className="CircleMessage__text">{m.text}</span>
+                      </>
+                    )}
+                    {m.kind === "checkIn" && m.mood && (
+                      <>
+                        <span className="CircleMessage__face" aria-hidden="true">
+                          {MOODS[m.mood]?.face}
+                        </span>
+                        <span className="CircleMessage__checkIn">
+                          <span>
+                            <strong>{mine ? "you" : who}</strong> {mine ? "are" : "is"} feeling{" "}
+                            {MOODS[m.mood]?.word ?? m.mood}
+                          </span>
+                          {m.text && <span className="CircleMessage__line">{m.text}</span>}
+                        </span>
+                      </>
+                    )}
+                    {m.kind === "cheer" && (
+                      <span className="CircleMessage__cheer">
+                        {who} cheered {m.to === "all" ? "everyone" : nameOf(m.to ?? "")}:{" "}
+                        <em>{cheerWords(m.cheer)}</em>
+                      </span>
+                    )}
+                  </button>
+                  {tallies.length > 0 && (
+                    <span className="CircleMessage__reactions">
+                      {tallies.map((t) => (
+                        <button
+                          key={t.reaction}
+                          type="button"
+                          aria-pressed={t.mine}
+                          className="CircleMessage__reaction"
+                          onClick={() => onReact(m.id, t.mine ? null : t.reaction)}
+                        >
+                          {t.reaction} {t.count}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      <Composer busy={busy} onSay={onSay} onOpenCheer={onOpenCheer} />
+    </div>
+  );
+};
+
+/** "how's it going?": five faces, a line if you like, post. */
+const CheckInCard = ({
+  rhythm,
+  busy,
+  onSay,
+}: {
+  rhythm: Circle["rhythm"];
+  busy?: boolean;
+  onSay: CirclePageViewProps["onSay"];
+}) => {
+  const [mood, setMood] = useState<CircleMood | null>(null);
+  const [line, setLine] = useState("");
+  const post = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!mood || busy) return;
+    await onSay({ kind: "checkIn", mood, text: line });
+  };
+  return (
+    <form className="CheckInCard" onSubmit={post} aria-labelledby="circle-checkin">
+      <h2 id="circle-checkin" className="CheckInCard__question">
+        {checkInQuestion(rhythm)}
+      </h2>
+      <div role="radiogroup" aria-label="How it's going" className="CheckInCard__moods">
+        {MOOD_ORDER.map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={mood === m}
+            className="CheckInCard__mood"
+            onClick={() => setMood(m)}
+          >
+            <strong aria-hidden="true">{MOODS[m].face}</strong>
+            <span>{MOODS[m].word}</span>
+          </button>
+        ))}
+      </div>
+      <Field
+        label="a line, if you like"
+        value={line}
+        maxLength={MAX_CIRCLE_MESSAGE}
+        onChange={(e) => setLine(e.target.value)}
+        autoComplete="off"
+      />
+      <button type="submit" className="CheckInCard__post" disabled={!mood || busy}>
+        post
+      </button>
+    </form>
+  );
+};
+
+/** ♡ for a cheer, the line, send. */
+const Composer = ({
+  busy,
+  onSay,
+  onOpenCheer,
+}: {
+  busy?: boolean;
+  onSay: CirclePageViewProps["onSay"];
+  onOpenCheer: () => void;
+}) => {
+  const [text, setText] = useState("");
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = text.trim();
+    if (!clean || busy) return;
+    await onSay({ kind: "text", text: clean });
+    setText("");
+  };
+  return (
+    <form className="CircleComposer" onSubmit={send}>
+      <button
+        type="button"
+        className="CircleComposer__cheer"
+        aria-label="Send a cheer"
+        title="Send a cheer"
+        onClick={onOpenCheer}
+      >
+        ♡
+      </button>
+      <input
+        type="text"
+        className="CircleComposer__input"
+        aria-label="Message"
+        placeholder="say something…"
+        maxLength={MAX_CIRCLE_MESSAGE}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="CircleComposer__send" disabled={!text.trim() || busy}>
+        send
+      </button>
+    </form>
+  );
+};
