@@ -347,7 +347,9 @@ export const NOTIFICATION_TYPES: Specs = {
     icon: "star",
     describe: (n) =>
       n.status === "void"
-        ? ["a goal ended: its log isn't open to you any more"]
+        ? n.voidReason === "baseline"
+          ? ["a goal ended: ", { keep: n.what }, " had nothing to compare with"]
+          : ["a goal ended: its log isn't open to you any more"]
         : [n.status === "met" ? "goal met: " : "goal missed: ", { keep: n.what }],
     detail: (n) =>
       n.status === "void"

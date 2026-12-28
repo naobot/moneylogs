@@ -19,7 +19,7 @@ import {
 } from "./goalPlan";
 import { fixedCategoryIds } from "./ledgerBudget";
 import { recomputeMonth } from "./ledgerMonths";
-import { syncLiveRollups } from "./sublogs";
+import { handoverPending, syncLiveRollups } from "./sublogs";
 import { reportError, withSentry } from "./sentry";
 
 /** Goals closed per hourly run. Anything left over is still due next hour. */
@@ -81,15 +81,23 @@ const readSpending = async (db: Firestore, ledgerRef: DocumentReference, goal: G
       .where("month", ">=", months[0])
       .where("month", "<=", months[months.length - 1])
       .get();
-    return { byMonth: {}, entries: entries.docs.map((d) => d.data() as GoalEntry) };
+    return {
+      byMonth: {},
+      entries: entries.docs.map((d) => d.data() as GoalEntry),
+      settled: true,
+    };
   }
   const byMonth: Record<string, GoalMonth | null> = {};
   for (const month of months) {
     await syncLiveRollups(db, ledgerRef.id, month);
     const aggregate = await recomputeMonth(db, ledgerRef, month);
+    // A relink part-way through its handover counts the sublog twice: wait for it.
+    if (await handoverPending(db, ledgerRef.id, month)) {
+      return { byMonth, entries: [] as GoalEntry[], settled: false };
+    }
     byMonth[month] = aggregate as GoalMonth;
   }
-  return { byMonth, entries: [] as GoalEntry[] };
+  return { byMonth, entries: [] as GoalEntry[], settled: true };
 };
 
 /**
@@ -136,7 +144,8 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
   const categories = logAvailable ? (ledger.get("categories") ?? []) : [];
   const spending = logAvailable
     ? await readSpending(db, ledger.ref, goal)
-    : { byMonth: {}, entries: [] as GoalEntry[] };
+    : { byMonth: {}, entries: [] as GoalEntry[], settled: true };
+  if (!spending.settled) return false;
   const names = new Map<string, string>(
     (categories as { id: string; name?: unknown }[]).map((c) => [
       c.id,
@@ -155,8 +164,17 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
   });
 
   return db.runTransaction(async (tx) => {
-    const [fresh, owner] = await Promise.all([tx.get(ref), tx.get(userRef)]);
+    const [fresh, owner, log] = await Promise.all([
+      tx.get(ref),
+      tx.get(userRef),
+      tx.get(ledger.ref),
+    ]);
     if (!fresh.exists || fresh.get("result")) return false;
+    // Scored as theirs but no longer is (they left, or it's being deleted): what was read
+    // isn't theirs to keep. A later run scores it again, as void.
+    const stillMember =
+      log.exists && !log.get("deleting") && (log.get("memberUids") ?? []).includes(uid);
+    if (logAvailable && !stillMember) return false;
     // Edited (or rebooked) since it was scored: score it again on a later run.
     if (!fresh.updateTime || !snap.updateTime || !fresh.updateTime.isEqual(snap.updateTime)) {
       return false;
@@ -174,6 +192,7 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
       groupName: logAvailable ? (ledger.get("title") ?? "") : "",
       goalId: ref.id,
       status: outcome.status,
+      ...(outcome.voidReason ? { voidReason: outcome.voidReason } : {}),
       what: logAvailable ? goalWhat(goal.scope, categories) : "",
       spent: outcome.spent,
       limit: outcome.limit,

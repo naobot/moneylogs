@@ -220,6 +220,11 @@ export type GoalEndedNotification = Base & {
   logKind: "ledger";
   goalId: string;
   status: "met" | "missed" | "void";
+  /**
+   * Why a void goal ended so: "log" (its log isn't theirs any more) or "baseline" (its
+   * comparison period spent nothing). Absent before it existed: read as "log".
+   */
+  voidReason?: "log" | "baseline";
   /** What it counted, in words: "Eating out + Coffee", "everyday spending", "“coffee”". */
   what: string;
   spent: number;

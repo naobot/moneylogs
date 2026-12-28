@@ -153,6 +153,19 @@ describe("digest copy", () => {
     expect(
       digestLine(item({ type: "goal_ended", status: "void", what: "x" })).detail,
     ).toBeUndefined();
+    expect(
+      lineText(
+        digestLine(item({ type: "goal_ended", status: "void", voidReason: "log", what: "x" }))
+          .parts,
+      ),
+    ).toBe("a goal ended: its log isn't open to you any more");
+    expect(
+      lineText(
+        digestLine(
+          item({ type: "goal_ended", status: "void", voidReason: "baseline", what: "Coffee" }),
+        ).parts,
+      ),
+    ).toBe("a goal ended: Coffee had nothing to compare with");
     expect(lineText(digestLine(item({ type: "brand_new" })).parts)).toBe(
       "something happened in Tokyo Trip",
     );

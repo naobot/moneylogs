@@ -106,6 +106,9 @@ export const pushCopy = (data: Data): PushCopy | null => {
       const figures = `${money(num(data.spent), str(data.currency))} of ${money(num(data.limit), str(data.currency))}`;
       if (data.status === "met") return { title, body: `Goal met: ${what}, ${figures}.` };
       if (data.status === "missed") return { title, body: `Goal missed: ${what}, ${figures}.` };
+      if (data.voidReason === "baseline") {
+        return { title, body: `A goal ended: ${what} had nothing to compare with.` };
+      }
       return { title, body: "A goal ended: its log isn't open to you any more." };
     }
     case "payment_recorded":

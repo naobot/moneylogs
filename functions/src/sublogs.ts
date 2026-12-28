@@ -184,6 +184,33 @@ export const syncLiveRollups = async (
 };
 
 /**
+ * Whether a relink's handover is still under way for this month of the parent: a frozen
+ * roll-up from an ended link sits beside a live link between the same two logs that has
+ * taken the month over (`since` on or before it). handOverFrozenMonths removes it soon,
+ * but until then the month counts the sublog twice. A roll-up only appears until the
+ * handover removes it, so checking after reading the month catches one read with it.
+ */
+export const handoverPending = async (
+  db: Firestore,
+  parentId: string,
+  month: string,
+): Promise<boolean> => {
+  const [all, rollups] = await Promise.all([
+    links(db).where("parentId", "==", parentId).get(),
+    ledgers(db).doc(parentId).collection("rollups").where("month", "==", month).get(),
+  ]);
+  const byId = new Map(all.docs.map((d) => [d.id, d.data() as SublogLink]));
+  const liveFor = new Map<string, SublogLink>();
+  for (const link of byId.values()) if (!link.endedAt) liveFor.set(link.childId, link);
+  return rollups.docs.some((doc) => {
+    const old = byId.get(doc.get("linkId") as string);
+    if (!old?.endedAt) return false;
+    const live = liveFor.get(old.childId);
+    return !!live && live.since <= month;
+  });
+};
+
+/**
  * Rebuild every month a link covers: the child's months from `since` on, any of its live
  * roll-ups already in the parent (a month the child has since emptied), and `alsoMonths`
  * (months a handover just took from an earlier link, which may now be empty).

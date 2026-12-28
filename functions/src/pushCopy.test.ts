@@ -177,6 +177,9 @@ describe("goal_ended push", () => {
     expect(pushCopy({ ...goal, status: "void" })?.body).toBe(
       "A goal ended: its log isn't open to you any more.",
     );
+    expect(pushCopy({ ...goal, status: "void", voidReason: "baseline" })?.body).toBe(
+      "A goal ended: Eating out had nothing to compare with.",
+    );
   });
 });
 

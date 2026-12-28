@@ -142,3 +142,9 @@ export const OUTCOME_WORDS = {
   missed: "missed",
   void: "ended with its log",
 } as const;
+
+/** A past goal's outcome in words: a void one says why. */
+export const outcomeWords = (result: { status: keyof typeof OUTCOME_WORDS; voidReason?: string }) =>
+  result.status === "void" && result.voidReason === "baseline"
+    ? "nothing to compare with"
+    : OUTCOME_WORDS[result.status];

@@ -4,6 +4,7 @@ import type { LedgerCategory } from "@/types/ledger";
 import {
   arrangeGoals,
   baselineLabel,
+  outcomeWords,
   goalSentence,
   periodLabel,
   presetOf,
@@ -140,5 +141,16 @@ describe("arrangeGoals", () => {
     ]);
     expect(open.map((x) => x.id)).toEqual(["b", "a"]);
     expect(past.map((x) => x.id)).toEqual(["d", "c"]);
+  });
+});
+
+describe("outcomeWords", () => {
+  it("says why a void goal ended", () => {
+    expect(outcomeWords({ status: "met" })).toBe("✓ met");
+    expect(outcomeWords({ status: "void" })).toBe("ended with its log");
+    expect(outcomeWords({ status: "void", voidReason: "log" })).toBe("ended with its log");
+    expect(outcomeWords({ status: "void", voidReason: "baseline" })).toBe(
+      "nothing to compare with",
+    );
   });
 });

@@ -383,8 +383,14 @@ describe("limits, progress and outcomes", () => {
       spent: 2500 + 3000 - 500,
       limit: 3600,
     });
-    expect(goalOutcome({ goal: relative, byMonth: {}, logAvailable: true }).status).toBe("void");
-    expect(goalOutcome({ goal: relative, byMonth, logAvailable: false }).status).toBe("void");
+    expect(goalOutcome({ goal: relative, byMonth: {}, logAvailable: true })).toMatchObject({
+      status: "void",
+      voidReason: "baseline",
+    });
+    expect(goalOutcome({ goal: relative, byMonth, logAvailable: false })).toMatchObject({
+      status: "void",
+      voidReason: "log",
+    });
   });
 });
 

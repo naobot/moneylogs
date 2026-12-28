@@ -77,6 +77,7 @@ export type DigestNotification = {
   direction?: unknown;
   /** goal_ended: how it went, what it counted, and its figures (spent, currency above). */
   status?: unknown;
+  voidReason?: unknown;
   what?: unknown;
   limit?: unknown;
   /** sublog_counted: where it counts, and as what. */
@@ -272,7 +273,9 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
     section: "budgets",
     parts:
       n.status === "void"
-        ? ["a goal ended: its log isn't open to you any more"]
+        ? n.voidReason === "baseline"
+          ? ["a goal ended: ", name(n.what, "a goal"), " had nothing to compare with"]
+          : ["a goal ended: its log isn't open to you any more"]
         : [n.status === "met" ? "goal met: " : "goal missed: ", name(n.what, "a goal")],
     detail:
       n.status === "void"
