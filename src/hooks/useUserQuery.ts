@@ -55,6 +55,7 @@ export type UserFieldsPatch = UpdateData<{
   "tutorials.currenciesIntro": FieldValue;
   "tutorials.splitIntro": FieldValue;
   "tutorials.oneOffIntro": FieldValue;
+  "tutorials.goalsIntro": FieldValue;
   emailPaused: boolean;
   checkInReminder: boolean;
   buddyLocal: boolean;

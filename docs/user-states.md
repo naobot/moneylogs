@@ -181,6 +181,10 @@ As: `lapsed@test.com`.
   time ("how one-offs work"), without the "introducing" slide.
   `fresh` and `empty` never get them (set at sign-up): they meet one-offs through [1×] and the badge's "?". On a PR
   preview they open on every page load, like the split slides, and are never recorded.
+- Home opens the "goals" slides once (an account from before goals and goal circles: `users.tutorials.goalsIntro`
+  unset), after the one-offs slides (it waits while any other sheet is open). Recorded when they open; nowhere else
+  opens them. The last slide's "Set a goal" opens the new-goal wizard on /goals. `fresh` and `empty` never get them
+  (set at sign-up). On a PR preview they open on every page load and are never recorded.
 - On the 1st–3rd after an empty month the buddy banner doesn't offer a month review; it only asks when last month had entries.
 - Nothing that counts "since your last visit" overflows or reads oddly after months.
 - With push on, the evening reminder stops once their last check-in is over a week old, and resumes after their next visit.

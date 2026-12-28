@@ -63,6 +63,11 @@ export type UserTutorials = {
    * accounts made since, so Home never announces it to them.
    */
   oneOffIntro?: Timestamp;
+  /**
+   * When the "goals" slides (goals and goal circles) first opened, by themselves on Home.
+   * Set at sign-up for accounts made since, so Home never announces it to them.
+   */
+  goalsIntro?: Timestamp;
 };
 
 export type UserData = {
