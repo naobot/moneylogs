@@ -765,3 +765,19 @@
     color: var(--ink-muted);
   }
 }
+
+// Home's goals (S16): the first thing in the lists column, two actions in its label.
+.DashboardGoals {
+  .SectionLabel__aside {
+    display: flex;
+    gap: ui(0.8em);
+  }
+
+  .GoalList {
+    margin-bottom: 0;
+  }
+}
+
+.Dashboard__lists:empty {
+  display: none;
+}

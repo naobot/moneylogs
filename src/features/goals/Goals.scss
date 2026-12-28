@@ -46,6 +46,7 @@
     color: inherit;
     font: inherit;
     text-align: left;
+    text-decoration: none;
 
     &:not(:disabled):not(div) {
       cursor: pointer;

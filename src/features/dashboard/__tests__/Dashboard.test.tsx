@@ -15,6 +15,7 @@ vi.mock("@/features/ledger/buddy/knickknacks/useUnseenFinds", () => ({
   useKnickKnackFinds: () => ({ data: [], isLoading: false }),
 }));
 vi.mock("@/features/dashboard/DashboardFriends", () => ({ DashboardFriends: () => null }));
+vi.mock("@/features/dashboard/DashboardGoals", () => ({ DashboardGoals: () => null }));
 vi.mock("@/hooks/useLedgerMonthTotals", () => ({
   useLastMonthSummaries: () => ({}),
   useLedgerMonthSummaries: () => ({
