@@ -250,12 +250,25 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
         failures.record(`leave circle ${circle.id}`),
       );
     }
-    const bulk = db.bulkWriter();
-    const invites = await db.collectionGroup("circleInvites").where("uid", "==", uid).get();
-    for (const invite of invites.docs) {
-      bulk.delete(invite.ref).catch(failures.record(`delete circle invite ${invite.ref.path}`));
+    // Best effort: an invite holds nothing of theirs but their ids, can't be used once
+    // they're gone, and goes with its circle anyway. The query needs the circleInvites.uid
+    // collection-group index; if it isn't there (not deployed, or still building), the
+    // account is deleted all the same and the miss is reported.
+    try {
+      const invites = await db.collectionGroup("circleInvites").where("uid", "==", uid).get();
+      const bulk = db.bulkWriter();
+      for (const invite of invites.docs) {
+        bulk.delete(invite.ref).catch((err) =>
+          reportError(err, {
+            action: "delete_account_circle_invite",
+            extra: { path: invite.ref.path },
+          }),
+        );
+      }
+      await bulk.close();
+    } catch (err) {
+      reportError(err, { action: "delete_account_circle_invites" });
     }
-    await bulk.close();
   }
 
   // Friendships and requests, and the friend notifications they left in the other
