@@ -138,13 +138,21 @@ const Content = ({
   const colorMode = markdownColorMode(useTheme());
   const name = nameOf(r.targetName);
   const body = withoutImages(text);
-  const words = body ? (
-    <div className="Admin__text keep-case" data-color-mode={colorMode}>
-      <Markdown source={body} />
-    </div>
-  ) : (
-    <p className="Admin__muted">(no text)</p>
-  );
+  // Circle talk is plain text in the app, so it is here too: no markdown, no images.
+  const words =
+    r.targetType === "circleMessage" ? (
+      text ? (
+        <p className="Admin__text Admin__plain keep-case">{text}</p>
+      ) : (
+        <p className="Admin__muted">(no text)</p>
+      )
+    ) : body ? (
+      <div className="Admin__text keep-case" data-color-mode={colorMode}>
+        <Markdown source={body} />
+      </div>
+    ) : (
+      <p className="Admin__muted">(no text)</p>
+    );
   const pictures =
     typeof images === "number" ? (
       images > 0 && (

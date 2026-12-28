@@ -3,6 +3,7 @@ import {
   collection,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   QueryDocumentSnapshot,
@@ -167,22 +168,42 @@ export const markAllNotificationsRead = async (userDocId: string) => {
   );
 };
 
+const CIRCLE_READ_TYPES = new Set(["circle_message", "circle_checkin_due"]);
+
 /**
- * Marks a circle's talk and check-in notes read: you're looking at it. By circle only,
- * then type here: no composite index for one more inbox query.
+ * While a circle is open (and the tab in view), its talk and check-in notes are read as
+ * they arrive: watched in the inbox itself, so a note updated in place is caught too, and
+ * the next message once you've gone is a fresh (pushed) note. By circle only, then type
+ * here: no composite index for one more inbox query.
  */
-export const markCircleNotificationsRead = async (userDocId: string, circleId: string) => {
-  const notes = await getDocs(query(notificationsOf(userDocId), where("groupId", "==", circleId)));
-  await stampRead(
-    userDocId,
-    notes.docs
-      .filter(
-        (d) =>
-          d.get("readAt") == null &&
-          (d.get("type") === "circle_message" || d.get("type") === "circle_checkin_due"),
-      )
-      .map((d) => d.id),
-  );
+export const useReadCircleNotes = (userDocId: string | undefined, circleId: string) => {
+  useEffect(() => {
+    if (!userDocId) return;
+    let unread: string[] = [];
+    const stamp = () => {
+      if (!unread.length || document.visibilityState !== "visible") return;
+      const ids = unread;
+      unread = [];
+      stampRead(userDocId, ids).catch((err) =>
+        reportError(err, { feature: "circles", action: "mark_read", level: "warning" }),
+      );
+    };
+    const stop = onSnapshot(
+      query(notificationsOf(userDocId), where("groupId", "==", circleId)),
+      (snap) => {
+        unread = snap.docs
+          .filter((d) => d.get("readAt") == null && CIRCLE_READ_TYPES.has(d.get("type")))
+          .map((d) => d.id);
+        stamp();
+      },
+      (err) => reportError(err, { feature: "circles", action: "mark_read", level: "warning" }),
+    );
+    document.addEventListener("visibilitychange", stamp);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", stamp);
+    };
+  }, [userDocId, circleId]);
 };
 
 export type SelfNotificationType = "log_created" | "log_joined";

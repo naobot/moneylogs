@@ -649,6 +649,7 @@ export {
 export { circleSharesOnMonth, circleShareOnGoal } from "./circleProgress";
 export {
   circleMessageNotice,
+  circleMessageRemoved,
   circleEndedNotice,
   sendCircleCheckInReminders,
   clearEndedCircleTalk,

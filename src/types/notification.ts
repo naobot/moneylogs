@@ -263,7 +263,10 @@ export type CircleMessageNotification = CircleBase & {
   /** Everyone it covers, latest first. */
   actorIds?: string[];
   count: number;
-  /** The latest message's start, or a check-in's "feeling good: …". */
+  /**
+   * The latest message's start, or a check-in's "feeling good: …"; empty once that
+   * message was deleted.
+   */
   excerpt: string;
 };
 

@@ -1,4 +1,8 @@
-import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import {
+  onDocumentCreated,
+  onDocumentDeleted,
+  onDocumentUpdated,
+} from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import {
   DocumentReference,
@@ -6,10 +10,12 @@ import {
   Firestore,
   getFirestore,
   QueryDocumentSnapshot,
+  Timestamp,
 } from "firebase-admin/firestore";
 import { blockedEitherWayAmong } from "./blocks";
 import { CircleDoc, circleInviteNotificationId, isCircleMood } from "./circlePlan";
 import {
+  alreadyNoticed,
   checkInDay,
   checkInReminderDay,
   circleCheckInNotificationId,
@@ -19,6 +25,7 @@ import {
   messageExcerpt,
   messageNotice,
   messageRecipients,
+  rememberNoticed,
   talkCleanupDue,
   talkCleanupRange,
 } from "./circleNotifyPlan";
@@ -32,6 +39,13 @@ import { reportError, withSentry } from "./sentry";
  */
 
 const circles = (db: Firestore) => db.collection("circles");
+/**
+ * circles/{id}/notices/{userDocId}, server-only (no rule matches it): which inbox note
+ * carries the circle's talk for that member (`noteId`), the message its excerpt is from
+ * (`messageId`), and the messages already counted (`seen`). Every update to the note
+ * goes through it in a transaction, so messages handled at once can't both start a note.
+ */
+const notices = (circleRef: DocumentReference) => circleRef.collection("notices");
 const inbox = (db: Firestore, userDocId: string) =>
   db.collection("users").doc(userDocId).collection("notifications");
 
@@ -55,8 +69,10 @@ export const circleMessageNotice = onDocumentCreated(
   "circles/{circleId}/messages/{messageId}",
   withSentry("circleMessageNotice", async (event) => {
     const message = event.data?.data();
-    if (!message) return;
-    const { circleId } = event.params;
+    // A moderator's restore (removedContent.ts) puts back an old message: not news, and
+    // not the author's latest check-in.
+    if (!message || message.restoredAt) return;
+    const { circleId, messageId } = event.params;
     const db = getFirestore();
     const circleRef = circles(db).doc(circleId);
     const authorDocId = message.authorDocId as string;
@@ -92,40 +108,84 @@ export const circleMessageNotice = onDocumentCreated(
     const authorName = (author.get("displayName") as string | undefined) ?? "someone";
     const title = (circle.get("title") as string | undefined) ?? "";
 
+    const at =
+      (message.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? Date.now();
     await Promise.all(
-      recipients.map(async (userDocId) => {
-        const box = inbox(db, userDocId);
-        // By circle only, then type here: no composite index for one more inbox query.
-        const earlier = (await box.where("groupId", "==", circleId).get()).docs.filter(
-          (d) => d.get("type") === "circle_message",
-        );
-        const unread = earlier.find((d) => d.get("readAt") == null) ?? null;
-        const notice = messageNotice(unread?.data() ?? null, { authorDocId, authorName, excerpt });
-        const fields = {
-          type: "circle_message",
-          groupId: circleId,
-          groupName: title,
-          actorId: notice.actorId,
-          actorName: notice.actorName,
-          actorIds: notice.actorIds,
-          count: notice.count,
-          excerpt: notice.excerpt,
-        };
-        const batch = db.batch();
-        if (unread) {
-          // Brought up to date in place: no second push, and it rises to the top.
-          batch.update(unread.ref, { ...fields, createdAt: FieldValue.serverTimestamp() });
-        } else {
-          // A new one, so it's pushed; read ones about this circle go, keeping one.
-          for (const d of earlier) batch.delete(d.ref);
-          batch.set(box.doc(), {
-            ...fields,
-            createdAt: FieldValue.serverTimestamp(),
-            readAt: null,
+      recipients.map((userDocId) =>
+        db.runTransaction(async (tx) => {
+          const stateRef = notices(circleRef).doc(userDocId);
+          const state = await tx.get(stateRef);
+          if (alreadyNoticed(state.get("seen"), messageId)) return;
+          const noteId = state.get("noteId");
+          const box = inbox(db, userDocId);
+          const note = typeof noteId === "string" ? await tx.get(box.doc(noteId)) : null;
+          const unread = note?.exists && note.get("readAt") == null ? note : null;
+          const notice = messageNotice(
+            unread ? { ...unread.data(), latestAt: unread.get("latestAt")?.toMillis?.() } : null,
+            { messageId, authorDocId, authorName, excerpt, at },
+          );
+          const fields = {
+            type: "circle_message",
+            groupId: circleId,
+            groupName: title,
+            actorId: notice.actorId,
+            actorName: notice.actorName,
+            actorIds: notice.actorIds,
+            count: notice.count,
+            excerpt: notice.excerpt,
+            messageId: notice.messageId,
+            latestAt: Timestamp.fromMillis(notice.latestAt),
+          };
+          let ref: DocumentReference;
+          if (unread) {
+            // Brought up to date in place: no second push, and it rises to the top.
+            ref = unread.ref;
+            tx.update(ref, { ...fields, createdAt: FieldValue.serverTimestamp() });
+          } else {
+            // A new one, so it's pushed; the read one it follows goes.
+            if (note?.exists) tx.delete(note.ref);
+            ref = box.doc();
+            tx.set(ref, { ...fields, createdAt: FieldValue.serverTimestamp(), readAt: null });
+          }
+          tx.set(stateRef, {
+            noteId: ref.id,
+            messageId: notice.messageId,
+            seen: rememberNoticed(state.get("seen"), messageId),
           });
-        }
-        await batch.commit();
-      }),
+        }),
+      ),
+    );
+  }),
+);
+
+/**
+ * A message left the talk (its author deleted it, or a moderator did): a note still
+ * quoting it loses the excerpt, so the words don't outlive the message in anyone's inbox.
+ */
+export const circleMessageRemoved = onDocumentDeleted(
+  "circles/{circleId}/messages/{messageId}",
+  withSentry("circleMessageRemoved", async (event) => {
+    const { circleId, messageId } = event.params;
+    const db = getFirestore();
+    const quoting = await notices(circles(db).doc(circleId))
+      .where("messageId", "==", messageId)
+      .get();
+    await Promise.all(
+      quoting.docs.map((stateDoc) =>
+        db.runTransaction(async (tx) => {
+          const state = await tx.get(stateDoc.ref);
+          // Gone with the circle, or since moved on to a newer message.
+          if (!state.exists || state.get("messageId") !== messageId) return;
+          const noteId = state.get("noteId");
+          const note =
+            typeof noteId === "string" ? await tx.get(inbox(db, state.id).doc(noteId)) : null;
+          // Only if it still quotes this one: a newer message's excerpt stays.
+          if (note?.exists && note.get("messageId") === messageId) {
+            tx.update(note.ref, { excerpt: "", messageId: null });
+          }
+          tx.update(state.ref, { messageId: null });
+        }),
+      ),
     );
   }),
 );
@@ -244,7 +304,8 @@ export const clearEndedCircleTalk = onSchedule(
     ]);
     const due = new Map([...recent.docs, ...marked.docs].map((d) => [d.id, d]));
     for (const circle of due.values()) {
-      if (circle.get("talkClearedAt")) continue;
+      // Done already (a run that stopped partway still has talkKept).
+      if (circle.get("talkClearedAt") && !circle.get("talkKept")) continue;
       // Never on the query's word alone: a bad range mustn't clear a recent circle.
       if (!talkCleanupDue(circle.get("period")?.end, today)) {
         reportError(new Error("Circle talk clean-up skipped a circle that isn't due"), {
@@ -262,14 +323,27 @@ export const clearEndedCircleTalk = onSchedule(
   }),
 );
 
-/** Deletes a circle's talk, its invites and their inbox notes. Safe to repeat. */
+/**
+ * Deletes a circle's talk, its invites and their inbox notes. Safe to repeat.
+ * `talkClearedAt` goes on first, in a transaction, so a moderator's restore
+ * (removedContent.ts) checking it can't put a message back into talk being cleared;
+ * `talkKept` stays until everything's gone, so a run that fails partway is picked up
+ * again.
+ */
 export const clearCircleTalk = async (db: Firestore, circleRef: DocumentReference) => {
+  await db.runTransaction(async (tx) => {
+    const circle = await tx.get(circleRef);
+    if (!circle.exists) return;
+    tx.update(circleRef, {
+      talkClearedAt: circle.get("talkClearedAt") ?? FieldValue.serverTimestamp(),
+      talkKept: true,
+    });
+  });
+  // The notice states first, so deleting the messages doesn't look for notes to fix.
+  await db.recursiveDelete(notices(circleRef));
   await deleteCircleInvites(db, circleRef);
   await db.recursiveDelete(circleRef.collection("messages"));
-  await circleRef.update({
-    talkClearedAt: FieldValue.serverTimestamp(),
-    talkKept: FieldValue.delete(),
-  });
+  await circleRef.update({ talkKept: FieldValue.delete() });
 };
 
 /** A circle's invites, and the invite notes in their invitees' inboxes. */

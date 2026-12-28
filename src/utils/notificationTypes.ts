@@ -375,7 +375,9 @@ export const NOTIFICATION_TYPES: Specs = {
       n.count > 1
         ? [`${n.count} new things said in `, { keep: n.groupName }]
         : [{ keep: n.actorName }, " in ", { keep: n.groupName }],
-    detail: (n) => (n.count > 1 ? `latest, ${n.actorName}: ${n.excerpt}` : n.excerpt),
+    // No excerpt: the message it quoted was deleted since (circleNotify.ts).
+    detail: (n) =>
+      !n.excerpt ? undefined : n.count > 1 ? `latest, ${n.actorName}: ${n.excerpt}` : n.excerpt,
     href: (n) => `/c/${n.groupId}`,
   },
   circle_checkin_due: {

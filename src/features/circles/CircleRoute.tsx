@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import Button from "@/components/Button";
@@ -17,7 +17,7 @@ import {
   useMyCircleInvites,
 } from "@/hooks/useCircles";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
-import { markCircleNotificationsRead } from "@/hooks/useNotifications";
+import { useReadCircleNotes } from "@/hooks/useNotifications";
 import { useBlocks } from "@/features/moderation/useBlocks";
 import { useNow } from "@/hooks/useNow";
 import { profileName, useProfile, useProfiles } from "@/hooks/useProfiles";
@@ -113,15 +113,8 @@ const MemberView = ({ circle }: { circle: Circle }) => {
   const mine = members.data.find((m) => m.userDocId === me.userDocId);
   const myLabel = mine?.label ?? "";
 
-  // Looking at the circle reads its talk and check-in notes, on arrival and as more is
-  // said while it's open, so the next message elsewhere is a fresh (pushed) note.
-  const said = messages.data.length;
-  useEffect(() => {
-    if (!me.userDocId) return;
-    markCircleNotificationsRead(me.userDocId, circle.id).catch((err) =>
-      reportError(err, { feature: "circles", action: "mark_read", level: "warning" }),
-    );
-  }, [me.userDocId, circle.id, said]);
+  // Looking at the circle reads its talk and check-in notes as they come.
+  useReadCircleNotes(me.userDocId, circle.id);
 
   const attempt =
     (action: string, failed: string, done?: () => void) => async (run: () => Promise<unknown>) => {

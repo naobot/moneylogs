@@ -78,26 +78,85 @@ export const messageRecipients = (
     .map((m) => m.userDocId)
     .filter((id) => !blockedEitherWay.has(id));
 
-/**
- * What a message does to a recipient's circle_message note: a fresh one when there's no
- * unread note for the circle (it's pushed), or the unread note brought up to date (no
- * push). `others` are the distinct people it covers, the latest first.
- */
-export const messageNotice = (
-  unread: { count?: unknown; actorIds?: unknown } | null,
-  message: { authorDocId: string; authorName: string; excerpt: string },
-): {
+/** Message ids a recipient's notice state remembers, to drop redelivered events. */
+export const CIRCLE_NOTICE_SEEN_MAX = 30;
+
+/** The ids a notice state remembers, as strings. */
+const seenIds = (seen: unknown): string[] =>
+  Array.isArray(seen) ? seen.filter((x): x is string => typeof x === "string") : [];
+
+/** Whether this message was already counted for the recipient (a redelivered event). */
+export const alreadyNoticed = (seen: unknown, messageId: string): boolean =>
+  seenIds(seen).includes(messageId);
+
+/** The remembered ids with this message added, newest first. */
+export const rememberNoticed = (seen: unknown, messageId: string): string[] =>
+  [messageId, ...seenIds(seen).filter((id) => id !== messageId)].slice(0, CIRCLE_NOTICE_SEEN_MAX);
+
+export type UnreadCircleNote = {
+  count?: unknown;
+  actorId?: unknown;
+  actorName?: unknown;
+  actorIds?: unknown;
+  excerpt?: unknown;
+  messageId?: unknown;
+  /** The shown message's time, in ms. */
+  latestAt?: unknown;
+};
+
+export type CircleNoteFields = {
   fresh: boolean;
   count: number;
   actorId: string;
   actorName: string;
   actorIds: string[];
   excerpt: string;
-} => {
+  /** The message the excerpt is from, so removing it can clear the excerpt. */
+  messageId: string;
+  latestAt: number;
+};
+
+/**
+ * What a message does to a recipient's circle_message note: a fresh one when there's no
+ * unread note for the circle (it's pushed), or the unread note brought up to date (no
+ * push). A message older than the one shown (a late delivery) only adds to the count, and
+ * its author to `actorIds` (the distinct people it covers, the latest first).
+ */
+export const messageNotice = (
+  unread: UnreadCircleNote | null,
+  message: {
+    messageId: string;
+    authorDocId: string;
+    authorName: string;
+    excerpt: string;
+    at: number;
+  },
+): CircleNoteFields => {
   const before = unread && typeof unread.count === "number" && unread.count > 0 ? unread.count : 0;
-  const earlier = Array.isArray(unread?.actorIds)
-    ? (unread!.actorIds as unknown[]).filter((x): x is string => typeof x === "string")
-    : [];
+  const earlier = seenIds(unread?.actorIds);
+  const shownAt = typeof unread?.latestAt === "number" ? unread.latestAt : -Infinity;
+  const late =
+    !!unread &&
+    message.at < shownAt &&
+    typeof unread.actorId === "string" &&
+    typeof unread.actorName === "string" &&
+    typeof unread.excerpt === "string" &&
+    typeof unread.messageId === "string";
+  if (late) {
+    return {
+      fresh: false,
+      count: before + 1,
+      actorId: unread.actorId as string,
+      actorName: unread.actorName as string,
+      actorIds: (earlier.includes(message.authorDocId)
+        ? earlier
+        : [...earlier, message.authorDocId]
+      ).slice(0, 8),
+      excerpt: unread.excerpt as string,
+      messageId: unread.messageId as string,
+      latestAt: shownAt,
+    };
+  }
   return {
     fresh: !unread,
     count: before + 1,
@@ -108,6 +167,8 @@ export const messageNotice = (
       8,
     ),
     excerpt: message.excerpt,
+    messageId: message.messageId,
+    latestAt: message.at,
   };
 };
 

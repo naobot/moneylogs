@@ -93,7 +93,10 @@ canvas wording differs, the code wins.
 ## Notifications, moderation and clean-up (circles-4)
 
 - `circle_invite`: one per circle (`circle_invite_{id}`), push + email; deleted when you join or decline.
-- `circle_message`: one unread note per circle. The first message pushes; later ones update it (count, latest speaker,
+- `circle_message`: one unread note per circle, kept in step through a server-only
+  `circles/{id}/notices/{userDocId}` doc in a transaction (messages at once can't both push; a redelivered
+  event isn't counted twice; a late one only adds to the count). Deleting the quoted message (its author or a
+  moderator) empties the excerpt. A moderator's restore notifies no one and can't go into cleared talk. The first message pushes; later ones update it (count, latest speaker,
   excerpt) without pushing; once it's read, the next message starts a fresh note. Cheers don't notify. Opening the
   circle marks its talk and reminder notes read. Push only by default.
 - `circle_checkin_due`: hourly; 19:00–21:59 in your zone on a check-in day you haven't answered

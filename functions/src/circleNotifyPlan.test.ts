@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  alreadyNoticed,
   checkInDay,
+  CIRCLE_NOTICE_SEEN_MAX,
   checkInReminderDay,
   CIRCLE_TALK_KEEP_DAYS,
   circleOutcome,
@@ -8,6 +10,7 @@ import {
   messageExcerpt,
   messageNotice,
   messageRecipients,
+  rememberNoticed,
   talkCleanupDue,
   talkCleanupRange,
 } from "./circleNotifyPlan";
@@ -48,19 +51,30 @@ describe("messageRecipients", () => {
 });
 
 describe("messageNotice", () => {
-  const msg = { authorDocId: "mika", authorName: "Mika", excerpt: "hello" };
+  const msg = {
+    messageId: "m1",
+    authorDocId: "mika",
+    authorName: "Mika",
+    excerpt: "hello",
+    at: 100,
+  };
 
   it("starts a fresh note when there's no unread one", () => {
     expect(messageNotice(null, msg)).toMatchObject({
       fresh: true,
       count: 1,
       actorIds: ["mika"],
+      messageId: "m1",
+      latestAt: 100,
     });
   });
 
   it("brings an unread note up to date, latest speaker first", () => {
     expect(
-      messageNotice({ count: 2, actorIds: ["sam", "mika"] }, { ...msg, excerpt: "again" }),
+      messageNotice(
+        { count: 2, actorIds: ["sam", "mika"], latestAt: 50 },
+        { ...msg, messageId: "m3", excerpt: "again" },
+      ),
     ).toEqual({
       fresh: false,
       count: 3,
@@ -68,7 +82,43 @@ describe("messageNotice", () => {
       actorName: "Mika",
       actorIds: ["mika", "sam"],
       excerpt: "again",
+      messageId: "m3",
+      latestAt: 100,
     });
+  });
+
+  it("only counts a message delivered after a newer one", () => {
+    const shown = {
+      count: 1,
+      actorId: "sam",
+      actorName: "Sam",
+      actorIds: ["sam"],
+      excerpt: "newer",
+      messageId: "m2",
+      latestAt: 200,
+    };
+    expect(messageNotice(shown, msg)).toEqual({
+      fresh: false,
+      count: 2,
+      actorId: "sam",
+      actorName: "Sam",
+      actorIds: ["sam", "mika"],
+      excerpt: "newer",
+      messageId: "m2",
+      latestAt: 200,
+    });
+  });
+});
+
+describe("redelivered messages", () => {
+  it("remembers what was counted, newest first, up to a limit", () => {
+    expect(alreadyNoticed(undefined, "m1")).toBe(false);
+    const seen = rememberNoticed(["m1"], "m2");
+    expect(seen).toEqual(["m2", "m1"]);
+    expect(alreadyNoticed(seen, "m1")).toBe(true);
+    const many = Array.from({ length: 40 }, (_, i) => `m${i}`);
+    expect(rememberNoticed(many, "new")).toHaveLength(CIRCLE_NOTICE_SEEN_MAX);
+    expect(rememberNoticed(many, "new")[0]).toBe("new");
   });
 });
 

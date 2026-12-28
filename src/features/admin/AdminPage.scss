@@ -198,6 +198,12 @@
     gap: var(--gap-between);
   }
 
+  &__plain {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   &__text {
     font-size: var(--phone-body);
 
