@@ -1,0 +1,245 @@
+@use "@/constants.scss";
+@use "@/ui-size" as *;
+
+// Goals (docs/design/screens/S16-goals.md): the /goals page, its rows, and the wizard in
+// its sheet. Shared wizard chrome is in components/Wizard/Wizard.scss.
+
+.GoalsPage {
+  &__loading,
+  &__empty {
+    padding: ui(0.8em) 0;
+  }
+
+  &__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: ui(0.8em);
+
+    p {
+      margin: 0;
+      max-width: 36em;
+    }
+  }
+}
+
+.GoalList {
+  list-style: none;
+  margin: 0 0 ui(1.2em);
+  padding: 0;
+
+  &--past .GoalRow {
+    border-bottom-style: dotted;
+  }
+}
+
+.GoalRow {
+  border-bottom: var(--border-hairline) solid var(--ink-ghost);
+
+  &__button {
+    display: grid;
+    gap: ui(0.3em);
+    width: 100%;
+    padding: ui(0.7em) 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+
+    &:not(:disabled):not(div) {
+      cursor: pointer;
+    }
+
+    @media (hover: hover) {
+      &:not(:disabled):not(div):hover .GoalRow__sentence {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: ui(0.8em);
+  }
+
+  &__sentence {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__pct,
+  &__outcome {
+    flex: none;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Over the limit: the % turns inside out.
+  &__pct--over {
+    padding: 0 ui(0.3em);
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+  }
+
+  &__meta,
+  &__detail {
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // The limit is a target, so its frame is dashed; over, a heavy solid frame. Upcoming
+  // goals haven't begun: dotted.
+  &__track {
+    position: relative;
+    display: block;
+    height: ui(12px);
+    border: var(--border-hairline) dashed var(--ink);
+
+    &--over {
+      border: var(--border-heavy) solid var(--ink);
+    }
+
+    &--upcoming {
+      border-style: dotted;
+    }
+  }
+
+  &__fill {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+  }
+
+  // Where today's pace sits: spending left of it is on track.
+  &__pace {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 0;
+    border-left: 2px solid var(--ink);
+    transform: translateX(-1px);
+  }
+}
+
+.GoalSheet .GoalWizard.Wizard {
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+
+.GoalWizard {
+  text-align: left;
+
+  p {
+    margin: 0;
+  }
+
+  &__detail {
+    margin-top: ui(0.8em);
+  }
+
+  &__checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+    gap: 0 ui(1em);
+  }
+
+  &__periods {
+    display: grid;
+  }
+
+  &__period {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: ui(0.6em);
+    align-items: baseline;
+    min-height: 44px;
+    padding: ui(0.5em) ui(0.4em);
+    border: 0;
+    border-bottom: var(--border-hairline) solid var(--ink-ghost);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &--chosen {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  &__periodRange {
+    font-size: type-floor(0.85em);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__dates {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: ui(0.8em);
+    margin-top: ui(0.8em);
+  }
+
+  &__found {
+    margin-top: ui(0.6em) !important;
+    font-size: type-floor(0.85em);
+  }
+
+  &__examples {
+    color: var(--ink-muted);
+  }
+
+  &__sentence {
+    font-weight: 700;
+    font-size: 1.1em;
+  }
+
+  &__review {
+    margin: ui(0.6em) 0;
+  }
+
+  &__reviewRow {
+    display: grid;
+    grid-template-columns: 6em 1fr auto;
+    gap: ui(0.6em);
+    align-items: baseline;
+    padding: ui(0.4em) 0;
+    border-bottom: var(--border-hairline) solid var(--ink-ghost);
+
+    dt {
+      color: var(--ink-muted);
+    }
+
+    dd {
+      margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__change {
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: type-floor(0.85em);
+    text-decoration: underline dotted;
+    cursor: pointer;
+  }
+
+  &__delete,
+  &__deleteButton {
+    margin-top: ui(1em);
+  }
+
+  &__delete {
+    display: grid;
+    gap: ui(0.6em);
+  }
+}

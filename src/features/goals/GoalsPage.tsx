@@ -1,0 +1,217 @@
+import { useCallback, useState } from "react";
+
+import Button from "@/components/Button";
+import Modal from "@/components/Modal";
+import SectionLabel from "@/components/SectionLabel";
+import TitleBar from "@/components/TitleBar";
+import { LoadingDots } from "@/components/LoadingDots";
+import { useCurrentUser } from "@/contexts";
+import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
+import { useGoalMutations, useGoals } from "@/hooks/useGoals";
+import { useNow } from "@/hooks/useNow";
+import { useToastContext } from "@/hooks/useToastContext";
+import type { Goal, GoalInput } from "@/types/goal";
+import type { Ledger } from "@/types/ledger";
+import { isArchived } from "@/utils/archivedLogs";
+import { todayInTz } from "@/utils/ledger";
+import { personalLedgerId } from "@/utils/personalLedger";
+import { reportError } from "@/utils/reportError";
+import { MAX_OPEN_GOALS } from "../../../functions/src/goalPlan";
+import { GoalRow, PastGoalRow } from "./GoalRow";
+import { GoalWizard } from "./GoalWizard";
+
+import "./Goals.scss";
+
+type Sheet = { kind: "new" } | { kind: "edit"; goal: Goal } | null;
+
+/**
+ * Your goals (mockups: GoalsPage): open ones ending soonest first, each with how it's
+ * going, then past ones and how they went. "+ new goal" opens the wizard in a sheet;
+ * an open goal opens it on its check step to change or delete it.
+ */
+export const GoalsPage = () => {
+  const { user } = useCurrentUser();
+  const now = useNow();
+  const today = todayInTz(user?.timezone, now.valueOf());
+  const { open, past, isLoading } = useGoals(user?.id);
+  const { ledgers, isLoading: ledgersLoading } = useGetMyLedgers();
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [step, setStep] = useState<{ index: number; count: number } | null>(null);
+  const { createGoal, updateGoal, deleteGoal } = useGoalMutations(user?.id);
+  const { showToast } = useToastContext();
+
+  const ledgerOf = (id: string) => ledgers.find((l) => l.id === id);
+  // Logs a new goal can go on: the ones not archived.
+  const choosable = ledgers.filter((l) => !isArchived(user, l.id));
+  const showLog = new Set(open.map((g) => g.ledgerId)).size > 1 || choosable.length > 1;
+  const full = open.length >= MAX_OPEN_GOALS;
+
+  const onStep = useCallback((index: number, count: number) => setStep({ index, count }), []);
+  const close = () => {
+    setSheet(null);
+    setStep(null);
+  };
+  const save = async (input: GoalInput) => {
+    try {
+      if (sheet?.kind === "edit") await updateGoal.mutate({ id: sheet.goal.id, input });
+      else await createGoal.mutate(input);
+      close();
+    } catch (err) {
+      reportError(err, { feature: "goals", action: sheet?.kind === "edit" ? "edit" : "create" });
+      showToast("Couldn't save the goal. Try again in a moment.");
+    }
+  };
+  const remove = async (goal: Goal) => {
+    try {
+      await deleteGoal.mutate({ id: goal.id, open: !goal.result });
+      close();
+    } catch (err) {
+      reportError(err, { feature: "goals", action: "delete" });
+      showToast("Couldn't delete the goal. Try again in a moment.");
+    }
+  };
+
+  const busy = createGoal.isLoading || updateGoal.isLoading || deleteGoal.isLoading;
+  const loading = isLoading || ledgersLoading;
+
+  return (
+    <div className="Window GoalsPage">
+      <TitleBar title="goals" meta={loading ? undefined : `${open.length} open`}>
+        {!full && choosable.length > 0 && (
+          <TitleBar.Action label="new goal" glyph="+" onClick={() => setSheet({ kind: "new" })} />
+        )}
+      </TitleBar>
+
+      {loading ? (
+        <p className="GoalsPage__loading">
+          loading
+          <LoadingDots label="" />
+        </p>
+      ) : (
+        <>
+          <section aria-labelledby="goals-open">
+            <SectionLabel id="goals-open" count={open.length || undefined}>
+              open
+            </SectionLabel>
+            {open.length === 0 ? (
+              <div className="GoalsPage__empty">
+                <p>
+                  A goal is a spending limit for a while: a month, a year, or dates you pick. Count
+                  a whole log, a few categories, or anything a search finds.
+                </p>
+                {choosable.length > 0 && (
+                  <Button text="set a goal" onClick={() => setSheet({ kind: "new" })} />
+                )}
+              </div>
+            ) : (
+              <ul className="GoalList">
+                {open.map((goal) => (
+                  <GoalRow
+                    key={goal.id}
+                    goal={goal}
+                    ledger={ledgerOf(goal.ledgerId)}
+                    today={today}
+                    showLog={showLog}
+                    onOpen={
+                      ledgerOf(goal.ledgerId) ? () => setSheet({ kind: "edit", goal }) : undefined
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+            {full && (
+              <p className="Wizard__hint">
+                That's {MAX_OPEN_GOALS} open goals, the most at once. One can go when another ends.
+              </p>
+            )}
+          </section>
+
+          {past.length > 0 && (
+            <section aria-labelledby="goals-past">
+              <SectionLabel id="goals-past" count={past.length}>
+                past
+              </SectionLabel>
+              <ul className="GoalList GoalList--past">
+                {past.map((goal) => (
+                  <PastGoalRow
+                    key={goal.id}
+                    goal={goal}
+                    ledger={ledgerOf(goal.ledgerId)}
+                    today={today}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+
+      {sheet && (
+        <GoalSheet
+          sheet={sheet}
+          step={step}
+          ledgers={choosable}
+          editLedger={sheet.kind === "edit" ? ledgerOf(sheet.goal.ledgerId) : undefined}
+          defaultLedgerId={user ? personalLedgerId(user.userId) : undefined}
+          today={today}
+          busy={busy}
+          onStep={onStep}
+          onClose={close}
+          onSave={save}
+          onDelete={sheet.kind === "edit" ? () => remove(sheet.goal) : undefined}
+        />
+      )}
+    </div>
+  );
+};
+
+const GoalSheet = ({
+  sheet,
+  step,
+  ledgers,
+  editLedger,
+  defaultLedgerId,
+  today,
+  busy,
+  onStep,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  sheet: NonNullable<Sheet>;
+  step: { index: number; count: number } | null;
+  ledgers: ReadonlyArray<Ledger>;
+  editLedger: Ledger | undefined;
+  defaultLedgerId?: string;
+  today: string;
+  busy: boolean;
+  onStep: (index: number, count: number) => void;
+  onClose: () => void;
+  onSave: (input: GoalInput) => void;
+  onDelete?: () => void;
+}) => {
+  const editing = sheet.kind === "edit";
+  const title = editing
+    ? "goal"
+    : `new goal${step ? ` · step ${step.index + 1} of ${step.count}` : ""}`;
+  return (
+    <Modal isOpen onClose={onClose} disabled={busy} className="GoalSheet">
+      <Modal.Header title={title} />
+      <Modal.Body>
+        <GoalWizard
+          ledgers={editing && editLedger ? [editLedger] : ledgers}
+          goal={editing ? sheet.goal : undefined}
+          defaultLedgerId={
+            ledgers.some((l) => l.id === defaultLedgerId) ? defaultLedgerId : undefined
+          }
+          today={today}
+          busy={busy}
+          onStep={onStep}
+          onCancel={onClose}
+          onSave={onSave}
+          onDelete={onDelete}
+        />
+      </Modal.Body>
+    </Modal>
+  );
+};

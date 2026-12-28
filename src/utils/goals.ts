@@ -1,0 +1,144 @@
+import dayjs from "@/utils/configuredDayjs";
+import type { Goal, GoalInput, GoalPeriod, GoalScope } from "@/types/goal";
+import type { LedgerCategory } from "@/types/ledger";
+import { resolveCategory } from "@/utils/ledger";
+import { formatAmount } from "@/utils/ledgerEntries";
+import { formatShortDate } from "@/utils/dateFormat";
+import type { DisplayPrefs } from "@/utils/displayPrefs";
+import {
+  baselineRange,
+  GoalPreset,
+  GoalProgress,
+  resolvePreset,
+} from "../../functions/src/goalPlan";
+
+/**
+ * Words for goals (functions/src/goalPlan.ts has the rules): their one-line sentence,
+ * periods, and how a goal is going. Pure, so the page and its tests share them.
+ */
+
+const day = (d: string) => dayjs(d);
+
+/** "december", "december 2027" outside `thisYear`. */
+const monthName = (month: string, thisYear: string) => {
+  const d = day(`${month}-01`);
+  const name = d.format("MMMM").toLowerCase();
+  return month.slice(0, 4) === thisYear ? name : `${name} ${month.slice(0, 4)}`;
+};
+
+/**
+ * A period as a short phrase: "december", "jan–mar 2027", "2027", "28–31 dec",
+ * "28 dec – 28 feb". The year only when it isn't this one.
+ */
+export const periodLabel = (period: GoalPeriod, today: string, prefs?: DisplayPrefs): string => {
+  const thisYear = today.slice(0, 4);
+  const { kind, start, end } = period;
+  if (kind === "month") return monthName(start.slice(0, 7), thisYear);
+  if (kind === "year") return start.slice(0, 4);
+  if (kind === "quarter") {
+    const a = day(start).format("MMM").toLowerCase();
+    const b = day(end).format("MMM").toLowerCase();
+    return start.slice(0, 4) === thisYear ? `${a}–${b}` : `${a}–${b} ${start.slice(0, 4)}`;
+  }
+  const from = formatShortDate(day(start), prefs).toLowerCase();
+  const to = formatShortDate(day(end), prefs).toLowerCase();
+  const range = start === end ? from : `${from} – ${to}`;
+  return end.slice(0, 4) === thisYear ? range : `${range} ${end.slice(0, 4)}`;
+};
+
+/** What the wizard's "when" step calls each preset. */
+export const PRESET_NAMES: Record<GoalPreset, string> = {
+  thisMonth: "this month",
+  restOfMonth: "rest of this month",
+  nextMonth: "next month",
+  thisQuarter: "this quarter",
+  nextQuarter: "next quarter",
+  thisYear: "this year",
+  restOfYear: "rest of this year",
+  nextYear: "next year",
+};
+
+/** The preset a saved period came from, if it still matches one today. */
+export const presetOf = (period: GoalPeriod, today: string): GoalPreset | null => {
+  const presets = Object.keys(PRESET_NAMES) as GoalPreset[];
+  return (
+    presets.find((p) => {
+      const r = resolvePreset(p, today);
+      return r.kind === period.kind && r.start === period.start && r.end === period.end;
+    }) ?? null
+  );
+};
+
+/** What a goal counts, in words: "Eating out + Coffee", "everyday spending", "“coffee”". */
+export const scopeLabel = (scope: GoalScope, categories: ReadonlyArray<LedgerCategory>): string => {
+  if (scope.kind === "total") return scope.everydayOnly ? "everyday spending" : "all spending";
+  if (scope.kind === "keyword") return `“${scope.query.trim()}”`;
+  return scope.categoryIds.map((id) => resolveCategory(id, categories).name).join(" + ");
+};
+
+/** The baseline a relative target compares with: "december", "jan–mar 2026". */
+export const baselineLabel = (goal: Pick<GoalInput, "period" | "target">, today: string) => {
+  if (goal.target.kind !== "relative") return null;
+  const range = baselineRange(goal.period, goal.target.baseline);
+  return range ? periodLabel({ kind: goal.period.kind, ...range }, today) : null;
+};
+
+/**
+ * A goal in one line: "Eating out under 30,000 JPY", "everyday spending under 80% of
+ * december", "“coffee”: under 5,000 JPY".
+ */
+export const goalSentence = (
+  goal: Pick<GoalInput, "scope" | "target" | "currency" | "period">,
+  categories: ReadonlyArray<LedgerCategory>,
+  today: string,
+): string => {
+  const what = scopeLabel(goal.scope, categories);
+  const limit =
+    goal.target.kind === "amount"
+      ? formatAmount(goal.target.amount, goal.currency)
+      : `${goal.target.percent}% of ${baselineLabel(goal, today) ?? "before"}`;
+  return `${what} under ${limit}`;
+};
+
+/** How a running or upcoming goal is going, in a few words: "on track · 4 days left". */
+export const progressDetail = (
+  progress: GoalProgress,
+  period: GoalPeriod,
+  currency: string,
+  prefs?: DisplayPrefs,
+): string => {
+  if (progress.phase === "upcoming") {
+    return `starts ${formatShortDate(day(period.start), prefs).toLowerCase()}`;
+  }
+  const left =
+    progress.phase === "ended"
+      ? "ended"
+      : progress.daysLeft === 1
+        ? "last day"
+        : `${progress.daysLeft} days left`;
+  if (progress.limit === null) return `nothing to compare with yet · ${left}`;
+  if (progress.state === "over") {
+    return `${formatAmount(round2(progress.spent - progress.limit), currency)} over · ${left}`;
+  }
+  return `${progress.state === "ahead" ? "ahead of pace" : "on track"} · ${left}`;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Open goals ending soonest first; past ones (with a result) newest first. */
+export const arrangeGoals = (goals: ReadonlyArray<Goal>) => {
+  const open = goals
+    .filter((g) => !g.result)
+    .sort((a, b) => a.period.end.localeCompare(b.period.end) || a.id.localeCompare(b.id));
+  const past = goals
+    .filter((g) => !!g.result)
+    .sort((a, b) => b.period.end.localeCompare(a.period.end) || a.id.localeCompare(b.id));
+  return { open, past };
+};
+
+/** "✓ met" / "missed" / "ended with its log", for past goals. */
+export const OUTCOME_WORDS = {
+  met: "✓ met",
+  missed: "missed",
+  void: "ended with its log",
+} as const;

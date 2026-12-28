@@ -46,6 +46,7 @@ import { Privacy } from "@/pages/privacy";
 import { Terms } from "@/pages/terms";
 import { About } from "@/pages/about";
 import { Notifications } from "@/pages/notifications";
+import { Goals } from "@/pages/goals";
 import { Welcome } from "@/pages/welcome";
 import { UserProfilePage } from "@/pages/user";
 import { InviteFriendPage } from "@/pages/invite";
@@ -204,6 +205,14 @@ const App = () => {
                 element={
                   <CheckAuth fallback={<Landing invite="friend" />} guests={<GuestInvite />}>
                     <InviteFriendPage />
+                  </CheckAuth>
+                }
+              />
+              <Route
+                path="/goals"
+                element={
+                  <CheckAuth>
+                    <Goals />
                   </CheckAuth>
                 }
               />
