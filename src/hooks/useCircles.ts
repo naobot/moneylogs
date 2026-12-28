@@ -277,7 +277,13 @@ export const useCircleTalk = (
       label: label.replace(/\s+/g, " ").trim(),
     });
   };
+  const setMuted = async (muted: boolean) => {
+    if (!circleId || !me.userDocId) throw new Error("Not in a circle");
+    await updateDoc(doc(db, "circles", circleId, "members", me.userDocId), { muted });
+    track("circle_muted", { muted });
+  };
   return {
+    setMuted: useMutation(setMuted),
     say: useMutation(say),
     react: useMutation(react),
     removeMessage: useMutation(remove),

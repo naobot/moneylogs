@@ -269,6 +269,7 @@ describe("isEmailEnabled", () => {
         .sort(),
     ).toEqual([
       "budget_exceeded",
+      "circle_invite",
       "friend_request",
       "goal_ended",
       "log_ended",

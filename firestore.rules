@@ -527,11 +527,13 @@ service cloud.firestore {
 
       match /members/{memberId} {
         allow read: if isCircleMember(circleId);
+        // Their own label, and whether they've muted the circle; nothing else.
         allow update: if signedIn() && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label', 'muted'])
           && request.resource.data.label is string
           && request.resource.data.label.trim().size() >= 1
-          && request.resource.data.label.size() <= 40;
+          && request.resource.data.label.size() <= 40
+          && (!('muted' in request.resource.data) || request.resource.data.muted is bool);
       }
       // Reactions are keyed by uid: each member sets or clears their own.
       match /messages/{messageId} {

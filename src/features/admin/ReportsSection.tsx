@@ -85,6 +85,7 @@ const Context = ({ r }: { r: AdminReport }) => {
   ) : null;
   const day = r.postDate ? ` (${when(r.postDate, "D MMM YYYY")})` : "";
   if (r.targetType === "profile") return <>{author}’s profile (their name and place)</>;
+  if (r.targetType === "circleMessage") return <>a message by {author} in a goal circle</>;
   if (r.targetType === "post")
     return (
       <>
@@ -163,7 +164,7 @@ const Content = ({
       </div>
     );
 
-  if (r.targetType === "comment")
+  if (r.targetType === "comment" || r.targetType === "circleMessage")
     return (
       <div className="Admin__comment">
         <Avatar name={r.targetName} />

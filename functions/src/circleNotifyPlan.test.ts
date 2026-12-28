@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  checkInDay,
+  checkInReminderDay,
+  CIRCLE_TALK_KEEP_DAYS,
+  circleOutcome,
+  daysBefore,
+  messageExcerpt,
+  messageNotice,
+  messageRecipients,
+  talkCleanupRange,
+} from "./circleNotifyPlan";
+
+const weekly = {
+  rhythm: "weekly" as const,
+  weekday: 7,
+  period: { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" },
+};
+// Sunday 10 Jan 2027, 19:30 in Tokyo (10:30 UTC).
+const sundayEvening = Date.parse("2027-01-10T10:30:00Z");
+
+describe("messageExcerpt", () => {
+  it("is a text's start, or a check-in's mood and line; cheers say nothing", () => {
+    expect(messageExcerpt({ kind: "text", text: "  groceries\n are hard " })).toBe(
+      "groceries are hard",
+    );
+    expect(messageExcerpt({ kind: "checkIn", mood: "soso" })).toBe("feeling so-so");
+    expect(messageExcerpt({ kind: "checkIn", mood: "good", text: "walked home" })).toBe(
+      "feeling good: walked home",
+    );
+    expect(messageExcerpt({ kind: "cheer" })).toBeNull();
+    expect(messageExcerpt({ kind: "checkIn", mood: "ecstatic" })).toBeNull();
+    expect(messageExcerpt({ kind: "text", text: "x".repeat(300) })!.length).toBe(120);
+  });
+});
+
+describe("messageRecipients", () => {
+  it("is everyone else, less the muted and anyone blocked either way", () => {
+    const members = [
+      { userDocId: "alice" },
+      { userDocId: "mika" },
+      { userDocId: "sam", muted: true },
+      { userDocId: "kai" },
+    ];
+    expect(messageRecipients(members, "alice", new Set(["kai"]))).toEqual(["mika"]);
+  });
+});
+
+describe("messageNotice", () => {
+  const msg = { authorDocId: "mika", authorName: "Mika", excerpt: "hello" };
+
+  it("starts a fresh note when there's no unread one", () => {
+    expect(messageNotice(null, msg)).toMatchObject({
+      fresh: true,
+      count: 1,
+      actorIds: ["mika"],
+    });
+  });
+
+  it("brings an unread note up to date, latest speaker first", () => {
+    expect(
+      messageNotice({ count: 2, actorIds: ["sam", "mika"] }, { ...msg, excerpt: "again" }),
+    ).toEqual({
+      fresh: false,
+      count: 3,
+      actorId: "mika",
+      actorName: "Mika",
+      actorIds: ["mika", "sam"],
+      excerpt: "again",
+    });
+  });
+});
+
+describe("checkInReminderDay", () => {
+  const remind = (over: Partial<Parameters<typeof checkInReminderDay>[0]> = {}) =>
+    checkInReminderDay({
+      now: sundayEvening,
+      timezone: "Asia/Tokyo",
+      circle: weekly,
+      member: {},
+      ...over,
+    });
+
+  it("asks on the check-in day, in the evening", () => {
+    expect(remind()).toBe("2027-01-10");
+  });
+
+  it("doesn't ask once they've said, when muted, or once their goal has closed", () => {
+    expect(remind({ member: { lastCheckIn: { day: "2027-01-10" } } })).toBeNull();
+    expect(remind({ member: { lastCheckIn: { day: "2027-01-03" } } })).toBe("2027-01-10");
+    expect(remind({ member: { muted: true } })).toBeNull();
+    expect(remind({ member: { outcome: "met" } })).toBeNull();
+  });
+
+  it("doesn't ask on other days, at other hours, or without a zone", () => {
+    expect(remind({ now: sundayEvening - 86_400_000 })).toBeNull();
+    expect(remind({ now: sundayEvening - 4 * 3_600_000 })).toBeNull();
+    expect(remind({ timezone: undefined })).toBeNull();
+    expect(
+      remind({ circle: { ...weekly, rhythm: "daily" }, now: sundayEvening - 86_400_000 }),
+    ).toBe("2027-01-09");
+  });
+
+  it("doesn't ask outside the circle's days", () => {
+    expect(
+      remind({ circle: { ...weekly, period: { ...weekly.period, start: "2027-01-11" } } }),
+    ).toBeNull();
+  });
+});
+
+describe("circleOutcome", () => {
+  it("waits for every goal to close", () => {
+    expect(circleOutcome([{ outcome: "met" }, {}])).toBeNull();
+    expect(circleOutcome([])).toBeNull();
+  });
+
+  it("counts the met, leaving out goals that ended with their log", () => {
+    expect(
+      circleOutcome([
+        { outcome: "met" },
+        { outcome: "missed" },
+        { outcome: "void" },
+        { outcome: "met" },
+      ]),
+    ).toEqual({ met: 2, counted: 3, total: 4 });
+  });
+});
+
+describe("talk clean-up", () => {
+  it("is due a month after the end, looking back a week for missed runs", () => {
+    const { from, to } = talkCleanupRange("2027-03-04");
+    expect(to).toBe(daysBefore("2027-03-04", CIRCLE_TALK_KEEP_DAYS + 1));
+    expect(to).toBe("2027-02-01");
+    expect(from).toBe("2027-01-25");
+    // Ended 31 Jan: over 30 days on 2 Mar, so it goes on 3 Mar's run at the latest.
+    expect(talkCleanupRange("2027-03-03").to >= "2027-01-31").toBe(true);
+    expect(talkCleanupRange("2027-03-01").to < "2027-01-31").toBe(true);
+  });
+
+  it("dates a check-in in its author's own day", () => {
+    expect(checkInDay(Date.parse("2027-01-10T20:00:00Z"), "Asia/Tokyo")).toBe("2027-01-11");
+    expect(checkInDay(Date.parse("2027-01-10T20:00:00Z"), "nowhere")).toBe("2027-01-10");
+  });
+});

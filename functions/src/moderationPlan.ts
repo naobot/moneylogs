@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 export const REPORT_REASONS = ["spam", "harassment", "sexual_violent", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
-export const REPORT_TARGETS = ["post", "comment", "profile"] as const;
+export const REPORT_TARGETS = ["post", "comment", "profile", "circleMessage"] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 
 export const NOTE_MAX = 500;
@@ -20,9 +20,13 @@ const DOC_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export type ReportRequest = {
   targetType: ReportTarget;
-  /** profile: the user doc id; post: the post id; comment: the post id + commentId. */
+  /**
+   * profile: the user doc id; post: the post id; comment: the post id + commentId;
+   * circleMessage: the circle's id + messageId.
+   */
   targetId: string;
   commentId?: string;
+  messageId?: string;
   reason: ReportReason;
   note?: string;
 };
@@ -30,7 +34,10 @@ export type ReportRequest = {
 /** A report from the client, or null if malformed. */
 export const parseReportRequest = (data: unknown): ReportRequest | null => {
   if (!data || typeof data !== "object") return null;
-  const { targetType, targetId, commentId, reason, note } = data as Record<string, unknown>;
+  const { targetType, targetId, commentId, messageId, reason, note } = data as Record<
+    string,
+    unknown
+  >;
   if (!REPORT_TARGETS.includes(targetType as ReportTarget)) return null;
   if (typeof targetId !== "string" || !DOC_ID.test(targetId)) return null;
   if (!REPORT_REASONS.includes(reason as ReportReason)) return null;
@@ -39,12 +46,18 @@ export const parseReportRequest = (data: unknown): ReportRequest | null => {
   } else if (commentId !== undefined) {
     return null;
   }
+  if (targetType === "circleMessage") {
+    if (typeof messageId !== "string" || !DOC_ID.test(messageId)) return null;
+  } else if (messageId !== undefined) {
+    return null;
+  }
   if (note !== undefined && typeof note !== "string") return null;
   const trimmed = typeof note === "string" ? note.trim().slice(0, NOTE_MAX) : "";
   return {
     targetType: targetType as ReportTarget,
     targetId,
     ...(targetType === "comment" ? { commentId: commentId as string } : {}),
+    ...(targetType === "circleMessage" ? { messageId: messageId as string } : {}),
     reason: reason as ReportReason,
     ...(trimmed ? { note: trimmed } : {}),
   };
@@ -52,13 +65,15 @@ export const parseReportRequest = (data: unknown): ReportRequest | null => {
 
 /** The Firestore path a report points at. */
 export const reportTargetPath = (
-  req: Pick<ReportRequest, "targetType" | "targetId" | "commentId">,
+  req: Pick<ReportRequest, "targetType" | "targetId" | "commentId" | "messageId">,
 ) =>
   req.targetType === "profile"
     ? `users/${req.targetId}`
     : req.targetType === "post"
       ? `log_posts/${req.targetId}`
-      : `log_posts/${req.targetId}/comments/${req.commentId}`;
+      : req.targetType === "circleMessage"
+        ? `circles/${req.targetId}/messages/${req.messageId}`
+        : `log_posts/${req.targetId}/comments/${req.commentId}`;
 
 /** `{ otherUserDocId }` for block / unblock, or null if malformed. */
 export const parseBlockRequest = (data: unknown): { otherUserDocId: string } | null => {
@@ -270,6 +285,7 @@ export const reportedText = (
       .filter((x) => typeof x === "string" && x)
       .join(" · ");
   }
+  if (targetType === "circleMessage") return typeof data.text === "string" ? data.text : "";
   return typeof data.content === "string" ? data.content : "";
 };
 
@@ -293,7 +309,7 @@ export const reportSnapshot = (
   content: reportedText(targetType, data).slice(0, REPORT_SNAPSHOT_MAX),
   images: imageLinks(data).slice(0, REPORT_SNAPSHOT_IMAGES_MAX),
   imagePaths:
-    data && targetType !== "profile"
+    data && targetType !== "profile" && targetType !== "circleMessage"
       ? imagePathsIn(data, storage.bucket, storage.logId).slice(0, REPORT_SNAPSHOT_IMAGES_MAX)
       : [],
   version: reportedVersion(targetType, data),

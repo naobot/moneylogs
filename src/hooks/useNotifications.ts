@@ -167,6 +167,24 @@ export const markAllNotificationsRead = async (userDocId: string) => {
   );
 };
 
+/**
+ * Marks a circle's talk and check-in notes read: you're looking at it. By circle only,
+ * then type here: no composite index for one more inbox query.
+ */
+export const markCircleNotificationsRead = async (userDocId: string, circleId: string) => {
+  const notes = await getDocs(query(notificationsOf(userDocId), where("groupId", "==", circleId)));
+  await stampRead(
+    userDocId,
+    notes.docs
+      .filter(
+        (d) =>
+          d.get("readAt") == null &&
+          (d.get("type") === "circle_message" || d.get("type") === "circle_checkin_due"),
+      )
+      .map((d) => d.id),
+  );
+};
+
 export type SelfNotificationType = "log_created" | "log_joined";
 
 /** One per log and type: rejoining a log you left doesn't stack up duplicates. */

@@ -170,6 +170,54 @@ describe("circles (visual)", () => {
     await v.sizes("circles · circle page");
   });
 
+  it("a blocked member's message, and a talk cleared after the end", async () => {
+    v.render(
+      <MemoryRouter>
+        <div style={{ maxWidth: 560 }}>
+          <CirclePageView
+            circle={circle}
+            members={members}
+            messages={messages.slice(1, 3)}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            today="2027-01-12"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onOpenCheer={noop}
+            isBlocked={(id) => id === "sam"}
+          />
+          <CirclePageView
+            circle={{
+              ...circle,
+              period: { kind: "month", start: "2026-11-01", end: "2026-11-30" },
+              talkClearedAt: at("2027-01-01T04:00:00Z"),
+            }}
+            members={members.map((m, i) => ({ ...m, outcome: i === 2 ? "missed" : "met" }))}
+            messages={[]}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            today="2027-01-12"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onOpenCheer={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    const text = v.container.textContent ?? "";
+    expect(text).toContain("hidden: you blocked them");
+    expect(text).not.toContain("groceries are harder");
+    expect(text).toContain("Kai cheered Sam");
+    expect(text).toContain("The talk was cleared a month after the circle ended.");
+    await v.sizes("circles · blocked and cleared");
+  });
+
   it("an invite, before joining", async () => {
     v.render(
       <MemoryRouter>

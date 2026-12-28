@@ -57,6 +57,10 @@ export const NOTIFICATION_SETTING_GROUPS: ReadonlyArray<{
     ],
   },
   {
+    title: "circles",
+    keys: ["circle_invite", "circle_message", "circle_checkin_due", "circle_ended"],
+  },
+  {
     title: "friends & finds",
     keys: [
       "friend_request",

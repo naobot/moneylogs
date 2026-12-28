@@ -220,3 +220,32 @@ describe("fallbackPath", () => {
     expect(fallbackPath({ type: "split_changed", groupId: "../x" })).toEqual({});
   });
 });
+
+describe("goal circles", () => {
+  const circle = { groupId: "c1", groupName: "january, gently" };
+
+  it("says who asked, what was said, the evening's question and how it came out", () => {
+    expect(pushCopy({ ...circle, type: "circle_invite", actorName: "Mika" })).toEqual({
+      title: "january, gently",
+      body: "Mika asked you into a goal circle",
+    });
+    expect(
+      pushCopy({ ...circle, type: "circle_message", actorName: "Sam", excerpt: "feeling wobbly" }),
+    ).toEqual({ title: "january, gently", body: "Sam: feeling wobbly" });
+    expect(pushCopy({ ...circle, type: "circle_checkin_due", rhythm: "weekly" })?.body).toBe(
+      "How's the week going? Tell the circle with a face.",
+    );
+    expect(pushCopy({ ...circle, type: "circle_ended", met: 2, counted: 3 })?.body).toBe(
+      "It's over: 2 of 3 met their goals.",
+    );
+    expect(pushCopy({ ...circle, type: "circle_ended", met: 3, counted: 3 })?.body).toBe(
+      "It's over: all 3 goals met.",
+    );
+  });
+
+  it("opens the circle if the note is gone by the time of the tap", () => {
+    expect(fallbackPath({ ...circle, type: "circle_message" })).toEqual({ path: "/c/c1" });
+    expect(fallbackPath({ type: "circle_message", groupId: "../x" })).toEqual({});
+    expect(fallbackPath({ ...circle, type: "comment" })).toEqual({});
+  });
+});

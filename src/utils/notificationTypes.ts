@@ -357,7 +357,60 @@ export const NOTIFICATION_TYPES: Specs = {
         : `${amount(n.spent, n.currency)} of ${amount(n.limit, n.currency)}`,
     href: () => "/goals",
   },
+  circle_invite: {
+    label: "Friends asking you into a goal circle",
+    defaultEnabled: true,
+    email: "on",
+    icon: "goal",
+    describe: (n) => [{ keep: n.actorName }, " asked you into ", { keep: n.groupName }],
+    detail: () => "join with a goal of your own, or say not now",
+    href: (n) => `/c/${n.groupId}`,
+  },
+  circle_message: {
+    label: "What's said in your goal circles",
+    defaultEnabled: true,
+    email: "off",
+    icon: "speech",
+    describe: (n) =>
+      n.count > 1
+        ? [`${n.count} new things said in `, { keep: n.groupName }]
+        : [{ keep: n.actorName }, " in ", { keep: n.groupName }],
+    detail: (n) => (n.count > 1 ? `latest, ${n.actorName}: ${n.excerpt}` : n.excerpt),
+    href: (n) => `/c/${n.groupId}`,
+  },
+  circle_checkin_due: {
+    label: "The evening's \u201chow's it going?\u201d in your circles",
+    defaultEnabled: true,
+    email: "off",
+    icon: "smiley",
+    describe: (n) => [
+      n.rhythm === "weekly" ? "how's the week going? tell " : "how's it going today? tell ",
+      { keep: n.groupName },
+    ],
+    href: (n) => `/c/${n.groupId}`,
+  },
+  circle_ended: {
+    label: "How a goal circle came out",
+    defaultEnabled: true,
+    email: "off",
+    icon: "goal",
+    describe: (n) => [{ keep: n.groupName }, " is over"],
+    detail: (n) => circleOutcomeWords(n),
+    href: (n) => `/c/${n.groupId}`,
+  },
 };
+
+/** "3 of 4 met their goals" (functions/src/pushCopy.ts says the same). */
+export const circleOutcomeWords = (n: { met: number; counted: number }): string =>
+  !n.counted
+    ? "nobody's goal could be counted"
+    : n.counted === 1
+      ? n.met
+        ? "the one goal counted was met"
+        : "the one goal counted was missed"
+      : n.met === n.counted
+        ? `all ${n.counted} goals met`
+        : `${n.met} of ${n.counted} met their goals`;
 
 const specOf = <N extends AppNotification>(n: N) =>
   NOTIFICATION_TYPES[n.type] as unknown as TypeSpec<N> | undefined;

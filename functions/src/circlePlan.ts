@@ -91,6 +91,8 @@ export type CircleMemberDoc = {
   lastCheckIn?: { mood: CircleMood; day: string };
   /** How their goal came out, once it's closed (goals.ts closeDueGoal). */
   outcome?: GoalStatus;
+  /** They've muted the circle: no talk notes or check-in reminders (circleNotify.ts). */
+  muted?: boolean;
 };
 
 /**

@@ -14,7 +14,12 @@ export type {
 } from "../../functions/src/circlePlan";
 
 /** circles/{circleId}: a goal circle (functions/src/circlePlan.ts). Server-written. */
-export type Circle = CircleDoc & { id: string; createdAt: Timestamp };
+export type Circle = CircleDoc & {
+  id: string;
+  createdAt: Timestamp;
+  /** Set once the talk was cleared, CIRCLE_TALK_KEEP_DAYS after the end (circleNotify.ts). */
+  talkClearedAt?: Timestamp;
+};
 
 /** circles/{id}/members/{userDocId}: what members see of each other. */
 export type CircleMember = CircleMemberDoc & { id: string; joinedAt: Timestamp };

@@ -17,6 +17,7 @@ import {
   removedExpireAtMs,
   reportEmail,
   reportTargetPath,
+  reportedText,
   restoreOrder,
   withoutBlockers,
 } from "./moderationPlan";
@@ -295,5 +296,39 @@ describe("ownedImagePaths", () => {
 
   it("never revokes a processed photo for a removed comment", () => {
     expect(ownedImagePaths(["images/L/p1/a.webp"], "L", null, new Set())).toEqual([]);
+  });
+});
+
+describe("reporting a circle message", () => {
+  it("needs the circle and the message", () => {
+    expect(
+      parseReportRequest({
+        targetType: "circleMessage",
+        targetId: "c1",
+        messageId: "m1",
+        reason: "harassment",
+      }),
+    ).toEqual({
+      targetType: "circleMessage",
+      targetId: "c1",
+      messageId: "m1",
+      reason: "harassment",
+    });
+    expect(
+      parseReportRequest({ targetType: "circleMessage", targetId: "c1", reason: "spam" }),
+    ).toBeNull();
+    expect(
+      parseReportRequest({ targetType: "post", targetId: "p1", messageId: "m1", reason: "spam" }),
+    ).toBeNull();
+  });
+
+  it("points at the message and keeps its text", () => {
+    expect(reportTargetPath({ targetType: "circleMessage", targetId: "c1", messageId: "m1" })).toBe(
+      "circles/c1/messages/m1",
+    );
+    expect(reportedText("circleMessage", { kind: "text", text: "hey" })).toBe("hey");
+    expect(
+      reportSnapshot("circleMessage", { text: "hey" }, { bucket: "b", logId: null }),
+    ).toMatchObject({ content: "hey", images: [], imagePaths: [] });
   });
 });

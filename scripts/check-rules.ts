@@ -1375,6 +1375,16 @@ async function main() {
   await denied("setting your own share", () =>
     updateDoc(doc(circleMembers, alice.id), { share: 5 }),
   );
+  await allowed("muting a circle", () => updateDoc(doc(circleMembers, alice.id), { muted: true }));
+  await denied("muting with something that isn't true or false", () =>
+    updateDoc(doc(circleMembers, alice.id), { muted: "yes" }),
+  );
+  await denied("muting a circle for someone else", () =>
+    updateDoc(doc(circleMembers, bob.id), { muted: true }),
+  );
+  await denied("writing your own lastCheckIn", () =>
+    updateDoc(doc(circleMembers, alice.id), { lastCheckIn: { mood: "great", day: "2027-01-03" } }),
+  );
   await denied("changing someone else's label", () =>
     updateDoc(doc(circleMembers, bob.id), { label: "lol" }),
   );

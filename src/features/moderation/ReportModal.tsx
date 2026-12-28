@@ -17,6 +17,7 @@ const WHAT: Record<ReportTarget["targetType"], string> = {
   post: "post",
   comment: "comment",
   profile: "profile",
+  circleMessage: "message",
 };
 
 type ReportModalProps = {

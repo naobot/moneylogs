@@ -15,7 +15,7 @@ import { engagementTitle } from "../engagement";
 import { dayIn } from "../knickknacks";
 import { wallClockToInstant } from "../logTimeline";
 import { isCategoryScoped, isEmailEnabled, isNotificationEnabled } from "../notificationPrefs";
-import { splitChangeWords } from "../pushCopy";
+import { circleOutcomeWords, splitChangeWords } from "../pushCopy";
 import { paymentNoticeWords } from "../paymentNoticePlan";
 
 /** Digests go out at the first hourly run after this local hour. */
@@ -80,6 +80,10 @@ export type DigestNotification = {
   voidReason?: unknown;
   what?: unknown;
   limit?: unknown;
+  /** circle_message: how many things were said; circle_ended: how it came out. */
+  count?: unknown;
+  met?: unknown;
+  counted?: unknown;
   /** sublog_counted: where it counts, and as what. */
   parentTitle?: unknown;
   lineName?: unknown;
@@ -149,6 +153,7 @@ export const DIGEST_SECTIONS = [
   "still wrapped",
   "logs",
   "budgets",
+  "circles",
   "posts",
   "friends & finds",
   "other",
@@ -268,6 +273,31 @@ export const DIGEST_LINES: Record<string, LineSpec> = {
         ? `about ${formatMoney(n.projected, n.currency)} by month end, against ${formatMoney(n.budget, n.currency)}`
         : undefined,
     href: budgetHref(n),
+  }),
+  circle_invite: (n) => ({
+    section: "circles",
+    parts: [someone(n), " asked you into ", name(n.groupName, "a goal circle")],
+    href: `/c/${str(n.groupId)}`,
+  }),
+  circle_message: (n) => ({
+    section: "circles",
+    parts:
+      typeof n.count === "number" && n.count > 1
+        ? [`${n.count} new things said in `, name(n.groupName, "a goal circle")]
+        : [someone(n), " in ", name(n.groupName, "a goal circle")],
+    detail: str(n.excerpt) || undefined,
+    href: `/c/${str(n.groupId)}`,
+  }),
+  circle_checkin_due: (n) => ({
+    section: "circles",
+    parts: ["how's it going? tell ", name(n.groupName, "your circle")],
+    href: `/c/${str(n.groupId)}`,
+  }),
+  circle_ended: (n) => ({
+    section: "circles",
+    parts: [name(n.groupName, "a goal circle"), " is over"],
+    detail: circleOutcomeWords(n as Record<string, unknown>),
+    href: `/c/${str(n.groupId)}`,
   }),
   goal_ended: (n) => ({
     section: "budgets",

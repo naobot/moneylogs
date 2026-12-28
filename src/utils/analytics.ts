@@ -93,6 +93,8 @@ export type AnalyticsEvents = {
   circle_invited: { invited_friends: number };
   circle_message_sent: { kind: "text" | "checkIn" | "cheer" };
   circle_reacted: Record<string, never>;
+  /** Muted or unmuted a circle's notifications. */
+  circle_muted: { muted: boolean };
   /** A scheduled payment on a fixed category: set up, paused or resumed, removed. */
   schedule_payment: { action: "create" | "pause" | "resume" | "delete"; repeat: "month" | "year" };
   remove_budget: Record<string, never>;
@@ -146,8 +148,8 @@ export type AnalyticsEvents = {
   open_knickknack_collection: Record<string, never>;
   send_nudge: { kind: "poke" | "cheer" };
   read_nudge: Record<string, never>;
-  /** A post, comment or profile reported (src/features/moderation). */
-  report_content: { content_type: "post" | "comment" | "profile" };
+  /** A post, comment, profile or circle message reported (src/features/moderation). */
+  report_content: { content_type: "post" | "comment" | "profile" | "circleMessage" };
   block_user: { action: "block" | "unblock" };
   share: { method: "copy"; content_type: ShareContent };
   share_card: {

@@ -52,8 +52,8 @@ describe("notification settings", () => {
   });
 
   it("summarises the drawer", () => {
-    expect(emailedTypeCount(undefined)).toBe(9);
-    expect(notificationsSummary(undefined)).toBe("daily email · 9 types");
+    expect(emailedTypeCount(undefined)).toBe(10);
+    expect(notificationsSummary(undefined)).toBe("daily email · 10 types");
     expect(notificationsSummary({ emailPaused: true })).toBe("email paused");
     expect(
       notificationsSummary({
@@ -66,6 +66,7 @@ describe("notification settings", () => {
           payment_recorded: false,
           log_summary_ready: false,
           goal_ended: false,
+          circle_invite: false,
         },
       }),
     ).toBe("daily email · 1 type");
@@ -81,6 +82,7 @@ describe("notification settings", () => {
           payment_recorded: false,
           log_summary_ready: false,
           goal_ended: false,
+          circle_invite: false,
         },
       }),
     ).toBe("push only");
