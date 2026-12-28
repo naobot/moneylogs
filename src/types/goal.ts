@@ -29,6 +29,8 @@ export type Goal = GoalInput & {
    * leaves the circle.
    */
   circleId?: string;
+  /** The goal's log, while it's in a circle: how the progress mirror finds it. Server-set. */
+  circleLedgerId?: string;
   /** How it came out; set once, after which the goal can't change. */
   result?: GoalOutcome & { closedAt: Timestamp };
 };

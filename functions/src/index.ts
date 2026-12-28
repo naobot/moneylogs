@@ -646,4 +646,5 @@ export {
   leaveCircle,
   renameCircle,
 } from "./circles";
+export { circleSharesOnMonth, circleShareOnGoal } from "./circleProgress";
 export { ensureUserDoc } from "./ensureUserDoc";
