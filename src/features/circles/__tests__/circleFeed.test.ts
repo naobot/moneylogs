@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vite-plus/test";
+import { Timestamp } from "firebase/firestore";
+
+import type { CircleMessage } from "@/types/circle";
+import {
+  checkedInOn,
+  feedItems,
+  latestMoods,
+  MOOD_ORDER,
+  MOODS,
+  reactionTallies,
+  sortMessages,
+} from "../circleFeed";
+
+const at = (iso: string) => Timestamp.fromDate(new Date(iso));
+const msg = (over: Partial<CircleMessage>): CircleMessage => ({
+  id: Math.random().toString(36).slice(2),
+  kind: "text",
+  authorUid: "u-alice",
+  authorDocId: "alice",
+  reactions: {},
+  createdAt: at("2027-01-10T03:00:00Z"),
+  ...over,
+});
+
+describe("moods", () => {
+  it("have a face and a word each, none like the buddy's cat faces", () => {
+    for (const mood of MOOD_ORDER) {
+      expect(MOODS[mood].face).toMatch(/^\(.+\)$/);
+      expect(MOODS[mood].face).not.toMatch(/[ω=ฅ^Φ]/);
+      expect(MOODS[mood].word).toBe(MOODS[mood].word.toLowerCase());
+    }
+  });
+});
+
+describe("the talk", () => {
+  const sun = msg({
+    id: "a",
+    createdAt: at("2027-01-03T03:00:00Z"),
+    kind: "checkIn",
+    mood: "great",
+  });
+  const today1 = msg({ id: "b", createdAt: at("2027-01-10T01:00:00Z"), authorDocId: "sam" });
+  const pending = msg({ id: "c", createdAt: null as unknown as Timestamp });
+
+  it("sorts oldest first, with an unsent one last", () => {
+    expect(sortMessages([pending, today1, sun]).map((m) => m.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("puts a divider before each day, in the reader's zone", () => {
+    const items = feedItems([today1, sun, pending], "Asia/Tokyo", "2027-01-10");
+    expect(items.map((i) => (i.kind === "day" ? i.day : i.key))).toEqual([
+      "2027-01-03",
+      "a",
+      "2027-01-10",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("knows each member's latest mood", () => {
+    const later = msg({
+      id: "d",
+      kind: "checkIn",
+      mood: "wobbly",
+      createdAt: at("2027-01-10T05:00:00Z"),
+    });
+    const moods = latestMoods([later, sun], "Asia/Tokyo");
+    expect(moods.get("alice")).toEqual({ mood: "wobbly", day: "2027-01-10" });
+    expect(moods.has("sam")).toBe(false);
+  });
+
+  it("knows whether you've said how it's going today", () => {
+    expect(checkedInOn([sun], "alice", "2027-01-10", "Asia/Tokyo")).toBe(false);
+    expect(checkedInOn([sun], "alice", "2027-01-03", "Asia/Tokyo")).toBe(true);
+    const justPosted = msg({
+      kind: "checkIn",
+      mood: "good",
+      createdAt: null as unknown as Timestamp,
+    });
+    expect(checkedInOn([justPosted], "alice", "2027-01-10", "Asia/Tokyo")).toBe(true);
+  });
+
+  it("tallies reactions, quick ones first, marking yours", () => {
+    expect(reactionTallies({ u1: "☆", u2: "♡", u3: "♡", u4: "wow" }, "u2")).toEqual([
+      { reaction: "♡", count: 2, mine: true },
+      { reaction: "☆", count: 1, mine: false },
+      { reaction: "wow", count: 1, mine: false },
+    ]);
+    expect(reactionTallies(undefined)).toEqual([]);
+  });
+});

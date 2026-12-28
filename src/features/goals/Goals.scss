@@ -5,6 +5,15 @@
 // its sheet. Shared wizard chrome is in components/Wizard/Wizard.scss.
 
 .GoalsPage {
+  // Phones: no Window frame (design-system README, Layout): the title bar is the header
+  // and the page runs edge to edge inside .Content's inset.
+  // (&.Window: App.scss's .Window loads later at the same specificity.)
+  &.Window {
+    @media (max-width: constants.$breakpoint-sm) {
+      padding: 0;
+      border: 0;
+    }
+  }
   &__loading,
   &__empty {
     padding: ui(0.8em) 0;

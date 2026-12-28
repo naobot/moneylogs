@@ -1,0 +1,281 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
+import type { Timestamp } from "firebase/firestore";
+
+import type { Circle, CircleInvite, CircleMember, CircleMessage } from "@/types/circle";
+import type { Profile } from "@/hooks/useProfiles";
+
+vi.mock("@/config/firebase-config", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  functions: {},
+  analytics: null,
+}));
+vi.mock("@/hooks/useFriendships", () => ({
+  useFriendships: () => ({ friends: [], isLoading: false }),
+}));
+vi.mock("@/contexts", () => ({
+  useCurrentUser: () => ({ user: { id: "alice", userId: "u-alice", timezone: "UTC" } }),
+}));
+
+import Modal from "@/components/Modal";
+import { CirclePageView } from "@/features/circles/CirclePage";
+import { CircleWizard } from "@/features/circles/CircleWizard";
+import { CircleInviteView } from "@/features/circles/CircleRoute";
+import { CircleInviteRow, CircleListRowView } from "@/features/circles/CirclesSection";
+import { useVisualHarness } from "@/test/visual";
+
+const TODAY = "2027-01-10";
+const jan = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
+const at = (iso: string) => ({ toMillis: () => Date.parse(iso) }) as unknown as Timestamp;
+
+const circle = {
+  id: "c1",
+  title: "january, gently",
+  period: jan,
+  rhythm: "weekly",
+  weekday: 7,
+  memberUids: ["u-alice", "u-mika", "u-sam", "u-kai"],
+  members: ["alice", "mika", "sam", "kai"],
+  createdBy: "alice",
+  createdAt: at("2026-12-20T00:00:00Z"),
+} as unknown as Circle;
+
+const member = (userDocId: string, label: string, share: number | null): CircleMember =>
+  ({
+    id: userDocId,
+    userDocId,
+    uid: `u-${userDocId}`,
+    label,
+    goalId: "g",
+    share,
+    joinedAt: at("2026-12-20T00:00:00Z"),
+  }) as CircleMember;
+
+const members = [
+  member("alice", "less eating out", 29),
+  member("mika", "no taxis in january", 47),
+  member("sam", "groceries, mostly", 104),
+  member("kai", "under last december", null),
+];
+
+const msg = (id: string, over: Partial<CircleMessage>): CircleMessage => ({
+  id,
+  kind: "text",
+  authorUid: "u-alice",
+  authorDocId: "alice",
+  reactions: {},
+  createdAt: at("2027-01-10T09:12:00Z"),
+  ...over,
+});
+
+const messages: CircleMessage[] = [
+  msg("m1", {
+    kind: "checkIn",
+    mood: "great",
+    text: "first week done, no takeaway",
+    createdAt: at("2027-01-03T20:00:00Z"),
+  }),
+  msg("m2", {
+    authorUid: "u-sam",
+    authorDocId: "sam",
+    text: "groceries are harder than I thought. new year shop got me",
+  }),
+  msg("m3", {
+    kind: "cheer",
+    authorUid: "u-kai",
+    authorDocId: "kai",
+    cheer: "one_day",
+    to: "sam",
+    createdAt: at("2027-01-10T09:30:00Z"),
+  }),
+  msg("m4", {
+    kind: "checkIn",
+    authorUid: "u-mika",
+    authorDocId: "mika",
+    mood: "good",
+    text: "walked home twice in the snow",
+    reactions: { "u-alice": "♡", "u-sam": "♡", "u-kai": "☆" },
+    createdAt: at("2027-01-10T10:05:00Z"),
+  }),
+  msg("m5", {
+    kind: "checkIn",
+    authorUid: "u-sam",
+    authorDocId: "sam",
+    mood: "wobbly",
+    createdAt: at("2027-01-10T10:20:00Z"),
+  }),
+  msg("m6", { text: "same, the first week is the hardest", createdAt: at("2027-01-10T11:00:00Z") }),
+];
+
+const profile = (id: string, displayName: string): Profile => ({
+  id,
+  displayName,
+  displayLocation: null,
+  timezone: "UTC",
+  avatar: null,
+});
+const profiles = {
+  profiles: new Map(
+    [
+      profile("alice", "Alice"),
+      profile("mika", "Mika"),
+      profile("sam", "Sam"),
+      profile("kai", "Kai"),
+    ].map((p) => [p.id, p]),
+  ),
+  isLoading: false,
+};
+
+const noop = () => {};
+
+/** A goal circle (mockups: CirclePage, CircleJoin, GoalsCircles). */
+describe("circles (visual)", () => {
+  const v = useVisualHarness();
+
+  it("the circle page: how's it going, who's in it, and the talk", async () => {
+    v.render(
+      <MemoryRouter>
+        <div style={{ maxWidth: 560 }}>
+          <CirclePageView
+            circle={circle}
+            members={members}
+            messages={messages}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            // A Sunday: the weekly check-in is asked.
+            today="2027-01-10"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onOpenCheer={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    const text = v.container.textContent ?? "";
+    expect(text).toContain("how's the week going?");
+    expect(text).toContain("(•~•)");
+    expect(text).toContain("ahead of pace · good, today");
+    expect(text).toContain("over · wobbly, today");
+    expect(text).toContain("no limit yet · no word yet");
+    expect(text).toContain("Kai cheered Sam: one day at a time");
+    expect(text).toContain("♡ 2");
+    // Never an amount or a currency.
+    expect(text).not.toMatch(/JPY|¥|\$/);
+    await v.sizes("circles · circle page");
+  });
+
+  it("an invite, before joining", async () => {
+    v.render(
+      <MemoryRouter>
+        <div style={{ maxWidth: 560 }}>
+          <CircleInviteView
+            preview={{
+              title: "january, gently",
+              period: jan,
+              rhythm: "weekly",
+              weekday: 7,
+              invitedBy: "alice",
+              invitedByName: "Alice",
+              members: [
+                { userDocId: "alice", name: "Alice", label: "less eating out" },
+                { userDocId: "mika", name: "Mika", label: "no taxis in january" },
+              ],
+              joinError: null,
+            }}
+            today="2026-12-28"
+            onJoin={noop}
+            onDecline={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    expect(v.container.textContent).toContain("Alice asked you into a goal circle.");
+    await v.sizes("circles · invite");
+  });
+
+  it("circle rows on /goals and home: an invite, running, ended", async () => {
+    const invite = {
+      circleId: "c2",
+      title: "no-spend february",
+      invitedByName: "Mika",
+    } as CircleInvite;
+    v.render(
+      <MemoryRouter>
+        <div className="Window GoalsPage" style={{ maxWidth: 560 }}>
+          <ul className="CircleList">
+            <CircleInviteRow invite={invite} />
+            <CircleListRowView circle={circle} today={TODAY} mine={members[0]} />
+            <CircleListRowView
+              circle={{ ...circle, id: "c3", title: "saving for the trip" }}
+              today={TODAY}
+              mine={members[2]}
+            />
+          </ul>
+          <ul className="CircleList CircleList--ended">
+            <CircleListRowView
+              circle={{
+                ...circle,
+                id: "c4",
+                title: "december, quietly",
+                period: { kind: "month", start: "2026-12-01", end: "2026-12-31" },
+              }}
+              today={TODAY}
+              mine={{ ...members[0], share: 86, outcome: "met" }}
+            />
+          </ul>
+        </div>
+      </MemoryRouter>,
+    );
+    const text = v.container.textContent ?? "";
+    expect(text).toContain("Mika asked you into no-spend february");
+    expect(text).toContain("4 in it · on track");
+    expect(text).toContain("✓ met");
+    await v.sizes("circles · rows");
+  });
+
+  it("the new-circle wizard: a weekly rhythm", async () => {
+    v.render(
+      <Modal isOpen onClose={noop} className="GoalSheet">
+        <Modal.Header title="new circle · step 2 of 6" />
+        <Modal.Body>
+          <CircleWizard
+            ledgers={[]}
+            today="2026-12-28"
+            me={{ name: "Alice" }}
+            onCancel={noop}
+            onSave={noop}
+          />
+        </Modal.Body>
+      </Modal>,
+    );
+    const body = document.getElementById("modal-root")!;
+    const button = (text: string) =>
+      [...body.querySelectorAll("button")].find((b) =>
+        b.textContent
+          ?.replace(/\(•\)|\( \)/, "")
+          .trim()
+          .toLowerCase()
+          .startsWith(text),
+      )!;
+    const name = body.querySelector<HTMLInputElement>("input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        name,
+        "january, gently",
+      );
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => button("next month").click());
+    act(() => body.querySelector<HTMLButtonElement>(".Wizard__actions .Button--primary")!.click());
+    act(() => button("once a week").click());
+    act(() => button("sun").click());
+    expect(body.textContent).toContain("How often to check in?");
+    await v.sizes("circles · new circle wizard");
+  });
+});

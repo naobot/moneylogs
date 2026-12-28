@@ -5,10 +5,16 @@ import { useGoals } from "@/hooks/useGoals";
 import type { Goal } from "@/types/goal";
 import type { Ledger } from "@/types/ledger";
 import { GoalRow } from "@/features/goals/GoalRow";
+import { CircleInviteRow, CircleListRow } from "@/features/circles/CirclesSection";
+import { arrangeCircles } from "@/features/circles/circleWords";
+import { useCirclesAndInvites } from "@/hooks/useCircles";
+import type { Circle, CircleInvite } from "@/types/circle";
 import { MAX_OPEN_GOALS } from "../../../functions/src/goalPlan";
 
 /** How many open goals home shows; the rest are on /goals. */
 export const DASHBOARD_GOALS = 3;
+/** And how many circles. */
+export const DASHBOARD_CIRCLES = 2;
 
 type DashboardGoalsProps = {
   /** The person's financial logs, to read each goal's progress from. */
@@ -25,8 +31,17 @@ type DashboardGoalsProps = {
 export const DashboardGoals = ({ ledgers, today }: DashboardGoalsProps) => {
   const { user } = useCurrentUser();
   const { open, isLoading } = useGoals(user?.id);
-  if (isLoading || ledgers.length === 0) return null;
-  return <DashboardGoalsView open={open} ledgers={ledgers} today={today} />;
+  const { circles, invites, isLoading: circlesLoading } = useCirclesAndInvites();
+  if (isLoading || circlesLoading || ledgers.length === 0) return null;
+  return (
+    <DashboardGoalsView
+      open={open}
+      ledgers={ledgers}
+      today={today}
+      circles={circles}
+      invites={invites}
+    />
+  );
 };
 
 /** The section without its data, for tests. */
@@ -34,8 +49,16 @@ export const DashboardGoalsView = ({
   open,
   ledgers,
   today,
-}: DashboardGoalsProps & { open: ReadonlyArray<Goal> }) => {
+  circles = [],
+  invites = [],
+}: DashboardGoalsProps & {
+  open: ReadonlyArray<Goal>;
+  circles?: ReadonlyArray<Circle>;
+  invites?: ReadonlyArray<CircleInvite>;
+}) => {
   const shown = open.slice(0, DASHBOARD_GOALS);
+  // Circles running or about to: the ones ending soonest. Invites always show.
+  const shownCircles = arrangeCircles(circles, today).open.slice(0, DASHBOARD_CIRCLES);
   const seeAll = `see all ${open.length} goals`;
   const canAdd = open.length < MAX_OPEN_GOALS;
   return (
@@ -79,6 +102,16 @@ export const DashboardGoalsView = ({
         </ul>
       ) : (
         <p className="Dashboard__empty">Set a goal for a month, a year or a stretch of your own.</p>
+      )}
+      {(invites.length > 0 || shownCircles.length > 0) && (
+        <ul className="CircleList CircleList--compact" aria-label="circles">
+          {invites.map((invite) => (
+            <CircleInviteRow key={invite.circleId} invite={invite} />
+          ))}
+          {shownCircles.map((circle) => (
+            <CircleListRow key={circle.id} circle={circle} today={today} compact />
+          ))}
+        </ul>
       )}
     </section>
   );

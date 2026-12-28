@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { Circle } from "@/types/circle";
+import { arrangeCircles, circlePhase, memberStanding, rhythmLabel } from "../circleWords";
+import { circleErrorReason, circleErrorText } from "../circleErrors";
+
+const jan = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
+
+describe("rhythmLabel", () => {
+  it("says every day, or which day of the week", () => {
+    expect(rhythmLabel("daily")).toBe("every day");
+    expect(rhythmLabel("weekly", 7)).toBe("sundays");
+    expect(rhythmLabel("weekly", 1)).toBe("mondays");
+  });
+});
+
+describe("memberStanding", () => {
+  it("shows on track, ahead of pace or over while it runs", () => {
+    // 10 Jan: 9 of 30 days gone, about 30%.
+    expect(memberStanding({ share: 20 }, jan, "2027-01-10")).toEqual({
+      pct: 20,
+      words: "on track",
+      over: false,
+    });
+    expect(memberStanding({ share: 47 }, jan, "2027-01-10").words).toBe("ahead of pace");
+    expect(memberStanding({ share: 104 }, jan, "2027-01-10")).toEqual({
+      pct: 104,
+      words: "over",
+      over: true,
+    });
+  });
+
+  it("has no % before it starts, or without a limit", () => {
+    expect(memberStanding({ share: 0 }, jan, "2026-12-28")).toEqual({
+      pct: null,
+      words: "starts soon",
+      over: false,
+    });
+    expect(memberStanding({ share: null }, jan, "2027-01-10").pct).toBeNull();
+  });
+
+  it("says how it came out once the goal has closed", () => {
+    expect(memberStanding({ share: 80, outcome: "met" }, jan, "2027-02-01").words).toBe("✓ met");
+    expect(memberStanding({ share: 120, outcome: "missed" }, jan, "2027-02-01").over).toBe(true);
+  });
+});
+
+describe("circles", () => {
+  const c = (id: string, end: string) =>
+    ({ id, title: id, period: { ...jan, end } }) as unknown as Circle;
+
+  it("puts open circles first, ending soonest, then ended ones, latest first", () => {
+    const { open, ended } = arrangeCircles(
+      [c("a", "2027-01-31"), c("b", "2026-11-30"), c("c", "2027-01-15"), c("d", "2026-12-15")],
+      "2026-12-28",
+    );
+    expect(open.map((x) => x.id)).toEqual(["c", "a"]);
+    expect(ended.map((x) => x.id)).toEqual(["d", "b"]);
+  });
+
+  it("knows its phase", () => {
+    expect(circlePhase(jan, "2026-12-31")).toBe("upcoming");
+    expect(circlePhase(jan, "2027-01-31")).toBe("running");
+    expect(circlePhase(jan, "2027-02-01")).toBe("ended");
+  });
+});
+
+describe("circle errors", () => {
+  it("reads the callable's reason, or a vanished invite", () => {
+    expect(
+      circleErrorReason({ code: "functions/failed-precondition", details: { reason: "full" } }),
+    ).toBe("full");
+    expect(circleErrorReason({ code: "functions/not-found" })).toBe("gone");
+    expect(circleErrorReason(new Error("x"))).toBeUndefined();
+    expect(circleErrorText("tooMany")).toMatch(/10 circles/);
+    expect(circleErrorText(undefined)).toMatch(/Try again/);
+  });
+});

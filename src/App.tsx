@@ -47,6 +47,7 @@ import { Terms } from "@/pages/terms";
 import { About } from "@/pages/about";
 import { Notifications } from "@/pages/notifications";
 import { Goals } from "@/pages/goals";
+import { CirclePage } from "@/pages/circle";
 import { Welcome } from "@/pages/welcome";
 import { UserProfilePage } from "@/pages/user";
 import { InviteFriendPage } from "@/pages/invite";
@@ -213,6 +214,16 @@ const App = () => {
                 element={
                   <CheckAuth>
                     <Goals />
+                  </CheckAuth>
+                }
+              />
+              <Route
+                path="/c/:circleId"
+                element={
+                  <CheckAuth>
+                    <KeyByParam param="circleId">
+                      <CirclePage />
+                    </KeyByParam>
                   </CheckAuth>
                 }
               />

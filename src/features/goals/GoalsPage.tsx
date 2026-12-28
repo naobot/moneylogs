@@ -18,6 +18,9 @@ import { todayInTz } from "@/utils/ledger";
 import { personalLedgerId } from "@/utils/personalLedger";
 import { reportError } from "@/utils/reportError";
 import { MAX_OPEN_GOALS } from "../../../functions/src/goalPlan";
+import { CirclesSection } from "@/features/circles/CirclesSection";
+import { useCirclesAndInvites } from "@/hooks/useCircles";
+import { NewCircleSheet } from "@/features/circles/CircleRoute";
 import { GoalRow, PastGoalRow } from "./GoalRow";
 import { GoalWizard } from "./GoalWizard";
 
@@ -54,6 +57,14 @@ export const GoalsPage = () => {
   const wantsNew =
     params.has("new") && !isLoading && !ledgersLoading && choosable.length > 0 && !full;
   const shown: Sheet = sheet ?? (wantsNew ? { kind: "new" } : null);
+  const circles = useCirclesAndInvites();
+  // /goals?circle=new opens the new-circle wizard (home's and the empty state's links).
+  const [newCircle, setNewCircle] = useState(false);
+  const circleOpen = newCircle || params.get("circle") === "new";
+  const closeCircle = () => {
+    setNewCircle(false);
+    if (params.has("circle")) setParams((p) => (p.delete("circle"), p), { replace: true });
+  };
   const onStep = useCallback((index: number, count: number) => setStep({ index, count }), []);
   const close = () => {
     setSheet(null);
@@ -135,6 +146,15 @@ export const GoalsPage = () => {
             )}
           </section>
 
+          {!circles.isLoading && (
+            <CirclesSection
+              circles={circles.circles}
+              invites={circles.invites}
+              today={today}
+              onNew={choosable.length > 0 && !full ? () => setNewCircle(true) : undefined}
+            />
+          )}
+
           {past.length > 0 && (
             <section aria-labelledby="goals-past">
               <SectionLabel id="goals-past" count={past.length}>
@@ -154,6 +174,8 @@ export const GoalsPage = () => {
           )}
         </>
       )}
+
+      {circleOpen && !loading && choosable.length > 0 && <NewCircleSheet onClose={closeCircle} />}
 
       {shown && (
         <GoalSheet

@@ -80,11 +80,20 @@ export type AnalyticsEvents = {
   /** past_day: confirmed for an earlier day of the month, not today. */
   no_spend_day: { past_day: boolean };
   delete_category: Record<string, never>;
-  /** A scheduled payment on a fixed category: set up, paused or resumed, removed. */
   // Goals (src/features/goals): what counts, the period's kind and the limit's kind only.
   goal_created: GoalParams;
   goal_edited: GoalParams;
   goal_deleted: { open: boolean };
+  // Goal circles (src/features/circles): how often they check in and how many were asked,
+  // what kind of message; never a circle, name, label or what was said.
+  circle_created: { rhythm: "daily" | "weekly"; invited_friends: number };
+  circle_joined: Record<string, never>;
+  circle_left: Record<string, never>;
+  circle_invite_declined: Record<string, never>;
+  circle_invited: { invited_friends: number };
+  circle_message_sent: { kind: "text" | "checkIn" | "cheer" };
+  circle_reacted: Record<string, never>;
+  /** A scheduled payment on a fixed category: set up, paused or resumed, removed. */
   schedule_payment: { action: "create" | "pause" | "resume" | "delete"; repeat: "month" | "year" };
   remove_budget: Record<string, never>;
   monthly_total: { action: "set" | "remove" };
@@ -304,6 +313,7 @@ export const PAGE_ROUTES: ReadonlyArray<{ pattern: string; title: string }> = [
   { pattern: "/me", title: "me" },
   { pattern: "/notifications", title: "notifications" },
   { pattern: "/goals", title: "goals" },
+  { pattern: "/c/:circleId", title: "goal circle" },
   { pattern: "/admin", title: "admin" },
   { pattern: "/u/:userDocId", title: "profile" },
   { pattern: "/invite/:code", title: "friend invite" },

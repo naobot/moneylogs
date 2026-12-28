@@ -1,0 +1,610 @@
+@use "@/constants.scss";
+@use "@/ui-size" as *;
+@use "@/speech" as speech;
+
+// Goal circles (docs/design/screens/S17-circles.md): the circle page, its sheets, the
+// circle rows on /goals and home, and the circle wizard's own steps. Meters and rows
+// reuse the goal rows' classes (features/goals/Goals.scss).
+
+.CirclePage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-between);
+  text-align: left;
+
+  // Phones: no Window frame (design-system README, Layout): the title bar is the header
+  // and the page runs edge to edge inside .Content's inset.
+  // (&.Window: App.scss's .Window loads later at the same specificity.)
+  &.Window {
+    @media (max-width: constants.$breakpoint-sm) {
+      padding: 0;
+      border: 0;
+    }
+  }
+
+  // Under the title bar on phones, where its meta line doesn't fit.
+  &__meta {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    @media (min-width: constants.$breakpoint-md) {
+      display: none;
+    }
+  }
+
+  &__pace {
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__closed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: ui(0.8em);
+    padding: ui(0.8em) 0;
+
+    p {
+      margin: 0;
+      max-width: 36em;
+    }
+  }
+}
+
+// "how's it going?": the one sheet card on the page, five faces in a row.
+.CheckInCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inside);
+  padding: var(--space-3);
+  background: var(--sheet);
+  border: var(--border-rule) solid var(--ink);
+
+  &__question {
+    margin: 0;
+    font-size: 1em;
+    font-weight: 700;
+  }
+
+  &__moods {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: ui(6px);
+  }
+
+  &__mood {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: ui(56px);
+    padding: 0;
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+
+    span {
+      font-size: type-floor(0.8em);
+    }
+
+    &[aria-checked="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+    }
+  }
+
+  &__post {
+    min-height: var(--tap-target);
+    border: var(--border-rule) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
+  }
+}
+
+.CircleMembers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.CircleMember {
+  display: grid;
+  grid-template-columns: ui(48px) minmax(0, 1fr);
+  gap: ui(8px);
+  align-items: end;
+  padding: ui(8px) 0;
+  border-bottom: var(--border-hairline) dashed var(--ink-ghost);
+
+  // The avatar with its latest mood in a bubble over it, tail pointing down at it.
+  &__who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__bubble {
+    position: relative;
+    padding: 1px 4px;
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+    border-radius: var(--radius-bubble);
+    font-size: type-floor(0.78em);
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+
+    @include speech.tail-down(50%, var(--ink), var(--sheet));
+
+    &--empty {
+      visibility: hidden;
+    }
+  }
+
+  // One column that may shrink below its content, so long names cut off rather than
+  // push the meter out of the window.
+  &__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: ui(0.3em);
+    min-width: 0;
+  }
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: ui(0.8em);
+  }
+
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.CircleTalk {
+  &__empty {
+    margin: 0;
+    padding: ui(0.8em) 0;
+    color: var(--ink-muted);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: ui(10px);
+  }
+
+  &__day {
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+    text-align: center;
+    border-bottom: var(--border-hairline) dotted var(--ink);
+    padding-bottom: 2px;
+  }
+}
+
+.CircleMessage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  &__open {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 85%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+    }
+  }
+
+  &__who {
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+  }
+
+  &__text {
+    padding: ui(6px) ui(10px);
+    background: var(--sheet);
+    border: var(--border-hairline) solid var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  // Yours sit at the right, inverted.
+  &--mine {
+    align-items: flex-end;
+
+    .CircleMessage__open {
+      align-items: flex-end;
+    }
+
+    .CircleMessage__text {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  // A check-in: dashed, a face then who and how.
+  &--checkIn &__open {
+    flex-direction: row;
+    align-items: center;
+    gap: ui(10px);
+    width: 100%;
+    max-width: none;
+    padding: ui(8px) ui(10px);
+    border: var(--border-hairline) dashed var(--ink);
+  }
+
+  &__face {
+    flex: none;
+    min-width: ui(52px);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  &__checkIn {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__line {
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+    overflow-wrap: anywhere;
+  }
+
+  // A cheer: one centred line.
+  &--cheer {
+    align-items: center;
+
+    .CircleMessage__open {
+      align-items: center;
+      width: 100%;
+      max-width: none;
+      text-align: center;
+    }
+  }
+
+  &__cheer {
+    font-size: type-floor(0.92em);
+    text-align: center;
+  }
+
+  &__reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__reaction {
+    min-height: ui(28px);
+    padding: 0 ui(8px);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    font-size: type-floor(0.85em);
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+}
+
+// The composer: pinned under the talk like a sheet's footer.
+.CircleComposer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: var(--tap-target) minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: ui(8px) 0 calc(ui(8px) + var(--safe-bottom, 0px));
+  border-top: var(--border-hairline) solid var(--ink);
+  background: var(--paper);
+
+  &__cheer,
+  &__send {
+    min-height: var(--tap-target);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
+  }
+
+  &__send {
+    padding: 0 ui(14px);
+    border-width: var(--border-rule);
+  }
+
+  &__input {
+    min-height: var(--tap-target);
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 ui(10px);
+    border: var(--border-hairline) dashed var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+  }
+}
+
+// Sheets: rows on dotted rules, reactions as squares, cheers as stacked buttons.
+.CircleSheet {
+  &__reactions {
+    display: flex;
+    gap: 8px;
+    padding-bottom: var(--gap-inside);
+  }
+
+  &__reaction {
+    min-width: ui(52px);
+    min-height: var(--tap-target);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.1em;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--tap-min, 48px);
+    padding: 0;
+    border: 0;
+    border-bottom: var(--border-hairline) dotted var(--ink);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+
+    &--strong {
+      font-weight: 700;
+    }
+
+    &:disabled {
+      opacity: var(--opacity-disabled);
+      cursor: default;
+    }
+  }
+
+  &__aside,
+  &__note {
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+  }
+
+  &__note {
+    margin: var(--gap-inside) 0 0;
+  }
+
+  &__whos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: var(--gap-inside);
+  }
+
+  &__who {
+    min-height: ui(40px);
+    padding: 0 ui(12px);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+
+    &[aria-checked="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  &__cheers {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__cheer {
+    min-height: var(--tap-target);
+    padding: 0 ui(12px);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    & + & {
+      margin-top: -1px;
+    }
+  }
+}
+
+// An invite, before joining.
+.CircleInvite {
+  p {
+    margin: 0;
+    max-width: 36em;
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: 1em;
+  }
+
+  &__members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+      padding: ui(6px) 0;
+      border-bottom: var(--border-hairline) dashed var(--ink-ghost);
+    }
+  }
+
+  &__how {
+    color: var(--ink-muted);
+  }
+}
+
+// Circle rows on /goals and home: goal rows with a circle's words.
+.CircleList {
+  list-style: none;
+  margin: 0 0 ui(1.2em);
+  padding: 0;
+
+  &--ended .CircleRow {
+    border-bottom-style: dotted;
+  }
+}
+
+.CircleRow {
+  &__tag {
+    flex: none;
+    padding: 0 ui(0.3em);
+    background: var(--inverse-surface);
+    color: var(--inverse-ink);
+    font-size: type-floor(0.85em);
+    font-weight: 700;
+  }
+}
+
+// The circle wizard's own steps.
+.CircleWizard {
+  &__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: var(--gap-inside);
+  }
+
+  &__day {
+    min-height: var(--tap-target);
+    padding: 0;
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--sheet);
+    color: var(--ink);
+    font: inherit;
+    font-size: type-floor(0.85em);
+    cursor: pointer;
+
+    &[aria-checked="true"] {
+      background: var(--inverse-surface);
+      color: var(--inverse-ink);
+    }
+  }
+
+  &__seeLabel {
+    margin-top: var(--gap-inside) !important;
+    color: var(--ink-muted);
+    font-size: type-floor(0.85em);
+  }
+
+  &__preview {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: ui(8px);
+    align-items: center;
+    padding: ui(8px);
+    border: var(--border-hairline) dashed var(--ink);
+    background: var(--sheet);
+  }
+
+  &__shownNever {
+    display: grid;
+    gap: ui(6px);
+    margin: var(--gap-inside) 0 0;
+
+    div {
+      display: grid;
+      grid-template-columns: ui(4.5em) minmax(0, 1fr);
+      gap: ui(8px);
+    }
+
+    dt {
+      font-weight: 700;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--ink-muted);
+    }
+  }
+}
+
+// A circle goal's fixed days, above the goal steps.
+.GoalWizard__fixed {
+  display: flex;
+  gap: ui(8px);
+  margin-bottom: var(--gap-inside) !important;
+  color: var(--ink-muted);
+  font-size: type-floor(0.85em);
+
+  strong {
+    color: var(--ink);
+  }
+}

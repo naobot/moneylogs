@@ -1,0 +1,115 @@
+import type { CircleMessage, CircleMood } from "@/types/circle";
+import { cheerText } from "@/features/nudges/cheers";
+import { CIRCLE_MOODS } from "../../../functions/src/circlePlan";
+
+/**
+ * How a member is doing, as a face and a word (S17-circles.md). Plain horizontal
+ * kaomoji: round faces with dot eyes where only the mouth changes, kept well apart from
+ * the budget buddy's cat faces (no ω, ฅ, whiskers or ears). Keys are CIRCLE_MOODS.
+ */
+export const MOODS: Record<CircleMood, { face: string; word: string }> = {
+  great: { face: "(≧▽≦)", word: "great" },
+  good: { face: "(•‿•)", word: "good" },
+  soso: { face: "(•_•)", word: "so-so" },
+  wobbly: { face: "(•~•)", word: "wobbly" },
+  rough: { face: "(T_T)", word: "rough" },
+};
+
+export const MOOD_ORDER: readonly CircleMood[] = CIRCLE_MOODS;
+
+/** Quick reactions on a message, as in the message sheet. Stored as the text itself. */
+export const CIRCLE_REACTIONS = ["♡", "✓", "☆", "(っ)"] as const;
+
+/** "YYYY-MM-DD" of a message in `timezone`; null while its server time is pending. */
+export const messageDay = (message: Pick<CircleMessage, "createdAt">, timezone?: string | null) => {
+  const ms = message.createdAt?.toMillis?.();
+  if (ms === undefined) return null;
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timezone || undefined }).format(ms);
+  } catch {
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+};
+
+/** Oldest first; a message still waiting for its server time sorts last (it's newest). */
+export const sortMessages = (messages: ReadonlyArray<CircleMessage>): CircleMessage[] =>
+  [...messages].sort(
+    (a, b) =>
+      (a.createdAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER) -
+      (b.createdAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER),
+  );
+
+export type LatestMood = { mood: CircleMood; day: string | null };
+
+/** Each member's latest "how's it going?", by user doc id, from the loaded talk. */
+export const latestMoods = (
+  messages: ReadonlyArray<CircleMessage>,
+  timezone?: string | null,
+): Map<string, LatestMood> => {
+  const out = new Map<string, LatestMood>();
+  for (const m of sortMessages(messages)) {
+    if (m.kind === "checkIn" && m.mood && MOODS[m.mood]) {
+      out.set(m.authorDocId, { mood: m.mood, day: messageDay(m, timezone) });
+    }
+  }
+  return out;
+};
+
+/** Whether `userDocId` has said how it's going on `today` already. */
+export const checkedInOn = (
+  messages: ReadonlyArray<CircleMessage>,
+  userDocId: string,
+  today: string,
+  timezone?: string | null,
+) =>
+  messages.some(
+    (m) =>
+      m.kind === "checkIn" &&
+      m.authorDocId === userDocId &&
+      // Just posted: the server hasn't stamped it yet, so it's today's.
+      (messageDay(m, timezone) ?? today) === today,
+  );
+
+export type FeedItem =
+  | { kind: "day"; key: string; day: string }
+  | { kind: "message"; key: string; message: CircleMessage };
+
+/** The talk, oldest first, with a divider before each new day. */
+export const feedItems = (
+  messages: ReadonlyArray<CircleMessage>,
+  timezone?: string | null,
+  today?: string,
+): FeedItem[] => {
+  const out: FeedItem[] = [];
+  let last: string | null | undefined;
+  for (const m of sortMessages(messages)) {
+    const day = messageDay(m, timezone) ?? today ?? null;
+    if (day && day !== last) out.push({ kind: "day", key: `day-${day}`, day });
+    last = day;
+    out.push({ kind: "message", key: m.id, message: m });
+  }
+  return out;
+};
+
+/** Reactions on a message, each with how many and whether one is yours, in CIRCLE_REACTIONS order first. */
+export const reactionTallies = (
+  reactions: CircleMessage["reactions"] | undefined,
+  uid?: string,
+) => {
+  const counts = new Map<string, number>();
+  for (const r of Object.values(reactions ?? {})) counts.set(r, (counts.get(r) ?? 0) + 1);
+  const order = (r: string) => {
+    const i = (CIRCLE_REACTIONS as readonly string[]).indexOf(r);
+    return i === -1 ? CIRCLE_REACTIONS.length : i;
+  };
+  return [...counts.entries()]
+    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+    .map(([reaction, count]) => ({
+      reaction,
+      count,
+      mine: !!uid && reactions?.[uid] === reaction,
+    }));
+};
+
+/** A cheer's words; a retired key reads as a plain cheer. */
+export const cheerWords = (key: string | undefined) => cheerText(key) ?? "keep going";

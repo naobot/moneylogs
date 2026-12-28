@@ -1,0 +1,99 @@
+# S17 goal circles: the circle page, its sheets, the circle wizard, and circles on /goals and Home
+
+Source: the circles boards on the "goals" mockups canvas (https://claude.ai/artifact/QafK7quQSaduPYjQq59urV):
+CirclePage, CircleMenus, CircleJoin, CircleWizard (and its step boards), GoalsCircles and HomeCircles. Made after the
+audit (2026-12). Built in PRs #465 (model, rules, callables), #466 (the % mirror) and the circle page PR.
+Notifications, reminders, report / block and the clean-up come after them. The copy below is what shipped. Where the
+canvas wording differs, the code wins.
+
+## Decisions made in review (these win over the notes below)
+
+- **A circle is a few friends (at most 8), each with a goal of their own, for the same days.** Each brings a goal on
+  their own log, with their own amounts. The goal stays private (`users/{id}/goals`). Each person is in at most 10
+  open circles.
+- **Members see each other's % and state only.** The % is spent ÷ limit, the state on track / ahead of pace / over,
+  plus a label each member writes for themselves ("less eating out"). Never amounts, currencies, the log, categories
+  or keywords. The wizard's "shown" step says what's shown and what never is.
+- **The creator picks the rhythm:** every day, or one day of the week. On those days "how's it going?" asks for a
+  mood (five fixed moods) and an optional line.
+- **Moods are plain horizontal kaomoji:** great (≧▽≦), good (•‿•), so-so (•\_•), wobbly (•~•), rough (T_T). They're
+  kept simple and well apart from the budget buddy's cat faces. A member's latest mood sits in a small speech bubble
+  directly above their avatar in the member list.
+- **Talk is free text** (up to 280 characters) with reactions, and cheers from the friend-poke list. Report and block
+  for messages come with the notifications PR.
+- **"Circle" is the name.**
+
+## Notes
+
+1. **`/c/:circleId`** (signed in; members only; `src/features/circles/CircleRoute.tsx`).
+   - Striped title bar with the circle's name and ⋯. On phones the meta line sits under it ("january · sundays · day
+     10 of 31"); on wide screens it's in the bar.
+   - **how's it going?** A sheet card (2px frame), shown on a check-in day until you've posted that day. It has five
+     mood squares (inverted when picked), "a line, if you like", and POST.
+   - **in it · N**, with "pace today N%" at the right while it runs. You come first, then the others in the order
+     they joined. Each row has:
+     - a 48px column with the mood bubble (hidden with no mood yet) over the avatar;
+     - the name · label, cut off rather than wrapped, and the % at the right (inverted when over);
+     - the goal meter (dashed frame, heavy when over, dotted before it starts, with the pace tick);
+     - one line: state · mood ("ahead of pace · good, today", "no word yet").
+
+     Before the start the line reads "starts soon"; with no limit yet (a percentage with nothing to compare with),
+     "no limit yet". Once a goal has closed it shows its outcome ("✓ met" / "missed").
+
+   - **talk**: oldest first, with a dotted divider per day ("today", "yesterday", "3 jan"). The latest 200 are
+     loaded.
+     - Text: "who · time" over a framed box, at the left; yours are at the right, inverted.
+     - Check-ins: a dashed row with the face, "Mika is feeling good" and the line.
+     - Cheers: one centred line, "Kai cheered Sam: _one day at a time_".
+     - Reactions sit under a message as "♡ 2" chips; tapping one toggles your reaction.
+
+     With no messages: "Nothing said yet. Say hello, or cheer someone on with ♡."
+
+   - **Composer**, pinned under the talk: ♡ (cheer), "say something…" and send.
+   - **Not a member** (left, removed, or a wrong link): "This circle isn't open to you…" with "to my goals".
+   - **Invited**: who asked, when, the check-in rhythm, who's in it (names and labels, no %), what joining means, and
+     "not now" / "join with a goal". If it can no longer be joined, a `!` line says why and join is off.
+2. **Sheets** (black header, ×).
+   - **A message**: react (♡ ✓ ☆ (っ), the picked one inverted). Someone else's message adds "cheer X on…"; your own
+     adds "delete this message".
+   - **⋯**:
+     - "invite friends" with "N of 8" (off when full);
+     - "change what others see";
+     - "see my goal" (to `/goals`);
+     - "rename circle" (the creator only);
+     - "leave circle", in bold.
+
+     A note under the rows says what leaving does. Invite, label and rename have ‹ back to the menu.
+
+   - **Cheer someone on**: who (the others, then "everyone"), then the cheers as stacked rows. Tapping one sends it.
+   - **Leave**: "leave this circle?" with "stay" / "leave". Your goal carries on as a private one.
+3. **Circle wizard** (sheet "new circle · step N of 6" / "join circle · step N of 3").
+   - **circle**: the name ("january, gently"), then the period radio rows as in the goal wizard (presets from this
+     month on, or "my own dates…").
+   - **rhythm**: ChoiceCards for every day / once a week, then seven day squares (Sunday by default).
+   - **friends**: the FriendPicker, with "N of 8 with you". Starting alone is fine.
+   - **goal**: the goal wizard's own steps (log · count · limit · compared with), shown as one "goal" square. "when"
+     is left out: a line at the top gives the circle's days. Coming back to it from a later step opens it on its last
+     step, still filled in.
+   - **shown**: "a label for your goal", a preview row of what the others see (your avatar, name · label, 0%), and
+     "shown" / "never" lists.
+   - **check**: every choice, each with "change". The main button reads "start · invite N", "start circle" or "join".
+     A refusal from the server shows as a `!` line (full, too many circles, too many goals, the invite has gone).
+4. **/goals** gets a **circles** section between open and past goals, with "+ new circle" (hidden at 10 open and
+   when no goal can be set). It lists:
+   - invites first ("Mika asked you into **no-spend february**", with an inverted "invite" tag);
+   - then your circles, ending soonest, each with its name, your %, and "january · 4 in it · on track";
+   - ended circles last, on dotted rules.
+
+   With none: "A circle is a few friends, each with a goal of their own for the same days. You see each other's %
+   and how it's going, never amounts." `/goals?circle=new` opens the wizard.
+5. **Home's goals section** lists invites and up to two open circles under the goals, as compact rows linking to
+   `/c/:id`.
+
+## Not yet (circles-4)
+
+- Notifications: `circle_invite`, `circle_message` (one per circle while unread), `circle_checkin_due` (an evening
+  push on check-in days), `circle_ended`.
+- Report a message and block its author (the message sheet's rows in the mockup); hiding blocked members' messages.
+- Mute notifications in ⋯.
+- Deleting a circle's talk and invites 30 days after it ends.

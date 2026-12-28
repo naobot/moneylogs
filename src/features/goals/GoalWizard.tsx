@@ -75,6 +75,20 @@ type GoalWizardProps = {
   onDelete?: () => void;
   /** Told the step on each change, for the sheet's header ("step 2 of 5"). */
   onStep?: (index: number, count: number) => void;
+  /** A goal in a circle: the circle's days, so there's no "when" step to pick them. */
+  fixedPeriod?: GoalPeriod;
+  /** Joining a circle that may have begun already: its start isn't checked. */
+  joining?: boolean;
+  /** A new goal's starting values (coming back to it from a later step of a circle). */
+  initial?: GoalInput;
+  /** Open on the last step, as when coming back to it. */
+  startAtEnd?: boolean;
+  /**
+   * Part of a longer flow (the circle wizard): its own steps show as one label between
+   * the flow's others, there's no check step, and the last step's next hands the goal on
+   * through onSave.
+   */
+  frame?: { before: string[]; label: string; after: string[] };
 };
 
 /**
@@ -92,43 +106,49 @@ export const GoalWizard = ({
   onSave,
   onDelete,
   onStep,
+  fixedPeriod,
+  joining,
+  initial,
+  startAtEnd,
+  frame,
 }: GoalWizardProps) => {
   const editing = !!goal;
+  const seed: GoalInput | undefined = goal ?? initial;
   const { prefs } = useDateFormat();
   const [ledgerId, setLedgerId] = useState(
-    goal?.ledgerId ?? defaultLedgerId ?? ledgers[0]?.id ?? "",
+    seed?.ledgerId ?? defaultLedgerId ?? ledgers[0]?.id ?? "",
   );
   const ledger = ledgers.find((l) => l.id === ledgerId);
   const categories = ledger?.categories ?? [];
 
-  const [scopeKind, setScopeKind] = useState<ScopeKind | null>(goal?.scope.kind ?? null);
+  const [scopeKind, setScopeKind] = useState<ScopeKind | null>(seed?.scope.kind ?? null);
   const [everyday, setEveryday] = useState(
-    goal?.scope.kind === "total" ? !!goal.scope.everydayOnly : true,
+    seed?.scope.kind === "total" ? !!seed.scope.everydayOnly : true,
   );
   const [categoryIds, setCategoryIds] = useState<string[]>(
-    goal?.scope.kind === "categories" ? goal.scope.categoryIds : [],
+    seed?.scope.kind === "categories" ? seed.scope.categoryIds : [],
   );
-  const [query, setQuery] = useState(goal?.scope.kind === "keyword" ? goal.scope.query : "");
+  const [query, setQuery] = useState(seed?.scope.kind === "keyword" ? seed.scope.query : "");
 
   const presets = availablePresets(today);
   const [periodChoice, setPeriodChoice] = useState<PeriodChoice | null>(
-    goal ? (presetOf(goal.period, today) ?? "custom") : null,
+    seed ? (presetOf(seed.period, today) ?? "custom") : null,
   );
-  const [customStart, setCustomStart] = useState(goal?.period.start ?? today);
-  const [customEnd, setCustomEnd] = useState(goal?.period.end ?? "");
+  const [customStart, setCustomStart] = useState(seed?.period.start ?? today);
+  const [customEnd, setCustomEnd] = useState(seed?.period.end ?? "");
 
   const [limitKind, setLimitKind] = useState<"amount" | "percent" | null>(
-    goal ? (goal.target.kind === "amount" ? "amount" : "percent") : null,
+    seed ? (seed.target.kind === "amount" ? "amount" : "percent") : null,
   );
   const [amount, setAmount] = useState(
-    goal?.target.kind === "amount" ? String(goal.target.amount) : "",
+    seed?.target.kind === "amount" ? String(seed.target.amount) : "",
   );
-  const [currency, setCurrency] = useState(goal?.currency ?? ledger?.defaultCurrency ?? "");
+  const [currency, setCurrency] = useState(seed?.currency ?? ledger?.defaultCurrency ?? "");
   const [baseline, setBaseline] = useState<GoalBaseline>(
-    goal?.target.kind === "relative" ? goal.target.baseline : "previous",
+    seed?.target.kind === "relative" ? seed.target.baseline : "previous",
   );
   const [percent, setPercent] = useState(
-    goal?.target.kind === "relative" ? String(goal.target.percent) : "80",
+    seed?.target.kind === "relative" ? String(seed.target.percent) : "80",
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -140,9 +160,12 @@ export const GoalWizard = ({
         : resolvePreset(periodChoice, today);
   // A saved goal keeps its period while it's still the choice.
   const shownPeriod =
-    goal && periodChoice === (presetOf(goal.period, today) ?? "custom") && periodChoice !== "custom"
-      ? goal.period
-      : period;
+    fixedPeriod ??
+    (seed &&
+    periodChoice === (presetOf(seed.period, today) ?? "custom") &&
+    periodChoice !== "custom"
+      ? seed.period
+      : period);
   const relativeOk = !!shownPeriod && canBeRelative(shownPeriod);
   const percentMode = limitKind === "percent" && relativeOk;
 
@@ -167,7 +190,7 @@ export const GoalWizard = ({
             : { kind: "amount", amount: parseAmount(amount) },
         }
       : null;
-  const error = draft ? validateGoal(draft, today, { isNew: !editing }) : null;
+  const error = draft ? validateGoal(draft, today, { isNew: !editing && !joining }) : null;
 
   // "Year" periods: the year before and a year earlier are the same year.
   const baselines: GoalBaseline[] =
@@ -177,17 +200,23 @@ export const GoalWizard = ({
   const flow: Step[] = [
     ...(editing || ledgers.length < 2 ? [] : (["log"] as Step[])),
     "count",
-    "when",
+    ...(fixedPeriod ? [] : (["when"] as Step[])),
     "limit",
     ...(percentMode ? (["compare"] as Step[]) : []),
-    "check",
+    ...(frame ? [] : (["check"] as Step[])),
   ];
-  const labels = flow.filter((s) => s !== "compare").map((s) => LABELS[s as keyof typeof LABELS]);
-  const [step, setStep] = useState<Step>(editing ? "check" : flow[0]);
-  const at = Math.max(0, flow.indexOf(step));
-  const shownIndex = labels.indexOf(
-    LABELS[(step === "compare" ? "limit" : step) as keyof typeof LABELS],
+  const ownLabels = flow
+    .filter((s) => s !== "compare")
+    .map((s) => LABELS[s as keyof typeof LABELS]);
+  const labels = frame ? [...frame.before, frame.label, ...frame.after] : ownLabels;
+  const [step, setStep] = useState<Step>(
+    editing ? "check" : startAtEnd ? flow[flow.length - 1] : flow[0],
   );
+  const at = Math.max(0, flow.indexOf(step));
+  const lastInFrame = !!frame && at === flow.length - 1;
+  const shownIndex = frame
+    ? frame.before.length
+    : ownLabels.indexOf(LABELS[(step === "compare" ? "limit" : step) as keyof typeof LABELS]);
   useEffect(() => {
     onStep?.(shownIndex, labels.length);
   }, [shownIndex, labels.length, onStep]);
@@ -206,7 +235,7 @@ export const GoalWizard = ({
   };
 
   const next = () => {
-    if (step === "check") {
+    if (step === "check" || lastInFrame) {
       if (draft && !error) onSave(draft);
       return;
     }
@@ -461,7 +490,7 @@ export const GoalWizard = ({
               {
                 label: "when",
                 value: shownPeriod ? periodLabel(shownPeriod, today, prefs) : "…",
-                to: "when" as Step,
+                to: fixedPeriod ? null : ("when" as Step),
               },
               {
                 label: "limit",
@@ -529,13 +558,20 @@ export const GoalWizard = ({
       stepIndex={shownIndex}
       onBack={() => (at > 0 ? go(flow[at - 1]) : onCancel())}
       onCancel={onCancel}
-      cancelText="cancel"
+      cancelText={frame ? "back" : "cancel"}
       onNext={next}
       nextText={step === "check" ? (editing ? "save" : "save goal") : "next"}
-      nextDisabled={!stepOk[step]}
+      nextDisabled={!stepOk[step] || (lastInFrame && (!draft || !!error))}
       busy={busy}
     >
+      {fixedPeriod && step === flow[0] && shownPeriod && (
+        <p className="GoalWizard__fixed">
+          <span>when</span>
+          <strong>{periodLabel(shownPeriod, today, prefs)}, the circle's</strong>
+        </p>
+      )}
       {body}
+      {lastInFrame && error && <p className="error-message">! {ERRORS[error]}</p>}
     </Wizard>
   );
 };
