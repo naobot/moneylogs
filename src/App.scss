@@ -835,6 +835,14 @@ input[type="search"] {
   border-radius: var(--radius-none);
   width: 100%;
 
+  // Phones: no Window (design-system Window, 2026-11): the title bar is the page's header
+  // and the content runs edge to edge inside .Content's inset. The frame and padding
+  // cost ~80px of a 390px screen.
+  @media (max-width: constants.$breakpoint-sm) {
+    padding: 0;
+    border: 0;
+  }
+
   .ButtonRow {
     align-self: center;
   }
@@ -890,6 +898,15 @@ input[type="search"] {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+// Under filing-folder tabs a phone keeps the frame's top rule alone, so the tabs still
+// rise out of a line, with a little room under it.
+@media (max-width: constants.$breakpoint-sm) {
+  .Tabs + .Window {
+    border-top: var(--border-rule) solid var(--ink);
+    padding-top: var(--space-3);
+  }
 }
 
 .HotPostsWindow {
