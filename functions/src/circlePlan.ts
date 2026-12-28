@@ -26,8 +26,10 @@ import {
   GoalInput,
   GoalPeriod,
   GoalPeriodKind,
+  goalMonths,
   GoalScope,
   GoalState,
+  GoalStatus,
   GoalTarget,
   isGoalDay,
   validateGoal,
@@ -87,6 +89,8 @@ export type CircleMemberDoc = {
   share: number | null;
   /** The last "how's it going?". */
   lastCheckIn?: { mood: CircleMood; day: string };
+  /** How their goal came out, once it's closed (goals.ts closeDueGoal). */
+  outcome?: GoalStatus;
 };
 
 /**
@@ -321,6 +325,32 @@ export const circlePace = (period: GoalPeriod, today: string): number => {
     (daysBetween(period.start, today) / daysBetween(period.start, period.end)) * 100,
   );
 };
+
+/**
+ * Whether a month's summary bears on a goal's share: a month of its days, or of the
+ * period a percentage compares with.
+ */
+export const monthBearsOn = (goal: Pick<GoalInput, "period" | "target">, month: string): boolean =>
+  goalMonths(goal).includes(month);
+
+type GoalFields = Partial<
+  Record<"ledgerId" | "scope" | "currency" | "period" | "target" | "circleId", unknown>
+>;
+
+/** Whether a goal's own settings (or its circle) changed, so its share needs working out again. */
+export const goalInputChanged = (before: GoalFields | undefined, after: GoalFields): boolean => {
+  if (!before) return true;
+  const keys = ["ledgerId", "scope", "currency", "period", "target", "circleId"] as const;
+  return keys.some((k) => stableJson(before[k]) !== stableJson(after[k]));
+};
+
+/** JSON with object keys sorted, so maps compare by content (Firestore doesn't keep key order). */
+const stableJson = (v: unknown): string =>
+  JSON.stringify(v, (_, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+      : x,
+  ) ?? "undefined";
 
 // ---- check-ins --------------------------------------------------------------------------
 

@@ -39,6 +39,9 @@ import {
  * Goal circles (circlePlan.ts has the model). Circles, their members and invites are
  * written only here; members write messages themselves, under the rules.
  *
+ * A member's goal carries `circleId` and `circleLedgerId` (its log's id, which the
+ * progress mirror finds it by: circleProgress.ts), set here and cleared when they leave.
+ *
  * An invite is circles/{id}/circleInvites/{userDocId}, which its invitee may read (the
  * app lists theirs with a collection-group query on uid). Joining needs one.
  */
@@ -217,6 +220,7 @@ export const createCircle = onCall(
     batch.set(goalRef, {
       ...circleGoal(req.goal, req.circle.period),
       circleId: circleRef.id,
+      circleLedgerId: req.goal.ledgerId,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -327,6 +331,7 @@ export const joinCircle = onCall(
       tx.set(goalRef, {
         ...circleGoal(req.goal, circle.period),
         circleId: circleRef.id,
+        circleLedgerId: req.goal.ledgerId,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
@@ -391,7 +396,9 @@ export const removeFromCircle = async (
     for (const goal of goalSnaps) {
       // The goal may be gone already: its owner can't delete it while it's in a circle,
       // but account deletion and log purges can.
-      if (goal.exists) tx.update(goal.ref, { circleId: FieldValue.delete() });
+      if (goal.exists) {
+        tx.update(goal.ref, { circleId: FieldValue.delete(), circleLedgerId: FieldValue.delete() });
+      }
     }
     for (const member of memberSnaps) tx.delete(member.ref);
     if (!kept.length) return true;

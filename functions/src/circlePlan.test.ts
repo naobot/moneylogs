@@ -6,8 +6,10 @@ import {
   circlePace,
   circleShare,
   cleanText,
+  goalInputChanged,
   isoWeekday,
   joinError,
+  monthBearsOn,
   MAX_CIRCLE_INVITES_PER_CALL,
   openCircleCount,
   parseCircleInvite,
@@ -224,5 +226,36 @@ describe("check-ins", () => {
     expect(checkInDue({ rhythm: "daily", period: january }, "2027-01-11")).toBe(true);
     expect(checkInDue({ rhythm: "daily", period: january }, "2026-12-31")).toBe(false);
     expect(checkInDue({ rhythm: "daily", period: january }, "2027-02-01")).toBe(false);
+  });
+});
+
+describe("keeping shares current", () => {
+  it("follows the months a goal counts, and the ones it compares with", () => {
+    const amount = { period: january, target: { kind: "amount" as const, amount: 1 } };
+    expect(monthBearsOn(amount, "2027-01")).toBe(true);
+    expect(monthBearsOn(amount, "2026-12")).toBe(false);
+    const relative = {
+      period: january,
+      target: { kind: "relative" as const, percent: 80, baseline: "previous" as const },
+    };
+    expect(monthBearsOn(relative, "2026-12")).toBe(true);
+    expect(monthBearsOn(relative, "2026-11")).toBe(false);
+  });
+
+  it("works a share out again when the goal itself changes", () => {
+    const g = { ...goal, period: january, circleId: "c1" };
+    expect(goalInputChanged(undefined, g)).toBe(true);
+    expect(goalInputChanged(g, { ...g })).toBe(false);
+    expect(goalInputChanged(g, { ...g, target: { kind: "amount", amount: 25000 } })).toBe(true);
+    expect(goalInputChanged(g, { ...g, circleId: undefined })).toBe(true);
+    // Map key order isn't kept by Firestore; the content is what counts.
+    expect(
+      goalInputChanged(g, { ...g, target: { amount: 30000, kind: "amount" } as typeof g.target }),
+    ).toBe(false);
+  });
+
+  it("but not for what the server stamps on it", () => {
+    const g = { ...goal, period: january, circleId: "c1" };
+    expect(goalInputChanged(g, { ...g, closesAt: 1, updatedAt: 2 } as typeof g)).toBe(false);
   });
 });
