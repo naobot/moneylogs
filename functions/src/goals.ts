@@ -23,25 +23,41 @@ import { reportError, withSentry } from "./sentry";
 /** Goals closed per hourly run. Anything left over is still due next hour. */
 const GOALS_PER_RUN = 200;
 
+/**
+ * A log must have been quiet this long before a goal on it closes: no entry written and
+ * no month rebuilt. recomputeLedgerMonth runs after each entry write, so a summary read
+ * mid-write could leave out a late entry, and a result can't change once written.
+ */
+export const GOAL_QUIET_MS = 15 * 60_000;
+
 const toMillis = (value: unknown): number | undefined =>
   value instanceof Timestamp ? value.toMillis() : undefined;
 
 /**
  * Books when a goal closes (`closesAt`, server-only): midnight after the grace day that
- * follows its last day (GOAL_GRACE_DAYS), in its owner's zone. Rebooked when its owner moves the end; never once it has a
- * result. Writing the same instant again is skipped, so its own write doesn't loop.
+ * follows its last day (GOAL_GRACE_DAYS), in its owner's zone. Rebooked when its owner
+ * moves the end; never once it has a result. It books from the goal and user as they are
+ * now (in a transaction), not from the event, so an event delivered late can't put back
+ * an older booking; writing the same instant again is skipped, so its own write doesn't
+ * loop. closeDueGoal checks the deadline again before closing (a timezone change doesn't
+ * fire this).
  */
 export const stampGoalClose = onDocumentWritten(
   "users/{userDocId}/goals/{goalId}",
   withSentry("stampGoalClose", async (event) => {
-    const after = event.data?.after;
-    if (!after?.exists || after.get("result")) return;
-    const end = after.get("period.end");
-    if (typeof end !== "string") return;
-    const user = await getFirestore().collection("users").doc(event.params.userDocId).get();
-    const closesAt = goalClosesAt(end, user.get("timezone"));
-    if (toMillis(after.get("closesAt")) === closesAt) return;
-    await after.ref.update({ closesAt: Timestamp.fromMillis(closesAt) });
+    if (!event.data?.after?.exists) return;
+    const db = getFirestore();
+    const ref = event.data.after.ref;
+    const userRef = db.collection("users").doc(event.params.userDocId);
+    await db.runTransaction(async (tx) => {
+      const [goal, user] = await Promise.all([tx.get(ref), tx.get(userRef)]);
+      if (!goal.exists || goal.get("result")) return;
+      const end = goal.get("period.end");
+      if (typeof end !== "string") return;
+      const closesAt = goalClosesAt(end, user.get("timezone"));
+      if (toMillis(goal.get("closesAt")) === closesAt) return;
+      tx.update(ref, { closesAt: Timestamp.fromMillis(closesAt) });
+    });
   }),
 );
 
@@ -63,19 +79,44 @@ const readSpending = async (db: Firestore, ledgerRef: DocumentReference, goal: G
       .where("month", ">=", months[0])
       .where("month", "<=", months[months.length - 1])
       .get();
-    return { byMonth: {}, entries: entries.docs.map((d) => d.data() as GoalEntry) };
+    return {
+      byMonth: {},
+      entries: entries.docs.map((d) => d.data() as GoalEntry),
+      lastComputedAt: 0,
+    };
   }
   const snaps = await db.getAll(...months.map((m) => ledgerRef.collection("months").doc(m)));
   const byMonth: Record<string, GoalMonth | null> = {};
-  for (const snap of snaps) byMonth[snap.id] = snap.exists ? (snap.data() as GoalMonth) : null;
-  return { byMonth, entries: [] as GoalEntry[] };
+  let lastComputedAt = 0;
+  for (const snap of snaps) {
+    byMonth[snap.id] = snap.exists ? (snap.data() as GoalMonth) : null;
+    lastComputedAt = Math.max(lastComputedAt, toMillis(snap.get("computedAt")) ?? 0);
+  }
+  return { byMonth, entries: [] as GoalEntry[], lastComputedAt };
 };
+
+/** Whether anything was written to the log's entries within GOAL_QUIET_MS of `now`. */
+const recentlyWritten = async (ledgerRef: DocumentReference, now: number) =>
+  !(
+    await ledgerRef
+      .collection("entries")
+      .where("updatedAt", ">", Timestamp.fromMillis(now - GOAL_QUIET_MS))
+      .limit(1)
+      .get()
+  ).empty;
 
 /**
  * Closes one goal that's due: works out how it went from its log, then in one
  * transaction writes `result` (after which it can't change), lets go of `closesAt` and
  * puts goal_ended in its owner's inbox. A goal whose log is gone, or that its owner
- * left, ends "void". Re-checked inside the transaction, so overlapping runs close it once.
+ * left, ends "void".
+ *
+ * A result is final, so it waits (returning false, for a later run) unless:
+ * - its deadline, worked out again from its period and its owner's zone now, has passed
+ *   (a moved end or a new zone the booking hasn't caught up with is rebooked instead);
+ * - its log has been quiet for GOAL_QUIET_MS, so the summaries include every entry;
+ * - the goal hasn't changed since it was scored (checked in the transaction, which also
+ *   makes overlapping runs close it once).
  */
 export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: number) => {
   const userRef = ref.parent.parent;
@@ -98,13 +139,24 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
   // result would stick: leave it for a later run (a missing user doc heals itself, and
   // deleting an account deletes its goals).
   if (!user.exists || typeof uid !== "string" || !uid) return false;
+  const deadline = goalClosesAt(goal.period.end, user.get("timezone"));
+  if (deadline > now) {
+    if (deadline !== dueAt) await ref.update({ closesAt: Timestamp.fromMillis(deadline) });
+    return false;
+  }
   const members = ledger.get("memberUids");
   const logAvailable =
     ledger.exists && !ledger.get("deleting") && Array.isArray(members) && members.includes(uid);
   const categories = logAvailable ? (ledger.get("categories") ?? []) : [];
   const spending = logAvailable
     ? await readSpending(db, ledger.ref, goal)
-    : { byMonth: {}, entries: [] as GoalEntry[] };
+    : { byMonth: {}, entries: [] as GoalEntry[], lastComputedAt: 0 };
+  if (
+    logAvailable &&
+    (spending.lastComputedAt > now - GOAL_QUIET_MS || (await recentlyWritten(ledger.ref, now)))
+  ) {
+    return false;
+  }
   const names = new Map<string, string>(
     (categories as { id: string; name?: unknown }[]).map((c) => [
       c.id,
@@ -123,8 +175,13 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
   });
 
   return db.runTransaction(async (tx) => {
-    const fresh = await tx.get(ref);
+    const [fresh, owner] = await Promise.all([tx.get(ref), tx.get(userRef)]);
     if (!fresh.exists || fresh.get("result")) return false;
+    // Edited (or rebooked) since it was scored: score it again on a later run.
+    if (!fresh.updateTime || !snap.updateTime || !fresh.updateTime.isEqual(snap.updateTime)) {
+      return false;
+    }
+    if (goalClosesAt(goal.period.end, owner.get("timezone")) > now) return false;
     tx.update(ref, {
       result: { ...outcome, closedAt: FieldValue.serverTimestamp() },
       closesAt: FieldValue.delete(),
@@ -133,10 +190,11 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
       type: "goal_ended",
       logKind: "ledger",
       groupId: goal.ledgerId,
-      groupName: ledger.exists ? (ledger.get("title") ?? "") : "",
+      // Only from a log they still belong to: one they left may have been renamed since.
+      groupName: logAvailable ? (ledger.get("title") ?? "") : "",
       goalId: ref.id,
       status: outcome.status,
-      what: goalWhat(goal.scope, categories),
+      what: logAvailable ? goalWhat(goal.scope, categories) : "",
       spent: outcome.spent,
       limit: outcome.limit,
       currency: goal.currency,
