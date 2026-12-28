@@ -8,6 +8,8 @@ import {
   goalMonths,
   goalOutcome,
   goalProgress,
+  GoalEntry,
+  keywordSpent,
   GoalInput,
   GoalMonths,
   GoalScope,
@@ -178,6 +180,12 @@ describe("validateGoal", () => {
       "categories",
     );
     expect(validateGoal(goal({ currency: "jpy" }), today)).toBe("currency");
+    expect(validateGoal(goal({ scope: { kind: "keyword", query: "coffee OR cafe" } }), today)).toBe(
+      null,
+    );
+    expect(validateGoal(goal({ scope: { kind: "keyword", query: "  -  " } }), today)).toBe(
+      "keyword",
+    );
   });
 });
 
@@ -377,5 +385,53 @@ describe("limits, progress and outcomes", () => {
     });
     expect(goalOutcome({ goal: relative, byMonth: {}, logAvailable: true }).status).toBe("void");
     expect(goalOutcome({ goal: relative, byMonth, logAvailable: false }).status).toBe("void");
+  });
+});
+
+describe("keyword goals", () => {
+  const entry = (overrides: Partial<GoalEntry>): GoalEntry => ({
+    amount: 500,
+    currency: "JPY",
+    categoryId: "food",
+    date: "2026-12-10",
+    note: "Blue Bottle",
+    authorUid: "u1",
+    ...overrides,
+  });
+  const entries: GoalEntry[] = [
+    entry({}),
+    entry({ note: "cafe with Mika", amount: 1200 }),
+    entry({ note: "coffee beans", amount: 2000 }),
+    entry({ note: "Blue Bottle refund", amount: 200, kind: "credit" }),
+    entry({ note: "Blue Bottle mugs", amount: 3000, oneOff: true }),
+    entry({ note: "Blue Bottle", amount: 9, currency: "USD" }),
+    entry({ note: "Blue Bottle", date: "2027-01-02" }),
+    entry({ note: "lunch", categoryId: "coffee" }),
+  ];
+  const keyword = {
+    entries,
+    categoryName: (id: string) => (id === "coffee" ? "Coffee" : "Food"),
+  };
+
+  it("counts matching spending, refunds off, one-offs and other currencies out", () => {
+    const args = { start: "2026-12-01", end: "2026-12-31", currency: "JPY", ...keyword };
+    expect(keywordSpent({ ...args, query: '"blue bottle"' })).toBe(500 - 200);
+    expect(keywordSpent({ ...args, query: "cafe OR coffee -beans" })).toBe(1200 + 500);
+    expect(keywordSpent({ ...args, query: "-" })).toBe(0);
+  });
+
+  it("goes through the usual progress", () => {
+    const progress = goalProgress({
+      goal: goal({
+        scope: { kind: "keyword", query: "bottle" },
+        period: { kind: "month", start: "2026-12-01", end: "2026-12-31" },
+        target: { kind: "amount", amount: 1000 },
+      }),
+      byMonth: {},
+      keyword,
+      today: "2026-12-28",
+    });
+    expect(progress.spent).toBe(300);
+    expect(progress.state).toBe("onTrack");
   });
 });

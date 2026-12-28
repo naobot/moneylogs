@@ -6,7 +6,9 @@
  * A goal is set on one log (users/{userDocId}/goals/{goalId}): it counts the log's total
  * or some of its categories, in one currency, from `start` to `end` (wall-clock
  * "YYYY-MM-DD" days, inclusive), against an amount or a percentage of an earlier period's
- * spending. It reads the log's derived month docs (ledgers/{id}/months), never entries.
+ * spending. Totals and categories read the log's derived month docs (ledgers/{id}/months);
+ * a keyword goal counts the entries that match a search, as log search finds them
+ * (entrySearchPlan.ts), so it reads the period's entries.
  *
  * What counts: spending net of refunds, as budgets count it. One-offs never count, nor do
  * payments (loans and paybacks) or income. A total goal may be "everyday only", leaving
@@ -16,7 +18,12 @@
  * out too, and both measure the same thing.
  */
 
+import { entryMatches, parseQuery, SearchableEntry } from "./entrySearchPlan";
 import {
+  isIncome,
+  isOneOff,
+  isPayment,
+  spendingEffect,
   ONE_OFF_LINE,
   PAYMENTS_CATEGORY,
   INCOME_CATEGORY,
@@ -26,7 +33,9 @@ import {
 
 export type GoalScope =
   | { kind: "total"; everydayOnly?: boolean }
-  | { kind: "categories"; categoryIds: string[] };
+  | { kind: "categories"; categoryIds: string[] }
+  /** Entries that match a log search (note, category, who logged it, …), operators too. */
+  | { kind: "keyword"; query: string };
 
 /**
  * month / quarter / year: one whole calendar period. rest: from the day it was set to the
@@ -61,6 +70,7 @@ export type GoalOutcome = { status: GoalStatus; spent: number; limit: number };
 export const MAX_OPEN_GOALS = 20;
 /** Mirrors the goals rule in firestore.rules. */
 export const MAX_GOAL_CATEGORIES = 30;
+export const MAX_GOAL_KEYWORD_LENGTH = 100;
 export const MAX_GOAL_PERCENT = 1000;
 export const MAX_GOAL_AMOUNT = 1_000_000_000;
 /** A custom period is at most this many days long, and ends at most this far ahead. */
@@ -222,6 +232,7 @@ export type GoalError =
   | "ledger"
   | "currency"
   | "categories"
+  | "keyword"
   | "period"
   | "start"
   | "length"
@@ -245,6 +256,10 @@ export const validateGoal = (
     const ids = scope.categoryIds;
     if (!ids.length || ids.length > MAX_GOAL_CATEGORIES || new Set(ids).size !== ids.length)
       return "categories";
+  }
+  if (scope.kind === "keyword") {
+    const query = scope.query.trim();
+    if (!query || query.length > MAX_GOAL_KEYWORD_LENGTH || !parseQuery(query)) return "keyword";
   }
   if (!isGoalDay(period.start) || !isGoalDay(period.end) || period.end < period.start)
     return "period";
@@ -289,6 +304,7 @@ const neverCounts = (line: string) =>
 /** Whether a line (a category id, or a sublog's fixed line) counts toward the scope. */
 const countsLine = (scope: GoalScope, fixedIds: ReadonlySet<string>, line: string): boolean => {
   if (neverCounts(line)) return false;
+  if (scope.kind === "keyword") return false; // counted from entries (keywordSpent)
   if (scope.kind === "categories") return scope.categoryIds.includes(line);
   if (scope.everydayOnly) return line !== SUBLOG_FIXED_LINE && !fixedIds.has(line);
   return true;
@@ -312,7 +328,8 @@ const wholeMonthSpent = (
   for (const [id, amounts] of Object.entries(doc.sublogFixedByCategory ?? {})) {
     if (!countsLine(scope, fixedIds, id)) continue;
     const fixedPart = amounts?.[currency] ?? 0;
-    if (scope.kind === "categories" || scope.everydayOnly) sum -= fixedPart;
+    if (scope.kind === "categories" || (scope.kind === "total" && scope.everydayOnly))
+      sum -= fixedPart;
   }
   return sum;
 };
@@ -338,6 +355,54 @@ const daysSpent = (
   return sum;
 };
 
+/** An entry as a keyword goal reads it (LedgerEntry has all of this). */
+export type GoalEntry = SearchableEntry & {
+  categoryId: string;
+  date: string;
+  oneOff?: boolean;
+  paidBy?: string;
+  authorUid?: string;
+  from?: string;
+  to?: string;
+};
+
+/**
+ * What matching entries came to between two days: spending net of refunds, without
+ * one-offs, payments or income, as the month summaries count it for the other goals.
+ */
+export const keywordSpent = ({
+  start,
+  end,
+  query,
+  currency,
+  entries,
+  categoryName,
+}: {
+  start: string;
+  end: string;
+  query: string;
+  currency: string;
+  entries: ReadonlyArray<GoalEntry>;
+  categoryName: (categoryId: string) => string;
+}): number => {
+  const parsed = parseQuery(query);
+  if (!parsed) return 0;
+  let sum = 0;
+  for (const e of entries) {
+    if (e.currency !== currency || e.date < start || e.date > end) continue;
+    if (isOneOff(e) || isPayment(e) || isIncome(e)) continue;
+    if (!(typeof e.amount === "number" && e.amount > 0)) continue;
+    if (entryMatches(parsed, e, categoryName(e.categoryId))) sum += spendingEffect(e);
+  }
+  return round2(sum);
+};
+
+/** What a keyword goal reads besides month docs: the entries of the months it covers. */
+export type GoalEntries = {
+  entries: ReadonlyArray<GoalEntry>;
+  categoryName: (categoryId: string) => string;
+};
+
 /**
  * What a log spent toward a goal's scope between two days (inclusive), in one currency.
  * Months wholly inside the range use their per-category totals; a month the range only
@@ -351,6 +416,7 @@ export const spentBetween = ({
   currency,
   byMonth,
   fixedIds = new Set(),
+  keyword,
 }: {
   start: string;
   end: string;
@@ -359,7 +425,12 @@ export const spentBetween = ({
   byMonth: GoalMonths;
   /** The log's fixed categories (fixedCategoryIds in ledgerBudget.ts). */
   fixedIds?: ReadonlySet<string>;
+  /** A keyword goal's entries; without them it has spent nothing. */
+  keyword?: GoalEntries;
 }): number => {
+  if (scope.kind === "keyword") {
+    return keyword ? keywordSpent({ start, end, query: scope.query, currency, ...keyword }) : 0;
+  }
   let sum = 0;
   for (const month of monthsOf(start, end)) {
     const doc = byMonth[month];
@@ -376,7 +447,10 @@ export const spentBetween = ({
   return round2(sum);
 };
 
-/** The months a goal reads: its own, and its baseline's for a relative target. */
+/**
+ * The months a goal reads: its own, and its baseline's for a relative target. A keyword
+ * goal reads these months' entries (by their `month`) instead of their summaries.
+ */
 export const goalMonths = (goal: Pick<GoalInput, "period" | "target">): string[] => {
   const months = new Set(monthsOf(goal.period.start, goal.period.end));
   if (goal.target.kind === "relative") {
@@ -391,11 +465,13 @@ export const baselineSpent = (
   goal: GoalInput,
   byMonth: GoalMonths,
   fixedIds?: ReadonlySet<string>,
+  keyword?: GoalEntries,
 ): number | null => {
   if (goal.target.kind !== "relative") return null;
   const range = baselineRange(goal.period, goal.target.baseline);
   if (!range) return null;
-  return spentBetween({ ...range, scope: goal.scope, currency: goal.currency, byMonth, fixedIds });
+  const { scope, currency } = goal;
+  return spentBetween({ ...range, scope, currency, byMonth, fixedIds, keyword });
 };
 
 /**
@@ -435,20 +511,22 @@ export const goalProgress = ({
   goal,
   byMonth,
   fixedIds,
+  keyword,
   today,
 }: {
   goal: GoalInput;
   byMonth: GoalMonths;
   fixedIds?: ReadonlySet<string>;
+  keyword?: GoalEntries;
   today: string;
 }): GoalProgress => {
-  const { period } = goal;
+  const { period, scope, currency } = goal;
   const phase = goalPhase(period, today);
   const spent =
     phase === "upcoming"
       ? 0
-      : spentBetween({ ...period, scope: goal.scope, currency: goal.currency, byMonth, fixedIds });
-  const limit = goalLimit(goal, baselineSpent(goal, byMonth, fixedIds));
+      : spentBetween({ ...period, scope, currency, byMonth, fixedIds, keyword });
+  const limit = goalLimit(goal, baselineSpent(goal, byMonth, fixedIds, keyword));
   const total = daysBetween(period.start, period.end);
   const elapsedShare =
     phase === "upcoming" ? 0 : phase === "ended" ? 1 : daysBetween(period.start, today) / total;
@@ -472,22 +550,19 @@ export const goalOutcome = ({
   goal,
   byMonth,
   fixedIds,
+  keyword,
   logAvailable,
 }: {
   goal: GoalInput;
   byMonth: GoalMonths;
   fixedIds?: ReadonlySet<string>;
+  keyword?: GoalEntries;
   logAvailable: boolean;
 }): GoalOutcome => {
   if (!logAvailable) return { status: "void", spent: 0, limit: 0 };
-  const spent = spentBetween({
-    ...goal.period,
-    scope: goal.scope,
-    currency: goal.currency,
-    byMonth,
-    fixedIds,
-  });
-  const limit = goalLimit(goal, baselineSpent(goal, byMonth, fixedIds));
+  const { period, scope, currency } = goal;
+  const spent = spentBetween({ ...period, scope, currency, byMonth, fixedIds, keyword });
+  const limit = goalLimit(goal, baselineSpent(goal, byMonth, fixedIds, keyword));
   if (limit === null) return { status: "void", spent, limit: 0 };
   return { status: spent <= limit ? "met" : "missed", spent, limit };
 };

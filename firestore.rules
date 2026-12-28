@@ -424,7 +424,10 @@ service cloud.firestore {
             || (s.kind == 'categories'
                 && s.keys().hasOnly(['kind', 'categoryIds'])
                 && s.categoryIds is list
-                && s.categoryIds.size() >= 1 && s.categoryIds.size() <= 30));
+                && s.categoryIds.size() >= 1 && s.categoryIds.size() <= 30)
+            || (s.kind == 'keyword'
+                && s.keys().hasOnly(['kind', 'query'])
+                && s.query is string && s.query.size() >= 1 && s.query.size() <= 100));
       }
       function validGoalPeriod(p) {
         return p is map

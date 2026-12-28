@@ -1237,6 +1237,12 @@ async function main() {
       }),
     ),
   );
+  await allowed("a keyword goal", () =>
+    addDoc(goals, goalData({ scope: { kind: "keyword", query: "coffee OR cafe -beans" } })),
+  );
+  await denied("a keyword goal with nothing to look for", () =>
+    addDoc(goals, goalData({ scope: { kind: "keyword", query: "" } })),
+  );
   await allowed("reading your goals", () => getDocs(goals));
   await allowed("changing a goal's amount", () =>
     updateDoc(goalRef, { target: { kind: "amount", amount: 25000 }, updatedAt: serverTimestamp() }),
