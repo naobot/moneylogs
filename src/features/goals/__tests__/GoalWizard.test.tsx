@@ -12,14 +12,18 @@ vi.mock("@/config/firebase-config", () => ({
   analytics: null,
 }));
 // December's food spending, the month before the goal: the baseline a percentage uses.
+// Some tests give the log a longer record (`months.byMonth`).
+const DECEMBER = { "2026-12": { month: "2026-12", byCategory: { food: { JPY: 20000 } } } };
+const months = vi.hoisted(() => ({ byMonth: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useLedgerMonths", () => ({
-  useLedgerMonths: ({ ledgerId }: { ledgerId?: string }) => ({
-    isSuccess: !!ledgerId,
+  // Only the months in the asked-for range, as the real range query on month ids.
+  useLedgerMonths: ({ ledgerId, from, to }: { ledgerId?: string; from: string; to: string }) => ({
+    isSuccess: true,
     isError: false,
     isLoading: false,
     data: [],
     byMonth: ledgerId
-      ? { "2026-12": { month: "2026-12", byCategory: { food: { JPY: 20000 } } } }
+      ? Object.fromEntries(Object.entries(months.byMonth).filter(([m]) => m >= from && m <= to))
       : {},
   }),
 }));
@@ -71,6 +75,7 @@ const ledger = (id: string, title: string) =>
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  months.byMonth = DECEMBER;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -118,6 +123,121 @@ const render = (ledgers: Ledger[], onSave = vi.fn<(g: GoalInput) => void>()) => 
 };
 
 describe("GoalWizard", () => {
+  it("shows a reference point on the limit step, whichever kind of limit", () => {
+    render([ledger("l1", "personal")]);
+    click(button("categories"));
+    click([...container.querySelectorAll<HTMLInputElement>(".Check input")][0]);
+    click(main());
+    click(button("next month"));
+    click(main());
+
+    // Before a kind is picked: the month before (still running) and a year before.
+    const reference = () => container.querySelector(".GoalWizard__reference")?.textContent;
+    expect(reference()).toContain("december, the one before");
+    expect(reference()).toContain("20,000 JPY so far");
+    expect(reference()).toContain("january 2026, a year before");
+    expect(reference()).toContain("nothing in JPY");
+
+    click(button("an amount"));
+    expect(reference()).toContain("20,000 JPY so far");
+    type(input("spend under"), "15,000");
+    expect(container.textContent).toContain(
+      "Only JPY counts toward it. That's 75% of december so far.",
+    );
+  });
+
+  it("next year, with only december on record: no percentage of 2026", () => {
+    render([ledger("l1", "personal")]);
+    click(button("categories"));
+    click([...container.querySelectorAll<HTMLInputElement>(".Check input")][0]);
+    click(main());
+    click(button("next year"));
+    click(main());
+    const reference = container.querySelector(".GoalWizard__reference")?.textContent;
+    expect(reference).toContain("2026, the one before");
+    expect(reference).toContain("only data from december");
+    // No whole month to take a pace from yet, so nothing to suggest.
+    expect(container.querySelector(".GoalWizard__suggestions")).toBeNull();
+    const percentage = button("a percentage");
+    expect(percentage.disabled).toBe(true);
+    expect(percentage.textContent).toContain("the log only has data from december: pick an amount");
+  });
+
+  it("next year, with data from october: a full year at oct–nov's pace, and suggestions", () => {
+    months.byMonth = {
+      "2026-10": { month: "2026-10", byCategory: { food: { JPY: 30000 } } },
+      "2026-11": { month: "2026-11", byCategory: { food: { JPY: 30000 } } },
+      ...DECEMBER,
+    };
+    const onSave = render([ledger("l1", "personal")]);
+    click(button("categories"));
+    click([...container.querySelectorAll<HTMLInputElement>(".Check input")][0]);
+    click(main());
+    click(button("next year"));
+    click(main());
+
+    const reference = container.querySelector(".GoalWizard__reference")?.textContent;
+    expect(reference).toContain("80,000 JPY so far");
+    // 60,000 over oct–nov's 61 days, for 365: 359,016.
+    expect(reference).toContain(
+      "data from october · at oct–nov's pace, about 359,000 JPY for the year",
+    );
+    expect(container.querySelector(".GoalWizard__suggestions")?.textContent).toContain(
+      "suggested limits, from oct–nov's pace",
+    );
+    expect(button("a percentage").disabled).toBe(true);
+
+    // A suggestion picks "an amount" and fills it in.
+    click(button("10% less"));
+    expect(input("spend under").value).toBe("323000");
+    expect(container.textContent).toContain("That's 90% of oct–nov's pace.");
+    click(main());
+    click(main());
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { kind: "amount", amount: 323000 } }),
+    );
+  });
+
+  it("imported spending from before a quiet start still counts as on record", () => {
+    const food = (JPY: number) => ({ byCategory: { food: { JPY } } });
+    // Imported 2025, nothing in january–february 2026, then from march.
+    months.byMonth = {
+      "2025-06": { month: "2025-06", ...food(25000) },
+      "2026-03": { month: "2026-03", ...food(30000) },
+      "2026-11": { month: "2026-11", ...food(30000) },
+      ...DECEMBER,
+    };
+    render([ledger("l1", "personal")]);
+    click(button("categories"));
+    click([...container.querySelectorAll<HTMLInputElement>(".Check input")][0]);
+    click(main());
+    click(button("next year"));
+    click(main());
+    expect(container.querySelector(".GoalWizard__reference")?.textContent).not.toContain(
+      "data from",
+    );
+    expect(button("a percentage").disabled).toBe(false);
+
+    // Without the import, 2026's record starts in march: no percentage of it.
+    delete months.byMonth["2025-06"];
+    render([ledger("l1", "personal")]);
+    expect(container.querySelector(".GoalWizard__reference")?.textContent).toContain(
+      "data from march",
+    );
+    expect(button("a percentage").disabled).toBe(true);
+  });
+
+  it("for the rest of a month, the reference is the last whole month", () => {
+    render([ledger("l1", "personal")]);
+    click(button("total"));
+    click(main());
+    click(button("rest of this month"));
+    click(main());
+    const reference = container.querySelector(".GoalWizard__reference")?.textContent;
+    expect(reference).toContain("november, the last whole month");
+    expect(reference).toContain("nothing in JPY");
+  });
+
   it("skips the log step with one log, and saves an amount goal on categories", () => {
     const onSave = render([ledger("l1", "personal")]);
     expect(steps()).toEqual(["count", "when", "limit", "check"]);

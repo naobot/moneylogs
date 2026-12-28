@@ -57,6 +57,20 @@ shipped. Where the canvas wording differs, the code wins.
      that come to the same dates. "my own dates…" opens from / to date fields.
    - **limit**: "an amount" (an Amount field, its currency pickable) or "a percentage". A percentage is greyed out,
      with the reason, outside whole months, quarters and years.
+     Above the choices, a 1px "for reference, what counts came to" card gives a reference point whichever kind is
+     picked. For a whole month or quarter it shows the one before ("december, the one before · 38,250 JPY so far") and
+     a year before ("january 2026, a year before"); for a year, only the year before. For the rest of a month or year,
+     or your own dates, it shows the last whole month, plus "at that pace, about 5,467 JPY over these 4 days". Nothing
+     spent reads "nothing in JPY". Under a typed amount, the hint adds "That's 78% of december so far." (or "of
+     november's pace" for the last whole month).
+     When the log's record starts partway through a reference (its first month with any data, looking back a year
+     before the references too, or the month it was made, whichever is earlier: imports can reach back further), that line adds "data from november · at november's
+     pace, about 499,000 JPY for the year", from the whole months on record ("only data from december" with none yet).
+     Under the card, "suggested limits, from november's pace": three 1px tiles, "same pace", "10% less" and "20% less",
+     rounded to three significant digits, from the first reference with a whole month on record. Tapping one picks
+     "an amount" and fills it in. A percentage of a partly recorded span is greyed out for new goals, with the reason
+     ("only has data from november: pick an amount instead"); when every baseline is, so is "a percentage". An edited
+     goal keeps its own baseline. The server's rules don't change.
    - **compared with**: ChoiceCards for each baseline, with what it came to ("… so far" while it's still running). Then
      "spend at most (%)" (80 by default), whose hint is "That's 30,600 JPY." When the baseline isn't over yet, it adds
      "It settles once that period is over." When nothing was spent then, it says there's nothing to take a percentage

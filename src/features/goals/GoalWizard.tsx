@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
+import cx from "classnames";
 
 import dayjs from "@/utils/configuredDayjs";
 import Amount from "@/components/Amount";
@@ -16,17 +17,32 @@ import { useDateFormat } from "@/utils/dateFormat";
 import { fixedIdsOf } from "@/utils/fixedCosts";
 import { entryCategories, resolveCategory, shiftMonth } from "@/utils/ledger";
 import { formatAmount, parseAmount } from "@/utils/ledgerEntries";
-import { goalSentence, periodLabel, PRESET_NAMES, presetOf, scopeLabel } from "@/utils/goals";
+import {
+  atThatPace,
+  completeSpan,
+  goalSentence,
+  isPartlyCovered,
+  LimitReference,
+  limitReferences,
+  periodLabel,
+  PRESET_NAMES,
+  presetOf,
+  roundFigure,
+  scopeLabel,
+  suggestedLimits,
+} from "@/utils/goals";
 import {
   availablePresets,
   baselineRange,
   canBeRelative,
+  daysBetween,
   earliestGoalStart,
   GoalError,
   GoalPreset,
   MAX_GOAL_CATEGORIES,
   monthsOf,
   resolvePreset,
+  shiftMonthKey,
   spentBetween,
   validateGoal,
 } from "../../../functions/src/goalPlan";
@@ -192,10 +208,36 @@ export const GoalWizard = ({
       : null;
   const error = draft ? validateGoal(draft, today, { isNew: !editing && !joining }) : null;
 
-  // "Year" periods: the year before and a year earlier are the same year.
-  const baselines: GoalBaseline[] =
-    shownPeriod?.kind === "year" ? ["previous"] : ["previous", "lastYear"];
-  const spent = useBaselineSpent({ ledger, scope, currency, period: shownPeriod, baselines });
+  // What the limit step shows for reference, whichever kind of limit; for a whole period
+  // these are also a percentage's baselines ("year": the year before and a year earlier
+  // are the same year, so only one).
+  const references = shownPeriod ? limitReferences(shownPeriod, today) : [];
+  const baselines: GoalBaseline[] = references.flatMap((ref) =>
+    ref.key === "lastMonth" ? [] : [ref.key],
+  );
+  const { spent, complete, firstMonth } = useReferenceSpent({
+    ledger,
+    scope,
+    currency,
+    references,
+    today,
+  });
+  // A percentage of a span the log only has part of a record for would be far too low
+  // a limit, so those baselines are greyed out for new goals (an edited goal keeps its own).
+  const blocked = (b: GoalBaseline) => {
+    const ref = references.find((x) => x.key === b);
+    const own = editing && seed?.target.kind === "relative" && seed.target.baseline === b;
+    return !!ref && !own && isPartlyCovered(ref, firstMonth);
+  };
+  const percentBlocked = relativeOk && baselines.length > 0 && baselines.every(blocked);
+  const pace = shownPeriod ? paceFrom(references, complete, shownPeriod, today) : null;
+  const pickPercent = (kind: "amount" | "percent") => {
+    setLimitKind(kind);
+    if (kind === "percent" && blocked(baseline)) {
+      const open = baselines.find((b) => !blocked(b));
+      if (open) setBaseline(open);
+    }
+  };
 
   const flow: Step[] = [
     ...(editing || ledgers.length < 2 ? [] : (["log"] as Step[])),
@@ -229,8 +271,12 @@ export const GoalWizard = ({
       (scopeKind === "categories" && categoryIds.length > 0) ||
       (scopeKind === "keyword" && !!parseQuery(query)),
     when: !!shownPeriod && (periodChoice !== "custom" || (!!customStart && !!customEnd)),
-    limit: limitKind === "percent" ? relativeOk : limitKind === "amount" && parseAmount(amount) > 0,
-    compare: Number(percent.replace(",", ".")) > 0 && (spent[baseline] ?? 0) > 0,
+    limit:
+      limitKind === "percent"
+        ? relativeOk && !percentBlocked
+        : limitKind === "amount" && parseAmount(amount) > 0,
+    compare:
+      Number(percent.replace(",", ".")) > 0 && (spent[baseline] ?? 0) > 0 && !blocked(baseline),
     check: !!draft && !error,
   };
 
@@ -376,20 +422,59 @@ export const GoalWizard = ({
       body = (
         <>
           <h3 className="Wizard__question">How much?</h3>
+          {shownPeriod && (
+            <LimitReferences
+              references={references}
+              spent={spent}
+              complete={complete}
+              firstMonth={firstMonth}
+              period={shownPeriod}
+              currency={currency}
+              today={today}
+            />
+          )}
+          {pace && (
+            <div className="GoalWizard__suggestions">
+              <p className="GoalWizard__referenceLabel">
+                suggested limits, from {pace.source}&apos;s pace
+              </p>
+              <div className="GoalWizard__suggestionRow">
+                {suggestedLimits(pace.base).map((sug) => (
+                  <button
+                    key={sug.label}
+                    type="button"
+                    className={cx("GoalWizard__suggestion", {
+                      "GoalWizard__suggestion--on":
+                        limitKind === "amount" && parseAmount(amount) === sug.amount,
+                    })}
+                    onClick={() => {
+                      setLimitKind("amount");
+                      setAmount(String(sug.amount));
+                    }}
+                  >
+                    <span>{sug.label}</span>
+                    <strong>{formatAmount(sug.amount, currency)}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <ChoiceCards
             aria-label="Limit"
             value={limitKind}
-            onChange={setLimitKind}
+            onChange={pickPercent}
             options={[
               { id: "amount", title: "an amount", lines: ["spend under a figure you pick"] },
               {
                 id: "percent",
                 title: "a percentage",
-                disabled: !relativeOk,
+                disabled: !relativeOk || percentBlocked,
                 lines: [
-                  relativeOk
-                    ? "of what you spent before: pick what next"
-                    : "for a whole month, quarter or year",
+                  !relativeOk
+                    ? "for a whole month, quarter or year"
+                    : percentBlocked
+                      ? `the log only has data from ${monthWord(firstMonth!, today)}: pick an amount`
+                      : "of what you spent before: pick what next",
                 ],
               },
             ]}
@@ -404,7 +489,14 @@ export const GoalWizard = ({
               onCurrencyChange={setCurrency}
               extraCurrencies={ledger ? [ledger.defaultCurrency] : undefined}
               inputMode="decimal"
-              hint={`Only ${currency} counts toward it.`}
+              hint={`Only ${currency} counts toward it.${amountShare(
+                parseAmount(amount),
+                references[0],
+                spent,
+                shownPeriod,
+                today,
+                isPartlyCovered(references[0] ?? { start: "", end: "" }, firstMonth) ? pace : null,
+              )}`}
             />
           )}
         </>
@@ -430,11 +522,14 @@ export const GoalWizard = ({
               return {
                 id: b,
                 title: range ? periodLabel({ kind: shownPeriod!.kind, ...range }, today, prefs) : b,
-                lines: [
-                  `${b === "previous" ? "the one before" : "the same time a year before"} · ${
-                    value === undefined ? "…" : formatAmount(value, currency)
-                  }${range && range.end >= today ? " so far" : ""}`,
-                ],
+                disabled: blocked(b),
+                lines: blocked(b)
+                  ? [`only has data from ${monthWord(firstMonth!, today)}: pick an amount instead`]
+                  : [
+                      `${b === "previous" ? "the one before" : "the same time a year before"} · ${
+                        value === undefined ? "…" : formatAmount(value, currency)
+                      }${range && range.end >= today ? " so far" : ""}`,
+                    ],
               };
             })}
           />
@@ -577,28 +672,203 @@ export const GoalWizard = ({
 };
 
 /**
- * What the period before (and a year before) came to, for the "compared with" step:
- * read from those months' summaries, or a keyword goal's entries.
+ * How far before the references the wizard looks for the log's record: a log with any
+ * data in the year before them counts as on record from then.
  */
-const useBaselineSpent = ({
+const RECORD_LOOKBACK_MONTHS = 12;
+
+/** What the complete months of a reference came to: whole months the log has a record of. */
+type CompleteSpan = { start: string; end: string; spent: number };
+type CompleteSpans = Partial<Record<LimitReference["key"], CompleteSpan | null>>;
+
+/** "october", or "october 2025" outside this year. */
+const monthWord = (month: string, today: string) =>
+  periodLabel({ kind: "month", start: `${month}-01`, end: `${month}-28` }, today);
+
+/** Whole months as a phrase: "november", "oct–nov", "jan–nov 2025". */
+const spanWord = (span: { start: string; end: string }, today: string) =>
+  span.start.slice(0, 7) === span.end.slice(0, 7)
+    ? monthWord(span.start.slice(0, 7), today)
+    : periodLabel({ kind: "quarter", ...span }, today);
+
+/** "the year", "the quarter", "the month": a reference span by its kind. */
+const SPAN_NOUN: Partial<Record<GoalPeriod["kind"], string>> = {
+  month: "the month",
+  quarter: "the quarter",
+  year: "the year",
+};
+
+/**
+ * The pace the step suggests limits from, over the goal's days: the complete months of
+ * the first reference that has any (the period before, then a year before), else the last
+ * whole month, as a daily rate. Null with no complete month that spent anything.
+ */
+const paceFrom = (
+  references: LimitReference[],
+  complete: CompleteSpans,
+  period: GoalPeriod,
+  today: string,
+): { base: number; source: string } | null => {
+  // The references in order, then the last whole month (read for this even when it isn't one).
+  const keys = [...references.map((ref) => ref.key), "lastMonth" as const];
+  for (const key of keys) {
+    const span = complete[key];
+    if (span && span.spent > 0)
+      return { base: atThatPace(span.spent, span, period), source: spanWord(span, today) };
+  }
+  return null;
+};
+
+/** What a reference is called: "november, the one before". */
+const referenceName = (ref: LimitReference, kind: GoalPeriod["kind"], today: string) => {
+  const name = periodLabel(
+    { kind: ref.key === "lastMonth" ? "month" : kind, start: ref.start, end: ref.end },
+    today,
+  );
+  // A year before always says which year: "january 2026", not a bare "january".
+  const named =
+    ref.key === "lastYear" && !name.includes(ref.start.slice(0, 4))
+      ? `${name} ${ref.start.slice(0, 4)}`
+      : name;
+  const what = {
+    previous: "the one before",
+    lastYear: "a year before",
+    lastMonth: "the last whole month",
+  }[ref.key];
+  return `${named}, ${what}`;
+};
+
+/**
+ * The limit step's reference point, whichever kind of limit: what counts came to in the
+ * period before (and a year before), or, for periods a percentage can't take, in the
+ * last whole month, with what that pace comes to over the goal's days.
+ */
+const LimitReferences = ({
+  references,
+  spent,
+  complete,
+  firstMonth,
+  period,
+  currency,
+  today,
+}: {
+  references: LimitReference[];
+  spent: Partial<Record<LimitReference["key"], number>>;
+  complete: CompleteSpans;
+  firstMonth: string | null;
+  period: GoalPeriod;
+  currency: string;
+  today: string;
+}) => {
+  if (references.length === 0) return null;
+  const days = daysBetween(period.start, period.end);
+  return (
+    <div className="GoalWizard__reference" aria-live="polite">
+      <p className="GoalWizard__referenceLabel">for reference, what counts came to</p>
+      <ul>
+        {references.map((ref) => {
+          const value = spent[ref.key];
+          return (
+            <li key={ref.key}>
+              <span>{referenceName(ref, period.kind, today)}</span>
+              <span className="GoalWizard__referenceValue">
+                {value === undefined
+                  ? "…"
+                  : value === 0
+                    ? `nothing in ${currency}`
+                    : `${formatAmount(value, currency)}${ref.end >= today ? " so far" : ""}`}
+              </span>
+              {isPartlyCovered(ref, firstMonth) && value !== undefined && (
+                // Only part of it is on record: say so, and what a full one comes to.
+                <span className="GoalWizard__referencePace">
+                  {(() => {
+                    const span = complete[ref.key];
+                    const from = `data from ${monthWord(firstMonth!, today)}`;
+                    if (!span || !(span.spent > 0)) return `only ${from}`;
+                    const full = atThatPace(span.spent, span, ref);
+                    return `${from} · at ${spanWord(span, today)}'s pace, about ${formatAmount(
+                      roundFigure(full),
+                      currency,
+                    )} for ${SPAN_NOUN[period.kind] ?? "it"}`;
+                  })()}
+                </span>
+              )}
+              {ref.key === "lastMonth" && value !== undefined && value > 0 && (
+                <span className="GoalWizard__referencePace">
+                  at that pace, about{" "}
+                  {formatAmount(Math.round(atThatPace(value, ref, period)), currency)} over{" "}
+                  {days === 1 ? "this day" : `these ${days} days`}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
+/** " That's 82% of november." under the amount, against the first reference. */
+const amountShare = (
+  amount: number,
+  ref: LimitReference | undefined,
+  spent: Partial<Record<LimitReference["key"], number>>,
+  period: GoalPeriod | null,
+  today: string,
+  /** When the first reference is only partly on record: compare with its pace instead. */
+  partPace: { base: number; source: string } | null,
+): string => {
+  if (partPace) {
+    return amount > 0 && partPace.base > 0
+      ? ` That's ${Math.round((amount / partPace.base) * 100)}% of ${partPace.source}'s pace.`
+      : "";
+  }
+  const value = ref ? spent[ref.key] : undefined;
+  if (!ref || !period || !value || !(amount > 0)) return "";
+  const base = ref.key === "lastMonth" ? atThatPace(value, ref, period) : value;
+  if (!(base > 0)) return "";
+  const name = periodLabel(
+    { kind: ref.key === "lastMonth" ? "month" : period.kind, start: ref.start, end: ref.end },
+    today,
+  );
+  const pct = Math.round((amount / base) * 100);
+  return ref.key === "lastMonth"
+    ? ` That's ${pct}% of ${name}'s pace.`
+    : ` That's ${pct}% of ${name}${ref.end >= today ? " so far" : ""}.`;
+};
+
+/**
+ * What the limit step's references came to (the period before and a year before, which
+ * are also a percentage's baselines, or the last whole month): read from those months'
+ * summaries, or a keyword goal's entries.
+ */
+const useReferenceSpent = ({
   ledger,
   scope,
   currency,
-  period,
-  baselines,
+  references,
+  today,
 }: {
   ledger: Ledger | undefined;
   scope: GoalScope | null;
   currency: string;
-  period: GoalPeriod | null;
-  baselines: GoalBaseline[];
-}): Partial<Record<GoalBaseline, number>> => {
-  const ranges = period
-    ? baselines.flatMap((b) => {
-        const r = baselineRange(period, b);
-        return r ? [[b, r] as const] : [];
-      })
-    : [];
+  references: LimitReference[];
+  today: string;
+}): {
+  spent: Partial<Record<LimitReference["key"], number>>;
+  complete: CompleteSpans;
+  /** The log's first month with any data, as far as these reads (and its creation) show. */
+  firstMonth: string | null;
+} => {
+  // Also the last whole month, when it isn't a reference: the pace suggestions fall back
+  // to it when no reference has a whole month on record (paceFrom).
+  const lastMonth = limitReferences({ kind: "rest", start: today, end: today }, today)[0];
+  const ranges = [
+    ...references.map((ref) => [ref.key, ref] as const),
+    ...(references.some((ref) => ref.key === "lastMonth")
+      ? []
+      : [[lastMonth.key, lastMonth] as const]),
+  ];
   const months = ranges.flatMap(([, r]) => monthsOf(r.start, r.end)).sort();
   const from = months[0] ?? "0000-00";
   const to = months[months.length - 1] ?? "0000-00";
@@ -615,28 +885,58 @@ const useBaselineSpent = ({
     to,
     enabled: enabled && keyword,
   });
+  // The year before those months, only to see whether the log's record reaches back past
+  // them: spending imported from before the log was made can sit there with quiet months
+  // after it, and must still count as on record. A plain range on month docs (at most 12).
+  const before = useLedgerMonths({
+    ledgerId: enabled ? ledger?.id : undefined,
+    from: shiftMonthKey(from, -RECORD_LOOKBACK_MONTHS),
+    to: shiftMonthKey(from, -1),
+  });
   const source = keyword ? entries : summaries;
-  if (!enabled || !scope || !source.isSuccess) return {};
+  if (!enabled || !scope || !source.isSuccess || !before.isSuccess)
+    return { spent: {}, complete: {}, firstMonth: null };
   const fixedIds = fixedIdsOf(ledger?.categories ?? []);
   const categories = ledger?.categories ?? [];
-  return Object.fromEntries(
-    ranges.map(([b, r]) => [
-      b,
-      spentBetween({
-        ...r,
-        scope,
-        currency,
-        byMonth: keyword ? {} : summaries.byMonth,
-        fixedIds,
-        keyword: keyword
-          ? {
-              entries: entries.data,
-              categoryName: (id) => resolveCategory(id, categories).name,
-            }
-          : undefined,
+  const between = (range: { start: string; end: string }) =>
+    spentBetween({
+      ...range,
+      scope,
+      currency,
+      byMonth: keyword ? {} : summaries.byMonth,
+      fixedIds,
+      keyword: keyword
+        ? {
+            entries: entries.data,
+            categoryName: (id) => resolveCategory(id, categories).name,
+          }
+        : undefined,
+    });
+
+  // The log's record starts at its first month with any data here or in the year before
+  // (imports can reach back before the log was made), or the month it was made, whichever
+  // is earlier.
+  const dataMonths = [
+    ...(keyword
+      ? entries.data.map((e) => e.month)
+      : Object.keys(summaries.byMonth).filter((m) => summaries.byMonth[m])),
+    ...Object.keys(before.byMonth).filter((m) => before.byMonth[m]),
+  ];
+  const created = ledger?.createdAt?.toDate
+    ? dayjs(ledger.createdAt.toDate()).format("YYYY-MM")
+    : null;
+  const firstMonth = [...dataMonths, ...(created ? [created] : [])].sort()[0] ?? null;
+
+  return {
+    spent: Object.fromEntries(ranges.map(([b, r]) => [b, between(r)])),
+    complete: Object.fromEntries(
+      ranges.map(([b, r]) => {
+        const span = completeSpan(r, firstMonth, today);
+        return [b, span ? { ...span, spent: between(span) } : null];
       }),
-    ]),
-  );
+    ),
+    firstMonth,
+  };
 };
 
 /** The keyword step's search line, and what it finds in the last three months. */

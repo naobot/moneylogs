@@ -7,9 +7,13 @@ import { formatShortDate } from "@/utils/dateFormat";
 import type { DisplayPrefs } from "@/utils/displayPrefs";
 import {
   baselineRange,
+  canBeRelative,
+  daysBetween,
+  daysInMonthKey,
   GoalPreset,
   GoalProgress,
   resolvePreset,
+  shiftMonthKey,
 } from "../../functions/src/goalPlan";
 
 /**
@@ -148,3 +152,90 @@ export const outcomeWords = (result: { status: keyof typeof OUTCOME_WORDS; voidR
   result.status === "void" && result.voidReason === "baseline"
     ? "nothing to compare with"
     : OUTCOME_WORDS[result.status];
+
+/**
+ * A span of days the limit step shows for reference: what the goal's scope came to then.
+ * "previous" and "lastYear" are a percentage's baselines; "lastMonth" stands in for
+ * periods that can't take a percentage (the rest of a month or year, your own dates).
+ */
+export type LimitReference = {
+  key: "previous" | "lastYear" | "lastMonth";
+  start: string;
+  end: string;
+};
+
+/**
+ * What the limit step compares with, whichever kind of limit is picked: for a whole
+ * month, quarter or year, the one before and (but for years) the same one a year before,
+ * as a percentage would; otherwise the last whole month before today's.
+ */
+export const limitReferences = (period: GoalPeriod, today: string): LimitReference[] => {
+  if (canBeRelative(period)) {
+    const keys =
+      period.kind === "year" ? (["previous"] as const) : (["previous", "lastYear"] as const);
+    return keys.flatMap((key) => {
+      const range = baselineRange(period, key);
+      return range ? [{ key, ...range }] : [];
+    });
+  }
+  const month = shiftMonthKey(today.slice(0, 7), -1);
+  const last = `${month}-${String(daysInMonthKey(month)).padStart(2, "0")}`;
+  return [{ key: "lastMonth", start: `${month}-01`, end: last }];
+};
+
+/** What `spent` over `ref` comes to over the goal's own days, at the same daily pace. */
+export const atThatPace = (
+  spent: number,
+  ref: Pick<LimitReference, "start" | "end">,
+  period: Pick<GoalPeriod, "start" | "end">,
+): number =>
+  Math.round(
+    ((spent * daysBetween(period.start, period.end)) / daysBetween(ref.start, ref.end)) * 100,
+  ) / 100;
+
+/** "YYYY-MM-DD", the last day of a "YYYY-MM" month. */
+const monthEnd = (month: string) => `${month}-${String(daysInMonthKey(month)).padStart(2, "0")}`;
+
+/**
+ * The part of a reference span there's a full record of: from the log's first month with
+ * any data (`firstMonth`) to the last month that's over before today's, as whole months.
+ * Null when no whole month of it qualifies.
+ */
+export const completeSpan = (
+  ref: Pick<LimitReference, "start" | "end">,
+  firstMonth: string | null,
+  today: string,
+): { start: string; end: string } | null => {
+  if (!firstMonth) return null;
+  const from = firstMonth > ref.start.slice(0, 7) ? firstMonth : ref.start.slice(0, 7);
+  const lastOver = shiftMonthKey(today.slice(0, 7), -1);
+  const to = lastOver < ref.end.slice(0, 7) ? lastOver : ref.end.slice(0, 7);
+  return from > to ? null : { start: `${from}-01`, end: monthEnd(to) };
+};
+
+/**
+ * Whether the log's record starts partway through a reference span, so what it came to
+ * is only part of the story: a percentage of it would be far too low a limit.
+ */
+export const isPartlyCovered = (
+  ref: Pick<LimitReference, "start" | "end">,
+  firstMonth: string | null,
+): boolean =>
+  !!firstMonth && firstMonth > ref.start.slice(0, 7) && firstMonth <= ref.end.slice(0, 7);
+
+/** A figure rounded to three significant digits: 541,234 → 541,000; 5,467 → 5,470. */
+export const roundFigure = (n: number): number => {
+  if (!(n > 0)) return 0;
+  const step = 10 ** Math.max(-2, Math.floor(Math.log10(n)) - 2);
+  return Math.round(Math.round(n / step) * step * 100) / 100;
+};
+
+/** The limits the step suggests from a pace: the same pace, then 10% and 20% less. */
+export const suggestedLimits = (base: number): { label: string; amount: number }[] =>
+  base > 0
+    ? [
+        { label: "same pace", amount: roundFigure(base) },
+        { label: "10% less", amount: roundFigure(base * 0.9) },
+        { label: "20% less", amount: roundFigure(base * 0.8) },
+      ]
+    : [];
