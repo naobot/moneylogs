@@ -5,6 +5,7 @@ import { useAuthState } from "react-firebase-hooks/auth";
 
 import { useGetCurrentGroups } from "@/hooks/useGetCurrentGroups";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
+import { useGoals } from "@/hooks/useGoals";
 import { useCurrentUser } from "@/contexts";
 import { arrangeDashboard, navLedgers } from "@/utils/dashboard";
 
@@ -44,11 +45,17 @@ const MainNav = () => {
   });
   const ledgers = navLedgers(now);
   const currentGroups = now.flatMap((item) => (item.kind === "social" ? [item.group] : []));
+  // Goals are listed like an ongoing log: one "goals" button while any is open (or while
+  // you're on /goals), after the logs.
+  const { open: openGoals } = useGoals(isLoggedIn ? user?.id : undefined);
+  const onGoals = location.pathname === "/goals";
+  const showGoals = isLoggedIn && (openGoals.length > 0 || onGoals);
 
   // Home is a list of logs now, so only highlight the log actually being viewed.
   const highlightedGroupId = currentGroupId ?? null;
 
-  const showLogs = isLoggedIn && (ledgers.length > 0 || isLoading || currentGroups.length > 0);
+  const showLogs =
+    isLoggedIn && (ledgers.length > 0 || isLoading || currentGroups.length > 0 || showGoals);
   const showWordmark = showNavWordmark(isLoggedIn, location.pathname);
 
   // Three parts. On desktop they sit in one row (nav, logs, brand). On phones the brand
@@ -135,6 +142,17 @@ const MainNav = () => {
                 isSelected={highlightedGroupId == group?.id}
               />
             ))}
+          {showGoals && (
+            <Button
+              to="/goals"
+              title={`goals · ${openGoals.length} open`}
+              text="goals"
+              icon="goal"
+              variant="toggle"
+              className="MainNav__log"
+              isSelected={onGoals}
+            />
+          )}
         </div>
       )}
       <div className="MainNav__brand">

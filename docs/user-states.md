@@ -379,6 +379,7 @@ As: `empty@test.com` for the first-run case, then any seeded user with a few mon
 - A percentage is greyed out for "rest of this month" and own dates. For "next month" it asks what it compares with,
   shows what that period came to ("… so far" while it's still running) and the limit it makes. Nothing spent then:
   Next stays off.
+- The nav's logs row gains "goals" (flag icon) once one is open, and drops it when none are.
 - Saved goals show on Home (up to three, soonest ending first, "N ›" to all) and on `/goals` with the meter and pace
   tick. Log an entry that counts toward one and its % moves without a reload. Tapping it on `/goals` opens the check
   step to change or delete it.
