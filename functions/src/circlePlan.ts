@@ -1,0 +1,345 @@
+/**
+ * Goal circles: a few friends holding each other to their goals. Pure rules shared by the
+ * client and the circle callables (circles.ts), free of the SDK so the root Vitest suite
+ * runs them.
+ *
+ * A circle (circles/{circleId}) has a theme name, one period and a check-in rhythm. Each
+ * member brings their own private goal, on their own log, for the circle's period: the
+ * goal doc (users/{userDocId}/goals/{goalId}) carries `circleId`, and the circle keeps a
+ * member doc (circles/{id}/members/{userDocId}) with what the others may see: the label
+ * the member wrote, the share of their limit spent as a whole percentage, and their last
+ * check-in. Never an amount, currency, log, category or keyword.
+ *
+ * Talk lives in circles/{id}/messages: text, check-ins ("how's it going?": a mood and an
+ * optional line) and cheers, written by members under the rules. Invites are server-only,
+ * at circles/{id}/circleInvites/{userDocId}.
+ *
+ * In code a member's "how's it going?" is a circle check-in; "check-in" alone already
+ * means the daily visit that feeds streaks and coins (checkIn.ts).
+ */
+
+import {
+  daysBetween,
+  earliestGoalStart,
+  goalPeriodError,
+  GoalError,
+  GoalInput,
+  GoalPeriod,
+  GoalPeriodKind,
+  GoalScope,
+  GoalState,
+  GoalTarget,
+  isGoalDay,
+  validateGoal,
+} from "./goalPlan";
+
+/** The most people in one circle, its creator included. */
+export const MAX_CIRCLE_MEMBERS = 8;
+/** The most circles one person may be in at a time (ended ones don't count). */
+export const MAX_OPEN_CIRCLES = 10;
+export const MAX_CIRCLE_TITLE = 40;
+export const MAX_CIRCLE_LABEL = 40;
+/** Longest text message, or line on a check-in. */
+export const MAX_CIRCLE_MESSAGE = 280;
+/** Friends per invite call: a circle never holds more than this besides the inviter. */
+export const MAX_CIRCLE_INVITES_PER_CALL = MAX_CIRCLE_MEMBERS - 1;
+
+/**
+ * How a member is doing, from best to worst. Only the key is stored; the faces and words
+ * are the client's (src/features/circles). The keys are repeated in firestore.rules
+ * (circle messages and members), which a test keeps in step.
+ */
+export const CIRCLE_MOODS = ["great", "good", "soso", "wobbly", "rough"] as const;
+export type CircleMood = (typeof CIRCLE_MOODS)[number];
+export const isCircleMood = (v: unknown): v is CircleMood =>
+  typeof v === "string" && (CIRCLE_MOODS as readonly string[]).includes(v);
+
+/** daily: every day. weekly: on `weekday`, 1 (Monday) to 7 (Sunday) as ISO counts them. */
+export type CircleRhythm = "daily" | "weekly";
+
+export type CircleInput = {
+  title: string;
+  period: GoalPeriod;
+  rhythm: CircleRhythm;
+  /** Weekly circles only. */
+  weekday?: number;
+};
+
+/** circles/{circleId}. Written only by the circle callables. */
+export type CircleDoc = CircleInput & {
+  /** Members' auth uids, for the rules and list queries. */
+  memberUids: string[];
+  /** Members' user doc ids, in the same order as memberUids. */
+  members: string[];
+  /** The creator's user doc id. Only they may rename it. */
+  createdBy: string;
+};
+
+/** circles/{id}/members/{userDocId}: what the others see of one member. */
+export type CircleMemberDoc = {
+  userDocId: string;
+  uid: string;
+  /** The member's own words for their goal, e.g. "less eating out". */
+  label: string;
+  /** The member's goal, private: only the server reads it through this. */
+  goalId: string;
+  /** Spent ÷ limit as a whole percentage; null until there's a limit to measure by. */
+  share: number | null;
+  /** The last "how's it going?". */
+  lastCheckIn?: { mood: CircleMood; day: string };
+};
+
+/**
+ * text: up to MAX_CIRCLE_MESSAGE characters. checkIn: a mood and an optional line. cheer:
+ * a preset cheer (src/features/nudges/cheers.ts) to one member, or to "all".
+ */
+export type CircleMessageKind = "text" | "checkIn" | "cheer";
+
+/** The goal a member brings: a goal without its days, which are the circle's. */
+export type CircleGoalInput = {
+  ledgerId: string;
+  scope: GoalScope;
+  currency: string;
+  target: GoalTarget;
+};
+
+// ---- parsing ----------------------------------------------------------------------------
+
+const DOC_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const PERIOD_KINDS: readonly GoalPeriodKind[] = ["month", "quarter", "year", "rest", "custom"];
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
+export const isDocId = (v: unknown): v is string => typeof v === "string" && DOC_ID.test(v);
+
+/** A name or label, trimmed with runs of spaces collapsed; null if empty or too long. */
+export const cleanText = (v: unknown, max: number): string | null => {
+  if (typeof v !== "string") return null;
+  const text = v.replace(/\s+/g, " ").trim();
+  return text && text.length <= max ? text : null;
+};
+
+const parsePeriod = (v: unknown): GoalPeriod | null => {
+  if (!isRecord(v)) return null;
+  const { kind, start, end } = v;
+  if (!PERIOD_KINDS.includes(kind as GoalPeriodKind)) return null;
+  if (!isGoalDay(start) || !isGoalDay(end)) return null;
+  return { kind: kind as GoalPeriodKind, start, end };
+};
+
+const parseScope = (v: unknown): GoalScope | null => {
+  if (!isRecord(v)) return null;
+  if (v.kind === "total") {
+    if (v.everydayOnly !== undefined && typeof v.everydayOnly !== "boolean") return null;
+    return v.everydayOnly ? { kind: "total", everydayOnly: true } : { kind: "total" };
+  }
+  if (v.kind === "categories") {
+    const ids = v.categoryIds;
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && id)) return null;
+    return { kind: "categories", categoryIds: ids as string[] };
+  }
+  if (v.kind === "keyword") {
+    return typeof v.query === "string" ? { kind: "keyword", query: v.query.trim() } : null;
+  }
+  return null;
+};
+
+const parseTarget = (v: unknown): GoalTarget | null => {
+  if (!isRecord(v)) return null;
+  if (v.kind === "amount" && typeof v.amount === "number") {
+    return { kind: "amount", amount: v.amount };
+  }
+  if (
+    v.kind === "relative" &&
+    typeof v.percent === "number" &&
+    (v.baseline === "previous" || v.baseline === "lastYear")
+  ) {
+    return { kind: "relative", percent: v.percent, baseline: v.baseline };
+  }
+  return null;
+};
+
+/** The goal a member brings, or null if malformed (validateGoal checks the rest). */
+export const parseCircleGoal = (v: unknown): CircleGoalInput | null => {
+  if (!isRecord(v)) return null;
+  const scope = parseScope(v.scope);
+  const target = parseTarget(v.target);
+  if (!isDocId(v.ledgerId) || typeof v.currency !== "string" || !scope || !target) return null;
+  return { ledgerId: v.ledgerId, scope, currency: v.currency, target };
+};
+
+const parseFriendIds = (v: unknown): string[] | null => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || !v.every(isDocId)) return null;
+  const unique = [...new Set(v)];
+  return unique.length <= MAX_CIRCLE_INVITES_PER_CALL ? unique : null;
+};
+
+export type CreateCircleRequest = {
+  circle: CircleInput;
+  goal: CircleGoalInput;
+  label: string;
+  friendIds: string[];
+};
+
+/** createCircle's `{ title, period, rhythm, weekday?, goal, label, friendIds? }`. */
+export const parseCreateCircle = (data: unknown): CreateCircleRequest | null => {
+  if (!isRecord(data)) return null;
+  const title = cleanText(data.title, MAX_CIRCLE_TITLE);
+  const label = cleanText(data.label, MAX_CIRCLE_LABEL);
+  const period = parsePeriod(data.period);
+  const goal = parseCircleGoal(data.goal);
+  const friendIds = parseFriendIds(data.friendIds);
+  const rhythm = data.rhythm;
+  if (!title || !label || !period || !goal || !friendIds) return null;
+  if (rhythm === "daily") {
+    if (data.weekday !== undefined) return null;
+    return { circle: { title, period, rhythm }, goal, label, friendIds };
+  }
+  if (rhythm !== "weekly" || !isWeekday(data.weekday)) return null;
+  return { circle: { title, period, rhythm, weekday: data.weekday }, goal, label, friendIds };
+};
+
+/** joinCircle's `{ circleId, goal, label }`. */
+export const parseJoinCircle = (
+  data: unknown,
+): { circleId: string; goal: CircleGoalInput; label: string } | null => {
+  if (!isRecord(data) || !isDocId(data.circleId)) return null;
+  const goal = parseCircleGoal(data.goal);
+  const label = cleanText(data.label, MAX_CIRCLE_LABEL);
+  return goal && label ? { circleId: data.circleId, goal, label } : null;
+};
+
+/** inviteToCircle's `{ circleId, friendIds }`, at least one. */
+export const parseCircleInvite = (
+  data: unknown,
+): { circleId: string; friendIds: string[] } | null => {
+  if (!isRecord(data) || !isDocId(data.circleId)) return null;
+  const friendIds = parseFriendIds(data.friendIds);
+  return friendIds?.length ? { circleId: data.circleId, friendIds } : null;
+};
+
+/** renameCircle's `{ circleId, title }`. */
+export const parseRenameCircle = (data: unknown): { circleId: string; title: string } | null => {
+  if (!isRecord(data) || !isDocId(data.circleId)) return null;
+  const title = cleanText(data.title, MAX_CIRCLE_TITLE);
+  return title ? { circleId: data.circleId, title } : null;
+};
+
+/** `{ circleId }` alone (leave, decline, preview). */
+export const parseCircleRef = (data: unknown): { circleId: string } | null =>
+  isRecord(data) && isDocId(data.circleId) ? { circleId: data.circleId } : null;
+
+// ---- validation -------------------------------------------------------------------------
+
+export type CircleError = GoalError | "title" | "rhythm" | "ended" | "full" | "tooMany";
+
+const isWeekday = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 7;
+
+/**
+ * What's wrong with a new circle, or null. Its period follows a new goal's rules (it
+ * becomes the creator's goal's period).
+ */
+export const validateCircle = (circle: CircleInput, today: string): CircleError | null => {
+  if (!cleanText(circle.title, MAX_CIRCLE_TITLE)) return "title";
+  if (circle.rhythm === "weekly" ? !isWeekday(circle.weekday) : circle.rhythm !== "daily")
+    return "rhythm";
+  return goalPeriodError(circle.period, today, { isNew: true });
+};
+
+/** A member's goal: what they set, for the circle's days. */
+export const circleGoal = (goal: CircleGoalInput, period: GoalPeriod): GoalInput => ({
+  ledgerId: goal.ledgerId,
+  scope: goal.scope,
+  currency: goal.currency,
+  period: { kind: period.kind, start: period.start, end: period.end },
+  target: goal.target,
+});
+
+/**
+ * Whether someone may still join, on their own `today`: until the circle's last day.
+ * Their goal then runs for the circle's whole period, so what they spent before joining
+ * counts too. That's fine for any start but one partway into an earlier month, which the
+ * month summaries can't split (a new goal can't start before this month for the same
+ * reason): a circle like that is closed to new members once its first month is over.
+ */
+export const joinError = (period: GoalPeriod, today: string): CircleError | null => {
+  if (period.end < today) return "ended";
+  if (period.start < earliestGoalStart(today) && !period.start.endsWith("-01")) return "ended";
+  return null;
+};
+
+/** What's wrong with the goal someone brings into a circle, or null. */
+export const validateCircleGoal = (
+  goal: CircleGoalInput,
+  period: GoalPeriod,
+  today: string,
+  { joining }: { joining: boolean },
+): CircleError | null =>
+  // The circle's period was checked when it was made; joining only needs joinError.
+  validateGoal(circleGoal(goal, period), today, { isNew: !joining });
+
+/** Circles still running or yet to start, on `today`. */
+export const openCircleCount = (
+  periods: ReadonlyArray<Pick<GoalPeriod, "end">>,
+  today: string,
+): number => periods.filter((p) => p.end >= today).length;
+
+// ---- what others see --------------------------------------------------------------------
+
+/**
+ * A member's share for the mirror: spent ÷ limit as a whole percentage (never an amount),
+ * or null with no limit yet (a relative goal whose baseline isn't settled or is empty).
+ */
+export const circleShare = (spent: number, limit: number | null): number | null => {
+  if (limit === null || !(limit > 0) || !isFinite(spent)) return null;
+  return Math.max(0, Math.round((spent / limit) * 100));
+};
+
+/**
+ * On track, ahead of pace or over, from a member's share and the circle's days alone, so
+ * the viewer works it out and the mirror needn't be rewritten every day. Matches
+ * goalProgress: "ahead" is spending faster than the days go by.
+ */
+export const circleMemberState = (
+  share: number | null,
+  period: GoalPeriod,
+  today: string,
+): GoalState => {
+  if (share === null) return "onTrack";
+  if (share > 100) return "over";
+  if (today < period.start || today > period.end) return "onTrack";
+  const elapsed = daysBetween(period.start, today) / daysBetween(period.start, period.end);
+  return share / 100 > elapsed ? "ahead" : "onTrack";
+};
+
+/** How far through the period `today` is, today included, as a whole percentage. */
+export const circlePace = (period: GoalPeriod, today: string): number => {
+  if (today < period.start) return 0;
+  if (today > period.end) return 100;
+  return Math.round(
+    (daysBetween(period.start, today) / daysBetween(period.start, period.end)) * 100,
+  );
+};
+
+// ---- check-ins --------------------------------------------------------------------------
+
+/** 1 (Monday) to 7 (Sunday) for a "YYYY-MM-DD" day. */
+export const isoWeekday = (day: string): number => {
+  const d = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
+};
+
+/** Whether "how's it going?" is asked on `today` (the member's own day). */
+export const checkInDue = (
+  circle: Pick<CircleInput, "rhythm" | "weekday" | "period">,
+  today: string,
+): boolean => {
+  if (today < circle.period.start || today > circle.period.end) return false;
+  return circle.rhythm === "daily" || isoWeekday(today) === circle.weekday;
+};
+
+// ---- ids --------------------------------------------------------------------------------
+
+/** One invite notification per circle in each inbox; inviting again replaces it. */
+export const circleInviteNotificationId = (circleId: string) => `circle_invite_${circleId}`;

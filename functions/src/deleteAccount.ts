@@ -21,6 +21,7 @@ import { friendAcceptedNotificationId, friendRequestNotificationId } from "./fri
 import { purgeLog } from "./purgeLog";
 import { reportError, withSentryCall } from "./sentry";
 import { deleteTreeRootLast } from "./deleteTree";
+import { removeFromCircle } from "./circles";
 
 type Failures = { count: number; record: (what: string) => (err: unknown) => void };
 
@@ -233,6 +234,26 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<Delete
       bulk
         .update(post.ref, { authorName: DELETED_USER_NAME })
         .catch(failures.record(`anonymise post ${post.id}`));
+    }
+    await bulk.close();
+  }
+
+  // Goal circles: they leave each one (a circle left empty goes with its talk; their
+  // messages in the others stay and show as "deleted user"), and invites to them go.
+  if (!failures.count) {
+    const memberOf = await db
+      .collection("circles")
+      .where("memberUids", "array-contains", uid)
+      .get();
+    for (const circle of memberOf.docs) {
+      await removeFromCircle(db, circle.id, userDocIds).catch(
+        failures.record(`leave circle ${circle.id}`),
+      );
+    }
+    const bulk = db.bulkWriter();
+    const invites = await db.collectionGroup("circleInvites").where("uid", "==", uid).get();
+    for (const invite of invites.docs) {
+      bulk.delete(invite.ref).catch(failures.record(`delete circle invite ${invite.ref.path}`));
     }
     await bulk.close();
   }

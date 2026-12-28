@@ -451,7 +451,7 @@ service cloud.firestore {
       }
       function validGoal(d) {
         return d.keys().hasOnly(['ledgerId', 'scope', 'currency', 'period', 'target',
-                                 'createdAt', 'updatedAt', 'closesAt', 'result'])
+                                 'createdAt', 'updatedAt', 'closesAt', 'result', 'circleId'])
           && d.ledgerId is string && d.ledgerId.size() > 0 && d.ledgerId.size() <= 64
           && d.currency is string && d.currency.matches('^[A-Z]{3}$')
           && validGoalScope(d.scope)
@@ -460,7 +460,11 @@ service cloud.firestore {
           && d.updatedAt == request.time;
       }
 
-      allow read, delete: if ownsUserDoc(userDocId);
+      // A goal in a circle (`circleId`, set by the circle callables) keeps the circle's
+      // days, and can't be deleted while open: leaving the circle first unlinks it.
+      allow read: if ownsUserDoc(userDocId);
+      allow delete: if ownsUserDoc(userDocId)
+        && (!('circleId' in resource.data) || 'result' in resource.data);
       allow create: if ownsUserDoc(userDocId)
         && request.resource.data.keys().hasOnly(['ledgerId', 'scope', 'currency', 'period',
                                                  'target', 'createdAt', 'updatedAt'])
@@ -471,7 +475,81 @@ service cloud.firestore {
         && !('result' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['scope', 'currency', 'period', 'target', 'updatedAt'])
+        && (!('circleId' in resource.data) || request.resource.data.period == resource.data.period)
         && validGoal(request.resource.data);
+    }
+
+    // Goal circles (functions/src/circlePlan.ts): friends holding each other to their own
+    // goals. The circle, its member docs and its invites are written only by the circle
+    // callables (circles.ts). Members read all of it; a member may change their own label
+    // and nothing else. A member doc holds a share of a limit, never an amount.
+    function circleLine(t) {
+      return t is string && t.trim().size() >= 1 && t.size() <= 280;
+    }
+    function isCircleMember(circleId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/circles/$(circleId)).data.memberUids;
+    }
+    // A message: its author's own member doc proves they're in the circle and who they are.
+    function validCircleMessage(circleId) {
+      let d = request.resource.data;
+      let common = ['kind', 'authorUid', 'authorDocId', 'reactions', 'createdAt'];
+      return signedIn()
+        && d.keys().hasAll(common)
+        && d.authorUid == request.auth.uid
+        && d.authorDocId is string
+        && exists(/databases/$(database)/documents/circles/$(circleId)/members/$(d.authorDocId))
+        && get(/databases/$(database)/documents/circles/$(circleId)/members/$(d.authorDocId)).data.uid
+             == request.auth.uid
+        && d.reactions == {}
+        && d.createdAt == request.time
+        && ((d.kind == 'text'
+              && d.keys().hasOnly(common.concat(['text'])) && circleLine(d.text))
+          || (d.kind == 'checkIn'
+              && d.keys().hasOnly(common.concat(['mood', 'text']))
+              // functions/src/circlePlan.ts CIRCLE_MOODS
+              && d.mood in ["great", "good", "soso", "wobbly", "rough"]
+              && (!('text' in d) || circleLine(d.text)))
+          || (d.kind == 'cheer'
+              && d.keys().hasOnly(common.concat(['cheer', 'to']))
+              && d.cheer in [
+                // src/features/nudges/cheers.ts
+                "got_this", "proud", "keep_going", "one_day", "small_wins",
+                "treat", "rooting", "high_five", "thinking", "budget_hero"
+              ]
+              && (d.to == 'all'
+                || (d.to is string && d.to != d.authorDocId
+                  && exists(/databases/$(database)/documents/circles/$(circleId)/members/$(d.to))))));
+    }
+    match /circles/{circleId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
+
+      match /members/{memberId} {
+        allow read: if isCircleMember(circleId);
+        allow update: if signedIn() && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label'])
+          && request.resource.data.label is string
+          && request.resource.data.label.trim().size() >= 1
+          && request.resource.data.label.size() <= 40;
+      }
+      // Reactions are keyed by uid: each member sets or clears their own.
+      match /messages/{messageId} {
+        allow read: if isCircleMember(circleId);
+        allow create: if validCircleMessage(circleId);
+        allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+        allow update: if isCircleMember(circleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys()
+               .hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.reactions)
+            || (request.resource.data.reactions[request.auth.uid] is string
+              && request.resource.data.reactions[request.auth.uid].size() >= 1
+              && request.resource.data.reactions[request.auth.uid].size() <= 16));
+      }
+    }
+    // A circle invite, read by its invitee (the app lists theirs by uid, across circles).
+    match /{path=**}/circleInvites/{inviteeId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
     match /users/{userDocId}/knickknacks/{findId} {
       // Owner only: how many of anything someone has is private. Other people see the

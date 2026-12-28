@@ -252,6 +252,28 @@ export type GoalError =
   | "relative";
 
 /**
+ * What's wrong with a goal's days, or null: well formed, the right shape for its kind, not
+ * over, at most MAX_GOAL_DAYS long and not too far ahead. `isNew` also checks the start
+ * (no earlier than this month: earlier months may be only partly in the period). A goal
+ * circle's period follows the same rules (circlePlan.ts).
+ */
+export const goalPeriodError = (
+  period: GoalPeriod,
+  today: string,
+  { isNew = true }: { isNew?: boolean } = {},
+): Extract<GoalError, "period" | "start" | "length"> | null => {
+  if (!period || typeof period !== "object") return "period";
+  if (!isGoalDay(period.start) || !isGoalDay(period.end) || period.end < period.start)
+    return "period";
+  if (!periodShapeOk(period)) return "period";
+  if (isNew && period.start < earliestGoalStart(today)) return "start";
+  if (period.end < today) return "period";
+  if (daysBetween(period.start, period.end) > MAX_GOAL_DAYS) return "length";
+  if (daysBetween(today, period.end) > MAX_GOAL_HORIZON_DAYS) return "length";
+  return null;
+};
+
+/**
  * What's wrong with a goal as the form would save it, or null. `today` is the person's
  * own day; `isNew` checks the start (an open goal being edited keeps the start it had).
  */
@@ -272,13 +294,8 @@ export const validateGoal = (
     const query = scope.query.trim();
     if (!query || query.length > MAX_GOAL_KEYWORD_LENGTH || !parseQuery(query)) return "keyword";
   }
-  if (!isGoalDay(period.start) || !isGoalDay(period.end) || period.end < period.start)
-    return "period";
-  if (!periodShapeOk(period)) return "period";
-  if (isNew && period.start < earliestGoalStart(today)) return "start";
-  if (period.end < today) return "period";
-  if (daysBetween(period.start, period.end) > MAX_GOAL_DAYS) return "length";
-  if (daysBetween(today, period.end) > MAX_GOAL_HORIZON_DAYS) return "length";
+  const periodError = goalPeriodError(period, today, { isNew });
+  if (periodError) return periodError;
   if (target.kind === "amount") {
     if (!(target.amount > 0) || target.amount > MAX_GOAL_AMOUNT || !isFinite(target.amount))
       return "amount";

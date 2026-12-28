@@ -2,7 +2,7 @@
 //
 // Checks the social-log Firestore rules (log_groups, log_posts, comments, processing),
 // plus ledger schedules, scheduled entries, budget snapshots, split costs, the `deleting` guards, the
-// server-only buddy caches, and blocks + reports,
+// server-only buddy caches, blocks + reports, goals and goal circles,
 // against the local emulator: each case is a write the app makes, which must be allowed,
 // or a forged one, which must be denied. Run it after changing firestore.rules:
 //
@@ -21,6 +21,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   deleteField,
@@ -1302,6 +1303,198 @@ async function main() {
   );
   await signInAs(alice);
   await allowed("deleting a goal", () => deleteDoc(goalRef));
+
+  // Goal circles (functions/src/circlePlan.ts): circles, members and invites are the
+  // callables'; members write messages, react, and change their own label.
+  console.log("\ncircles");
+  const circlePath = `circles/rules-${run}`;
+  await ownerWrite(circlePath, {
+    title: "january, gently",
+    period: { kind: "month", start: "2027-01-01", end: "2027-01-31" },
+    rhythm: "weekly",
+    weekday: 7,
+    memberUids: [alice.uid, bob.uid],
+    members: [alice.id, bob.id],
+    createdBy: alice.id,
+    createdAt: new Date(),
+  });
+  const circleGoalRef = doc(collection(db, "users", alice.id, "goals"));
+  for (const [who, label, goalId] of [
+    [alice, "less eating out", circleGoalRef.id],
+    [bob, "no taxis", "bobs-goal"],
+  ] as const) {
+    await ownerWrite(`${circlePath}/members/${who.id}`, {
+      userDocId: who.id,
+      uid: who.uid,
+      label,
+      goalId,
+      share: 29,
+      joinedAt: new Date(),
+    });
+  }
+  await ownerWrite(`${circlePath}/circleInvites/${carol.id}`, {
+    userDocId: carol.id,
+    uid: carol.uid,
+    circleId: circlePath.split("/")[1],
+    title: "january, gently",
+    invitedBy: alice.id,
+    invitedByName: "alice",
+    createdAt: new Date(),
+  });
+  await ownerWrite(circleGoalRef.path, {
+    ledgerId: goalLog.id,
+    scope: { kind: "total" },
+    currency: "JPY",
+    period: { kind: "month", start: "2027-01-01", end: "2027-01-31" },
+    target: { kind: "amount", amount: 30000 },
+    circleId: circlePath.split("/")[1],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const circleRef = doc(db, circlePath);
+  const circleMembers = collection(db, circlePath, "members");
+  const messages = collection(db, circlePath, "messages");
+  const message = (author: User, fields: Record<string, unknown>) => ({
+    authorUid: author.uid,
+    authorDocId: author.id,
+    reactions: {},
+    createdAt: serverTimestamp(),
+    ...fields,
+  });
+
+  await signInAs(alice);
+  await allowed("a member reading their circle", () => getDoc(circleRef));
+  await allowed("listing the circles you're in", () =>
+    getDocs(query(collection(db, "circles"), where("memberUids", "array-contains", alice.uid))),
+  );
+  await allowed("reading the circle's members", () => getDocs(circleMembers));
+  await allowed("changing your own label", () =>
+    updateDoc(doc(circleMembers, alice.id), { label: "eating in" }),
+  );
+  await denied("an empty label", () => updateDoc(doc(circleMembers, alice.id), { label: "  " }));
+  await denied("setting your own share", () =>
+    updateDoc(doc(circleMembers, alice.id), { share: 5 }),
+  );
+  await denied("changing someone else's label", () =>
+    updateDoc(doc(circleMembers, bob.id), { label: "lol" }),
+  );
+  await denied("renaming a circle yourself", () => updateDoc(circleRef, { title: "mine" }));
+  await denied("adding someone to a circle yourself", () =>
+    updateDoc(circleRef, { memberUids: arrayUnion(mallory.uid) }),
+  );
+  await denied("making a circle yourself", () =>
+    setDoc(doc(collection(db, "circles")), {
+      title: "x",
+      memberUids: [alice.uid],
+      members: [alice.id],
+    }),
+  );
+  const said = doc(messages);
+  await allowed("saying something", () =>
+    setDoc(said, message(alice, { kind: "text", text: "hi!" })),
+  );
+  await allowed("how it's going, with a line", () =>
+    addDoc(messages, message(alice, { kind: "checkIn", mood: "good", text: "cooked all week" })),
+  );
+  await allowed("how it's going, with no line", () =>
+    addDoc(messages, message(alice, { kind: "checkIn", mood: "rough" })),
+  );
+  await allowed("cheering a member on", () =>
+    addDoc(messages, message(alice, { kind: "cheer", cheer: "one_day", to: bob.id })),
+  );
+  await allowed("cheering everyone on", () =>
+    addDoc(messages, message(alice, { kind: "cheer", cheer: "rooting", to: "all" })),
+  );
+  await denied("a mood that isn't one of the moods", () =>
+    addDoc(messages, message(alice, { kind: "checkIn", mood: "meh" })),
+  );
+  await denied("a message over 280 characters", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "x".repeat(281) })),
+  );
+  await denied("an empty message", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "   " })),
+  );
+  await denied("a message with an amount tucked in", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "hi", spent: 8700 })),
+  );
+  await denied("saying something as someone else", () =>
+    addDoc(messages, { ...message(alice, { kind: "text", text: "hi" }), authorDocId: bob.id }),
+  );
+  await denied("cheering yourself", () =>
+    addDoc(messages, message(alice, { kind: "cheer", cheer: "proud", to: alice.id })),
+  );
+  await denied("cheering someone who isn't in it", () =>
+    addDoc(messages, message(alice, { kind: "cheer", cheer: "proud", to: mallory.id })),
+  );
+  await denied("a cheer of your own words", () =>
+    addDoc(messages, message(alice, { kind: "cheer", cheer: "you smell", to: bob.id })),
+  );
+  await denied("a message that comes with reactions", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "hi", reactions: { [bob.uid]: "♡" } })),
+  );
+  await denied("backdating a message", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "hi", createdAt: Timestamp.now() })),
+  );
+  await allowed("changing a circle goal's amount", () =>
+    updateDoc(circleGoalRef, {
+      target: { kind: "amount", amount: 28000 },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await denied("changing a circle goal's days", () =>
+    updateDoc(circleGoalRef, {
+      period: { kind: "month", start: "2027-02-01", end: "2027-02-28" },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await denied("taking a goal out of its circle yourself", () =>
+    updateDoc(circleGoalRef, { circleId: deleteField(), updatedAt: serverTimestamp() }),
+  );
+  await denied("deleting a goal that's in a circle", () => deleteDoc(circleGoalRef));
+  await denied("putting a new goal into a circle yourself", () =>
+    addDoc(collection(db, "users", alice.id, "goals"), goalData({ circleId: circleRef.id })),
+  );
+
+  await signInAs(bob);
+  await allowed("reacting to a message", () => updateDoc(said, { [`reactions.${bob.uid}`]: "♡" }));
+  await allowed("taking your reaction back", () =>
+    updateDoc(said, { [`reactions.${bob.uid}`]: deleteField() }),
+  );
+  await denied("reacting for someone else", () =>
+    updateDoc(said, { [`reactions.${alice.uid}`]: "♡" }),
+  );
+  await denied("a reaction that's an essay", () =>
+    updateDoc(said, { [`reactions.${bob.uid}`]: "x".repeat(17) }),
+  );
+  await denied("editing someone else's message", () => updateDoc(said, { text: "bye" }));
+  await denied("deleting someone else's message", () => deleteDoc(said));
+  await signInAs(alice);
+  await allowed("deleting your own message", () => deleteDoc(said));
+
+  await signInAs(carol);
+  await allowed("an invitee listing their invites", () =>
+    getDocs(query(collectionGroup(db, "circleInvites"), where("uid", "==", carol.uid))),
+  );
+  await denied("an invitee reading the circle before joining", () => getDoc(circleRef));
+  await denied("an invitee reading members' shares", () => getDocs(circleMembers));
+  await denied("accepting an invite yourself", () =>
+    updateDoc(circleRef, { memberUids: arrayUnion(carol.uid), members: arrayUnion(carol.id) }),
+  );
+  await denied("writing your own invite", () =>
+    setDoc(doc(db, circlePath, "circleInvites", carol.id), { uid: carol.uid }),
+  );
+  await signInAs(mallory);
+  await denied("an outsider reading a circle", () => getDoc(circleRef));
+  await denied("an outsider reading its talk", () => getDocs(messages));
+  await denied("an outsider reading someone's invites", () =>
+    getDocs(query(collectionGroup(db, "circleInvites"), where("uid", "==", carol.uid))),
+  );
+  await denied("an outsider posting as a member", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "hi" })),
+  );
+  await denied("an outsider posting as themselves", () =>
+    addDoc(messages, message(mallory, { kind: "text", text: "hi" })),
+  );
 
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");
   process.exit(failures ? 1 : 0);
