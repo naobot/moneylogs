@@ -20,7 +20,7 @@ describe("GoalsIntro (visual)", () => {
     await v.viewport(PHONE);
     v.render(
       <MemoryRouter>
-        <GoalsIntro isOpen from="home" onClose={() => {}} />
+        <GoalsIntro isOpen from="home" onClose={() => {}} newYear />
       </MemoryRouter>,
     );
     await v.settled();
@@ -34,5 +34,26 @@ describe("GoalsIntro (visual)", () => {
       `slide ${i + 1} of ${ids.length}`,
     );
     await v.sizes(`goals intro · ${i + 1} ${id}`);
+  });
+
+  // From February 2027 the copy is plain again: its welcome and last slide, to see them fit.
+  it.each([
+    [0, "welcome"],
+    [4, "your-call"],
+  ] as const)("plain copy, slide %i: %s", async (i, id) => {
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter>
+        <GoalsIntro isOpen from="home" onClose={() => {}} newYear={false} />
+      </MemoryRouter>,
+    );
+    await v.settled();
+    for (let step = 0; step < i; step++) {
+      [...document.querySelectorAll<HTMLButtonElement>(".Slides__foot button")]
+        .find((b) => b.textContent?.trim().toLowerCase() === "next")!
+        .click();
+      await v.settled();
+    }
+    await v.sizes(`goals intro plain · ${i + 1} ${id}`);
   });
 });

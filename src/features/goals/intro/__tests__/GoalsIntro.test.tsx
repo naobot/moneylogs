@@ -47,6 +47,7 @@ describe("HomeGoalsIntro", () => {
   let root: Root;
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 10, 12));
     me.tutorials = {};
     me.onboardingPending = false;
     updateUserFields.mockClear();
@@ -90,6 +91,14 @@ describe("HomeGoalsIntro", () => {
     expect(updateUserFields).toHaveBeenCalledWith("doc-1", {
       "tutorials.goalsIntro": expect.anything(),
     });
+  });
+
+  it("from February 2027, the plain announcement", () => {
+    vi.setSystemTime(new Date(2027, 1, 1, 9));
+    render("/dashboard");
+    settle();
+    expect(heading()).toBe("introducing goals!");
+    expect(document.body.textContent).not.toMatch(/new year|january/i);
   });
 
   it("walks to the end and closes as finished", () => {

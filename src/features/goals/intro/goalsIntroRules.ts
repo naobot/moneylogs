@@ -23,3 +23,12 @@ export const shouldShowGoalsIntro = (
   !user.onboardingPending &&
   pathname === "/dashboard" &&
   (preview || !user.tutorials?.goalsIntro);
+
+/** The slides shipped at the new year: until then their copy ties in with it. */
+export const NEW_YEAR_COPY_UNTIL = new Date(2027, 1, 1); // 1 Feb 2027, local midnight
+
+/**
+ * Whether the slides use the new-year copy: through 31 January 2027 on the device's own
+ * clock. Anyone opening them later (say a lapsed account coming back) gets the plain copy.
+ */
+export const isNewYearCopy = (now: Date = new Date()): boolean => now < NEW_YEAR_COPY_UNTIL;
