@@ -42,8 +42,8 @@ const main = async () => {
       const circleId = goal.get("circleId");
       if (!goal.exists || typeof circleId !== "string" || !circleId) continue;
       if (Array.isArray(goal.get("circleIds"))) {
-        // Both: the array is the one that's kept up to date.
-        console.log(`${ref.path}: has circleIds already; dropping circleId`);
+        // Both: circleId joins the list (goalCircleIds reads them as one already).
+        console.log(`${ref.path}: has circleIds already; adding ${circleId} to them`);
       } else {
         console.log(`${ref.path}: circleId ${circleId} → circleIds [${circleId}]`);
       }
@@ -54,7 +54,7 @@ const main = async () => {
       try {
         await ref.update(
           {
-            ...(Array.isArray(goal.get("circleIds")) ? {} : { circleIds: [circleId] }),
+            circleIds: FieldValue.arrayUnion(circleId),
             circleId: FieldValue.delete(),
           },
           { lastUpdateTime: goal.updateTime },

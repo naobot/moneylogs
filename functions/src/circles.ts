@@ -115,7 +115,13 @@ const circleData = (snap: DocumentSnapshot): CircleDoc | null =>
 /** The goal someone brings, as checkMember found it. */
 type Brought =
   | { kind: "new"; ref: DocumentReference; goal: CircleGoalInput }
-  | { kind: "existing"; ref: DocumentReference; ledgerId: string };
+  | {
+      kind: "existing";
+      ref: DocumentReference;
+      ledgerId: string;
+      /** The circles it's in already, a legacy single circleId included. */
+      circleIds: string[];
+    };
 
 /**
  * Checks shared by creating and joining: the goal is good for these days (a new one by
@@ -145,7 +151,12 @@ const checkMember = async (
     const snap = await getDoc(ref);
     const error = linkError(snap.exists ? snap.data()! : null, circle.id, circle.period);
     if (error) refuse(error);
-    brought = { kind: "existing", ref, ledgerId: String(snap.get("ledgerId")) };
+    brought = {
+      kind: "existing",
+      ref,
+      ledgerId: String(snap.get("ledgerId")),
+      circleIds: goalCircleIds(snap.data() ?? {}),
+    };
   }
   const ledgerId = brought.kind === "new" ? brought.goal.ledgerId : brought.ledgerId;
 
@@ -198,9 +209,13 @@ const bringGoal = (
       updatedAt: FieldValue.serverTimestamp(),
     });
   } else {
-    // Not updatedAt: the goal's own settings are as they were.
+    // Not updatedAt: the goal's own settings are as they were. The circles it's in carry
+    // over, a goal from before circleIds included: its one circleId moves into the list
+    // (arrayUnion alone would start the list with only the new circle, and goalCircleIds
+    // would then read past circleId, so that circle would stop hearing how it's going).
     write.update(brought.ref, {
-      circleIds: FieldValue.arrayUnion(circleId),
+      circleIds: FieldValue.arrayUnion(...brought.circleIds, circleId),
+      circleId: FieldValue.delete(),
       circleLedgerId: brought.ledgerId,
     });
   }

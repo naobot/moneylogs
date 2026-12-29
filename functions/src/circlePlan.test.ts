@@ -284,7 +284,9 @@ describe("goals in circles", () => {
   it("reads the circles a goal is in, old single circleId included", () => {
     expect(goalCircleIds({ circleIds: ["c1", "c2"] })).toEqual(["c1", "c2"]);
     expect(goalCircleIds({ circleId: "c1" })).toEqual(["c1"]);
-    expect(goalCircleIds({ circleIds: [], circleId: "c1" })).toEqual([]);
+    // Both (a legacy goal brought into another circle): neither is lost.
+    expect(goalCircleIds({ circleIds: ["c2"], circleId: "c1" })).toEqual(["c1", "c2"]);
+    expect(goalCircleIds({ circleIds: ["c1"], circleId: "c1" })).toEqual(["c1"]);
     expect(goalCircleIds({})).toEqual([]);
   });
 
@@ -294,6 +296,9 @@ describe("goals in circles", () => {
     expect(linkError({ ...g, circleIds: ["c2"] }, "c1", january)).toBeNull();
     expect(linkError({ ...g, circleIds: ["c1"] }, "c1", january)).toBe("goalLinked");
     expect(linkError({ ...g, circleId: "c1" }, "c1", january)).toBe("goalLinked");
+    expect(linkError({ ...g, circleId: "c1", circleIds: ["c2"] }, "c1", january)).toBe(
+      "goalLinked",
+    );
     expect(linkError(g, "c1", { ...january, end: "2027-01-30" })).toBe("goalDays");
     expect(linkError(g, "c1", { ...january, kind: "custom" })).toBe("goalDays");
     expect(linkError({ ...g, result: { status: "met" } }, "c1", january)).toBe("goalGone");
