@@ -347,9 +347,15 @@ export const linkError = (
   return null;
 };
 
-/** The same days (and kind, so relative targets compare with the same period). */
-export const samePeriod = (a: GoalPeriod, b: GoalPeriod) =>
-  a.kind === b.kind && a.start === b.start && a.end === b.end;
+/**
+ * The same days, however each was picked: "next month" and "my own dates" for 1–31 Jan
+ * match. The kind doesn't matter here: a goal keeps its own period (a percentage's
+ * baseline comes from it), and a circle reads only its start and end.
+ */
+export const samePeriod = (
+  a: Pick<GoalPeriod, "start" | "end">,
+  b: Pick<GoalPeriod, "start" | "end">,
+) => a.start === b.start && a.end === b.end;
 
 /** Circles still running or yet to start, on `today`. */
 export const openCircleCount = (

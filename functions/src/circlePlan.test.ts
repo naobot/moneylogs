@@ -300,7 +300,15 @@ describe("goals in circles", () => {
       "goalLinked",
     );
     expect(linkError(g, "c1", { ...january, end: "2027-01-30" })).toBe("goalDays");
-    expect(linkError(g, "c1", { ...january, kind: "custom" })).toBe("goalDays");
+    // The same days picked another way still match.
+    expect(linkError(g, "c1", { ...january, kind: "custom" })).toBeNull();
+    expect(
+      linkError({ period: { kind: "rest", start: "2027-01-10", end: "2027-01-31" } }, "c1", {
+        kind: "custom",
+        start: "2027-01-10",
+        end: "2027-01-31",
+      }),
+    ).toBeNull();
     expect(linkError({ ...g, result: { status: "met" } }, "c1", january)).toBe("goalGone");
     expect(linkError(null, "c1", january)).toBe("goalGone");
     // A new circle has no id yet.
