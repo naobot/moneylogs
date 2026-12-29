@@ -305,17 +305,7 @@ export const createCircle = onCall(
     const { uid, me } = await signedInCaller(request.auth);
     const circleError = validateCircle(req.circle, today(me));
     if (circleError) refuse(circleError);
-    const brought = await checkMember(
-      db,
-      me,
-      uid,
-      req.goal,
-      { ...req.circle, id: null },
-      { joining: false },
-    );
-
     const circleRef = circles(db).doc();
-    const goalRef = brought.ref;
     const doc: CircleDoc = {
       ...req.circle,
       memberUids: [uid],
@@ -323,26 +313,38 @@ export const createCircle = onCall(
       createdBy: me.id,
       talkKept: true,
     };
-    const batch = db.batch();
-    batch.set(circleRef, { ...doc, createdAt: FieldValue.serverTimestamp() });
-    bringGoal(
-      { set: (r, d) => batch.set(r, d), update: (r, d) => batch.update(r, d) },
-      brought,
-      circleRef.id,
-      req.circle.period,
-    );
-    batch.set(membersOf(circleRef).doc(me.id), {
-      userDocId: me.id,
-      uid,
-      label: req.label,
-      goalId: goalRef.id,
-      share: null,
-      joinedAt: FieldValue.serverTimestamp(),
+    // One transaction, as joining: a goal of theirs is checked (open, the same days) and
+    // linked on what was read, so one that closes meanwhile can't come in after its
+    // outcome was written to its other circles (this one would never hear how it went).
+    const goalId = await db.runTransaction(async (tx) => {
+      const brought = await checkMember(
+        db,
+        me,
+        uid,
+        req.goal,
+        { ...req.circle, id: null },
+        { joining: false, tx },
+      );
+      tx.set(circleRef, { ...doc, createdAt: FieldValue.serverTimestamp() });
+      bringGoal(
+        { set: (r, d) => tx.set(r, d), update: (r, d) => tx.update(r, d) },
+        brought,
+        circleRef.id,
+        req.circle.period,
+      );
+      tx.set(membersOf(circleRef).doc(me.id), {
+        userDocId: me.id,
+        uid,
+        label: req.label,
+        goalId: brought.ref.id,
+        share: null,
+        joinedAt: FieldValue.serverTimestamp(),
+      });
+      return brought.ref.id;
     });
-    await batch.commit();
 
     const { invited, skipped } = await sendInvites(db, circleRef, doc, me, req.friendIds);
-    return { circleId: circleRef.id, goalId: goalRef.id, invited, skipped };
+    return { circleId: circleRef.id, goalId, invited, skipped };
   }),
 );
 
