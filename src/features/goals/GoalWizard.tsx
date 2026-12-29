@@ -89,6 +89,8 @@ type GoalWizardProps = {
   onSave: (input: GoalInput) => void;
   /** Editing only: the way to remove it, under the check step. */
   onDelete?: () => void;
+  /** Editing a goal that can't be deleted yet: why, in delete's place. */
+  cantDelete?: string;
   /** Told the step on each change, for the sheet's header ("step 2 of 5"). */
   onStep?: (index: number, count: number) => void;
   /** A goal in a circle: the circle's days, so there's no "when" step to pick them. */
@@ -121,6 +123,7 @@ export const GoalWizard = ({
   onCancel,
   onSave,
   onDelete,
+  cantDelete,
   onStep,
   fixedPeriod,
   joining,
@@ -619,6 +622,7 @@ export const GoalWizard = ({
             One-offs never count. You'll hear how it went the day after it ends, so late entries
             still count.
           </p>
+          {cantDelete && <p className="Wizard__hint">{cantDelete}</p>}
           {onDelete &&
             (confirmDelete ? (
               <div className="GoalWizard__delete">

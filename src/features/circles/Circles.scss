@@ -46,6 +46,18 @@
 }
 
 // "how's it going?": the one sheet card on the page, five faces in a row.
+// Under your own row: your goal in words (only you see it), opening it on /goals.
+.CircleMember__goal {
+  display: block;
+  margin: 0 0 ui(8px) calc(#{ui(48px)} + #{ui(8px)});
+  color: var(--ink);
+  font-size: type-floor(0.85em);
+
+  span {
+    color: var(--ink-muted);
+  }
+}
+
 .CircleMembers__hint {
   margin: ui(6px) 0 0;
   color: var(--ink-muted);

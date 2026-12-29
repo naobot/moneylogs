@@ -22,6 +22,11 @@ canvas wording differs, the code wins.
 - **Talk is free text** (up to 280 characters) with reactions, and cheers from the friend-poke list. Report and block
   for messages come with the notifications PR.
 - **"Circle" is the name.**
+- **(2026-12-29) A circle doesn't make goals; you bring one.** Goals and circles are separate: one goal can be in
+  several circles with exactly its days, and stays when you leave. The wizard's goal step asks "Which goal?" with
+  your open goals for those days ("also in flatmates" beside one in other circles) and "a new goal…". With none it's
+  the goal wizard straight away. At 20 open goals only the existing ones can come in. A goal in any circle keeps its
+  days and can't be deleted until it's out of them all.
 - **(2026-12-29) Cheering is on the people, not the composer.** While a circle runs, tapping someone else's row
   opens "cheer someone on" with them picked; ⋯ has "cheer everyone on…". The composer's ♡ is gone (it read as an
   unexplained, off-centre glyph).
@@ -37,6 +42,7 @@ canvas wording differs, the code wins.
    - **how's it going?** A sheet card (2px frame), shown on a check-in day until you've posted that day. It has five
      mood squares (inverted when picked), "a line, if you like", and POST.
    - **starts in N days · fri 1 jan** (before the first day only): a dashed sheet card in the check-in card's place.
+   - Under your own row, "your goal" and its sentence (only you see it), opening it on `/goals?goal={id}`.
    - **in it · N**, with "pace today N%" at the right while it runs. You come first, then the others in the order
      they joined. While it runs, the others' rows are buttons that cheer them on, with "Tap someone to cheer them
      on." under the list. Each row has:
@@ -70,7 +76,7 @@ canvas wording differs, the code wins.
      - "invite friends" with "N of 8" (off when full);
      - "cheer everyone on…" (or "cheer X on…" with one other), while it runs;
      - "change what others see";
-     - "see my goal" (to `/goals`);
+     - "see my goal" (to `/goals?goal={id}`, its sheet);
      - "rename circle" (the creator only);
      - "leave circle", in bold.
 
@@ -83,15 +89,17 @@ canvas wording differs, the code wins.
      month on, or "my own dates…").
    - **rhythm**: ChoiceCards for every day / once a week, then seven day squares (Sunday by default).
    - **friends**: the FriendPicker, with "N of 8 with you". Starting alone is fine.
-   - **goal**: the goal wizard's own steps (log · count · limit · compared with), shown as one "goal" square. "when"
-     is left out: a line at the top gives the circle's days. Coming back to it from a later step opens it on its last
-     step, still filled in.
+   - **goal**: "Which goal?": your open goals with exactly the circle's days (the sentence, and "also in …" when
+     it's in other circles), then "a new goal…". Picking "a new goal…" (or having none to pick) runs the goal wizard's
+     own steps (log · count · limit · compared with), shown as one "goal" square; back from its first step returns
+     to the choice. "when" is left out: a line at the top gives the circle's days. Coming back to it from a later
+     step opens it on its last step, still filled in.
    - **shown**: "a label for your goal", a preview row of what the others see (your avatar, name · label, 0%), and
      "shown" / "never" lists.
    - **check**: every choice, each with "change". The main button reads "start · invite N", "start circle" or "join".
      A refusal from the server shows as a `!` line (full, too many circles, too many goals, the invite has gone).
-4. **/goals** gets a **circles** section between open and past goals, with "+ new circle" (hidden at 10 open and
-   when no goal can be set). It lists:
+4. **/goals** gets a **circles** section between open and past goals, with "+ new circle" (hidden at 10 open, and
+   when there's no log to set a goal on; at 20 open goals it shows while you have an open goal to bring). It lists:
    - invites first ("Mika asked you into **no-spend february**", with an inverted "invite" tag);
    - then your circles, ending soonest, each with its name, your %, and "january · 4 in it · on track";
    - ended circles last, on dotted rules.

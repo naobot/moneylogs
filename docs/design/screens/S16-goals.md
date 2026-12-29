@@ -23,6 +23,11 @@ shipped. Where the canvas wording differs, the code wins.
 - **How it's going** is shown on the meter: the dashed frame is the limit, a tick marks how much of the period has
   gone by. Spending past the tick is "ahead of pace". Over the limit gets a heavy frame and an inverted %. An
   upcoming goal's frame is dotted. Past goals sit below, with dotted separators.
+- **(2026-12-29) Goals and circles are separate.** A goal needs no circle, and one goal can be in several circles
+  that have exactly its days. Its row's meta line adds "· in january, gently". Opening it keeps its days (no
+  "change" on when), and in delete's place a line says "It's in january, gently and flatmates, so its days are the
+  circle's. To delete it, leave them first; it carries on as your own." `/goals?goal={id}` opens a goal's sheet
+  (a circle's "your goal" line).
 
 ## Notes
 

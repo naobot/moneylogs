@@ -6,8 +6,8 @@ import Field from "@/components/Field";
 import Wizard from "@/components/Wizard/Wizard";
 import { GoalWizard } from "@/features/goals/GoalWizard";
 import FriendPicker from "@/features/invites/FriendPicker";
-import type { CircleGoalInput, CircleRhythm } from "@/types/circle";
-import type { GoalInput, GoalPeriod } from "@/types/goal";
+import type { CircleGoalChoice, CircleRhythm } from "@/types/circle";
+import type { Goal, GoalInput, GoalPeriod } from "@/types/goal";
 import type { Ledger } from "@/types/ledger";
 import { useDateFormat } from "@/utils/dateFormat";
 import { goalSentence, periodLabel, PRESET_NAMES } from "@/utils/goals";
@@ -19,12 +19,13 @@ import {
 } from "../../../functions/src/goalPlan";
 import {
   CircleError,
+  goalCircleIds,
   MAX_CIRCLE_LABEL,
   MAX_CIRCLE_MEMBERS,
   MAX_CIRCLE_TITLE,
   validateCircle,
 } from "../../../functions/src/circlePlan";
-import { WEEKDAYS, rhythmLabel } from "./circleWords";
+import { WEEKDAYS, goalsForCircle, rhythmLabel } from "./circleWords";
 
 import "./Circles.scss";
 
@@ -55,7 +56,8 @@ export type CircleWizardResult = {
   rhythm: CircleRhythm;
   weekday?: number;
   friendIds: string[];
-  goal: CircleGoalInput;
+  /** A new goal, or one of the person's own with the circle's days. */
+  goal: CircleGoalChoice;
   label: string;
 };
 
@@ -69,6 +71,17 @@ type CircleWizardProps = {
   join?: { title: string; period: GoalPeriod; rhythm: CircleRhythm; weekday: number | null };
   /** The person's own name and avatar, for the "what others see" preview. */
   me: { name: string; avatar?: string[] | null };
+  /** Their open goals: one with the circle's days can come into it instead of a new one. */
+  goals?: ReadonlyArray<Goal>;
+  /**
+   * Every log they're in, archived ones too: an open goal on any of them can come in
+   * (archiving only hides a log). `ledgers` alone, for a new goal, by default.
+   */
+  goalLedgers?: ReadonlyArray<Ledger>;
+  /** A circle's name by id, for "also in …" beside a goal that's in others. */
+  circleTitle?: (circleId: string) => string | undefined;
+  /** They're at the most open goals: only one they have can come in. */
+  goalsFull?: boolean;
   busy?: boolean;
   /** The server's answer when saving failed, shown on the check step. */
   saveError?: string | null;
@@ -82,8 +95,8 @@ type PeriodChoice = GoalPreset | "custom";
 /**
  * Starting a goal circle, or joining one (mockups: CircleWizard). Starting: a name and
  * dates, how often to say how it's going, which friends to ask, your own goal for those
- * dates (the goal wizard's steps, as one), the label the others see, then a look at it
- * all. Joining: the last three.
+ * dates (one you have with those days, or a new one through the goal wizard's steps, as
+ * one), the label the others see, then a look at it all. Joining: the last three.
  */
 export const CircleWizard = ({
   ledgers,
@@ -91,6 +104,10 @@ export const CircleWizard = ({
   today,
   join,
   me,
+  goals = [],
+  goalLedgers = ledgers,
+  circleTitle = () => undefined,
+  goalsFull = false,
   busy,
   saveError,
   onCancel,
@@ -113,6 +130,9 @@ export const CircleWizard = ({
   const [friendIds, setFriendIds] = useState<string[]>([]);
   const [goal, setGoal] = useState<GoalInput | null>(null);
   const [backToGoal, setBackToGoal] = useState(false);
+  // One of theirs ("existing"), or a new one; "new" opens the goal wizard's steps.
+  const [pick, setPick] = useState<{ kind: "existing"; id: string } | { kind: "new" } | null>(null);
+  const [makingNew, setMakingNew] = useState(false);
   const [label, setLabel] = useState("");
 
   const period: GoalPeriod | null = join
@@ -129,6 +149,18 @@ export const CircleWizard = ({
           { title, period, rhythm, ...(rhythm === "weekly" ? { weekday } : {}) },
           today,
         );
+  // Only goals on a log they're still in (archived or not).
+  const matching = goalsForCircle(goals, period).filter((g) =>
+    goalLedgers.some((l) => l.id === g.ledgerId),
+  );
+  const categoriesOf = (ledgerId: string) =>
+    (goalLedgers.find((l) => l.id === ledgerId) ?? ledgers.find((l) => l.id === ledgerId))
+      ?.categories ?? [];
+  const existing =
+    pick?.kind === "existing" ? (matching.find((g) => g.id === pick.id) ?? null) : null;
+  // With none of theirs to bring, the goal step is the goal wizard straight away.
+  const newGoalFlow = makingNew || matching.length === 0;
+  const chosenGoal: GoalInput | null = existing ?? (pick?.kind === "existing" ? null : goal);
   const cleanLabel = label.replace(/\s+/g, " ").trim();
   const go = (to: Step) => setStep(to);
   const back = () => (at > 0 ? go(flow[at - 1]) : onCancel());
@@ -141,32 +173,37 @@ export const CircleWizard = ({
       (!circleError || circleError === "rhythm"),
     rhythm: !!rhythm,
     friends: true,
-    goal: !!goal,
+    goal: !!existing || (pick?.kind === "new" && !goalsFull),
     shown: cleanLabel.length > 0 && cleanLabel.length <= MAX_CIRCLE_LABEL,
-    check: !!period && !!rhythm && !!goal && !!cleanLabel && !circleError,
+    check: !!period && !!rhythm && !!chosenGoal && !!cleanLabel && !circleError,
   };
 
   const save = () => {
-    if (!period || !rhythm || !goal || !stepOk.check) return;
+    if (!period || !rhythm || !chosenGoal || !stepOk.check) return;
     onSave({
       title: join?.title ?? title.replace(/\s+/g, " ").trim(),
       period,
       rhythm,
       ...(rhythm === "weekly" ? { weekday } : {}),
       friendIds,
-      goal: {
-        ledgerId: goal.ledgerId,
-        scope: goal.scope,
-        currency: goal.currency,
-        target: goal.target,
-      },
+      goal: existing
+        ? { kind: "existing", goalId: existing.id }
+        : {
+            kind: "new",
+            goal: {
+              ledgerId: chosenGoal.ledgerId,
+              scope: chosenGoal.scope,
+              currency: chosenGoal.currency,
+              target: chosenGoal.target,
+            },
+          },
       label: cleanLabel,
     });
   };
 
   // The goal steps are the goal wizard's own, in its frame, with the circle's steps
   // around them.
-  if (step === "goal" && period) {
+  if (step === "goal" && period && newGoalFlow && !(goalsFull && matching.length > 0)) {
     const before = flow.slice(0, at).map((s) => LABELS[s]);
     const after = flow.slice(at + 1).map((s) => LABELS[s]);
     return (
@@ -180,9 +217,11 @@ export const CircleWizard = ({
         initial={goal ?? undefined}
         startAtEnd={backToGoal}
         frame={{ before, label: LABELS.goal, after }}
-        onCancel={back}
+        // Back from its first step: to the choice of goal, if there was one.
+        onCancel={makingNew && matching.length > 0 ? () => setMakingNew(false) : back}
         onSave={(draft) => {
           setGoal(draft);
+          setPick({ kind: "new" });
           setBackToGoal(true);
           go("shown");
         }}
@@ -192,6 +231,63 @@ export const CircleWizard = ({
 
   let body: ReactNode = null;
   switch (step) {
+    case "goal":
+      body = (
+        <>
+          <h3 className="Wizard__question">Which goal?</h3>
+          <div role="radiogroup" aria-label="Which goal" className="GoalWizard__periods">
+            {matching.map((g) => {
+              const chosen = pick?.kind === "existing" && pick.id === g.id;
+              const also = goalCircleIds(g)
+                .map(circleTitle)
+                .filter((t): t is string => !!t);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen}
+                  className={
+                    chosen ? "GoalWizard__period GoalWizard__period--chosen" : "GoalWizard__period"
+                  }
+                  onClick={() => setPick({ kind: "existing", id: g.id })}
+                >
+                  <strong aria-hidden="true">{chosen ? "(•)" : "( )"}</strong>
+                  <span className="GoalWizard__periodName">
+                    {goalSentence(g, categoriesOf(g.ledgerId), today)}
+                  </span>
+                  <span className="GoalWizard__periodRange keep-case">
+                    {also.length ? `also in ${also.join(", ")}` : ""}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={pick?.kind === "new"}
+              disabled={goalsFull}
+              className={
+                pick?.kind === "new"
+                  ? "GoalWizard__period GoalWizard__period--chosen"
+                  : "GoalWizard__period"
+              }
+              onClick={() => setPick({ kind: "new" })}
+            >
+              <strong aria-hidden="true">{pick?.kind === "new" ? "(•)" : "( )"}</strong>
+              <span className="GoalWizard__periodName">a new goal…</span>
+              <span className="GoalWizard__periodRange" />
+            </button>
+          </div>
+          <p className="Wizard__hint">
+            {goalsFull
+              ? "That's as many open goals as you can have, so bring one of these."
+              : "A goal of yours with exactly these days can come in as it is, and stay in your other circles too. Or set a new one."}
+          </p>
+        </>
+      );
+      break;
+
     case "circle":
       body = (
         <>
@@ -375,12 +471,8 @@ export const CircleWizard = ({
             ]),
         {
           label: "your goal",
-          value: goal
-            ? goalSentence(
-                goal,
-                ledgers.find((l) => l.id === goal.ledgerId)?.categories ?? [],
-                today,
-              )
+          value: chosenGoal
+            ? goalSentence(chosenGoal, categoriesOf(chosenGoal.ledgerId), today)
             : "…",
           to: "goal" as Step,
         },
@@ -429,7 +521,13 @@ export const CircleWizard = ({
       onBack={back}
       onCancel={onCancel}
       cancelText="cancel"
-      onNext={() => (step === "check" ? save() : go(flow[at + 1]))}
+      onNext={() =>
+        step === "check"
+          ? save()
+          : step === "goal" && pick?.kind === "new"
+            ? setMakingNew(true)
+            : go(flow[at + 1])
+      }
       nextText={
         step !== "check"
           ? "next"

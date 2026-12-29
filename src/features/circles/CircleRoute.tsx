@@ -14,8 +14,12 @@ import {
   useCircleMembers,
   useCircleMessages,
   useCircleTalk,
+  useCirclesAndInvites,
   useMyCircleInvites,
+  goalArg,
 } from "@/hooks/useCircles";
+import { useGoals } from "@/hooks/useGoals";
+import { MAX_OPEN_GOALS } from "../../../functions/src/goalPlan";
 import { useGetMyLedgers } from "@/hooks/useGetMyLedgers";
 import { useReadCircleNotes } from "@/hooks/useNotifications";
 import { useBlocks } from "@/features/moderation/useBlocks";
@@ -26,7 +30,7 @@ import type { Circle } from "@/types/circle";
 import type { Ledger } from "@/types/ledger";
 import { isArchived } from "@/utils/archivedLogs";
 import { useDateFormat } from "@/utils/dateFormat";
-import { periodLabel } from "@/utils/goals";
+import { goalSentence, periodLabel } from "@/utils/goals";
 import { todayInTz } from "@/utils/ledger";
 import { personalLedgerId } from "@/utils/personalLedger";
 import { reportError } from "@/utils/reportError";
@@ -79,16 +83,25 @@ const useToday = () => {
   return { today: todayInTz(user?.timezone, now.valueOf()), timezone: user?.timezone };
 };
 
-/** The person's open logs for a circle goal, and which to suggest first. */
+/**
+ * What a circle goal can be: the person's open logs (and which to suggest first) for a
+ * new one, or one of their open goals; and whether they're at the most open goals.
+ */
 const useGoalLedgers = () => {
   const { user } = useCurrentUser();
   const { ledgers, isLoading } = useGetMyLedgers();
+  const { open, isLoading: goalsLoading } = useGoals(user?.id);
+  const { circles } = useCirclesAndInvites();
   const choosable: Ledger[] = ledgers.filter((l) => !isArchived(user, l.id));
   const personal = user ? personalLedgerId(user.userId) : undefined;
   return {
     ledgers: choosable,
-    isLoading,
+    isLoading: isLoading || goalsLoading,
     defaultLedgerId: choosable.some((l) => l.id === personal) ? personal : undefined,
+    goals: open,
+    goalLedgers: ledgers,
+    goalsFull: open.length >= MAX_OPEN_GOALS,
+    circleTitle: (id: string) => circles.find((c) => c.id === id)?.title,
   };
 };
 
@@ -112,6 +125,18 @@ const MemberView = ({ circle }: { circle: Circle }) => {
   const nameOf = (id: string) => (id === me.userDocId ? "you" : (profileName(profiles, id) ?? "…"));
   const mine = members.data.find((m) => m.userDocId === me.userDocId);
   const myLabel = mine?.label ?? "";
+  // Your goal in it, for the line under your row: from your own goals, never the circle.
+  const { goals } = useGoals(user?.id);
+  const { ledgers: myLedgers } = useGetMyLedgers();
+  const myGoalDoc = mine ? goals.find((g) => g.id === mine.goalId) : undefined;
+  const myGoal = myGoalDoc && {
+    sentence: goalSentence(
+      myGoalDoc,
+      myLedgers.find((l) => l.id === myGoalDoc.ledgerId)?.categories ?? [],
+      today,
+    ),
+    to: myGoalDoc.result ? "/goals" : `/goals?goal=${encodeURIComponent(myGoalDoc.id)}`,
+  };
 
   // Looking at the circle reads its talk and check-in notes as they come.
   useReadCircleNotes(me.userDocId, circle.id);
@@ -160,6 +185,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
         onOpenMenu={() => setSheet({ kind: "menu" })}
         onCheer={(to) => setSheet({ kind: "cheer", to })}
         isBlocked={blocks.has}
+        myGoal={myGoal}
       />
       {sheet && (
         <CircleSheets
@@ -169,6 +195,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
           myLabel={myLabel}
           muted={mine?.muted === true}
           running={circlePhase(circle.period, today) === "running"}
+          myGoalId={myGoalDoc && !myGoalDoc.result ? myGoalDoc.id : undefined}
           nameOf={nameOf}
           busy={busy}
           onClose={close}
@@ -371,7 +398,7 @@ const JoinSheet = ({
 }) => {
   const { user } = useCurrentUser();
   const { profile } = useProfile(user?.id);
-  const { ledgers, defaultLedgerId, isLoading } = useGoalLedgers();
+  const { ledgers, defaultLedgerId, isLoading, ...goalChoices } = useGoalLedgers();
   const { joinCircle } = useCircleActions();
   const [step, setStep] = useState<{ index: number; count: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -380,7 +407,7 @@ const JoinSheet = ({
   const save = async (r: CircleWizardResult) => {
     setError(null);
     try {
-      await joinCircle.mutate({ circleId, goal: r.goal, label: r.label });
+      await joinCircle.mutate({ circleId, ...goalArg(r.goal), label: r.label });
       onClose();
     } catch (err) {
       const code = circleErrorReason(err);
@@ -409,6 +436,7 @@ const JoinSheet = ({
               weekday: preview.weekday,
             }}
             me={{ name: user?.displayName ?? "you", avatar: profile?.avatar }}
+            {...goalChoices}
             busy={joinCircle.isLoading}
             saveError={error}
             onCancel={onClose}
@@ -427,7 +455,7 @@ export const NewCircleSheet = ({ onClose }: { onClose: () => void }) => {
   const { profile } = useProfile(user?.id);
   const { today } = useToday();
   const navigate = useNavigate();
-  const { ledgers, defaultLedgerId, isLoading } = useGoalLedgers();
+  const { ledgers, defaultLedgerId, isLoading, ...goalChoices } = useGoalLedgers();
   const { createCircle } = useCircleActions();
   const [step, setStep] = useState<{ index: number; count: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -441,7 +469,7 @@ export const NewCircleSheet = ({ onClose }: { onClose: () => void }) => {
         period: r.period,
         rhythm: r.rhythm,
         ...(r.weekday ? { weekday: r.weekday } : {}),
-        goal: r.goal,
+        ...goalArg(r.goal),
         label: r.label,
         friendIds: r.friendIds,
       });
@@ -467,6 +495,7 @@ export const NewCircleSheet = ({ onClose }: { onClose: () => void }) => {
             defaultLedgerId={defaultLedgerId}
             today={today}
             me={{ name: user?.displayName ?? "you", avatar: profile?.avatar }}
+            {...goalChoices}
             busy={createCircle.isLoading}
             saveError={error}
             onCancel={onClose}

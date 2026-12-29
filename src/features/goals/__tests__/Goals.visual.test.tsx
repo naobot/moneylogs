@@ -34,6 +34,7 @@ import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
 import { GoalRowView, PastGoalRow } from "@/features/goals/GoalRow";
 import { GoalWizard } from "@/features/goals/GoalWizard";
+import { linkedNote } from "@/features/circles/circleWords";
 import { useVisualHarness } from "@/test/visual";
 import { resolvePreset } from "../../../../functions/src/goalPlan";
 
@@ -76,9 +77,10 @@ describe("goals (visual)", () => {
         <SectionLabel count={4}>open</SectionLabel>
         <ul className="GoalList">
           <GoalRowView
-            goal={goal("a", { scope: { kind: "total", everydayOnly: true } })}
+            goal={goal("a", { scope: { kind: "total", everydayOnly: true }, circleIds: ["c1"] })}
             ledger={personal}
             today={TODAY}
+            circles={["january, gently"]}
             onOpen={() => {}}
             progress={{
               phase: "running",
@@ -174,7 +176,31 @@ describe("goals (visual)", () => {
     expect(text).toContain("1,350 JPY over");
     expect(text).toContain("starts 1 jan");
     expect(text).toContain("✓ met");
+    expect(text).toContain("· in january, gently");
     await v.sizes("goals · open and past");
+  });
+
+  it("a goal in circles: its days are theirs, and it can't be deleted yet", async () => {
+    v.render(
+      <Modal isOpen onClose={() => {}} className="GoalSheet">
+        <Modal.Header title="goal" />
+        <Modal.Body>
+          <GoalWizard
+            ledgers={[personal]}
+            today={TODAY}
+            goal={goal("a", { circleIds: ["c1", "c2"] })}
+            fixedPeriod={goal("a", {}).period}
+            cantDelete={linkedNote(["january, gently", "flatmates"])}
+            onCancel={() => {}}
+            onSave={() => {}}
+          />
+        </Modal.Body>
+      </Modal>,
+    );
+    const text = document.getElementById("modal-root")!.textContent ?? "";
+    expect(text).toContain("It's in january, gently and flatmates");
+    expect(text).not.toContain("delete goal");
+    await v.sizes("goals · in circles");
   });
 
   it("the new-goal wizard: what counts, a percentage's baseline, and the check", async () => {

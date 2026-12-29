@@ -1,4 +1,5 @@
 import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import cx from "classnames";
 
 import dayjs from "@/utils/configuredDayjs";
@@ -47,6 +48,8 @@ export type CirclePageViewProps = {
   onCheer: (userDocId: string) => void;
   /** Someone you've blocked: their messages are hidden behind "show". */
   isBlocked?: (userDocId: string) => boolean;
+  /** Your goal in it, in words, and where it opens; only you see it. */
+  myGoal?: { sentence: string; to: string };
 };
 
 /** A blocked person's message, folded away; anyone else's as it is. */
@@ -94,6 +97,7 @@ export const CirclePageView = ({
   onOpenMenu,
   onCheer,
   isBlocked = () => false,
+  myGoal,
 }: CirclePageViewProps) => {
   const { prefs, formatDate, formatShortDate, formatTime } = useDateFormat();
   const label = (p: Circle["period"]) => periodLabel(p, today, prefs);
@@ -222,6 +226,11 @@ export const CirclePageView = ({
                     </span>
                   </span>
                 </Row>
+                {isMe && myGoal && (
+                  <Link to={myGoal.to} className="CircleMember__goal">
+                    <span>your goal</span> {myGoal.sentence}
+                  </Link>
+                )}
               </li>
             );
           })}

@@ -401,11 +401,15 @@ As: two seeded users who are friends (the functions emulator running, for the ca
 
 - First run: /goals has a "circles" section that says what a circle is, with "+ new circle". Home shows nothing for
   circles until there's an invite or one you're in.
-- "+ new circle" (or `/goals?circle=new`): circle (name, days) · rhythm (every day / a weekday) · friends · goal (the
-  goal steps, the days fixed to the circle's) · shown (your label, with a preview of what the others see and what
+- "+ new circle" (or `/goals?circle=new`): circle (name, days) · rhythm (every day / a weekday) · friends · goal
+  ("Which goal?": an open goal of yours with exactly those days, or "a new goal…" for the goal steps with the days
+  fixed; first run, with no goals for those days, goes straight to the goal steps) · shown (your label, with a preview of what the others see and what
   they never do) · check. Starting opens `/c/:id`. With no friends the friends step says so; starting alone is fine.
 - The invitee sees an "invite" row on /goals and Home. `/c/:id` shows who asked, the days, the rhythm and who's in
   it (names and labels, no %). "join with a goal" runs goal · shown · check; "not now" drops the invite.
+- One goal in two circles: start a second circle with the same days and pick the same goal. /goals shows it once,
+  "· in one, two"; its sheet has no "change" on when and no delete. Leave one circle: it's still in the other. Leave
+  both: it's an ordinary goal again. `/c/:id` shows "your goal" under your row; ⋯ → "see my goal" opens its sheet.
 - In the circle: on a check-in day "how's it going?" asks for a mood and a line; posting puts the face in a bubble
   over your avatar and a line in the talk. Members show their %, the pace tick and on track / ahead of pace / over;
   log an entry that counts and your % moves for the others without a reload. Nobody sees amounts, currencies, the

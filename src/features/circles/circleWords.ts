@@ -1,8 +1,8 @@
 import type { Circle, CircleMember, CircleRhythm } from "@/types/circle";
-import type { GoalPeriod } from "@/types/goal";
+import type { Goal, GoalPeriod } from "@/types/goal";
 import dayjs from "@/utils/configuredDayjs";
 import { OUTCOME_WORDS } from "@/utils/goals";
-import { circleMemberState } from "../../../functions/src/circlePlan";
+import { circleMemberState, goalCircleIds, samePeriod } from "../../../functions/src/circlePlan";
 
 /** ISO weekdays 1–7, Monday first. */
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -69,4 +69,34 @@ export const arrangeCircles = (circles: ReadonlyArray<Circle>, today: string) =>
     .filter((c) => c.period.end < today)
     .sort((a, b) => b.period.end.localeCompare(a.period.end));
   return { open, ended };
+};
+
+/**
+ * Of someone's goals, the ones they could bring into a circle with these days: open, with
+ * exactly the same days, and not in this circle already. Ending soonest first, as /goals.
+ */
+export const goalsForCircle = (
+  goals: ReadonlyArray<Goal>,
+  period: GoalPeriod | null,
+  circleId?: string,
+): Goal[] =>
+  period
+    ? goals.filter(
+        (g) =>
+          !g.result &&
+          samePeriod(g.period, period) &&
+          !(circleId && goalCircleIds(g).includes(circleId)),
+      )
+    : [];
+
+/** Why a goal in circles can't be deleted yet, and why its days are set. */
+export const linkedNote = (circles: ReadonlyArray<string>) => {
+  const where =
+    circles.length === 0
+      ? "a circle"
+      : circles.length === 1
+        ? circles[0]
+        : `${circles.slice(0, -1).join(", ")} and ${circles[circles.length - 1]}`;
+  const them = circles.length > 1 ? "them" : "it";
+  return `It's in ${where}, so its days are the circle's. To delete it, leave ${them} first; it carries on as your own.`;
 };

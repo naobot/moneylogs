@@ -36,6 +36,8 @@ type CircleSheetsProps = {
   muted: boolean;
   /** Between its first and last day: the only time there's anyone to cheer on. */
   running: boolean;
+  /** Your goal in it, to open on /goals. */
+  myGoalId?: string;
   /** Names by user doc id ("…" while loading). */
   nameOf: (userDocId: string) => string;
   busy?: boolean;
@@ -63,6 +65,7 @@ export const CircleSheets = ({
   myLabel,
   muted,
   running,
+  myGoalId,
   nameOf,
   busy,
   onClose,
@@ -203,7 +206,10 @@ export const CircleSheets = ({
               >
                 change what others see
               </button>
-              <Link to="/goals" className="CircleSheet__row">
+              <Link
+                to={myGoalId ? `/goals?goal=${encodeURIComponent(myGoalId)}` : "/goals"}
+                className="CircleSheet__row"
+              >
                 see my goal
               </Link>
               {isCreator && (

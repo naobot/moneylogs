@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import type { Timestamp } from "firebase/firestore";
 
 import type { Circle, CircleInvite, CircleMember, CircleMessage } from "@/types/circle";
+import type { Goal } from "@/types/goal";
+import type { Ledger } from "@/types/ledger";
 import type { Profile } from "@/hooks/useProfiles";
 
 vi.mock("@/config/firebase-config", () => ({
@@ -153,6 +155,7 @@ describe("circles (visual)", () => {
             onOpenMessage={noop}
             onOpenMenu={noop}
             onCheer={noop}
+            myGoal={{ sentence: "Eating out under 30,000 JPY", to: "/goals?goal=g" }}
           />
         </div>
       </MemoryRouter>,
@@ -163,6 +166,7 @@ describe("circles (visual)", () => {
     expect(text).toContain("ahead of pace · good, today");
     expect(text).toContain("over · wobbly, today");
     expect(text).toContain("no limit yet · no word yet");
+    expect(text).toContain("your goal Eating out under 30,000 JPY");
     expect(text).toContain("Kai cheered Sam: one day at a time");
     expect(text).toContain("♡ 2");
     // Others' rows cheer them on; your own doesn't, and the composer has no ♡ any more.
@@ -173,8 +177,9 @@ describe("circles (visual)", () => {
       "cheer Kai on",
     ]);
     expect(v.container.querySelector(".CircleComposer")?.textContent).not.toContain("♡");
-    // Never an amount or a currency.
-    expect(text).not.toMatch(/JPY|¥|\$/);
+    // Never an amount or a currency, but in your own goal's line, which only you see.
+    const yours = v.container.querySelector(".CircleMember__goal")?.textContent ?? "";
+    expect(text.replace(yours, "")).not.toMatch(/JPY|¥|\$/);
     await v.sizes("circles · circle page");
   });
 
@@ -340,6 +345,52 @@ describe("circles (visual)", () => {
     expect(text).toContain("✓ met");
     expect(text).toContain("starts in 22 days");
     await v.sizes("circles · rows");
+  });
+
+  it("joining: one of your goals with the circle's days, or a new one", async () => {
+    const ledger = {
+      id: "l1",
+      title: "personal",
+      defaultCurrency: "JPY",
+      memberUids: ["u-alice"],
+      categories: [{ id: "food", name: "Eating out", order: 0 }],
+    } as unknown as Ledger;
+    const g = (id: string, over: Partial<Goal>) =>
+      ({
+        id,
+        ledgerId: "l1",
+        scope: { kind: "total" },
+        currency: "JPY",
+        period: jan,
+        target: { kind: "amount", amount: 120000 },
+        ...over,
+      }) as Goal;
+    v.render(
+      <Modal isOpen onClose={noop} className="GoalSheet">
+        <Modal.Header title="join circle · step 1 of 3" />
+        <Modal.Body>
+          <CircleWizard
+            ledgers={[ledger]}
+            today="2026-12-28"
+            me={{ name: "Alice" }}
+            join={{ title: "january, gently", period: jan, rhythm: "weekly", weekday: 7 }}
+            goals={[
+              g("g1", { circleIds: ["c9"] }),
+              g("g2", { scope: { kind: "categories", categoryIds: ["food"] } }),
+            ]}
+            circleTitle={(id) => (id === "c9" ? "flatmates" : undefined)}
+            onCancel={noop}
+            onSave={noop}
+          />
+        </Modal.Body>
+      </Modal>,
+    );
+    const body = document.getElementById("modal-root")!;
+    act(() => body.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0].click());
+    expect(body.textContent).toContain("Which goal?");
+    expect(body.textContent).toContain("also in flatmates");
+    expect(body.textContent).toContain("a new goal…");
+    await v.sizes("circles · join · which goal");
   });
 
   it("the new-circle wizard: a weekly rhythm", async () => {

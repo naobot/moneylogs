@@ -86,8 +86,13 @@ export type AnalyticsEvents = {
   goal_deleted: { open: boolean };
   // Goal circles (src/features/circles): how often they check in and how many were asked,
   // what kind of message; never a circle, name, label or what was said.
-  circle_created: { rhythm: "daily" | "weekly"; invited_friends: number };
-  circle_joined: Record<string, never>;
+  circle_created: {
+    rhythm: "daily" | "weekly";
+    invited_friends: number;
+    /** Brought a goal they had, or set a new one. */
+    goal: "existing" | "new";
+  };
+  circle_joined: { goal: "existing" | "new" };
   circle_left: Record<string, never>;
   circle_invite_declined: Record<string, never>;
   circle_invited: { invited_friends: number };
