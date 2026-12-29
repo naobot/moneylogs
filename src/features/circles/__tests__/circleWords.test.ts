@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Circle } from "@/types/circle";
-import { arrangeCircles, circlePhase, memberStanding, rhythmLabel, startsIn } from "../circleWords";
+import type { Goal } from "@/types/goal";
+import {
+  arrangeCircles,
+  circlePhase,
+  goalsForCircle,
+  linkedNote,
+  memberStanding,
+  rhythmLabel,
+  startsIn,
+} from "../circleWords";
 import { circleErrorReason, circleErrorText } from "../circleErrors";
 
 const jan = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
@@ -82,5 +91,32 @@ describe("circle errors", () => {
     expect(circleErrorReason(new Error("x"))).toBeUndefined();
     expect(circleErrorText("tooMany")).toMatch(/10 circles/);
     expect(circleErrorText(undefined)).toMatch(/Try again/);
+  });
+});
+
+describe("goals and circles", () => {
+  const g = (id: string, over: Partial<Goal> = {}) => ({ id, period: jan, ...over }) as Goal;
+
+  it("offers open goals with exactly the circle's days, not one in it already", () => {
+    const goals = [
+      g("same"),
+      g("custom", { period: { ...jan, kind: "custom" } }),
+      g("feb", { period: { kind: "month", start: "2027-02-01", end: "2027-02-28" } }),
+      g("closed", { result: { status: "met" } as Goal["result"] }),
+      g("here", { circleIds: ["c1"] }),
+      g("elsewhere", { circleIds: ["c2"] }),
+    ];
+    expect(goalsForCircle(goals, jan, "c1").map((x) => x.id)).toEqual(["same", "elsewhere"]);
+    expect(goalsForCircle(goals, jan).map((x) => x.id)).toEqual(["same", "here", "elsewhere"]);
+    expect(goalsForCircle(goals, null)).toEqual([]);
+  });
+
+  it("says why a goal in circles can't be deleted", () => {
+    expect(linkedNote(["flatmates"])).toBe(
+      "It's in flatmates, so its days are the circle's. To delete it, leave it first; it carries on as your own.",
+    );
+    expect(linkedNote(["a", "b", "c"])).toContain("in a, b and c");
+    expect(linkedNote(["a", "b"])).toContain("leave them first");
+    expect(linkedNote([])).toContain("in a circle");
   });
 });

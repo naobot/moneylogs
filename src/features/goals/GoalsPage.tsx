@@ -18,6 +18,8 @@ import { todayInTz } from "@/utils/ledger";
 import { personalLedgerId } from "@/utils/personalLedger";
 import { reportError } from "@/utils/reportError";
 import { MAX_OPEN_GOALS } from "../../../functions/src/goalPlan";
+import { goalCircleIds } from "../../../functions/src/circlePlan";
+import { linkedNote } from "@/features/circles/circleWords";
 import { CirclesSection } from "@/features/circles/CirclesSection";
 import { useCirclesAndInvites } from "@/hooks/useCircles";
 import { NewCircleSheet } from "@/features/circles/CircleRoute";
@@ -32,7 +34,9 @@ type Sheet = { kind: "new" } | { kind: "edit"; goal: Goal } | null;
  * Your goals (mockups: GoalsPage): open ones ending soonest first, each with how it's
  * going, then past ones and how they went. "+ new goal" opens the wizard in a sheet;
  * an open goal opens it on its check step to change or delete it. /goals?new opens it
- * straight away (home's "+ new goal").
+ * straight away (home's "+ new goal"), and /goals?goal={id} opens that goal (a circle's
+ * "your goal"). A goal in circles says which, keeps their days, and can't be deleted
+ * until it's out of them.
  */
 export const GoalsPage = () => {
   const { user } = useCurrentUser();
@@ -56,8 +60,16 @@ export const GoalsPage = () => {
   const [params, setParams] = useSearchParams();
   const wantsNew =
     params.has("new") && !isLoading && !ledgersLoading && choosable.length > 0 && !full;
-  const shown: Sheet = sheet ?? (wantsNew ? { kind: "new" } : null);
+  const linkedGoal = params.get("goal");
+  const wantsGoal = linkedGoal && !isLoading ? open.find((g) => g.id === linkedGoal) : undefined;
+  const shown: Sheet =
+    sheet ?? (wantsNew ? { kind: "new" } : wantsGoal ? { kind: "edit", goal: wantsGoal } : null);
   const circles = useCirclesAndInvites();
+  // Its circles' names (those still listed: ended ones stay on the goal as history).
+  const circlesOf = (goal: Goal) =>
+    goalCircleIds(goal)
+      .map((id) => circles.circles.find((c) => c.id === id)?.title)
+      .filter((t): t is string => !!t);
   // /goals?circle=new opens the new-circle wizard (home's and the empty state's links).
   const [newCircle, setNewCircle] = useState(false);
   const circleOpen = newCircle || params.get("circle") === "new";
@@ -69,15 +81,17 @@ export const GoalsPage = () => {
   const close = () => {
     setSheet(null);
     setStep(null);
-    if (params.has("new")) setParams((p) => (p.delete("new"), p), { replace: true });
+    if (params.has("new") || params.has("goal")) {
+      setParams((p) => (p.delete("new"), p.delete("goal"), p), { replace: true });
+    }
   };
   const save = async (input: GoalInput) => {
     try {
-      if (sheet?.kind === "edit") await updateGoal.mutate({ id: sheet.goal.id, input });
+      if (shown?.kind === "edit") await updateGoal.mutate({ id: shown.goal.id, input });
       else await createGoal.mutate(input);
       close();
     } catch (err) {
-      reportError(err, { feature: "goals", action: sheet?.kind === "edit" ? "edit" : "create" });
+      reportError(err, { feature: "goals", action: shown?.kind === "edit" ? "edit" : "create" });
       showToast("Couldn't save the goal. Try again in a moment.");
     }
   };
@@ -132,6 +146,7 @@ export const GoalsPage = () => {
                     ledger={ledgerOf(goal.ledgerId)}
                     today={today}
                     showLog={showLog}
+                    circles={circlesOf(goal)}
                     onOpen={
                       ledgerOf(goal.ledgerId) ? () => setSheet({ kind: "edit", goal }) : undefined
                     }
@@ -151,7 +166,12 @@ export const GoalsPage = () => {
               circles={circles.circles}
               invites={circles.invites}
               today={today}
-              onNew={choosable.length > 0 && !full ? () => setNewCircle(true) : undefined}
+              // At the most open goals, one of them can still go into a new circle.
+              onNew={
+                choosable.length > 0 && (!full || open.length > 0)
+                  ? () => setNewCircle(true)
+                  : undefined
+              }
             />
           )}
 
@@ -189,6 +209,8 @@ export const GoalsPage = () => {
           onStep={onStep}
           onClose={close}
           onSave={save}
+          circles={shown.kind === "edit" ? circlesOf(shown.goal) : []}
+          linked={shown.kind === "edit" && goalCircleIds(shown.goal).length > 0}
           onDelete={shown.kind === "edit" ? () => remove(shown.goal) : undefined}
         />
       )}
@@ -208,7 +230,12 @@ const GoalSheet = ({
   onClose,
   onSave,
   onDelete,
+  circles,
+  linked,
 }: {
+  circles: ReadonlyArray<string>;
+  /** In circles (some maybe not listed any more): days fixed, and no delete. */
+  linked: boolean;
   sheet: NonNullable<Sheet>;
   step: { index: number; count: number } | null;
   ledgers: ReadonlyArray<Ledger>;
@@ -240,7 +267,9 @@ const GoalSheet = ({
           onStep={onStep}
           onCancel={onClose}
           onSave={onSave}
-          onDelete={onDelete}
+          onDelete={linked ? undefined : onDelete}
+          fixedPeriod={linked && editing ? sheet.goal.period : undefined}
+          cantDelete={linked ? linkedNote(circles) : undefined}
         />
       </Modal.Body>
     </Modal>

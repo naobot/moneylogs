@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
+import type { Goal } from "@/types/goal";
 import type { Ledger } from "@/types/ledger";
 
 vi.mock("@/config/firebase-config", () => ({
@@ -120,7 +121,21 @@ const current = () =>
 
 const jan = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
 
-const render = (join?: boolean) => {
+const myGoal = (id: string, over: Partial<Goal> = {}) =>
+  ({
+    id,
+    ledgerId: "l1",
+    scope: { kind: "total" },
+    currency: "JPY",
+    period: jan,
+    target: { kind: "amount", amount: 80000 },
+    ...over,
+  }) as Goal;
+
+const render = (
+  join?: boolean,
+  { goals, goalsFull }: { goals?: Goal[]; goalsFull?: boolean } = {},
+) => {
   const onSave = vi.fn<(r: CircleWizardResult) => void>();
   act(() =>
     root.render(
@@ -131,6 +146,9 @@ const render = (join?: boolean) => {
         join={
           join ? { title: "january, gently", period: jan, rhythm: "weekly", weekday: 7 } : undefined
         }
+        goals={goals}
+        goalsFull={goalsFull}
+        circleTitle={(id) => (id === "c9" ? "flatmates" : undefined)}
         onCancel={() => {}}
         onSave={onSave}
       />,
@@ -187,10 +205,13 @@ describe("CircleWizard", () => {
       weekday: 7,
       friendIds: ["mika", "sam"],
       goal: {
-        ledgerId: "l1",
-        scope: { kind: "categories", categoryIds: ["food"] },
-        currency: "JPY",
-        target: { kind: "amount", amount: 30000 },
+        kind: "new",
+        goal: {
+          ledgerId: "l1",
+          scope: { kind: "categories", categoryIds: ["food"] },
+          currency: "JPY",
+          target: { kind: "amount", amount: 30000 },
+        },
       },
       label: "less eating out",
     });
@@ -226,5 +247,50 @@ describe("CircleWizard", () => {
       friendIds: [],
       label: "groceries, mostly",
     });
+  });
+
+  it("joins with a goal you have for the same days, kept as it is", () => {
+    const onSave = render(true, {
+      goals: [
+        myGoal("g1", { circleIds: ["c9"] }),
+        // Not offered: other days, or over already.
+        myGoal("g2", { period: { kind: "month", start: "2027-02-01", end: "2027-02-28" } }),
+        myGoal("g3", { result: { status: "met" } as Goal["result"] }),
+      ],
+    });
+    expect(current()).toBe("goal");
+    expect(container.textContent).toContain("Which goal?");
+    expect(container.textContent).toContain("also in flatmates");
+    expect(container.querySelectorAll('[role="radio"]')).toHaveLength(2);
+    expect(main().disabled).toBe(true);
+    click(container.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0]);
+    click(main());
+    expect(current()).toBe("shown");
+    type(input("a label"), "the usual, but less");
+    click(main());
+    click(main());
+    expect(onSave.mock.calls[0][0].goal).toEqual({ kind: "existing", goalId: "g1" });
+  });
+
+  it("or a new one, with back from its first step to the choice", () => {
+    const onSave = render(true, { goals: [myGoal("g1")] });
+    click(button("a new goal"));
+    click(main());
+    expect(container.textContent).toContain("the circle's");
+    click(container.querySelector<HTMLButtonElement>(".Wizard__actions .Button--secondary")!);
+    expect(container.textContent).toContain("Which goal?");
+    click(button("a new goal"));
+    click(main());
+    fillGoal();
+    type(input("a label"), "food");
+    click(main());
+    click(main());
+    expect(onSave.mock.calls[0][0].goal).toMatchObject({ kind: "new" });
+  });
+
+  it("at the most open goals, only one you have can come in", () => {
+    render(true, { goals: [myGoal("g1")], goalsFull: true });
+    expect(button("a new goal").disabled).toBe(true);
+    expect(container.textContent).toContain("as many open goals as you can have");
   });
 });

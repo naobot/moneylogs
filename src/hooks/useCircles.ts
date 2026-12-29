@@ -19,6 +19,7 @@ import { db, functions } from "@/config/firebase-config";
 import { useCurrentUser } from "@/contexts";
 import type {
   Circle,
+  CircleGoalChoice,
   CircleGoalInput,
   CircleInput,
   CircleInvite,
@@ -134,20 +135,25 @@ export const useCircleMessages = (circleId: string | undefined, enabled = true) 
 
 // ---- the callables (functions/src/circles.ts) ---------------------------------------------
 
-export type CreateCircleArgs = CircleInput & {
-  goal: CircleGoalInput;
-  label: string;
-  friendIds: string[];
-};
+/** A new goal (`goal`), or one of the person's own by id (`goalId`). */
+type GoalArg = { goal: CircleGoalInput; goalId?: never } | { goalId: string; goal?: never };
+
+/** The callables' way of saying which goal comes in. */
+export const goalArg = (choice: CircleGoalChoice): GoalArg =>
+  choice.kind === "new" ? { goal: choice.goal } : { goalId: choice.goalId };
+
+export type CreateCircleArgs = CircleInput &
+  GoalArg & {
+    label: string;
+    friendIds: string[];
+  };
+type JoinCircleArgs = GoalArg & { circleId: string; label: string };
 
 const callable = <A, R>(name: string) => httpsCallable<A, R>(functions, name);
 const createCallable = callable<CreateCircleArgs, { circleId: string; goalId: string }>(
   "createCircle",
 );
-const joinCallable = callable<
-  { circleId: string; goal: CircleGoalInput; label: string },
-  { circleId: string; goalId: string }
->("joinCircle");
+const joinCallable = callable<JoinCircleArgs, { circleId: string; goalId: string }>("joinCircle");
 const inviteCallable = callable<{ circleId: string; friendIds: string[] }, { invited: string[] }>(
   "inviteToCircle",
 );
@@ -192,12 +198,16 @@ export const useCircleInvitePreview = (circleId: string | undefined, enabled: bo
 export const useCircleActions = () => {
   const create = async (args: CreateCircleArgs) => {
     const { data } = await createCallable(args);
-    track("circle_created", { rhythm: args.rhythm, invited_friends: args.friendIds.length });
+    track("circle_created", {
+      rhythm: args.rhythm,
+      invited_friends: args.friendIds.length,
+      goal: args.goalId ? "existing" : "new",
+    });
     return data;
   };
-  const join = async (args: { circleId: string; goal: CircleGoalInput; label: string }) => {
+  const join = async (args: JoinCircleArgs) => {
     const { data } = await joinCallable(args);
-    track("circle_joined");
+    track("circle_joined", { goal: args.goalId ? "existing" : "new" });
     return data;
   };
   const invite = async (args: { circleId: string; friendIds: string[] }) => {

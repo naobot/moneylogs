@@ -7,6 +7,7 @@ import type {
 } from "../../functions/src/circlePlan";
 
 export type {
+  CircleGoalChoice,
   CircleGoalInput,
   CircleInput,
   CircleMood,

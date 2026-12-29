@@ -18,6 +18,8 @@ type GoalRowProps = {
   today: string;
   /** Show which log it's on (when there's more than one). */
   showLog?: boolean;
+  /** The names of the circles it's in, if any. */
+  circles?: ReadonlyArray<string>;
   onOpen?: () => void;
   /** A link instead (home's rows, to /goals). */
   to?: string;
@@ -44,6 +46,7 @@ export const GoalRowView = ({
   ledger,
   today,
   showLog,
+  circles = [],
   onOpen,
   to,
   compact,
@@ -71,6 +74,12 @@ export const GoalRowView = ({
             <>
               {" · "}
               <span className="keep-case">{ledger.title}</span>
+            </>
+          )}
+          {circles.length > 0 && (
+            <>
+              {" · in "}
+              <span className="keep-case">{circles.join(", ")}</span>
             </>
           )}
         </span>
