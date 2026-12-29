@@ -22,6 +22,12 @@ canvas wording differs, the code wins.
 - **Talk is free text** (up to 280 characters) with reactions, and cheers from the friend-poke list. Report and block
   for messages come with the notifications PR.
 - **"Circle" is the name.**
+- **(2026-12-29) Cheering is on the people, not the composer.** While a circle runs, tapping someone else's row
+  opens "cheer someone on" with them picked; ⋯ has "cheer everyone on…". The composer's ♡ is gone (it read as an
+  unexplained, off-centre glyph).
+- **(2026-12-29) Before its first day a circle looks like it hasn't started.** A dashed card where "how's it going?"
+  would be says "starts in 4 days · fri 1 jan" and "Talk's open now. Check-ins and cheers start on day one." Rows
+  have no meter or %, only "ready"; there's no pace, no check-in and no way to cheer. The talk stays open for hellos.
 
 ## Notes
 
@@ -30,14 +36,17 @@ canvas wording differs, the code wins.
      10 of 31"); on wide screens it's in the bar.
    - **how's it going?** A sheet card (2px frame), shown on a check-in day until you've posted that day. It has five
      mood squares (inverted when picked), "a line, if you like", and POST.
+   - **starts in N days · fri 1 jan** (before the first day only): a dashed sheet card in the check-in card's place.
    - **in it · N**, with "pace today N%" at the right while it runs. You come first, then the others in the order
-     they joined. Each row has:
+     they joined. While it runs, the others' rows are buttons that cheer them on, with "Tap someone to cheer them
+     on." under the list. Each row has:
      - a 48px column with the mood bubble (hidden with no mood yet) over the avatar;
      - the name · label, cut off rather than wrapped, and the % at the right (inverted when over);
      - the goal meter (dashed frame, heavy when over, dotted before it starts, with the pace tick);
      - one line: state · mood ("ahead of pace · good, today", "no word yet").
 
-     Before the start the line reads "starts soon"; with no limit yet (a percentage with nothing to compare with),
+     Before the start there's no meter and the line reads "ready" (list rows elsewhere say "starts in N days"); with
+     no limit yet (a percentage with nothing to compare with),
      "no limit yet". Once a goal has closed it shows its outcome ("✓ met" / "missed").
 
    - **talk**: oldest first, with a dotted divider per day ("today", "yesterday", "3 jan"). The latest 200 are
@@ -47,17 +56,19 @@ canvas wording differs, the code wins.
      - Cheers: one centred line, "Kai cheered Sam: _one day at a time_".
      - Reactions sit under a message as "♡ 2" chips; tapping one toggles your reaction.
 
-     With no messages: "Nothing said yet. Say hello, or cheer someone on with ♡."
+     With no messages: "Nothing said yet. Say hello, or tap someone above to cheer them on." ("Say hello while you
+     wait." before the start.)
 
-   - **Composer**, pinned under the talk: ♡ (cheer), "say something…" and send.
+   - **Composer**, pinned under the talk: "say something…" and send.
    - **Not a member** (left, removed, or a wrong link): "This circle isn't open to you…" with "to my goals".
    - **Invited**: who asked, when, the check-in rhythm, who's in it (names and labels, no %), what joining means, and
      "not now" / "join with a goal". If it can no longer be joined, a `!` line says why and join is off.
 2. **Sheets** (black header, ×).
-   - **A message**: react (♡ ✓ ☆ (っ), the picked one inverted). Someone else's message adds "cheer X on…"; your own
+   - **A message**: react (♡ ✓ ☆ (っ), the picked one inverted). Someone else's message adds "cheer X on…" (while it runs); your own
      adds "delete this message".
    - **⋯**:
      - "invite friends" with "N of 8" (off when full);
+     - "cheer everyone on…" (or "cheer X on…" with one other), while it runs;
      - "change what others see";
      - "see my goal" (to `/goals`);
      - "rename circle" (the creator only);
@@ -87,6 +98,7 @@ canvas wording differs, the code wins.
 
    With none: "A circle is a few friends, each with a goal of their own for the same days. You see each other's %
    and how it's going, never amounts." `/goals?circle=new` opens the wizard.
+
 5. **Home's goals section** lists invites and up to two open circles under the goals, as compact rows linking to
    `/c/:id`.
 

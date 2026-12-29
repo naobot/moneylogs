@@ -152,7 +152,7 @@ describe("circles (visual)", () => {
             onReact={noop}
             onOpenMessage={noop}
             onOpenMenu={noop}
-            onOpenCheer={noop}
+            onCheer={noop}
           />
         </div>
       </MemoryRouter>,
@@ -165,6 +165,14 @@ describe("circles (visual)", () => {
     expect(text).toContain("no limit yet · no word yet");
     expect(text).toContain("Kai cheered Sam: one day at a time");
     expect(text).toContain("♡ 2");
+    // Others' rows cheer them on; your own doesn't, and the composer has no ♡ any more.
+    const cheers = [...v.container.querySelectorAll(".CircleMember__row--cheer")];
+    expect(cheers.map((b) => b.getAttribute("aria-label")?.split(":")[0])).toEqual([
+      "cheer Mika on",
+      "cheer Sam on",
+      "cheer Kai on",
+    ]);
+    expect(v.container.querySelector(".CircleComposer")?.textContent).not.toContain("♡");
     // Never an amount or a currency.
     expect(text).not.toMatch(/JPY|¥|\$/);
     await v.sizes("circles · circle page");
@@ -186,7 +194,7 @@ describe("circles (visual)", () => {
             onReact={noop}
             onOpenMessage={noop}
             onOpenMenu={noop}
-            onOpenCheer={noop}
+            onCheer={noop}
             isBlocked={(id) => id === "sam"}
           />
           <CirclePageView
@@ -205,7 +213,7 @@ describe("circles (visual)", () => {
             onReact={noop}
             onOpenMessage={noop}
             onOpenMenu={noop}
-            onOpenCheer={noop}
+            onCheer={noop}
           />
         </div>
       </MemoryRouter>,
@@ -216,6 +224,42 @@ describe("circles (visual)", () => {
     expect(text).toContain("Kai cheered Sam");
     expect(text).toContain("The talk was cleared a month after the circle ended.");
     await v.sizes("circles · blocked and cleared");
+  });
+
+  it("a circle that hasn't started: when, who's ready, talk but no cheers", async () => {
+    const cheer = vi.fn();
+    v.render(
+      <MemoryRouter>
+        <div style={{ maxWidth: 560 }}>
+          <CirclePageView
+            circle={circle}
+            members={members.map((m) => ({ ...m, share: 0 }))}
+            messages={[]}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            today="2026-12-28"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onCheer={cheer}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    const text = v.container.textContent ?? "";
+    expect(text).toContain("starts in 4 days · fri 1 jan");
+    expect(text).toContain("Check-ins and cheers start on day one.");
+    expect(text).toContain("Say hello while you wait.");
+    expect(text).not.toContain("how's the week going?");
+    expect(v.container.querySelectorAll(".CircleMember__row--cheer")).toHaveLength(0);
+    expect(v.container.querySelectorAll(".GoalRow__track")).toHaveLength(0);
+    expect(v.container.querySelectorAll(".CircleMember .GoalRow__detail")[1]?.textContent).toBe(
+      "ready",
+    );
+    expect(v.container.querySelector(".CircleComposer input")).not.toBeNull();
+    await v.sizes("circles · not started");
   });
 
   it("an invite, before joining", async () => {
@@ -264,6 +308,16 @@ describe("circles (visual)", () => {
               today={TODAY}
               mine={members[2]}
             />
+            <CircleListRowView
+              circle={{
+                ...circle,
+                id: "c5",
+                title: "no-spend february",
+                period: { kind: "month", start: "2027-02-01", end: "2027-02-28" },
+              }}
+              today={TODAY}
+              mine={{ ...members[1], share: 0 }}
+            />
           </ul>
           <ul className="CircleList CircleList--ended">
             <CircleListRowView
@@ -284,6 +338,7 @@ describe("circles (visual)", () => {
     expect(text).toContain("Mika asked you into no-spend february");
     expect(text).toContain("4 in it · on track");
     expect(text).toContain("✓ met");
+    expect(text).toContain("starts in 22 days");
     await v.sizes("circles · rows");
   });
 

@@ -34,6 +34,8 @@ type CircleSheetsProps = {
   myLabel: string;
   /** You've muted this circle's notifications. */
   muted: boolean;
+  /** Between its first and last day: the only time there's anyone to cheer on. */
+  running: boolean;
   /** Names by user doc id ("…" while loading). */
   nameOf: (userDocId: string) => string;
   busy?: boolean;
@@ -60,6 +62,7 @@ export const CircleSheets = ({
   me,
   myLabel,
   muted,
+  running,
   nameOf,
   busy,
   onClose,
@@ -101,7 +104,7 @@ export const CircleSheets = ({
               ))}
             </div>
             <div className="CircleSheet__rows">
-              {!mine && circle.members.includes(m.authorDocId) && (
+              {!mine && running && circle.members.includes(m.authorDocId) && (
                 <button
                   type="button"
                   className="CircleSheet__row"
@@ -151,6 +154,7 @@ export const CircleSheets = ({
     }
 
     case "cheer":
+      if (!running) return null;
       return (
         <CheerSheet
           others={others}
@@ -181,6 +185,17 @@ export const CircleSheets = ({
                   {circle.members.length} of {MAX_CIRCLE_MEMBERS}
                 </span>
               </button>
+              {running && others.length > 0 && (
+                <button
+                  type="button"
+                  className="CircleSheet__row"
+                  onClick={() =>
+                    onOpen({ kind: "cheer", to: others.length > 1 ? "all" : others[0] })
+                  }
+                >
+                  {others.length > 1 ? "cheer everyone on…" : `cheer ${nameOf(others[0])} on…`}
+                </button>
+              )}
               <button
                 type="button"
                 className="CircleSheet__row"

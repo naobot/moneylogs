@@ -1,5 +1,6 @@
 import type { Circle, CircleMember, CircleRhythm } from "@/types/circle";
 import type { GoalPeriod } from "@/types/goal";
+import dayjs from "@/utils/configuredDayjs";
 import { OUTCOME_WORDS } from "@/utils/goals";
 import { circleMemberState } from "../../../functions/src/circlePlan";
 
@@ -41,12 +42,18 @@ export const memberStanding = (
       over: member.outcome === "missed",
     };
   }
-  if (today < period.start) return { pct: null, words: "starts soon", over: false };
+  if (today < period.start) return { pct: null, words: startsIn(period, today), over: false };
   if (member.share === null || member.share === undefined) {
     return { pct: null, words: "no limit yet", over: false };
   }
   const state = circleMemberState(member.share, period, today);
   return { pct: member.share, words: STATE_WORDS[state], over: state === "over" };
+};
+
+/** "starts tomorrow" / "starts in 4 days", for a circle that hasn't begun. */
+export const startsIn = (period: GoalPeriod, today: string) => {
+  const days = dayjs(period.start).diff(today, "day");
+  return days <= 0 ? "starts today" : days === 1 ? "starts tomorrow" : `starts in ${days} days`;
 };
 
 /** A circle's phase in the viewer's day. */

@@ -34,7 +34,7 @@ import { CirclePageView } from "./CirclePage";
 import { CircleSheet, CircleSheets } from "./CircleSheets";
 import { CircleWizard, CircleWizardResult } from "./CircleWizard";
 import { circleErrorReason, circleErrorText } from "./circleErrors";
-import { rhythmLabel } from "./circleWords";
+import { circlePhase, rhythmLabel } from "./circleWords";
 
 import "./Circles.scss";
 
@@ -158,7 +158,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
         }
         onOpenMessage={(message) => setSheet({ kind: "message", message })}
         onOpenMenu={() => setSheet({ kind: "menu" })}
-        onOpenCheer={() => setSheet({ kind: "cheer" })}
+        onCheer={(to) => setSheet({ kind: "cheer", to })}
         isBlocked={blocks.has}
       />
       {sheet && (
@@ -168,6 +168,7 @@ const MemberView = ({ circle }: { circle: Circle }) => {
           me={me}
           myLabel={myLabel}
           muted={mine?.muted === true}
+          running={circlePhase(circle.period, today) === "running"}
           nameOf={nameOf}
           busy={busy}
           onClose={close}
