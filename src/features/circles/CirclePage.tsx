@@ -100,7 +100,6 @@ export const CirclePageView = ({
   const pace = circlePace(circle.period, today);
   const phase = circlePhase(circle.period, today);
   const running = phase === "running";
-  const ended = phase === "ended";
   const upcoming = phase === "upcoming";
   const others = members.some((m) => m.userDocId !== me.userDocId);
   const moods = useMemo(() => latestMoods(messages ?? [], timezone), [messages, timezone]);
