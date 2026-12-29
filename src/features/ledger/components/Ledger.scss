@@ -1822,13 +1822,17 @@ $budget-pinned-top: 10px;
   min-width: 0;
 
   // A section label's tools at its right: the categories' sort tabs (as the day-by-day
-  // graph's) and the gear that opens the categories window.
+  // graph's) and the pencil that opens the categories window.
   &__labelTools {
     display: flex;
     align-items: flex-end;
     gap: var(--gap-inside);
-    // The label's aside keeps a baseline gap under totals; tabs sit on the rule.
-    margin-bottom: calc(-1 * var(--gap-inside));
+
+    // The pencil fills the aside to the rule (as any label action does), so the aside
+    // drops its gap; the sort keeps it, sitting where day by day's tabs do.
+    .SectionTabs {
+      margin-bottom: var(--gap-inside);
+    }
   }
 
   // Two or more currencies this month: a sub-choice under the summary.

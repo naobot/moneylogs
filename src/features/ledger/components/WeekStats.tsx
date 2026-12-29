@@ -21,6 +21,8 @@ import { aggregateWeek, weekendShare, weekSeries, weekTotalFromMonths } from "@/
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import { CategorySection, ShareRows } from "./LedgerStats";
+import SectionTabs from "./SectionTabs";
+import { CHART_MODES } from "./chartModes";
 import StatsInsights from "./StatsInsights";
 import FixedCostsSwitch from "./FixedCostsSwitch";
 import { useChartFixed } from "./useChartFixed";
@@ -216,14 +218,10 @@ export const WeekStats = ({
             <SectionLabel
               count={<span className="keep-case">{currency}</span>}
               aside={
-                <Segmented
-                  weight="sub"
+                <SectionTabs
                   aria-label="Graph type"
                   value={chartMode}
-                  options={[
-                    { id: "bars", label: "daily" },
-                    { id: "cumulative", label: "running total" },
-                  ]}
+                  options={CHART_MODES}
                   onChange={setChartMode}
                 />
               }

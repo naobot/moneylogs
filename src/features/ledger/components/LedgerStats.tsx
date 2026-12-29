@@ -41,6 +41,8 @@ import { storage } from "@/platform";
 import Icon from "@/components/Icon";
 import Segmented from "@/components/Segmented";
 import SectionLabel from "@/components/SectionLabel";
+import SectionTabs from "./SectionTabs";
+import { CHART_MODES } from "./chartModes";
 import RowButton from "@/components/RowButton";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
@@ -311,14 +313,10 @@ export const LedgerStatsPanel = ({
               <SectionLabel
                 count={<span className="keep-case">{currency}</span>}
                 aside={
-                  <Segmented
-                    weight="sub"
+                  <SectionTabs
                     aria-label="Graph type"
                     value={chartMode}
-                    options={[
-                      { id: "bars", label: "daily" },
-                      { id: "cumulative", label: "running total" },
-                    ]}
+                    options={CHART_MODES}
                     onChange={setChartMode}
                   />
                 }
@@ -551,14 +549,13 @@ export const CategorySection = ({
   const sorted = sortCategoryRows(rows, sort, { categories, elapsedShare });
   return (
     <section className="LedgerStats__section" aria-label="Categories">
-      {/* No "· JPY" count here: the rows carry their currency, and the tabs need the room. */}
       <SectionLabel
+        count={<span className="keep-case">{currency}</span>}
         aside={
           (rows.length > 1 || onManage) && (
             <span className="LedgerStats__labelTools">
               {rows.length > 1 && (
-                <Segmented
-                  weight="sub"
+                <SectionTabs
                   aria-label="sort categories by"
                   value={sort}
                   options={options.map((o) => ({ id: o.sort, label: o.label }))}
@@ -572,7 +569,8 @@ export const CategorySection = ({
                   aria-label="manage categories"
                   title="manage categories"
                 >
-                  <Icon type="gear" size={20} />
+                  {/* The categories window's icon in the title bar too; the gear is the log's manage. */}
+                  <Icon type="pencil" size={20} />
                 </SectionLabel.Action>
               )}
             </span>
