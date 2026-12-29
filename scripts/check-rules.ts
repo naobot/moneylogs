@@ -1347,7 +1347,32 @@ async function main() {
     currency: "JPY",
     period: { kind: "month", start: "2027-01-01", end: "2027-01-31" },
     target: { kind: "amount", amount: 30000 },
+    circleIds: [circlePath.split("/")[1], "another-circle"],
+    circleLedgerId: goalLog.id,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  // From before goals could be in several circles: one circleId.
+  const legacyGoalRef = doc(collection(db, "users", alice.id, "goals"));
+  await ownerWrite(legacyGoalRef.path, {
+    ledgerId: goalLog.id,
+    scope: { kind: "total" },
+    currency: "JPY",
+    period: { kind: "month", start: "2027-01-01", end: "2027-01-31" },
+    target: { kind: "amount", amount: 30000 },
     circleId: circlePath.split("/")[1],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  // Out of every circle it was in.
+  const unlinkedGoalRef = doc(collection(db, "users", alice.id, "goals"));
+  await ownerWrite(unlinkedGoalRef.path, {
+    ledgerId: goalLog.id,
+    scope: { kind: "total" },
+    currency: "JPY",
+    period: { kind: "month", start: "2027-01-01", end: "2027-01-31" },
+    target: { kind: "amount", amount: 30000 },
+    circleIds: [],
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -1457,11 +1482,37 @@ async function main() {
       updatedAt: serverTimestamp(),
     }),
   );
-  await denied("taking a goal out of its circle yourself", () =>
-    updateDoc(circleGoalRef, { circleId: deleteField(), updatedAt: serverTimestamp() }),
+  await denied("taking a goal out of its circles yourself", () =>
+    updateDoc(circleGoalRef, { circleIds: [], updatedAt: serverTimestamp() }),
   );
-  await denied("deleting a goal that's in a circle", () => deleteDoc(circleGoalRef));
+  await denied("adding a goal to another circle yourself", () =>
+    updateDoc(circleGoalRef, {
+      circleIds: arrayUnion("third-circle"),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await denied("deleting a goal that's in circles", () => deleteDoc(circleGoalRef));
+  await denied("changing an old one-circle goal's days", () =>
+    updateDoc(legacyGoalRef, {
+      period: { kind: "month", start: "2027-02-01", end: "2027-02-28" },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await denied("taking an old one-circle goal out yourself", () =>
+    updateDoc(legacyGoalRef, { circleId: deleteField(), updatedAt: serverTimestamp() }),
+  );
+  await denied("deleting an old one-circle goal", () => deleteDoc(legacyGoalRef));
+  await allowed("changing the days of a goal that's left its circles", () =>
+    updateDoc(unlinkedGoalRef, {
+      period: { kind: "month", start: "2027-02-01", end: "2027-02-28" },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await allowed("deleting a goal that's left its circles", () => deleteDoc(unlinkedGoalRef));
   await denied("putting a new goal into a circle yourself", () =>
+    addDoc(collection(db, "users", alice.id, "goals"), goalData({ circleIds: [circleRef.id] })),
+  );
+  await denied("putting a new goal into a circle the old way", () =>
     addDoc(collection(db, "users", alice.id, "goals"), goalData({ circleId: circleRef.id })),
   );
 

@@ -6,8 +6,10 @@ import {
   circlePace,
   circleShare,
   cleanText,
+  goalCircleIds,
   goalInputChanged,
   isoWeekday,
+  linkError,
   joinError,
   monthBearsOn,
   MAX_CIRCLE_INVITES_PER_CALL,
@@ -41,7 +43,7 @@ describe("parseCreateCircle", () => {
   it("cleans the name and drops repeated friends", () => {
     expect(parseCreateCircle(create)).toEqual({
       circle: { title: "january, gently", period: january, rhythm: "weekly", weekday: 7 },
-      goal,
+      goal: { kind: "new", goal },
       label: "less eating out",
       friendIds: ["mika", "sam"],
     });
@@ -55,6 +57,17 @@ describe("parseCreateCircle", () => {
       rhythm: "daily",
     });
     expect(parseCreateCircle(daily)?.friendIds).toEqual([]);
+  });
+
+  it("takes one of your goals by id instead of a new one", () => {
+    const { goal: _, ...rest } = create;
+    expect(parseCreateCircle({ ...rest, goalId: "g1" })?.goal).toEqual({
+      kind: "existing",
+      goalId: "g1",
+    });
+    expect(parseCreateCircle({ ...create, goalId: "g1" })).toBeNull();
+    expect(parseCreateCircle({ ...rest, goalId: "a/b" })).toBeNull();
+    expect(parseCreateCircle(rest)).toBeNull();
   });
 
   it("refuses what's malformed", () => {
@@ -80,8 +93,12 @@ describe("the other requests", () => {
   it("join needs a circle, a goal and a label", () => {
     expect(parseJoinCircle({ circleId: "c1", goal, label: " treats " })).toEqual({
       circleId: "c1",
-      goal,
+      goal: { kind: "new", goal },
       label: "treats",
+    });
+    expect(parseJoinCircle({ circleId: "c1", goalId: "g1", label: "treats" })?.goal).toEqual({
+      kind: "existing",
+      goalId: "g1",
     });
     expect(parseJoinCircle({ circleId: "c1", goal })).toBeNull();
     expect(parseJoinCircle({ circleId: "../x", goal, label: "x" })).toBeNull();
@@ -247,7 +264,10 @@ describe("keeping shares current", () => {
     expect(goalInputChanged(undefined, g)).toBe(true);
     expect(goalInputChanged(g, { ...g })).toBe(false);
     expect(goalInputChanged(g, { ...g, target: { kind: "amount", amount: 25000 } })).toBe(true);
-    expect(goalInputChanged(g, { ...g, circleId: undefined })).toBe(true);
+    // Into another circle: worked out for it. Out of one, or circleId moved to circleIds: not.
+    expect(goalInputChanged(g, { ...g, circleIds: ["c1", "c2"] })).toBe(true);
+    expect(goalInputChanged(g, { ...g, circleId: undefined, circleIds: ["c1"] })).toBe(false);
+    expect(goalInputChanged(g, { ...g, circleId: undefined })).toBe(false);
     // Map key order isn't kept by Firestore; the content is what counts.
     expect(
       goalInputChanged(g, { ...g, target: { amount: 30000, kind: "amount" } as typeof g.target }),
@@ -257,5 +277,28 @@ describe("keeping shares current", () => {
   it("but not for what the server stamps on it", () => {
     const g = { ...goal, period: january, circleId: "c1" };
     expect(goalInputChanged(g, { ...g, closesAt: 1, updatedAt: 2 } as typeof g)).toBe(false);
+  });
+});
+
+describe("goals in circles", () => {
+  it("reads the circles a goal is in, old single circleId included", () => {
+    expect(goalCircleIds({ circleIds: ["c1", "c2"] })).toEqual(["c1", "c2"]);
+    expect(goalCircleIds({ circleId: "c1" })).toEqual(["c1"]);
+    expect(goalCircleIds({ circleIds: [], circleId: "c1" })).toEqual([]);
+    expect(goalCircleIds({})).toEqual([]);
+  });
+
+  it("links a goal only with the circle's exact days, open, and not twice", () => {
+    const g = { period: january };
+    expect(linkError(g, "c1", january)).toBeNull();
+    expect(linkError({ ...g, circleIds: ["c2"] }, "c1", january)).toBeNull();
+    expect(linkError({ ...g, circleIds: ["c1"] }, "c1", january)).toBe("goalLinked");
+    expect(linkError({ ...g, circleId: "c1" }, "c1", january)).toBe("goalLinked");
+    expect(linkError(g, "c1", { ...january, end: "2027-01-30" })).toBe("goalDays");
+    expect(linkError(g, "c1", { ...january, kind: "custom" })).toBe("goalDays");
+    expect(linkError({ ...g, result: { status: "met" } }, "c1", january)).toBe("goalGone");
+    expect(linkError(null, "c1", january)).toBe("goalGone");
+    // A new circle has no id yet.
+    expect(linkError({ ...g, circleIds: ["c1"] }, null, january)).toBeNull();
   });
 });

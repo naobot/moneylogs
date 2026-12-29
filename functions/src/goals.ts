@@ -18,7 +18,7 @@ import {
   goalWhat,
 } from "./goalPlan";
 import { fixedCategoryIds } from "./ledgerBudget";
-import { circleShare } from "./circlePlan";
+import { circleShare, goalCircleIds } from "./circlePlan";
 import { readMonthsFromEntries } from "./sublogs";
 import { reportError, withSentry } from "./sentry";
 
@@ -156,19 +156,17 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
     logAvailable,
   });
 
-  // In a goal circle: the circle sees how it came out, as a share (never an amount).
-  const circleId = snap.get("circleId");
-  const memberRef =
-    typeof circleId === "string" && circleId
-      ? db.collection("circles").doc(circleId).collection("members").doc(userRef.id)
-      : null;
+  // In goal circles: each sees how it came out, as a share (never an amount).
+  const memberRefs = goalCircleIds(snap.data() ?? {}).map((circleId) =>
+    db.collection("circles").doc(circleId).collection("members").doc(userRef.id),
+  );
 
   return db.runTransaction(async (tx) => {
-    const [fresh, owner, log, member] = await Promise.all([
+    const [fresh, owner, log, ...members] = await Promise.all([
       tx.get(ref),
       tx.get(userRef),
       tx.get(ledger.ref),
-      memberRef ? tx.get(memberRef) : null,
+      ...memberRefs.map((m) => tx.get(m)),
     ]);
     if (!fresh.exists || fresh.get("result")) return false;
     // Scored as theirs but no longer is (they left, or it's being deleted): what was read
@@ -184,15 +182,17 @@ export const closeDueGoal = async (db: Firestore, ref: DocumentReference, now: n
     tx.update(ref, {
       result: { ...outcome, closedAt: FieldValue.serverTimestamp() },
       closesAt: FieldValue.delete(),
-      // Closed: the progress mirror has nothing more to follow (circleId stays, as history).
-      ...(memberRef ? { circleLedgerId: FieldValue.delete() } : {}),
+      // Closed: the progress mirror has nothing more to follow (circleIds stay, as history).
+      ...(memberRefs.length ? { circleLedgerId: FieldValue.delete() } : {}),
     });
-    // Still their member doc for this goal (not gone, nor a later goal's after rejoining).
-    if (member?.exists && member.get("goalId") === ref.id) {
-      tx.update(member.ref, {
-        outcome: outcome.status,
-        share: outcome.status === "void" ? null : circleShare(outcome.spent, outcome.limit),
-      });
+    for (const member of members) {
+      // Still their member doc for this goal (not gone, nor a later goal's after rejoining).
+      if (member.exists && member.get("goalId") === ref.id) {
+        tx.update(member.ref, {
+          outcome: outcome.status,
+          share: outcome.status === "void" ? null : circleShare(outcome.spent, outcome.limit),
+        });
+      }
     }
     tx.set(userRef.collection("notifications").doc(goalEndedId(ref.id)), {
       type: "goal_ended",

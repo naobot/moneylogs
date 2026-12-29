@@ -21,9 +21,13 @@ import { MAX_OPEN_GOALS } from "./goalPlan";
 import {
   CircleDoc,
   CircleError,
+  CircleGoalChoice,
+  CircleGoalInput,
   CircleInput,
   circleGoal,
+  goalCircleIds,
   joinError,
+  linkError,
   MAX_CIRCLE_MEMBERS,
   MAX_OPEN_CIRCLES,
   openCircleCount,
@@ -41,8 +45,10 @@ import {
  * Goal circles (circlePlan.ts has the model). Circles, their members and invites are
  * written only here; members write messages themselves, under the rules.
  *
- * A member's goal carries `circleId` and `circleLedgerId` (its log's id, which the
- * progress mirror finds it by: circleProgress.ts), set here and cleared when they leave.
+ * Someone brings a goal they have (with exactly the circle's days) or a new one. The goal
+ * lists its circles in `circleIds`, and carries `circleLedgerId` (its log's id, which the
+ * progress mirror finds it by: circleProgress.ts) while it's in any; both are set here,
+ * and leaving takes the circle out (and `circleLedgerId` with the last one).
  *
  * An invite is circles/{id}/circleInvites/{userDocId}, which its invitee may read (the
  * app lists theirs with a collection-group query on uid). Joining needs one.
@@ -76,11 +82,18 @@ const MESSAGES: Record<CircleError, string> = {
   ended: "This circle can't be joined any more.",
   full: `A circle holds ${MAX_CIRCLE_MEMBERS} people at most.`,
   tooMany: `You can be in ${MAX_OPEN_CIRCLES} circles at a time.`,
+  goalGone: "That goal has ended or gone. Pick another, or make a new one.",
+  goalDays: "That goal's days aren't the circle's. Pick one with the same days.",
+  goalLinked: "That goal is in this circle already.",
 };
 
 const refuse = (error: CircleError): never => {
   throw new HttpsError(
-    error === "ended" || error === "full" || error === "tooMany"
+    error === "ended" ||
+      error === "full" ||
+      error === "tooMany" ||
+      error === "goalGone" ||
+      error === "goalLinked"
       ? "failed-precondition"
       : "invalid-argument",
     MESSAGES[error],
@@ -99,27 +112,47 @@ const signedInCaller = async (auth: { uid?: string } | undefined) => {
 const circleData = (snap: DocumentSnapshot): CircleDoc | null =>
   snap.exists ? (snap.data() as CircleDoc) : null;
 
+/** The goal someone brings, as checkMember found it. */
+type Brought =
+  | { kind: "new"; ref: DocumentReference; goal: CircleGoalInput }
+  | { kind: "existing"; ref: DocumentReference; ledgerId: string };
+
 /**
- * Checks shared by creating and joining: the goal is good for these days, it's on a log
- * the person is in, and they have room for another goal and another circle. Reads go
- * through `tx` when given, so a join commits only on what it checked.
+ * Checks shared by creating and joining: the goal is good for these days (a new one by
+ * the goal rules, one of theirs by having exactly the circle's days), it's on a log the
+ * person is in, and they have room for another circle (and, for a new goal, another
+ * goal). Reads go through `tx` when given, so a join commits only on what it checked.
  */
 const checkMember = async (
   db: Firestore,
   me: DocumentSnapshot,
   uid: string,
-  goal: Parameters<typeof validateCircleGoal>[0],
-  circle: Pick<CircleInput, "period">,
+  choice: CircleGoalChoice,
+  circle: Pick<CircleInput, "period"> & { id: string | null },
   { joining, tx }: { joining: boolean; tx?: Transaction },
-): Promise<void> => {
+): Promise<Brought> => {
   const day = today(me);
-  const error = validateCircleGoal(goal, circle.period, day, { joining });
-  if (error) refuse(error);
   const get = (q: Query) => (tx ? tx.get(q) : q.get());
-  const ledgerRef = db.collection("ledgers").doc(goal.ledgerId);
+  const getDoc = (ref: DocumentReference) => (tx ? tx.get(ref) : ref.get());
+
+  let brought: Brought;
+  if (choice.kind === "new") {
+    const error = validateCircleGoal(choice.goal, circle.period, day, { joining });
+    if (error) refuse(error);
+    brought = { kind: "new", ref: goalsOf(db, me.id).doc(), goal: choice.goal };
+  } else {
+    const ref = goalsOf(db, me.id).doc(choice.goalId);
+    const snap = await getDoc(ref);
+    const error = linkError(snap.exists ? snap.data()! : null, circle.id, circle.period);
+    if (error) refuse(error);
+    brought = { kind: "existing", ref, ledgerId: String(snap.get("ledgerId")) };
+  }
+  const ledgerId = brought.kind === "new" ? brought.goal.ledgerId : brought.ledgerId;
+
+  const ledgerRef = db.collection("ledgers").doc(ledgerId);
   const [ledger, goals, mine] = await Promise.all([
-    tx ? tx.get(ledgerRef) : ledgerRef.get(),
-    get(goalsOf(db, me.id)),
+    getDoc(ledgerRef),
+    brought.kind === "new" ? get(goalsOf(db, me.id)) : null,
     get(circles(db).where("memberUids", "array-contains", uid)),
   ]);
   const ledgerMembers = ledger.get("memberUids");
@@ -131,13 +164,46 @@ const checkMember = async (
   ) {
     refuse("ledger");
   }
-  if (goals.docs.filter((g) => !g.get("result")).length >= MAX_OPEN_GOALS) {
+  if (goals && goals.docs.filter((g) => !g.get("result")).length >= MAX_OPEN_GOALS) {
     throw new HttpsError("failed-precondition", `You can have ${MAX_OPEN_GOALS} open goals.`, {
       reason: "goals",
     });
   }
   const periods = mine.docs.map((c) => (c.get("period") ?? { end: "" }) as { end: string });
   if (openCircleCount(periods, day) >= MAX_OPEN_CIRCLES) refuse("tooMany");
+  return brought;
+};
+
+/** Writes the goal someone brings into `circleId`: a new one, or theirs with the circle added. */
+type Writes = {
+  set: (ref: DocumentReference, data: FirebaseFirestore.DocumentData) => unknown;
+  update: (
+    ref: DocumentReference,
+    data: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>,
+  ) => unknown;
+};
+
+const bringGoal = (
+  write: Writes,
+  brought: Brought,
+  circleId: string,
+  period: CircleInput["period"],
+) => {
+  if (brought.kind === "new") {
+    write.set(brought.ref, {
+      ...circleGoal(brought.goal, period),
+      circleIds: [circleId],
+      circleLedgerId: brought.goal.ledgerId,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  } else {
+    // Not updatedAt: the goal's own settings are as they were.
+    write.update(brought.ref, {
+      circleIds: FieldValue.arrayUnion(circleId),
+      circleLedgerId: brought.ledgerId,
+    });
+  }
 };
 
 /** Of `ids`, the accepted friends of `meId` with no block either way. */
@@ -224,10 +290,17 @@ export const createCircle = onCall(
     const { uid, me } = await signedInCaller(request.auth);
     const circleError = validateCircle(req.circle, today(me));
     if (circleError) refuse(circleError);
-    await checkMember(db, me, uid, req.goal, req.circle, { joining: false });
+    const brought = await checkMember(
+      db,
+      me,
+      uid,
+      req.goal,
+      { ...req.circle, id: null },
+      { joining: false },
+    );
 
     const circleRef = circles(db).doc();
-    const goalRef = goalsOf(db, me.id).doc();
+    const goalRef = brought.ref;
     const doc: CircleDoc = {
       ...req.circle,
       memberUids: [uid],
@@ -237,13 +310,12 @@ export const createCircle = onCall(
     };
     const batch = db.batch();
     batch.set(circleRef, { ...doc, createdAt: FieldValue.serverTimestamp() });
-    batch.set(goalRef, {
-      ...circleGoal(req.goal, req.circle.period),
-      circleId: circleRef.id,
-      circleLedgerId: req.goal.ledgerId,
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    bringGoal(
+      { set: (r, d) => batch.set(r, d), update: (r, d) => batch.update(r, d) },
+      brought,
+      circleRef.id,
+      req.circle.period,
+    );
     batch.set(membersOf(circleRef).doc(me.id), {
       userDocId: me.id,
       uid,
@@ -324,14 +396,15 @@ export const joinCircle = onCall(
   withSentryCall("joinCircle", async (request) => {
     await requireConfirmedEmail(request.auth);
     const req = parseJoinCircle(request.data);
-    if (!req) throw new HttpsError("invalid-argument", "Expected { circleId, goal, label }.");
+    if (!req) {
+      throw new HttpsError("invalid-argument", "Expected { circleId, goal or goalId, label }.");
+    }
     const db = getFirestore();
     const { uid, me } = await signedInCaller(request.auth);
     const circleRef = circles(db).doc(req.circleId);
     const inviteRef = invitesOf(circleRef).doc(me.id);
-    const goalRef = goalsOf(db, me.id).doc();
 
-    await db.runTransaction(async (tx) => {
+    const goalId = await db.runTransaction(async (tx) => {
       const [snap, invite] = await Promise.all([tx.get(circleRef), tx.get(inviteRef)]);
       const circle = circleData(snap);
       if (!circle || !invite.exists) throw new HttpsError("not-found", "This invite has gone.");
@@ -346,20 +419,26 @@ export const joinCircle = onCall(
       if (await blockedByAMember(db, me.id, circle.members, tx)) {
         throw new HttpsError("not-found", "This invite has gone.");
       }
-      await checkMember(db, me, uid, req.goal, circle, { joining: true, tx });
+      const brought = await checkMember(
+        db,
+        me,
+        uid,
+        req.goal,
+        { period: circle.period, id: circleRef.id },
+        { joining: true, tx },
+      );
 
-      tx.set(goalRef, {
-        ...circleGoal(req.goal, circle.period),
-        circleId: circleRef.id,
-        circleLedgerId: req.goal.ledgerId,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      bringGoal(
+        { set: (r, d) => tx.set(r, d), update: (r, d) => tx.update(r, d) },
+        brought,
+        circleRef.id,
+        circle.period,
+      );
       tx.set(membersOf(circleRef).doc(me.id), {
         userDocId: me.id,
         uid,
         label: req.label,
-        goalId: goalRef.id,
+        goalId: brought.ref.id,
         share: null,
         joinedAt: FieldValue.serverTimestamp(),
       });
@@ -369,8 +448,9 @@ export const joinCircle = onCall(
       });
       tx.delete(inviteRef);
       tx.delete(inviteNotification(db, me.id, circleRef.id));
+      return brought.ref.id;
     });
-    return { circleId: circleRef.id, goalId: goalRef.id };
+    return { circleId: circleRef.id, goalId };
   }),
 );
 
@@ -390,8 +470,8 @@ export const declineCircleInvite = onCall(
 );
 
 /**
- * Takes people out of a circle: their member docs go, and their goals become ordinary
- * private ones. Their messages stay, under their names. The creator's right to rename
+ * Takes people out of a circle: their member docs go, and their goals leave it (a goal in
+ * no other circle is then an ordinary private one). Their messages stay, under their names. The creator's right to rename
  * passes to the longest-standing member left; a circle with nobody left is deleted with
  * its talk and invites. Used by leaveCircle and by account deletion.
  */
@@ -420,9 +500,14 @@ export const removeFromCircle = async (
     for (const goal of goalSnaps) {
       // The goal may be gone already: its owner can't delete it while it's in a circle,
       // but account deletion and log purges can.
-      if (goal.exists) {
-        tx.update(goal.ref, { circleId: FieldValue.delete(), circleLedgerId: FieldValue.delete() });
-      }
+      if (!goal.exists) continue;
+      const left = goalCircleIds(goal.data()!).filter((id) => id !== circleId);
+      tx.update(goal.ref, {
+        circleIds: left,
+        circleId: FieldValue.delete(),
+        // Still followed for its other circles while open; a closed goal's is gone already.
+        ...(left.length && !goal.get("result") ? {} : { circleLedgerId: FieldValue.delete() }),
+      });
     }
     for (const member of memberSnaps) tx.delete(member.ref);
     if (!kept.length) return true;
