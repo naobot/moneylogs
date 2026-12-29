@@ -124,8 +124,9 @@ export type CircleGoalChoice =
 
 /**
  * The circles a goal is in. `circleIds` since goals and circles were made separate;
- * goals from before then have one `circleId` until functions/scripts/backfill-goal-circle-ids.ts
- * moves it over. Both together count as one list, so a legacy circle is never read past.
+ * goals from before then have one `circleId`, kept until the goal is linked again or leaves
+ * (so an older functions revision, after a rollback, still finds it). Both together count as
+ * one list, so a legacy circle is never read past.
  */
 export const goalCircleIds = (goal: { circleIds?: unknown; circleId?: unknown }): string[] => {
   const ids = Array.isArray(goal.circleIds)
