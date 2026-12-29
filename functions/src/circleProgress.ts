@@ -1,7 +1,7 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { DocumentReference, Firestore, getFirestore } from "firebase-admin/firestore";
 import { GoalEntry, GoalInput, GoalMonth, goalMonths, goalProgress } from "./goalPlan";
-import { circleShare, goalInputChanged, monthBearsOn } from "./circlePlan";
+import { circleShare, goalCircleIds, goalInputChanged, monthBearsOn } from "./circlePlan";
 import { fixedCategoryIds } from "./ledgerBudget";
 import { dayIn } from "./knickknacks";
 import { reportError, withSentry } from "./sentry";
@@ -14,9 +14,10 @@ import { reportError, withSentry } from "./sentry";
  *
  * Two triggers keep it current: a month summary written (any path that changes what a
  * log spent rewrites its months, sublog roll-ups included), and a goal in a circle made
- * or changed. A goal in a circle carries `circleLedgerId` (its log's id, set and cleared
- * with `circleId` by the circle callables) so a month write finds that log's circle
- * goals with one indexed query, usually empty.
+ * or changed. A goal in any circle carries `circleLedgerId` (its log's id, set and cleared
+ * with `circleIds` by the circle callables) so a month write finds that log's circle
+ * goals with one indexed query, usually empty. One goal may be in several circles: each
+ * of their member docs gets the same share.
  *
  * A keyword goal's matches can also change with a note edit, which leaves the summaries
  * alone; its share then catches up at the next write that touches them.
@@ -47,15 +48,16 @@ const storedSpending = async (db: Firestore, ledgerRef: DocumentReference, goal:
 };
 
 /**
- * Works out one circle goal's share and writes it to its member doc, if it changed. Only
- * while the goal is open, still in that circle, and on a log its owner is in: a log
- * they've left isn't theirs to measure (its goal ends void), so the share stops there.
+ * Works out one circle goal's share and writes it to its member doc in each of its
+ * circles, where it changed. Only while the goal is open, and on a log its owner is in:
+ * a log they've left isn't theirs to measure (its goal ends void), so the share stops there.
  */
 export const refreshCircleShare = async (db: Firestore, goalRef: DocumentReference) => {
   const userRef = goalRef.parent.parent;
   const goal = await goalRef.get();
-  const circleId = goal.get("circleId");
-  if (!userRef || !goal.exists || goal.get("result") || typeof circleId !== "string") return;
+  if (!userRef || !goal.exists || goal.get("result")) return;
+  const circleIds = goalCircleIds(goal.data()!);
+  if (!circleIds.length) return;
   const input = goalInput(goal.data()!);
   const [user, ledger] = await Promise.all([
     userRef.get(),
@@ -81,13 +83,17 @@ export const refreshCircleShare = async (db: Firestore, goalRef: DocumentReferen
   });
   const share = circleShare(progress.spent, progress.limit);
 
-  const memberRef = db.collection("circles").doc(circleId).collection("members").doc(userRef.id);
   await db.runTransaction(async (tx) => {
-    const member = await tx.get(memberRef);
-    // Gone (they left) or a later goal of theirs (left and joined again): not this one's.
-    if (!member.exists || member.get("goalId") !== goalRef.id) return;
-    if (member.get("outcome") !== undefined || member.get("share") === share) return;
-    tx.update(memberRef, { share });
+    const memberRefs = circleIds.map((id) =>
+      db.collection("circles").doc(id).collection("members").doc(userRef.id),
+    );
+    const members = await Promise.all(memberRefs.map((ref) => tx.get(ref)));
+    for (const member of members) {
+      // Gone (they left) or a later goal of theirs (left and joined again): not this one's.
+      if (!member.exists || member.get("goalId") !== goalRef.id) continue;
+      if (member.get("outcome") !== undefined || member.get("share") === share) continue;
+      tx.update(member.ref, { share });
+    }
   });
 };
 
@@ -121,12 +127,12 @@ export const circleSharesOnMonth = onDocumentWritten(
   }),
 );
 
-/** A goal brought into a circle, or changed while in one: its share is worked out again. */
+/** A goal brought into a circle, or changed while in any: its share is worked out again. */
 export const circleShareOnGoal = onDocumentWritten(
   "users/{userDocId}/goals/{goalId}",
   withSentry("circleShareOnGoal", async (event) => {
     const after = event.data?.after;
-    if (!after?.exists || typeof after.get("circleId") !== "string" || after.get("result")) return;
+    if (!after?.exists || !goalCircleIds(after.data()!).length || after.get("result")) return;
     if (!goalInputChanged(event.data?.before?.data(), after.data()!)) return;
     await refreshCircleShare(getFirestore(), after.ref);
   }),

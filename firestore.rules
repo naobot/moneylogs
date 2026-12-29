@@ -452,7 +452,7 @@ service cloud.firestore {
       function validGoal(d) {
         return d.keys().hasOnly(['ledgerId', 'scope', 'currency', 'period', 'target',
                                  'createdAt', 'updatedAt', 'closesAt', 'result', 'circleId',
-                                 'circleLedgerId'])
+                                 'circleIds', 'circleLedgerId'])
           && d.ledgerId is string && d.ledgerId.size() > 0 && d.ledgerId.size() <= 64
           && d.currency is string && d.currency.matches('^[A-Z]{3}$')
           && validGoalScope(d.scope)
@@ -461,11 +461,15 @@ service cloud.firestore {
           && d.updatedAt == request.time;
       }
 
-      // A goal in a circle (`circleId` and `circleLedgerId`, set by the circle callables) keeps the circle's
-      // days, and can't be deleted while open: leaving the circle first unlinks it.
+      // A goal in circles (`circleIds` and `circleLedgerId`, set by the circle callables; goals from
+      // before then have one `circleId`) keeps the circles' days, and can't be deleted while open:
+      // leaving its circles first unlinks it.
+      function inACircle(g) {
+        return ('circleIds' in g && g.circleIds.size() > 0) || 'circleId' in g;
+      }
       allow read: if ownsUserDoc(userDocId);
       allow delete: if ownsUserDoc(userDocId)
-        && (!('circleId' in resource.data) || 'result' in resource.data);
+        && (!inACircle(resource.data) || 'result' in resource.data);
       allow create: if ownsUserDoc(userDocId)
         && request.resource.data.keys().hasOnly(['ledgerId', 'scope', 'currency', 'period',
                                                  'target', 'createdAt', 'updatedAt'])
@@ -476,7 +480,7 @@ service cloud.firestore {
         && !('result' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['scope', 'currency', 'period', 'target', 'updatedAt'])
-        && (!('circleId' in resource.data) || request.resource.data.period == resource.data.period)
+        && (!inACircle(resource.data) || request.resource.data.period == resource.data.period)
         && validGoal(request.resource.data);
     }
 

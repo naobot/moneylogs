@@ -4,8 +4,10 @@
  * runs them.
  *
  * A circle (circles/{circleId}) has a theme name, one period and a check-in rhythm. Each
- * member brings their own private goal, on their own log, for the circle's period: the
- * goal doc (users/{userDocId}/goals/{goalId}) carries `circleId`, and the circle keeps a
+ * member brings their own private goal, on their own log, for the circle's period: one
+ * they already have with exactly those days, or a new one. Goals and circles are separate:
+ * a goal needs no circle, and one goal may be in several circles with the same days. The
+ * goal doc (users/{userDocId}/goals/{goalId}) lists them in `circleIds`, and each circle keeps a
  * member doc (circles/{id}/members/{userDocId}) with what the others may see: the label
  * the member wrote, the share of their limit spent as a whole percentage, and their last
  * check-in. Never an amount, currency, log, category or keyword.
@@ -115,6 +117,25 @@ export type CircleGoalInput = {
   target: GoalTarget;
 };
 
+/** What someone brings into a circle: a new goal, or one of theirs (by id) with its days. */
+export type CircleGoalChoice =
+  | { kind: "new"; goal: CircleGoalInput }
+  | { kind: "existing"; goalId: string };
+
+/**
+ * The circles a goal is in. `circleIds` since goals and circles were made separate;
+ * goals from before then have one `circleId`, kept until the goal is linked again or leaves
+ * (so an older functions revision, after a rollback, still finds it). Both together count as
+ * one list, so a legacy circle is never read past.
+ */
+export const goalCircleIds = (goal: { circleIds?: unknown; circleId?: unknown }): string[] => {
+  const ids = Array.isArray(goal.circleIds)
+    ? goal.circleIds.filter((id): id is string => typeof id === "string" && !!id)
+    : [];
+  const legacy = typeof goal.circleId === "string" && goal.circleId ? goal.circleId : null;
+  return legacy && !ids.includes(legacy) ? [legacy, ...ids] : ids;
+};
+
 // ---- parsing ----------------------------------------------------------------------------
 
 const DOC_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -179,6 +200,17 @@ export const parseCircleGoal = (v: unknown): CircleGoalInput | null => {
   return { ledgerId: v.ledgerId, scope, currency: v.currency, target };
 };
 
+/** `goal: {...}` for a new goal, or `goalId` for one of theirs; not both. */
+const parseGoalChoice = (data: Record<string, unknown>): CircleGoalChoice | null => {
+  if (data.goalId !== undefined) {
+    return data.goal === undefined && isDocId(data.goalId)
+      ? { kind: "existing", goalId: data.goalId }
+      : null;
+  }
+  const goal = parseCircleGoal(data.goal);
+  return goal ? { kind: "new", goal } : null;
+};
+
 const parseFriendIds = (v: unknown): string[] | null => {
   if (v === undefined) return [];
   if (!Array.isArray(v) || !v.every(isDocId)) return null;
@@ -188,18 +220,18 @@ const parseFriendIds = (v: unknown): string[] | null => {
 
 export type CreateCircleRequest = {
   circle: CircleInput;
-  goal: CircleGoalInput;
+  goal: CircleGoalChoice;
   label: string;
   friendIds: string[];
 };
 
-/** createCircle's `{ title, period, rhythm, weekday?, goal, label, friendIds? }`. */
+/** createCircle's `{ title, period, rhythm, weekday?, goal | goalId, label, friendIds? }`. */
 export const parseCreateCircle = (data: unknown): CreateCircleRequest | null => {
   if (!isRecord(data)) return null;
   const title = cleanText(data.title, MAX_CIRCLE_TITLE);
   const label = cleanText(data.label, MAX_CIRCLE_LABEL);
   const period = parsePeriod(data.period);
-  const goal = parseCircleGoal(data.goal);
+  const goal = parseGoalChoice(data);
   const friendIds = parseFriendIds(data.friendIds);
   const rhythm = data.rhythm;
   if (!title || !label || !period || !goal || !friendIds) return null;
@@ -211,12 +243,12 @@ export const parseCreateCircle = (data: unknown): CreateCircleRequest | null => 
   return { circle: { title, period, rhythm, weekday: data.weekday }, goal, label, friendIds };
 };
 
-/** joinCircle's `{ circleId, goal, label }`. */
+/** joinCircle's `{ circleId, goal | goalId, label }`. */
 export const parseJoinCircle = (
   data: unknown,
-): { circleId: string; goal: CircleGoalInput; label: string } | null => {
+): { circleId: string; goal: CircleGoalChoice; label: string } | null => {
   if (!isRecord(data) || !isDocId(data.circleId)) return null;
-  const goal = parseCircleGoal(data.goal);
+  const goal = parseGoalChoice(data);
   const label = cleanText(data.label, MAX_CIRCLE_LABEL);
   return goal && label ? { circleId: data.circleId, goal, label } : null;
 };
@@ -243,7 +275,16 @@ export const parseCircleRef = (data: unknown): { circleId: string } | null =>
 
 // ---- validation -------------------------------------------------------------------------
 
-export type CircleError = GoalError | "title" | "rhythm" | "ended" | "full" | "tooMany";
+export type CircleError =
+  | GoalError
+  | "title"
+  | "rhythm"
+  | "ended"
+  | "full"
+  | "tooMany"
+  | "goalGone"
+  | "goalDays"
+  | "goalLinked";
 
 const isWeekday = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 7;
@@ -290,6 +331,32 @@ export const validateCircleGoal = (
 ): CircleError | null =>
   // The circle's period was checked when it was made; joining only needs joinError.
   validateGoal(circleGoal(goal, period), today, { isNew: !joining });
+
+/**
+ * Whether one of your goals can go into this circle, or why not: it's gone or closed
+ * (goalGone), its days aren't exactly the circle's (goalDays), or it's in it already
+ * (goalLinked). Its owner and log are checked against the database.
+ */
+export const linkError = (
+  goal: { period?: GoalPeriod; result?: unknown; circleIds?: unknown; circleId?: unknown } | null,
+  circleId: string | null,
+  period: GoalPeriod,
+): CircleError | null => {
+  if (!goal || goal.result !== undefined || !goal.period) return "goalGone";
+  if (!samePeriod(goal.period, period)) return "goalDays";
+  if (circleId && goalCircleIds(goal).includes(circleId)) return "goalLinked";
+  return null;
+};
+
+/**
+ * The same days, however each was picked: "next month" and "my own dates" for 1–31 Jan
+ * match. The kind doesn't matter here: a goal keeps its own period (a percentage's
+ * baseline comes from it), and a circle reads only its start and end.
+ */
+export const samePeriod = (
+  a: Pick<GoalPeriod, "start" | "end">,
+  b: Pick<GoalPeriod, "start" | "end">,
+) => a.start === b.start && a.end === b.end;
 
 /** Circles still running or yet to start, on `today`. */
 export const openCircleCount = (
@@ -342,14 +409,21 @@ export const monthBearsOn = (goal: Pick<GoalInput, "period" | "target">, month: 
   goalMonths(goal).includes(month);
 
 type GoalFields = Partial<
-  Record<"ledgerId" | "scope" | "currency" | "period" | "target" | "circleId", unknown>
+  Record<
+    "ledgerId" | "scope" | "currency" | "period" | "target" | "circleId" | "circleIds",
+    unknown
+  >
 >;
 
-/** Whether a goal's own settings (or its circle) changed, so its share needs working out again. */
+/** Whether a goal's own settings (or its circles) changed, so its share needs working out again. */
 export const goalInputChanged = (before: GoalFields | undefined, after: GoalFields): boolean => {
   if (!before) return true;
-  const keys = ["ledgerId", "scope", "currency", "period", "target", "circleId"] as const;
-  return keys.some((k) => stableJson(before[k]) !== stableJson(after[k]));
+  const keys = ["ledgerId", "scope", "currency", "period", "target"] as const;
+  if (keys.some((k) => stableJson(before[k]) !== stableJson(after[k]))) return true;
+  // Only joining a circle needs a share written; leaving one (or the backfill moving
+  // circleId into circleIds) leaves the others' as they are.
+  const had = new Set(goalCircleIds(before));
+  return goalCircleIds(after).some((id) => !had.has(id));
 };
 
 /** JSON with object keys sorted, so maps compare by content (Firestore doesn't keep key order). */
