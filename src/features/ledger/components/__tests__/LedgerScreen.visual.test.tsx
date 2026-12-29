@@ -655,9 +655,21 @@ describe("financial log screen (visual)", () => {
       ...c.querySelectorAll('[aria-label="Categories"] .LedgerStats__shares__track'),
     ].map((t) => t.getBoundingClientRect().width);
     expect(new Set(tracks).size).toBe(1);
-    // Categories: "manage" opens the window; the sort sits under the label.
-    expect(c.querySelector('[aria-label="Categories"] .SectionLabel__action')!.textContent).toBe(
-      "manage",
+    // Categories: as day by day, the tabs sit at the label's right, beside a gear that
+    // opens the categories window; the budget's "edit" is a pencil. Nothing truncates.
+    const catLabel = c.querySelector('[aria-label="Categories"] .SectionLabel')!;
+    expect(catLabel.querySelector(".SectionLabel__aside .Segmented")).not.toBeNull();
+    expect(catLabel.querySelector(".SectionLabel__action")!.getAttribute("aria-label")).toBe(
+      "manage categories",
+    );
+    expect(
+      c.querySelector('[aria-label="Budget"] .SectionLabel__action')!.getAttribute("aria-label"),
+    ).toBe("edit budgets");
+    const catName = catLabel.querySelector(".SectionLabel__name")!;
+    expect(catName.scrollWidth).toBe(catName.clientWidth);
+    // …and on a phone the tabs still fit on the name's row.
+    expect(catLabel.querySelector(".Segmented")!.getBoundingClientRect().top).toBeLessThan(
+      catName.getBoundingClientRect().top,
     );
     // A sublog's row has a note instead of a bar.
     expect(c.querySelector(".LedgerStats__shares__note--long")!.textContent).toBe(

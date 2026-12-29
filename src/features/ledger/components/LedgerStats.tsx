@@ -512,6 +512,13 @@ const useCategorySort = () => {
   return [sort, pick] as const;
 };
 
+/** The budget section's one action: a pencil, its words in the label and tooltip. */
+export const EditBudgetAction = ({ onClick }: { onClick: () => void }) => (
+  <SectionLabel.Action onClick={onClick} withIcon aria-label="edit budgets" title="edit budgets">
+    <Icon type="pencil" size={20} />
+  </SectionLabel.Action>
+);
+
 /**
  * "By category" on the month and period stats: the rows in the Categories-panel order,
  * by amount, or by budget pace (offered once anything has a budget).
@@ -544,22 +551,36 @@ export const CategorySection = ({
   const sorted = sortCategoryRows(rows, sort, { categories, elapsedShare });
   return (
     <section className="LedgerStats__section" aria-label="Categories">
+      {/* No "· JPY" count here: the rows carry their currency, and the tabs need the room. */}
       <SectionLabel
-        count={<span className="keep-case">{currency}</span>}
-        aside={onManage && <SectionLabel.Action onClick={onManage}>manage</SectionLabel.Action>}
+        aside={
+          (rows.length > 1 || onManage) && (
+            <span className="LedgerStats__labelTools">
+              {rows.length > 1 && (
+                <Segmented
+                  weight="sub"
+                  aria-label="sort categories by"
+                  value={sort}
+                  options={options.map((o) => ({ id: o.sort, label: o.label }))}
+                  onChange={setSort}
+                />
+              )}
+              {onManage && (
+                <SectionLabel.Action
+                  onClick={onManage}
+                  withIcon
+                  aria-label="manage categories"
+                  title="manage categories"
+                >
+                  <Icon type="gear" size={20} />
+                </SectionLabel.Action>
+              )}
+            </span>
+          )
+        }
       >
         categories
       </SectionLabel>
-      {rows.length > 1 && (
-        <Segmented
-          weight="sub"
-          aria-label="sort categories by"
-          value={sort}
-          options={options.map((o) => ({ id: o.sort, label: o.label }))}
-          onChange={setSort}
-          className="LedgerStats__sort"
-        />
-      )}
       {note && <p className="LedgerStats__note">{note}</p>}
       {sort === "pace" && (
         <p className="LedgerStats__note">
@@ -645,7 +666,7 @@ const BudgetSection = ({
     >
       <SectionLabel
         count={<span className="keep-case">{currency}</span>}
-        aside={<SectionLabel.Action onClick={onEdit}>edit</SectionLabel.Action>}
+        aside={<EditBudgetAction onClick={onEdit} />}
       >
         budget
       </SectionLabel>

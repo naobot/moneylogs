@@ -1821,10 +1821,14 @@ $budget-pinned-top: 10px;
   gap: var(--gap-section);
   min-width: 0;
 
-  // The categories' sort, under their label (the label's action is "manage").
-  &__sort {
-    align-self: flex-start;
-    min-width: 15em;
+  // A section label's tools at its right: the categories' sort tabs (as the day-by-day
+  // graph's) and the gear that opens the categories window.
+  &__labelTools {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--gap-inside);
+    // The label's aside keeps a baseline gap under totals; tabs sit on the rule.
+    margin-bottom: calc(-1 * var(--gap-inside));
   }
 
   // Two or more currencies this month: a sub-choice under the summary.
