@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Circle } from "@/types/circle";
-import { arrangeCircles, circlePhase, memberStanding, rhythmLabel } from "../circleWords";
+import { arrangeCircles, circlePhase, memberStanding, rhythmLabel, startsIn } from "../circleWords";
 import { circleErrorReason, circleErrorText } from "../circleErrors";
 
 const jan = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
@@ -33,7 +33,7 @@ describe("memberStanding", () => {
   it("has no % before it starts, or without a limit", () => {
     expect(memberStanding({ share: 0 }, jan, "2026-12-28")).toEqual({
       pct: null,
-      words: "starts soon",
+      words: "starts in 4 days",
       over: false,
     });
     expect(memberStanding({ share: null }, jan, "2027-01-10").pct).toBeNull();
@@ -42,6 +42,14 @@ describe("memberStanding", () => {
   it("says how it came out once the goal has closed", () => {
     expect(memberStanding({ share: 80, outcome: "met" }, jan, "2027-02-01").words).toBe("✓ met");
     expect(memberStanding({ share: 120, outcome: "missed" }, jan, "2027-02-01").over).toBe(true);
+  });
+});
+
+describe("startsIn", () => {
+  it("counts the days to a circle's first", () => {
+    expect(startsIn(jan, "2026-12-31")).toBe("starts tomorrow");
+    expect(startsIn(jan, "2026-12-28")).toBe("starts in 4 days");
+    expect(startsIn(jan, "2027-01-01")).toBe("starts today");
   });
 });
 

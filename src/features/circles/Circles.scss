@@ -46,6 +46,32 @@
 }
 
 // "how's it going?": the one sheet card on the page, five faces in a row.
+.CircleMembers__hint {
+  margin: ui(6px) 0 0;
+  color: var(--ink-muted);
+  font-size: type-floor(0.85em);
+}
+
+// A circle before its first day: when it starts, in the check-in card's place.
+.StartsCard {
+  display: flex;
+  flex-direction: column;
+  gap: ui(4px);
+  padding: var(--space-3);
+  background: var(--sheet);
+  border: var(--border-rule) dashed var(--ink);
+
+  &__when {
+    margin: 0;
+    font-size: 1em;
+    font-weight: 700;
+  }
+
+  &__line {
+    margin: 0;
+  }
+}
+
 .CheckInCard {
   display: flex;
   flex-direction: column;
@@ -119,12 +145,32 @@
 }
 
 .CircleMember {
-  display: grid;
-  grid-template-columns: ui(48px) minmax(0, 1fr);
-  gap: ui(8px);
-  align-items: end;
-  padding: ui(8px) 0;
   border-bottom: var(--border-hairline) dashed var(--ink-ghost);
+
+  // The row itself; a button for someone else while the circle runs (tap to cheer).
+  &__row {
+    display: grid;
+    grid-template-columns: ui(48px) minmax(0, 1fr);
+    gap: ui(8px);
+    align-items: end;
+    width: 100%;
+    padding: ui(8px) 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+
+    &--cheer {
+      cursor: pointer;
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--sheet);
+        }
+      }
+    }
+  }
 
   // The avatar with its latest mood in a bubble over it, tail pointing down at it.
   &__who {
@@ -327,13 +373,12 @@
   position: sticky;
   bottom: 0;
   display: grid;
-  grid-template-columns: var(--tap-target) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   padding: ui(8px) 0 calc(ui(8px) + var(--safe-bottom, 0px));
   border-top: var(--border-hairline) solid var(--ink);
   background: var(--paper);
 
-  &__cheer,
   &__send {
     min-height: var(--tap-target);
     border: var(--border-hairline) solid var(--ink);
