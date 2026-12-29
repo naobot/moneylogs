@@ -106,8 +106,18 @@ describe("goals and circles", () => {
       g("here", { circleIds: ["c1"] }),
       g("elsewhere", { circleIds: ["c2"] }),
     ];
-    expect(goalsForCircle(goals, jan, "c1").map((x) => x.id)).toEqual(["same", "elsewhere"]);
-    expect(goalsForCircle(goals, jan).map((x) => x.id)).toEqual(["same", "here", "elsewhere"]);
+    // "custom" is the same days picked as own dates: it matches.
+    expect(goalsForCircle(goals, jan, "c1").map((x) => x.id)).toEqual([
+      "same",
+      "custom",
+      "elsewhere",
+    ]);
+    expect(goalsForCircle(goals, jan).map((x) => x.id)).toEqual([
+      "same",
+      "custom",
+      "here",
+      "elsewhere",
+    ]);
     expect(goalsForCircle(goals, null)).toEqual([]);
   });
 

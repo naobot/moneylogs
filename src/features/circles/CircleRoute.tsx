@@ -99,6 +99,7 @@ const useGoalLedgers = () => {
     isLoading: isLoading || goalsLoading,
     defaultLedgerId: choosable.some((l) => l.id === personal) ? personal : undefined,
     goals: open,
+    goalLedgers: ledgers,
     goalsFull: open.length >= MAX_OPEN_GOALS,
     circleTitle: (id: string) => circles.find((c) => c.id === id)?.title,
   };

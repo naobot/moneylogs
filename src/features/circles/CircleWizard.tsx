@@ -73,6 +73,11 @@ type CircleWizardProps = {
   me: { name: string; avatar?: string[] | null };
   /** Their open goals: one with the circle's days can come into it instead of a new one. */
   goals?: ReadonlyArray<Goal>;
+  /**
+   * Every log they're in, archived ones too: an open goal on any of them can come in
+   * (archiving only hides a log). `ledgers` alone, for a new goal, by default.
+   */
+  goalLedgers?: ReadonlyArray<Ledger>;
   /** A circle's name by id, for "also in …" beside a goal that's in others. */
   circleTitle?: (circleId: string) => string | undefined;
   /** They're at the most open goals: only one they have can come in. */
@@ -100,6 +105,7 @@ export const CircleWizard = ({
   join,
   me,
   goals = [],
+  goalLedgers = ledgers,
   circleTitle = () => undefined,
   goalsFull = false,
   busy,
@@ -143,10 +149,13 @@ export const CircleWizard = ({
           { title, period, rhythm, ...(rhythm === "weekly" ? { weekday } : {}) },
           today,
         );
-  // Only goals on a log they can still use.
+  // Only goals on a log they're still in (archived or not).
   const matching = goalsForCircle(goals, period).filter((g) =>
-    ledgers.some((l) => l.id === g.ledgerId),
+    goalLedgers.some((l) => l.id === g.ledgerId),
   );
+  const categoriesOf = (ledgerId: string) =>
+    (goalLedgers.find((l) => l.id === ledgerId) ?? ledgers.find((l) => l.id === ledgerId))
+      ?.categories ?? [];
   const existing =
     pick?.kind === "existing" ? (matching.find((g) => g.id === pick.id) ?? null) : null;
   // With none of theirs to bring, the goal step is the goal wizard straight away.
@@ -245,11 +254,7 @@ export const CircleWizard = ({
                 >
                   <strong aria-hidden="true">{chosen ? "(•)" : "( )"}</strong>
                   <span className="GoalWizard__periodName">
-                    {goalSentence(
-                      g,
-                      ledgers.find((l) => l.id === g.ledgerId)?.categories ?? [],
-                      today,
-                    )}
+                    {goalSentence(g, categoriesOf(g.ledgerId), today)}
                   </span>
                   <span className="GoalWizard__periodRange keep-case">
                     {also.length ? `also in ${also.join(", ")}` : ""}
@@ -467,11 +472,7 @@ export const CircleWizard = ({
         {
           label: "your goal",
           value: chosenGoal
-            ? goalSentence(
-                chosenGoal,
-                ledgers.find((l) => l.id === chosenGoal.ledgerId)?.categories ?? [],
-                today,
-              )
+            ? goalSentence(chosenGoal, categoriesOf(chosenGoal.ledgerId), today)
             : "…",
           to: "goal" as Step,
         },

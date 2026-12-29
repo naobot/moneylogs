@@ -147,6 +147,7 @@ const render = (
           join ? { title: "january, gently", period: jan, rhythm: "weekly", weekday: 7 } : undefined
         }
         goals={goals}
+        goalLedgers={[ledger("l1", "personal"), ledger("l2", "archived trip")]}
         goalsFull={goalsFull}
         circleTitle={(id) => (id === "c9" ? "flatmates" : undefined)}
         onCancel={() => {}}
@@ -253,7 +254,11 @@ describe("CircleWizard", () => {
     const onSave = render(true, {
       goals: [
         myGoal("g1", { circleIds: ["c9"] }),
-        // Not offered: other days, or over already.
+        // Offered too: the same days picked as own dates, and one on an archived log.
+        myGoal("g4", { period: { ...jan, kind: "custom" } }),
+        myGoal("g5", { ledgerId: "l2" }),
+        // Not offered: other days, over already, or on a log they've left.
+        myGoal("g6", { ledgerId: "gone" }),
         myGoal("g2", { period: { kind: "month", start: "2027-02-01", end: "2027-02-28" } }),
         myGoal("g3", { result: { status: "met" } as Goal["result"] }),
       ],
@@ -261,7 +266,7 @@ describe("CircleWizard", () => {
     expect(current()).toBe("goal");
     expect(container.textContent).toContain("Which goal?");
     expect(container.textContent).toContain("also in flatmates");
-    expect(container.querySelectorAll('[role="radio"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[role="radio"]')).toHaveLength(4);
     expect(main().disabled).toBe(true);
     click(container.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0]);
     click(main());
