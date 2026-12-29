@@ -41,6 +41,8 @@ import { storage } from "@/platform";
 import Icon from "@/components/Icon";
 import Segmented from "@/components/Segmented";
 import SectionLabel from "@/components/SectionLabel";
+import SectionTabs from "./SectionTabs";
+import { CHART_MODES } from "./chartModes";
 import RowButton from "@/components/RowButton";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import { SublogMark, SublogName } from "@/features/ledger/sublogs/SublogName";
@@ -311,14 +313,10 @@ export const LedgerStatsPanel = ({
               <SectionLabel
                 count={<span className="keep-case">{currency}</span>}
                 aside={
-                  <Segmented
-                    weight="sub"
+                  <SectionTabs
                     aria-label="Graph type"
                     value={chartMode}
-                    options={[
-                      { id: "bars", label: "daily" },
-                      { id: "cumulative", label: "running total" },
-                    ]}
+                    options={CHART_MODES}
                     onChange={setChartMode}
                   />
                 }
@@ -512,6 +510,13 @@ const useCategorySort = () => {
   return [sort, pick] as const;
 };
 
+/** The budget section's one action: a pencil, its words in the label and tooltip. */
+export const EditBudgetAction = ({ onClick }: { onClick: () => void }) => (
+  <SectionLabel.Action onClick={onClick} withIcon aria-label="edit budgets" title="edit budgets">
+    <Icon type="pencil" size={20} />
+  </SectionLabel.Action>
+);
+
 /**
  * "By category" on the month and period stats: the rows in the Categories-panel order,
  * by amount, or by budget pace (offered once anything has a budget).
@@ -546,20 +551,34 @@ export const CategorySection = ({
     <section className="LedgerStats__section" aria-label="Categories">
       <SectionLabel
         count={<span className="keep-case">{currency}</span>}
-        aside={onManage && <SectionLabel.Action onClick={onManage}>manage</SectionLabel.Action>}
+        aside={
+          (rows.length > 1 || onManage) && (
+            <span className="LedgerStats__labelTools">
+              {rows.length > 1 && (
+                <SectionTabs
+                  aria-label="sort categories by"
+                  value={sort}
+                  options={options.map((o) => ({ id: o.sort, label: o.label }))}
+                  onChange={setSort}
+                />
+              )}
+              {onManage && (
+                <SectionLabel.Action
+                  onClick={onManage}
+                  withIcon
+                  aria-label="manage categories"
+                  title="manage categories"
+                >
+                  {/* The categories window's icon in the title bar too; the gear is the log's manage. */}
+                  <Icon type="pencil" size={20} />
+                </SectionLabel.Action>
+              )}
+            </span>
+          )
+        }
       >
         categories
       </SectionLabel>
-      {rows.length > 1 && (
-        <Segmented
-          weight="sub"
-          aria-label="sort categories by"
-          value={sort}
-          options={options.map((o) => ({ id: o.sort, label: o.label }))}
-          onChange={setSort}
-          className="LedgerStats__sort"
-        />
-      )}
       {note && <p className="LedgerStats__note">{note}</p>}
       {sort === "pace" && (
         <p className="LedgerStats__note">
@@ -645,7 +664,7 @@ const BudgetSection = ({
     >
       <SectionLabel
         count={<span className="keep-case">{currency}</span>}
-        aside={<SectionLabel.Action onClick={onEdit}>edit</SectionLabel.Action>}
+        aside={<EditBudgetAction onClick={onEdit} />}
       >
         budget
       </SectionLabel>

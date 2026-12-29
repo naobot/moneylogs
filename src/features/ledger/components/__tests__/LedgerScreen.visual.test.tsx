@@ -655,9 +655,23 @@ describe("financial log screen (visual)", () => {
       ...c.querySelectorAll('[aria-label="Categories"] .LedgerStats__shares__track'),
     ].map((t) => t.getBoundingClientRect().width);
     expect(new Set(tracks).size).toBe(1);
-    // Categories: "manage" opens the window; the sort sits under the label.
-    expect(c.querySelector('[aria-label="Categories"] .SectionLabel__action')!.textContent).toBe(
-      "manage",
+    // Categories: as day by day, the sort sits at the label's right (an inline select on
+    // a phone, tabs wider), beside a pencil that opens the categories window, as the
+    // budget's does. Nothing truncates.
+    const catLabel = c.querySelector('[aria-label="Categories"] .SectionLabel')!;
+    expect(catLabel.querySelector(".SectionLabel__aside .InlineSelect")).not.toBeNull();
+    expect(c.querySelector(".LedgerStats .Segmented.SectionTabs")).toBeNull();
+    expect(catLabel.querySelector(".SectionLabel__action")!.getAttribute("aria-label")).toBe(
+      "manage categories",
+    );
+    expect(
+      c.querySelector('[aria-label="Budget"] .SectionLabel__action')!.getAttribute("aria-label"),
+    ).toBe("edit budgets");
+    const catName = catLabel.querySelector(".SectionLabel__name")!;
+    expect(catName.scrollWidth).toBe(catName.clientWidth);
+    // …and the select shares the name's row.
+    expect(catLabel.querySelector(".InlineSelect")!.getBoundingClientRect().top).toBeLessThan(
+      catName.getBoundingClientRect().bottom,
     );
     // A sublog's row has a note instead of a bar.
     expect(c.querySelector(".LedgerStats__shares__note--long")!.textContent).toBe(
@@ -923,6 +937,13 @@ describe("financial log screen (visual)", () => {
     expect(
       getComputedStyle(c.querySelector(".LedgerStats__shares__note--short")!).display,
     ).not.toBe("none");
+    // Wider than a phone, the sorts are tabs, each the same height over its rule.
+    const tabs = ["Categories", "Day by day"].map((name) => {
+      const section = c.querySelector(`[aria-label="${name}"]`)!;
+      const rule = section.querySelector(".SectionLabel")!.getBoundingClientRect().bottom;
+      return rule - section.querySelector(".Segmented.SectionTabs")!.getBoundingClientRect().bottom;
+    });
+    expect(tabs[0]).toBe(tabs[1]);
     await v.snapshot("financial log stats wide");
   });
 

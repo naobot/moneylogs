@@ -59,6 +59,8 @@ type SectionLabelActionProps = {
   withIcon?: boolean;
   "aria-label"?: string;
   "aria-expanded"?: boolean;
+  /** The tooltip, for an icon-only action (its words go in `aria-label` too). */
+  title?: string;
 };
 
 /** A section's one text action ("edit", "manage", "see all 9"): caps, 44px tall. */

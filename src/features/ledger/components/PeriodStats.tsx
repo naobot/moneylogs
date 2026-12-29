@@ -37,7 +37,7 @@ import StatsSummary from "./StatsSummary";
 import SpendingChart from "@/features/moneylog/components/LogsSummary/SpendingChart";
 import Totals from "./Totals";
 import ShareActions from "./ShareActions";
-import { CategorySection } from "./LedgerStats";
+import { CategorySection, EditBudgetAction } from "./LedgerStats";
 import { useSublogLinks } from "@/features/ledger/sublogs/useSublogLinks";
 import FixedCostsSwitch from "./FixedCostsSwitch";
 import {
@@ -312,7 +312,7 @@ const PeriodBudgetSection = ({
     >
       <SectionLabel
         count={<span className="keep-case">{currency}</span>}
-        aside={<SectionLabel.Action onClick={onEdit}>edit</SectionLabel.Action>}
+        aside={<EditBudgetAction onClick={onEdit} />}
       >
         budget
       </SectionLabel>

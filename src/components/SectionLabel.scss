@@ -87,6 +87,22 @@
     }
   }
 
+  // Tabs at the right (day by day's graph type, the categories' sort): when they don't
+  // fit beside the name, they drop under it, flush right, instead of cutting the name.
+  &:has(.Segmented) {
+    flex-wrap: wrap;
+    row-gap: var(--gap-inside);
+
+    .SectionLabel__name {
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+
+    .SectionLabel__aside {
+      margin-left: auto;
+    }
+  }
+
   // Today's day header: the one black bar per list.
   &--today {
     align-items: center;
