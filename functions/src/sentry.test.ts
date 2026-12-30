@@ -18,6 +18,7 @@ beforeAll(async () => {
   // sentry.ts turns itself off under Vitest; switch it on for these tests only.
   vi.stubEnv("VITEST", "");
   vi.stubEnv("FUNCTIONS_EMULATOR", "");
+  vi.stubEnv("K_SERVICE", "deletelog");
   sentry = await import("./sentry");
   vi.unstubAllEnvs();
   // The suite clears mocks between tests, so keep what the import did.
@@ -29,6 +30,21 @@ beforeEach(() => {
   flush.mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+describe("where Sentry is on", () => {
+  it("only in Google's cloud, never in the emulator, under tests or a local load", () => {
+    expect(sentry.sentryEnabled({ K_SERVICE: "deletelog" })).toBe(true);
+    // A script or `node -e "require('./lib')"` on a laptop, and `firebase deploy` reading
+    // the triggers: no K_SERVICE.
+    expect(sentry.sentryEnabled({})).toBe(false);
+    expect(sentry.sentryEnabled({ K_SERVICE: "" })).toBe(false);
+    // The emulator sets K_SERVICE as well.
+    expect(sentry.sentryEnabled({ K_SERVICE: "deletelog", FUNCTIONS_EMULATOR: "true" })).toBe(
+      false,
+    );
+    expect(sentry.sentryEnabled({ K_SERVICE: "deletelog", VITEST: "true" })).toBe(false);
+  });
 });
 
 describe("Sentry in Cloud Functions", () => {
