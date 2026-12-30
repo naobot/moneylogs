@@ -6,12 +6,21 @@ import { InvocationContext, invocationContext, shouldReport } from "./sentryPlan
 /**
  * Sentry for Cloud Functions. Events go to the same project as the web app (the DSN is
  * public; it's in the web bundle too), tagged `runtime: functions` so they can be told apart.
- * Off in the emulator and under tests.
+ * Off outside Google's cloud, in the emulator and under tests.
  */
 const DSN =
   "https://0e984f575ce18cc4c1dc79cfa56e845e@o4511585490239488.ingest.us.sentry.io/4511585495744512";
 
-const enabled = process.env.FUNCTIONS_EMULATOR !== "true" && !process.env.VITEST;
+/**
+ * On only in Google's cloud, where Cloud Run sets K_SERVICE. Loading the code anywhere else
+ * (a script, `node -e "require('./lib')"`, `firebase deploy` reading the triggers) must not
+ * report: a local load without FIREBASE_CONFIG throws at the storage trigger, and that
+ * reached Sentry as MONEYLOGS-1V. The emulator sets K_SERVICE too, so it stays excluded.
+ */
+export const sentryEnabled = (env: Record<string, string | undefined>) =>
+  !!env.K_SERVICE && env.FUNCTIONS_EMULATOR !== "true" && !env.VITEST;
+
+const enabled = sentryEnabled(process.env);
 
 if (enabled) {
   Sentry.init({
