@@ -490,14 +490,16 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
     ...friendsByEnd.filter((f) => !f.isNew),
   ].slice(0, MAX_FRIENDS_SHOWN);
 
-  // The biggest single spend, rent and bills aside.
+  // The biggest single spend, rent and bills aside: by the person's own share of it, as
+  // every other figure here is, so half a 200 dinner is a 100 spend (PR #481 review).
   let biggest: YearReview["biggestEntry"] = null;
   for (const e of everyday) {
-    if (e.currency !== main || isCredit(e) || ownSpend(e) === 0) continue;
-    if (biggest && e.amount <= biggest.amount) continue;
+    if (e.currency !== main || isCredit(e)) continue;
+    const share = ownSpend(e);
+    if (share <= 0 || (biggest && share <= biggest.amount)) continue;
     const category = ledgers.get(e.ledgerId)?.categories.find((c) => c.id === e.categoryId);
     biggest = {
-      amount: e.amount,
+      amount: share,
       note: e.note?.trim() || null,
       date: e.date,
       category: category?.name ?? e.categoryId,
