@@ -534,6 +534,42 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
     }
   }
 
+  // Who paid (split costs, Dec 2026): a line of its own under the date (and any chip).
+  &__fields--paid {
+    grid-template-areas:
+      "date fold"
+      "paid paid"
+      "category amount"
+      "note note"
+      "actions actions";
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-template-areas:
+        "date date fold"
+        "paid paid paid"
+        "category amount amount"
+        "note note actions";
+    }
+  }
+
+  &__fields--repeat.EntryForm__fields--paid {
+    grid-template-areas:
+      "date fold"
+      "repeat repeat"
+      "paid paid"
+      "category amount"
+      "note note"
+      "actions actions";
+
+    @media (min-width: calc(constants.$breakpoint-sm + 1px)) {
+      grid-template-areas:
+        "date repeat fold"
+        "paid paid paid"
+        "category amount amount"
+        "note note actions";
+    }
+  }
+
   // Editing an entry in a wide list: one row, like the row it replaces.
   @media (min-width: constants.$breakpoint-xl) {
     &--edit .EntryForm__fields {
@@ -546,6 +582,20 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
       grid-template-areas:
         "date category amount note actions"
         "repeat repeat repeat repeat .";
+    }
+
+    // Who paid: its line under the row, after any chip.
+    &--edit .EntryForm__fields--paid {
+      grid-template-areas:
+        "date category amount note actions"
+        "paid paid paid paid .";
+    }
+
+    &--edit .EntryForm__fields--repeat.EntryForm__fields--paid {
+      grid-template-areas:
+        "date category amount note actions"
+        "repeat repeat repeat repeat ."
+        "paid paid paid paid .";
     }
   }
 
@@ -569,6 +619,11 @@ $category-panes: minmax(0, 1.25fr) minmax(0, 1fr);
 
     &--note {
       grid-area: note;
+    }
+
+    &--paid {
+      grid-area: paid;
+      align-self: center;
     }
   }
 

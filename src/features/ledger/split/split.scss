@@ -226,3 +226,31 @@
     font-weight: 700;
   }
 }
+
+// Who paid, in the entry form (split costs, Dec 2026): "paid by [you ▾] · [half each ▾]"
+// on the ground of the form, inline selects you choose from, then what it means for you.
+.PaidByLine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  &__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--gap-inside);
+    min-width: 0;
+  }
+
+  &__label,
+  &__dot {
+    color: var(--ink-muted);
+  }
+
+  &__effect {
+    margin: 0;
+    font-size: var(--phone-caption);
+    color: var(--ink-muted);
+  }
+}

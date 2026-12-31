@@ -8,6 +8,7 @@ import {
   LedgerEntryInput,
 } from "@/types/ledger";
 import { spendingEffect } from "../../functions/src/ledgerAggregate";
+import type { SplitLog } from "../../functions/src/splitPlan";
 import { orderCurrencies } from "@/utils/currency";
 import { INCOME_CATEGORY, monthKeyOf } from "@/utils/ledger";
 import { formatDate } from "@/utils/dateFormat";
@@ -130,15 +131,17 @@ export const sumByCurrency = (
 
 /**
  * Net spending per currency, as the month's totals count it: refunds come off, income is
- * left out. A day of only income has no currencies.
+ * left out, a split expense counts its members' shares (with the log's split settings, as
+ * the server counts it: spendingEffect). A day of only income has no currencies.
  */
 export const netSpendingByCurrency = (
   entries: ReadonlyArray<Pick<LedgerEntry, "amount" | "currency" | "categoryId" | "kind">>,
+  log?: SplitLog | null,
 ): CurrencyAmounts =>
   sumByCurrency(
     entries
-      .filter((e) => spendingEffect(e) !== 0)
-      .map((e) => ({ currency: e.currency, amount: spendingEffect(e) })),
+      .map((e) => ({ currency: e.currency, amount: spendingEffect(e, log) }))
+      .filter((e) => e.amount !== 0),
   );
 
 /** "+1,200 JPY" for money in, "1,200 JPY" for spending. */
@@ -165,9 +168,13 @@ export type EntryDay<T> = {
   subtotals: CurrencyAmounts;
 };
 
-/** Group entries into days (newest first), each with per-currency subtotals. */
+/**
+ * Group entries into days (newest first), each with per-currency subtotals (counted with
+ * the log's split settings, when it has any: netSpendingByCurrency).
+ */
 export const groupEntriesByDay = <T extends LedgerEntry>(
   entries: ReadonlyArray<T>,
+  log?: SplitLog | null,
 ): EntryDay<T>[] => {
   const days: EntryDay<T>[] = [];
   for (const entry of sortEntries(entries)) {
@@ -183,7 +190,7 @@ export const groupEntriesByDay = <T extends LedgerEntry>(
     }
     day.entries.push(entry);
   }
-  for (const day of days) day.subtotals = netSpendingByCurrency(day.entries);
+  for (const day of days) day.subtotals = netSpendingByCurrency(day.entries, log);
   return days;
 };
 

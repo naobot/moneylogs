@@ -95,6 +95,7 @@ describe("splitting an entry", () => {
   const splitButton = () => container.querySelector<HTMLButtonElement>(".EntryForm__splitButton");
   const openSheet = () => act(() => splitButton()!.click());
   const chip = () => container.querySelector(".EntryForm__splitChip");
+  const paidLine = () => container.querySelector(".PaidByLine");
   const sheet = () => document.querySelector(".SplitSheet");
   const button = (text: string) =>
     [...document.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -133,10 +134,22 @@ describe("splitting an entry", () => {
     expect(onSubmit.mock.calls[0][0].split).toEqual(logged);
   });
 
-  it("offers just mine only when you paid", () => {
+  it("offers all mine when someone else paid, and keeps it", async () => {
     edit({ ...lunch, paidBy: MUM });
     openSheet();
     expect(sheet()?.textContent).not.toContain("just mine");
+    const allMine = [...document.querySelectorAll<HTMLLabelElement>(".SplitSheet .Check")].find(
+      (l) => l.textContent?.includes("all mine · Mum paid for you"),
+    )!;
+    act(() => allMine.querySelector("input")!.click());
+    expect(sheet()?.querySelector(".SplitSheet__effect")?.textContent).toContain(
+      "You owe Mum 90 CAD. All of it counts as your Food spending.",
+    );
+    act(() => button("done").click());
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.paidBy).toBe(MUM);
+    expect(input.split).toEqual({ parts: { me: 1 }, mode: "mine" });
   });
 
   it("closes only the sheet on Escape, not the edit", () => {
@@ -214,7 +227,7 @@ describe("splitting an entry", () => {
   it("names a payer who has since been removed from the log", () => {
     const OLD = "p-old0000001";
     edit({ ...lunch, paidBy: OLD }, { ...trip, nameOf: (id) => (id === OLD ? "Gran" : "someone") });
-    expect(chip()?.textContent).toContain("Gran paid");
+    expect(paidLine()?.textContent).toContain("Gran");
     openSheet();
     expect(combobox(OLD).textContent).toContain("Gran");
     expect(sheet()?.querySelector(".SplitSheet__effect")?.textContent).toContain("Gran");
@@ -246,11 +259,53 @@ describe("splitting an entry", () => {
   const typeName = (name: string) =>
     change(document.querySelector<HTMLInputElement>(".SplitSheet__add input")!, name);
 
-  it("shows only [÷] for an entry on the log's split, and no paid by or chip", () => {
+  it("shows [÷] and paid by you for an entry on the log's split, and no chip", () => {
     edit({ ...lunch, split: { parts: { me: 2, sam: 1 }, mode: "default" } });
     expect(splitButton()?.getAttribute("aria-pressed")).toBe("false");
     expect(chip()).toBeNull();
-    expect(container.textContent).not.toContain("paid by");
+    expect(paidLine()?.textContent).toContain("paid by");
+    expect(combobox("")?.textContent).toContain("you");
+    expect(container.querySelector('[aria-label="how much was yours"]')).toBeNull();
+  });
+
+  it("has no paid by line in a log with nobody else who could have paid", () => {
+    edit(
+      lunch,
+      alone(async () => "p-x"),
+    );
+    expect(splitButton()).not.toBeNull();
+    expect(paidLine()).toBeNull();
+  });
+
+  it("logs what someone else paid from the paid by line: half each, then all mine", async () => {
+    const solo: EntrySplitting = {
+      log: { split: { on: true, since: "2026-12-05" }, memberUids: ["me"], peopleIds: [MUM] },
+      participants: [trip.participants[0], trip.participants[2]],
+      you: "me",
+      nameOf: trip.nameOf,
+    };
+    edit({ ...lunch, amount: "30" }, solo);
+    pick("", MUM);
+    expect(combobox("default").textContent).toContain("half each");
+    expect(paidLine()?.querySelector(".PaidByLine__effect")?.textContent).toBe(
+      "You owe Mum 15 CAD. Your 15 CAD counts as your Food spending.",
+    );
+    expect(chip()).toBeNull();
+    pick("default", "mine");
+    expect(paidLine()?.querySelector(".PaidByLine__effect")?.textContent).toBe(
+      "You owe Mum 30 CAD. All of it counts as your Food spending.",
+    );
+    await submit();
+    const input = onSubmit.mock.calls[0][0];
+    expect(input.paidBy).toBe(MUM);
+    expect(input.split).toEqual({ parts: { me: 1 }, mode: "mine" });
+  });
+
+  it("opens the split sheet on who paid from paid by · someone new…", () => {
+    edit(lunch, { ...trip, addPerson: async () => "p-gran000001" });
+    pick("", "__someone_new");
+    expect(document.querySelector(".SplitSheet__add")?.textContent).toContain("who paid?");
+    act(() => button("cancel").click());
   });
 
   it("says a split picked by hand in a chip, and its × goes back to the default", async () => {
@@ -266,7 +321,8 @@ describe("splitting an entry", () => {
   it("says who paid and what you owe them", () => {
     edit({ ...lunch, paidBy: MUM });
     // The log's 2 : 1 between you and Sam: your 60 of the 90.
-    expect(chip()?.textContent).toContain("Mum paid · you owe 60 CAD");
+    expect(paidLine()?.textContent).toContain("You owe Mum 60 CAD.");
+    expect(chip()).toBeNull();
   });
 
   it("offers no [÷] in a log with nobody else and no way to add them", () => {
@@ -286,7 +342,7 @@ describe("splitting an entry", () => {
     // Named straight away, before the log's snapshot has them.
     expect(combobox("p-gran000001").textContent).toContain("Gran");
     act(() => button("done").click());
-    expect(chip()?.textContent).toContain("Gran paid");
+    expect(paidLine()?.textContent).toContain("Gran");
     await submit();
     expect(onSubmit.mock.calls[0][0].paidBy).toBe("p-gran000001");
   });

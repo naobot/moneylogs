@@ -6,6 +6,8 @@ import {
   withPersonRestored,
   entrySplitMark,
   splitMarkWords,
+  defaultChoiceLabel,
+  paidByChoice,
   paidByEffect,
   paymentWords,
   sheetError,
@@ -270,8 +272,44 @@ describe("entry rows", () => {
   });
 
   it("explains paid by", () => {
-    expect(paidByEffect("Mum", 4500, 9000, "JPY")).toMatch(/^You owe Mum 4,500 JPY\./);
+    expect(paidByEffect("Mum", 4500, 9000, "JPY")).toBe(
+      "You owe Mum 4,500 JPY. Your 4,500 JPY counts as your spending.",
+    );
+    expect(paidByEffect("Mum", 4500, 9000, "JPY", "food")).toBe(
+      "You owe Mum 4,500 JPY. Your 4,500 JPY counts as your food spending.",
+    );
+    expect(paidByEffect("Mum", 9000, 9000, "JPY", "food")).toBe(
+      "You owe Mum 9,000 JPY. All of it counts as your food spending.",
+    );
     expect(paidByEffect("Mum", 0, 9000, "JPY")).toMatch(/not your spending/);
+    expect(paidByEffect("Mum", 0, 0, "JPY")).toMatch(/^Mum paid\. You'll owe them your share/);
+  });
+
+  it("says what the paid-by line's split is", () => {
+    expect(paidByChoice(null)).toBe("default");
+    expect(paidByChoice({ parts: { a: 1 }, mode: "default" })).toBe("default");
+    expect(paidByChoice({ parts: { a: 1 }, mode: "mine" })).toBe("mine");
+    expect(paidByChoice({ parts: { a: 2, b: 1 }, mode: "shares" })).toBe("custom");
+    const ps = [
+      { id: "me", you: true },
+      { id: "p-mum0000001", you: false },
+      { id: "sam", you: false },
+    ];
+    expect(defaultChoiceLabel({ me: 1, "p-mum0000001": 1 }, ps)).toBe("half each");
+    expect(defaultChoiceLabel({ me: 1, "p-mum0000001": 1, sam: 1 }, ps)).toBe("equal · 3 ways");
+    expect(defaultChoiceLabel({ me: 2, sam: 1 }, ps)).toBe("the usual split");
+    expect(defaultChoiceLabel({ me: 1 }, ps)).toBe("all mine");
+    expect(defaultChoiceLabel({ sam: 1 }, ps)).toBe("none of it mine");
+  });
+
+  it("marks an entry someone else paid that's all the logger's as all theirs", () => {
+    const entry = {
+      authorUid: "alice",
+      paidBy: "p-mum0000001",
+      split: { parts: { alice: 1 }, mode: "mine" as const },
+    };
+    expect(splitMarkWords(entry, "alice", "Alice")).toBe("all mine");
+    expect(splitMarkWords(entry, "bob", "Alice")).toBe("all Alice's");
   });
 });
 

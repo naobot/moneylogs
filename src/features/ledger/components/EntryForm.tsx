@@ -25,10 +25,14 @@ import Switch from "@/components/Switch";
 import NoteInput from "./NoteInput";
 import EntryBadge from "./EntryBadge";
 import SplitSheet from "@/features/ledger/split/SplitSheet";
+import PaidByLine from "@/features/ledger/split/PaidByLine";
 import {
   cleanParts,
+  defaultChoiceLabel,
   defaultParts,
   entryShares,
+  paidByChoice,
+  paidByEffect,
   type Participant,
   partsLabel,
   splitChipLabel,
@@ -242,13 +246,14 @@ const EntryFormFields = ({
       const on = splitting?.log.split?.on === true;
       const counts = on && !(splitting.log.split?.since && next.date < splitting.log.split.since);
       if (moved && counts && next.split?.mode === "default") next.split = null;
-      // "Just mine" means you paid and nobody owes you: someone else paying undoes it
-      // (PR #420 review).
-      if (next.paidBy && next.split?.mode === "mine") next.split = null;
+      // "Just mine" stays whoever paid: someone else paying for what's all yours means you
+      // owe them all of it (split costs, Dec 2026).
       return next;
     });
   };
   const [splitOpen, setSplitOpen] = useState(false);
+  // The split sheet opened from "paid by · someone new…": straight to who paid.
+  const [splitAddingPayer, setSplitAddingPayer] = useState(false);
   // People added from the split sheet, named before the log's snapshot brings them.
   const [justAdded, setJustAdded] = useState<ReadonlyArray<Participant>>([]);
   const addPerson = async (name: string) => {
@@ -409,16 +414,62 @@ const EntryFormFields = ({
           : `${category?.name ?? "This category"} uses the log's split: ${logLabel}.`;
     return { parts, note };
   };
-  // Who paid or a split picked by hand: said in a chip beside the date, like a repeat.
-  // A default split (a stamped one included) is how every entry in the log goes.
+  // Who paid, on a line of its own once there's someone else who could have (split costs,
+  // Dec 2026): money in is never paid by someone else.
+  const showPaidBy = showSplit && !credit && payerOptions.length > 0;
+  // Who paid or a split picked by hand: said in a chip beside the date, like a repeat,
+  // unless the paid-by line already says it. A default split (a stamped one included) is
+  // how every entry in the log goes.
   const custom = !!values.split && values.split.mode !== "default";
   const splitSet = showSplit && (!!payer || custom);
+  const splitChip = splitSet && (payer ? !showPaidBy : true);
   const splitParts = values.split?.parts ?? defaultFor(values.paidBy).parts;
   // Someone else paid: what you owe them, the point of naming them.
   const yourShare =
     payer && input.amount > 0
       ? (entryShares(input.amount, cleanParts(splitParts), input.currency)[splitting!.you] ?? 0)
       : 0;
+  const paidByLine = showPaidBy && (
+    <div className="EntryForm__cell EntryForm__cell--paid">
+      <PaidByLine
+        paidBy={values.paidBy}
+        payers={payerOptions}
+        onPaidBy={(paidBy) => set({ paidBy })}
+        onSomeoneNew={
+          canAddPerson
+            ? () => {
+                setSplitAddingPayer(true);
+                setSplitOpen(true);
+              }
+            : undefined
+        }
+        choice={paidByChoice(values.split)}
+        defaultLabel={defaultChoiceLabel(defaultFor(values.paidBy).parts, participants)}
+        customLabel={
+          custom
+            ? splitChipLabel(values.split, splitParts, input.amount, values.currency, participants)
+            : undefined
+        }
+        onChoice={(choice) => {
+          if (choice === "custom") setSplitOpen(true);
+          else if (choice === "mine")
+            set({ split: { parts: { [splitting!.you]: 1 }, mode: "mine" } });
+          else set({ split: null });
+        }}
+        effect={
+          payer
+            ? paidByEffect(
+                payer.name ?? "they",
+                yourShare,
+                input.amount,
+                values.currency,
+                category?.name,
+              )
+            : undefined
+        }
+      />
+    </div>
+  );
   const splitWords = !splitSet
     ? ""
     : payer
@@ -540,7 +591,8 @@ const EntryFormFields = ({
     >
       <div
         className={cx("EntryForm__fields", {
-          "EntryForm__fields--repeat": repeatSet || splitSet,
+          "EntryForm__fields--repeat": repeatSet || splitChip,
+          "EntryForm__fields--paid": !!paidByLine,
         })}
       >
         {/* The date as text: a tap opens the OS calendar (PR #336 review). */}
@@ -584,7 +636,7 @@ const EntryFormFields = ({
             )}
           </div>
         )}
-        {(repeatSet || splitSet) && (
+        {(repeatSet || splitChip) && (
           <div className="EntryForm__chips">
             {repeatSet && (
               // What Add will do besides logging it, in a dotted (waiting) frame.
@@ -633,6 +685,7 @@ const EntryFormFields = ({
             )}
           </div>
         )}
+        {paidByLine}
         <div className="EntryForm__cell EntryForm__cell--category">
           {tip("category")}
           <Select
@@ -738,7 +791,10 @@ const EntryFormFields = ({
       {showSplit && (
         <SplitSheet
           isOpen={splitOpen}
-          onClose={() => setSplitOpen(false)}
+          onClose={() => {
+            setSplitOpen(false);
+            setSplitAddingPayer(false);
+          }}
           split={values.split ?? null}
           paidBy={values.paidBy}
           payers={credit ? undefined : payerOptions}
@@ -749,6 +805,8 @@ const EntryFormFields = ({
           currency={values.currency}
           onAddPerson={canAddPerson ? addPerson : undefined}
           onDone={(split, paidBy) => set({ split, paidBy })}
+          addingPayer={splitAddingPayer}
+          categoryName={category?.name}
         />
       )}
       {repeatFull && (

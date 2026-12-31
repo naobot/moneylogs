@@ -14,6 +14,7 @@ import SplitSheet from "@/features/ledger/split/SplitSheet";
 import { LedgerCategory, LedgerEntry } from "@/types/ledger";
 import { useVisualHarness } from "@/test/visual";
 import type { Participant } from "@/utils/split";
+import type { EntryFormValues } from "@/utils/ledgerEntries";
 import "@/features/ledger/components/Ledger.scss";
 
 const CATEGORIES: LedgerCategory[] = [
@@ -52,7 +53,10 @@ const unfold = (container: HTMLElement) => {
   if (bar) act(() => bar.click());
 };
 
-const addForm = (splitting: EntrySplitting, extra: { paidBy?: string } = {}) => (
+const addForm = (
+  splitting: EntrySplitting,
+  extra: { paidBy?: string; split?: EntryFormValues["split"] } = {},
+) => (
   <div style={{ minHeight: 420 }}>
     <EntryForm
       mode="add"
@@ -100,26 +104,78 @@ describe("splitting an entry (visual)", () => {
     await v.sizes("split sheet · amounts");
   });
 
-  it("the add form, nothing split: only [÷] beside [↻]", async () => {
+  it("the add form, nothing split: [÷] beside [↻], and paid by you", async () => {
     v.render(addForm({ ...personal, addPerson: async () => "p-new0000001" }));
     unfold(v.container);
     expect(v.container.querySelector(".EntryForm__splitButton")).not.toBeNull();
     expect(v.container.querySelector(".EntryForm__splitChip")).toBeNull();
+    expect(v.container.querySelector(".PaidByLine")?.textContent).toContain("paid by");
     await v.sizes("add form · not split");
+  });
+
+  it("the add form with nobody else to have paid: only [÷]", async () => {
+    v.render(
+      addForm({
+        ...personal,
+        log: { ...personal.log, peopleIds: [] },
+        participants: [personal.participants[0]],
+        addPerson: async () => "p-new0000001",
+      }),
+    );
+    unfold(v.container);
+    expect(v.container.querySelector(".EntryForm__splitButton")).not.toBeNull();
+    expect(v.container.querySelector(".PaidByLine")).toBeNull();
+    await v.sizes("add form · nobody else");
   });
 
   it("the add form in a personal log, paid by Mum", async () => {
     v.render(addForm(personal, { paidBy: "p-mum0000001" }));
     unfold(v.container);
-    expect(v.container.querySelector(".EntryForm__splitChip")?.textContent).toContain(
-      "Mum paid · you owe 4,500 JPY",
+    expect(v.container.querySelector(".EntryForm__splitChip")).toBeNull();
+    expect(v.container.querySelector(".PaidByLine__effect")?.textContent).toBe(
+      "You owe Mum 4,500 JPY. Your 4,500 JPY counts as your Food spending.",
     );
     await v.sizes("add form · paid by Mum");
   });
 
-  it("wide: the chip between the date and [÷]", async () => {
+  it("the add form, paid by Mum and all mine", async () => {
+    v.render(
+      addForm(personal, {
+        paidBy: "p-mum0000001",
+        split: { parts: { "uid-me": 1 }, mode: "mine" },
+      }),
+    );
+    unfold(v.container);
+    expect(v.container.querySelector(".PaidByLine__effect")?.textContent).toBe(
+      "You owe Mum 9,000 JPY. All of it counts as your Food spending.",
+    );
+    await v.sizes("add form · paid by Mum, all mine");
+  });
+
+  it("wide: paid by on its own line, under the date and above the fields", async () => {
     await v.viewport({ width: 1440, height: 900 });
     v.render(<div style={{ maxWidth: 800 }}>{addForm(personal, { paidBy: "p-mum0000001" })}</div>);
+    unfold(v.container);
+    await v.settled();
+    const date = v.container.querySelector(".EntryForm__cell--date")!.getBoundingClientRect();
+    const paid = v.container.querySelector(".EntryForm__cell--paid")!.getBoundingClientRect();
+    const category = v.container
+      .querySelector(".EntryForm__cell--category")!
+      .getBoundingClientRect();
+    expect(paid.top).toBeGreaterThanOrEqual(date.bottom - 1);
+    expect(paid.bottom).toBeLessThanOrEqual(category.top + 1);
+    await v.snapshot("add form wide · paid by Mum");
+  });
+
+  it("wide: a split picked by hand, its chip between the date and [÷]", async () => {
+    await v.viewport({ width: 1440, height: 900 });
+    v.render(
+      <div style={{ maxWidth: 800 }}>
+        {addForm(personal, {
+          split: { parts: { "uid-me": 2, "p-mum0000001": 1 }, mode: "shares" },
+        })}
+      </div>,
+    );
     unfold(v.container);
     await v.settled();
     const date = v.container.querySelector(".EntryForm__cell--date")!.getBoundingClientRect();
@@ -127,7 +183,7 @@ describe("splitting an entry (visual)", () => {
     const tools = v.container.querySelector(".EntryForm__tools")!.getBoundingClientRect();
     expect(chip.left).toBeGreaterThanOrEqual(date.right - 1);
     expect(chip.right).toBeLessThanOrEqual(tools.left + 1);
-    await v.snapshot("add form wide · paid by Mum");
+    await v.snapshot("add form wide · custom split");
   });
 
   it("the split sheet with paid by Mum", async () => {
@@ -245,5 +301,51 @@ describe("splitting an entry (visual)", () => {
     expect(text).toContain("just mine");
     expect(text).toContain("÷ custom");
     await v.sizes("entry rows · split marks");
+  });
+
+  it("entry rows in a personal log: each counts your share, the price beside it", async () => {
+    const half = { parts: { "uid-me": 1, "p-mum0000001": 1 }, mode: "equal" as const };
+    const entry = (id: string, fields: Partial<LedgerEntry>) =>
+      ({
+        id,
+        currency: "CAD",
+        categoryId: "food",
+        date: "2026-12-31",
+        month: "2026-12",
+        authorUid: "uid-me",
+        authorName: "Alice",
+        ...fields,
+      }) as LedgerEntry;
+    v.render(
+      <EntryList
+        entries={[
+          entry("a", { amount: 40, note: "lunch", split: half }),
+          entry("b", { amount: 30, note: "ramen", paidBy: "p-mum0000001", split: half }),
+          entry("c", {
+            amount: 24,
+            note: "museum",
+            categoryId: "travel",
+            paidBy: "p-mum0000001",
+            split: { parts: { "uid-me": 1 }, mode: "mine" },
+          }),
+        ]}
+        categories={CATEGORIES}
+        currentUid="uid-me"
+        today="2026-12-31"
+        showAuthors={false}
+        isSavingEdit={false}
+        isDeleting={false}
+        onEdit={async () => {}}
+        onDelete={async () => {}}
+        splitting={personal}
+      />,
+    );
+    const rows = [...v.container.querySelectorAll(".EntryList__row")].map((r) => r.textContent);
+    expect(rows.find((r) => r?.includes("lunch"))).toContain("of 40 CAD");
+    expect(rows.find((r) => r?.includes("lunch"))).toContain("20 CAD");
+    expect(rows.find((r) => r?.includes("ramen"))).toContain("paid by Mum · of 30 CAD");
+    expect(rows.find((r) => r?.includes("museum"))).toContain("paid by Mum · all mine");
+    expect(v.container.querySelector(".EntryList__day")?.textContent).toContain("59 CAD");
+    await v.sizes("entry rows · your share");
   });
 });
