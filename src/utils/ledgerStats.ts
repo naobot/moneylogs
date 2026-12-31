@@ -10,6 +10,7 @@ import {
   everydayByCategory,
   MonthAggregate,
 } from "../../functions/src/ledgerAggregate";
+import type { SplitLog } from "../../functions/src/splitPlan";
 import {
   budgetLines,
   budgetPace,
@@ -22,9 +23,15 @@ export { needsLastMonth } from "../../functions/src/ledgerBudget";
 
 export type { MonthAggregate };
 
-/** Aggregate loaded entries exactly the way the backend builds month documents. */
-export const aggregateEntries = (entries: ReadonlyArray<LedgerEntry>): MonthAggregate =>
-  aggregateMonth(entries);
+/**
+ * Aggregate loaded entries exactly the way the backend builds month documents. With the
+ * log's split settings (splitLogOf), an entry not stamped yet counts by the default split,
+ * as the server will count it.
+ */
+export const aggregateEntries = (
+  entries: ReadonlyArray<LedgerEntry>,
+  log?: SplitLog | null,
+): MonthAggregate => aggregateMonth(entries, { log });
 
 /** Currencies by number of entries (most first), ties in the standard picker order. */
 export const currenciesByUse = (

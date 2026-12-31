@@ -13,7 +13,7 @@ import type { Currency } from "@/types/user";
 import { track } from "@/utils/analytics";
 import {
   type BalanceRow,
-  cashWords,
+  paymentSpendingWords,
   directionOf,
   type Net,
   paymentSides,
@@ -54,8 +54,7 @@ type SettleSheetProps = {
 /**
  * Record a payment (split costs; mockup SettleSheet): someone paid you back or lent you
  * money, or you paid them. It's an entry under "loans & paybacks" with `from` and `to`, so
- * it shows in the list and counts as cash: paying is spending, being paid back comes off
- * it. Opened on a saved one, it edits or deletes it (only its author gets here).
+ * it shows in the list. It's never spending: it only changes what's owed. Opened on a saved one, it edits or deletes it (only its author gets here).
  */
 export const SettleSheet = ({ start, onClose, ...rest }: SettleSheetProps) => {
   // A save or delete in flight holds the sheet open (×, Escape, backdrop), as other
@@ -258,7 +257,7 @@ const SettleForm = ({
           />
         </div>
         <p className="SettleSheet__note">
-          {cashWords(direction)}
+          {paymentSpendingWords(direction)}
           {otherRow?.standing === "member" && ` ${otherName} gets a notification.`}
         </p>
         {failed && <p className="error-message">Couldn't save it. Nothing changed: try again.</p>}

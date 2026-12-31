@@ -192,7 +192,9 @@ export const yearReviewFor = async ({
       date: d.get("date") as string,
       ...(typeof d.get("kind") === "string" ? { kind: d.get("kind") as string } : {}),
       ...(typeof d.get("note") === "string" ? { note: d.get("note") as string } : {}),
+      authorUid: uid,
       ...(typeof d.get("paidBy") === "string" ? { paidBy: d.get("paidBy") as string } : {}),
+      ...(d.get("split") ? { split: d.get("split") as unknown } : {}),
       ...(typeof d.get("scheduleId") === "string"
         ? { scheduleId: d.get("scheduleId") as string }
         : {}),

@@ -34,6 +34,7 @@ import {
 } from "./ledgerRollup";
 import { MonthAggregate } from "./ledgerAggregate";
 import { freshMonth } from "./ledgerRepair";
+import { splitLogOf } from "./splitPlan";
 import { reportError, withSentry, withSentryCall } from "./sentry";
 import { callerUserDoc, inbox } from "./friends";
 
@@ -108,6 +109,7 @@ const syncRollup = (
       (parent.get("memberUids") as string[] | undefined) ?? [],
       data.categoryId,
       childFixedIds(child),
+      splitLogOf(child.data()),
     );
     if (rollup.entryCount === 0) {
       if (existing.exists) tx.delete(rollupRef);
@@ -240,7 +242,13 @@ export const readMonthsFromEntries = async (
       }
       for (const [month, list] of byMonth) {
         if (month < link.since || frozenLive.has(`${linkId}__${month}`)) continue;
-        const rollup = rollupFor(list, parentMembers, link.categoryId, childFixedIds(child));
+        const rollup = rollupFor(
+          list,
+          parentMembers,
+          link.categoryId,
+          childFixedIds(child),
+          splitLogOf(child.data()),
+        );
         if (rollup.entryCount > 0)
           add(month, { month, linkId, categoryId: link.categoryId, ...rollup });
       }
@@ -257,7 +265,7 @@ export const readMonthsFromEntries = async (
     const own = entriesByMonth.get(month) ?? [];
     const rollups = rollupsByMonth.get(month) ?? [];
     if (!own.length && !rollups.length) continue;
-    out.set(month, freshMonth(own, rollups));
+    out.set(month, freshMonth(own, rollups, splitLogOf(ledger.data())));
   }
   return out;
 };
@@ -405,6 +413,7 @@ export const detachSublog = async (
         memberUids,
         data.categoryId,
         childFixedIds(child),
+        splitLogOf(child.data()),
       );
       if (rollup.entryCount > 0) {
         tx.set(rollupRef(month), {

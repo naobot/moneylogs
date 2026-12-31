@@ -16,6 +16,7 @@ import {
   isOneOff,
   isPayment,
   spendingEffect,
+  spendingOf,
 } from "./ledgerAggregate";
 import { DEFAULT_FIXED_IDS } from "./ledgerBudget";
 import { NoteHabit, topHabits } from "./noteKeywords";
@@ -43,8 +44,9 @@ export const FINAL_REVIEW_CACHE_MS = 24 * 60 * 60 * 1000;
  * rebuilt (isCacheFresh) rather than served without the new fields.
  * 2: fixed costs kept out of the everyday stats (fixedSpend).
  * 3: categoriesWithFixed, the categories again with fixed costs counted.
+ * 4: split costs count the person's share of what they logged, whoever paid.
  */
-export const REVIEW_PLAN_VERSION = 3;
+export const REVIEW_PLAN_VERSION = 4;
 
 /** How many top categories, habits and shared logs the review keeps. */
 export const TOP_CATEGORIES = 5;
@@ -79,6 +81,13 @@ export type ReviewLedger = {
   entriesInYear: number | null;
 };
 
+/**
+ * What an entry the person logged did to their own spending: their share of it, whoever
+ * paid (split costs, Dec 2026). A payment is none.
+ */
+const ownSpend = (e: ReviewEntry): number =>
+  e.authorUid ? spendingOf(e, e.authorUid) : spendingEffect(e);
+
 export type ReviewEntry = {
   ledgerId: string;
   amount: number;
@@ -87,8 +96,12 @@ export type ReviewEntry = {
   kind?: string;
   date: string; // YYYY-MM-DD
   note?: string;
-  /** Split costs: a person without an account paid it, so it isn't the user's spending. */
+  /** Split costs: someone without an account paid it. */
   paidBy?: string;
+  /** Who logged it: the person the review is for. */
+  authorUid?: string;
+  /** Split costs: the split it was stamped with, so the person's share counts (ownSpend). */
+  split?: unknown;
   /** A scheduled payment's entry: a fixed cost, whatever its category. */
   scheduleId?: string;
   /** "Don't count in my budget": a one-off is everyday spending even in a fixed category. */
@@ -294,8 +307,8 @@ export const mainCurrencyOf = (
 ): string | null => {
   const counts = new Map<string, number>();
   for (const e of entries) {
-    // Only what was theirs to spend: a cost someone else paid picks no currency (PR #420).
-    if (isIncome(e) || isCredit(e) || spendingEffect(e) === 0) continue;
+    // Only what was theirs to spend: a cost with no share of theirs picks no currency.
+    if (isIncome(e) || isCredit(e) || ownSpend(e) === 0) continue;
     counts.set(e.currency, (counts.get(e.currency) ?? 0) + 1);
   }
   if (defaultCurrency && counts.has(defaultCurrency)) return defaultCurrency;
@@ -356,10 +369,10 @@ const rankCategories = (
       entryCount: 0,
       fixed: false,
     };
-    row.amount = round2(row.amount + spendingEffect(e));
-    // Counted as the amount is: a cost someone else paid is in neither (#422).
-    if (!isCredit(e) && spendingEffect(e) !== 0) row.entryCount += 1;
-    if (isFixed(e) && spendingEffect(e) !== 0) row.fixed = true;
+    row.amount = round2(row.amount + ownSpend(e));
+    // Counted as the amount is: a cost with no share of theirs is in neither.
+    if (!isCredit(e) && ownSpend(e) !== 0) row.entryCount += 1;
+    if (isFixed(e) && ownSpend(e) !== 0) row.fixed = true;
     categories.set(key, row);
   }
   const spent = [...categories.values()].filter((c) => c.amount > 0);
@@ -382,7 +395,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   // Rent and bills say little about habits: the stats below are about everyday spending.
   const everyday = entries.filter((e) => !isFixed(e));
   let fixedSpend = 0;
-  for (const e of entries) if (e.currency === main && isFixed(e)) fixedSpend += spendingEffect(e);
+  for (const e of entries) if (e.currency === main && isFixed(e)) fixedSpend += ownSpend(e);
   fixedSpend = round2(fixedSpend);
 
   // Totals and income per currency.
@@ -390,7 +403,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   const income: ReviewAmounts = {};
   for (const e of entries) {
     if (isIncome(e)) income[e.currency] = round2((income[e.currency] ?? 0) + e.amount);
-    else totals[e.currency] = round2((totals[e.currency] ?? 0) + spendingEffect(e));
+    else totals[e.currency] = round2((totals[e.currency] ?? 0) + ownSpend(e));
   }
   const totalList = Object.entries(totals)
     .map(([currency, amount]) => ({ currency, amount }))
@@ -409,13 +422,13 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   for (const e of entries) {
     const m = Number(e.date.slice(5, 7)) - 1;
     monthEntryCounts[m] += 1;
-    // A cost someone else paid is logging, not spending: it counts above, not below
-    // (PR #420 review). Nor is a fixed cost a sign of a busy month or day.
-    if (isIncome(e) || typeof e.paidBy === "string" || isFixed(e)) continue;
+    // Only what was their spending (their share, whoever paid) counts below; anything
+    // else is logging, counted above. Nor is a fixed cost a sign of a busy month or day.
+    if (isIncome(e) || ownSpend(e) === 0 || isFixed(e)) continue;
     weekdayCounts[weekdayOf(e.date)] += 1;
     if (e.currency !== main) continue;
     monthSpendCounts[m] += 1;
-    const effect = spendingEffect(e);
+    const effect = ownSpend(e);
     months[m] = round2(months[m] + effect);
     if (weekdayOf(e.date) >= 5) weekendSpend += effect;
   }
@@ -480,7 +493,7 @@ export const buildYearReview = (input: YearReviewInput): YearReview => {
   // The biggest single spend, rent and bills aside.
   let biggest: YearReview["biggestEntry"] = null;
   for (const e of everyday) {
-    if (e.currency !== main || isCredit(e) || spendingEffect(e) === 0) continue;
+    if (e.currency !== main || isCredit(e) || ownSpend(e) === 0) continue;
     if (biggest && e.amount <= biggest.amount) continue;
     const category = ledgers.get(e.ledgerId)?.categories.find((c) => c.id === e.categoryId);
     biggest = {

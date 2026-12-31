@@ -318,6 +318,26 @@ describe("buildYearReview", () => {
     expect(r.weekendShare).toBeNull();
   });
 
+  it("counts the person's share of split costs, whoever paid", () => {
+    const half = { parts: { me: 1, "p-mia0000001": 1 }, mode: "equal" };
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ amount: 40, authorUid: "me", split: half }),
+          entry({ amount: 30, authorUid: "me", paidBy: "p-mia0000001", split: half }),
+          entry({
+            amount: 24,
+            authorUid: "me",
+            paidBy: "p-mia0000001",
+            split: { parts: { me: 1 }, mode: "mine" },
+          }),
+        ],
+      }),
+    );
+    expect(r.totals[0]).toEqual({ currency: "CAD", amount: 20 + 15 + 24 });
+    expect(r.months[2]).toBe(59);
+  });
+
   it("gives a December-only person one month and no quietest month", () => {
     const r = buildYearReview(base({ entries: [entry({ date: "2026-12-20" })] }));
     expect(r.biggestMonth).toBe(11);

@@ -2,8 +2,8 @@
  * Pure planning for sublogs: a ledger (the child) that also counts as one category of
  * another ledger (the parent).
  *
- * The child's entries stay the single source of truth. For each month, the child's
- * entries by people who are also members of the parent are aggregated into
+ * The child's entries stay the single source of truth. For each month, the spending of
+ * people who are also members of the parent (their shares, split costs) is aggregated into
  * ledgers/{parent}/rollups/{YYYY-MM}__{linkId}, under the parent's linked category. The
  * parent's months/ summary is its own aggregate merged with that month's roll-ups.
  *
@@ -29,6 +29,7 @@ import {
   SUBLOG_FIXED_LINE,
 } from "./ledgerAggregate";
 import { fixedCategoryIds } from "./ledgerBudget";
+import type { SplitLog } from "./splitPlan";
 
 /** Same cap as MAX_CATEGORIES in src/utils/ledgerCategories.ts (and firestore.rules). */
 export const MAX_LEDGER_CATEGORIES = 50;
@@ -140,28 +141,37 @@ export const isActiveSublog = (c: Pick<LinkableCategory, "sublog">): boolean =>
   !!c.sublog && !c.sublog.unlinkedAt;
 
 /**
- * Aggregate one child month for the parent: only entries whose author is also in the
- * parent, all filed under the parent's linked category. What was spent in the child's
- * own fixed categories (`childFixedIds`, fixedCategoryIds of the child) is kept apart,
- * as one-offs are: the parent's line is one category, so only the roll-up can say how
- * much of it was fixed. A one-off in a fixed category counts as a one-off only.
+ * Aggregate one child month for the parent: only the spending of people also in the
+ * parent, all filed under the parent's linked category. A split expense brings each such
+ * member's share of it, whoever paid (memberEffects, with the child's split settings in
+ * `childLog`). What was spent in the child's own fixed categories (`childFixedIds`,
+ * fixedCategoryIds of the child) is kept apart, as one-offs are: the parent's line is one
+ * category, so only the roll-up can say how much of it was fixed. A one-off in a fixed
+ * category counts as a one-off only.
  */
 export const rollupFor = (
   entries: ReadonlyArray<Partial<AggregatableEntry> & { authorName?: unknown }>,
   parentMemberUids: ReadonlyArray<string>,
   categoryId: string,
   childFixedIds: ReadonlySet<string> = new Set(),
+  childLog: SplitLog | null = null,
 ): RollupAggregate => {
   const members = new Set(parentMemberUids);
+  const options = { log: childLog, members };
   // A sublog's income and its payments (split costs: loans and paybacks) are its own:
-  // only its spending (refunds netted) rolls up.
+  // only its spending (refunds netted) rolls up, and only what's a parent member's.
   const inParent = entries
-    .filter((e) => typeof e.authorUid === "string" && members.has(e.authorUid))
-    .filter((e) => !isIncome(e) && !isPayment(e));
+    .filter((e) => !isIncome(e) && !isPayment(e))
+    .filter(
+      (e) =>
+        isAggregatable(e) &&
+        memberEffects(e, childLog).some(([uid, n]) => members.has(uid) && n !== 0),
+    );
   const fixed = aggregateMonth(
     inParent.filter(
       (e) => typeof e.categoryId === "string" && childFixedIds.has(e.categoryId) && !isOneOff(e),
     ),
+    options,
   );
   const counted = inParent.map((e) => ({ ...e, categoryId }));
   const countByDay: { [day: string]: number } = {};
@@ -171,11 +181,12 @@ export const rollupFor = (
     if (!isAggregatable(e)) continue;
     const day = e.date.slice(8, 10);
     countByDay[day] = (countByDay[day] ?? 0) + 1;
-    if (typeof authorName === "string" && authorName) names[e.authorUid] = authorName;
+    if (typeof authorName === "string" && authorName && members.has(e.authorUid))
+      names[e.authorUid] = authorName;
   }
   // Every entry is under the one category, so byDayCategory would only repeat byDay: the
   // parent's merge files byDay under it (mergeRollups), less the one-offs, kept apart.
-  const { byDayCategory, ...aggregate } = aggregateMonth(counted);
+  const { byDayCategory, ...aggregate } = aggregateMonth(counted, options);
   const oneOffByDay: { [day: string]: Amounts } = {};
   for (const [day, lines] of Object.entries(byDayCategory ?? {})) {
     if (lines[ONE_OFF_LINE]) oneOffByDay[day] = lines[ONE_OFF_LINE];
@@ -183,7 +194,8 @@ export const rollupFor = (
   const oneOffByMember: { [uid: string]: Amounts } = {};
   for (const e of counted) {
     if (!isAggregatable(e) || !isOneOff(e)) continue;
-    for (const [uid, n] of memberEffects(e)) {
+    for (const [uid, n] of memberEffects(e, childLog)) {
+      if (!members.has(uid)) continue;
       addAmounts((oneOffByMember[uid] = oneOffByMember[uid] ?? {}), { [e.currency]: n });
     }
   }

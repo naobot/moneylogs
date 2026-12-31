@@ -1,4 +1,5 @@
-import { isOneOff } from "./ledgerAggregate";
+import { isOneOff, isPlaceholder } from "./ledgerAggregate";
+import { storedParts } from "./splitPlan";
 
 /**
  * Which day a confirmNoSpendDay call is for (noSpend.ts). Without `requested`, today; with
@@ -31,6 +32,9 @@ type DayEntry = {
   scheduleId?: unknown;
   oneOff?: unknown;
   kind?: unknown;
+  paidBy?: unknown;
+  /** Split costs: the split it was stamped with (storedParts). */
+  split?: unknown;
 };
 
 /**
@@ -44,21 +48,38 @@ export const isFixedSpend = (e: DayEntry, fixedIds: ReadonlySet<string>): boolea
   (typeof e.categoryId === "string" && fixedIds.has(e.categoryId) && !isOneOff(e));
 
 /**
+ * Whether an entry is, for `uid`, something logged on its day that isn't a fixed cost
+ * (isFixedSpend): a no-spend day there can't stand. Spending counts only when some of it
+ * is theirs (split costs, Dec 2026: their share, whoever paid), so a cost that's all
+ * someone else's doesn't, nor one someone without an account paid that isn't split yet.
+ * Money in (refunds, income) still counts as logging that day, as it always has. A
+ * payment (payback or loan) never counts: it isn't spending.
+ */
+const countsFor = (e: DayEntry, uid: string, fixedIds: ReadonlySet<string>): boolean =>
+  e.kind !== "payment" && !isFixedSpend(e, fixedIds) && !noneOfIt(e, uid);
+
+/** Spending with no share of `uid`'s in it: split without them, or (not split yet) paid by a placeholder. */
+const noneOfIt = (e: DayEntry, uid: string): boolean => {
+  if (e.kind === "credit") return false;
+  const parts = storedParts({ split: e.split });
+  if (parts) return !(parts[uid] > 0);
+  return isPlaceholder(e.paidBy);
+};
+
+/**
  * Whether an entry write puts the author's spending on its day for the first time, so a
  * no-spend confirmation there no longer holds: logged, moved onto the day, moved out of a
- * fixed category (isFixedSpend), or (split costs) a cost someone else paid corrected to
- * the author's own (PR #420 review). A cost a person without an account paid isn't money
- * out of the author's hands.
+ * fixed category (isFixedSpend), or (split costs) given a share of the author's, as when
+ * the server stamps the split of a cost someone else paid (PR #420 review).
  */
 export const startsCountingOnDay = (
   before: unknown,
   after: unknown,
   fixedIds: ReadonlySet<string>,
 ): boolean => {
-  const counts = (e: unknown) =>
-    !!e &&
-    typeof (e as { paidBy?: unknown }).paidBy !== "string" &&
-    !isFixedSpend(e as DayEntry, fixedIds);
+  const author = (after as { authorUid?: unknown } | null)?.authorUid;
+  const uid = typeof author === "string" ? author : "";
+  const counts = (e: unknown) => !!e && countsFor(e as DayEntry, uid, fixedIds);
   if (!counts(after)) return false;
   const day = (after as { date?: unknown }).date;
   return !counts(before) || (before as { date?: unknown }).date !== day;
@@ -66,17 +87,11 @@ export const startsCountingOnDay = (
 
 /**
  * Whether an entry means `uid` logged spending on its day, so the day can't be confirmed
- * as no-spend: theirs, and money out of their hands. A cost a person without an account
- * paid isn't, nor is a payment someone made them (split costs), nor a fixed cost or a
- * scheduled payment (isFixedSpend, by the log's `fixedIds`). The one test for the
+ * as no-spend: theirs (they logged it), and countsFor them. The one test for the
  * confirmation callable and the app's offers (PR #420 review).
  */
 export const blocksNoSpend = (
   e: DayEntry & { authorUid?: unknown; paidBy?: unknown; from?: unknown },
   uid: string,
   fixedIds: ReadonlySet<string>,
-): boolean =>
-  e.authorUid === uid &&
-  typeof e.paidBy !== "string" &&
-  !(e.kind === "payment" && e.from !== uid) &&
-  !isFixedSpend(e, fixedIds);
+): boolean => e.authorUid === uid && countsFor(e, uid, fixedIds);

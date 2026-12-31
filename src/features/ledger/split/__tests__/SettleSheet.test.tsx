@@ -92,7 +92,7 @@ describe("SettleSheet", () => {
       "4100",
     );
     expect(text()).toContain("Sam owes you 4,100 JPY.");
-    expect(text()).toContain("Being paid back comes off your spending");
+    expect(text()).toContain("This isn't income or a refund");
     expect(text()).toContain("Sam gets a notification.");
     await act(async () => button("Record")!.click());
     expect(addEntry).toHaveBeenCalledWith({
@@ -117,7 +117,7 @@ describe("SettleSheet", () => {
     click(button("I paid"));
     expect(text()).toContain("who you paid");
     expect(text()).toContain("You don't owe Sam anything in JPY");
-    expect(text()).toContain("Paying counts as spending");
+    expect(text()).toContain("This isn't spending");
     expect(button("Record")!.disabled).toBe(true);
   });
 

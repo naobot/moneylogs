@@ -379,7 +379,7 @@ describe("EntryList payments", () => {
     expect(days[0].textContent).not.toContain("counted in the total");
   });
 
-  it("says a hidden payment to someone without an account still counts", () => {
+  it("leaves a hidden loan out of the day's total: payments are never spending", () => {
     act(() =>
       root.render(
         <EntryList
@@ -396,9 +396,9 @@ describe("EntryList payments", () => {
         />,
       ),
     );
-    expect(container.querySelector(".EntryList__day")?.textContent).toContain(
-      "1 payment hidden · counted in the total",
-    );
+    const day = container.querySelector(".EntryList__day")?.textContent ?? "";
+    expect(day).toContain("1 payment hidden");
+    expect(day).not.toContain("counted in the total");
   });
 });
 

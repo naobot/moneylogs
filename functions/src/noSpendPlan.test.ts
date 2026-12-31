@@ -57,10 +57,32 @@ describe("blocksNoSpend", () => {
     expect(blocksNoSpend({ authorUid: "me" }, "me", NONE)).toBe(true);
     expect(blocksNoSpend({ authorUid: "sam" }, "me", NONE)).toBe(false);
     expect(blocksNoSpend({ authorUid: "me", paidBy: "p-mum0000001" }, "me", NONE)).toBe(false);
-    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "me" }, "me", NONE)).toBe(true);
+    // A payment is never spending, whoever made it (split costs, Dec 2026).
+    expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "me" }, "me", NONE)).toBe(false);
     expect(blocksNoSpend({ authorUid: "me", kind: "payment", from: "sam" }, "me", NONE)).toBe(
       false,
     );
+  });
+});
+
+describe("split costs: your share, whoever paid", () => {
+  const half = { parts: { me: 1, "p-mum0000001": 1 }, mode: "equal" };
+  it("blocks on a share of yours, whoever paid", () => {
+    expect(
+      blocksNoSpend({ authorUid: "me", paidBy: "p-mum0000001", split: half }, "me", NONE),
+    ).toBe(true);
+    expect(blocksNoSpend({ authorUid: "me", split: half }, "me", NONE)).toBe(true);
+  });
+
+  it("doesn't on a cost that's all someone else's", () => {
+    const theirs = { parts: { "p-mum0000001": 1 }, mode: "shares" };
+    expect(blocksNoSpend({ authorUid: "me", split: theirs }, "me", NONE)).toBe(false);
+  });
+
+  it("counts once the server stamps a share of yours on a cost someone else paid", () => {
+    const mum = { authorUid: "me", date: "2026-12-10", amount: 9, paidBy: "p-mum0000001" };
+    expect(startsCountingOnDay(undefined, mum, NONE)).toBe(false);
+    expect(startsCountingOnDay(mum, { ...mum, split: half }, NONE)).toBe(true);
   });
 });
 

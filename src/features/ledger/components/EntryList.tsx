@@ -42,7 +42,7 @@ import SectionLabel from "@/components/SectionLabel";
 import EntryForm, { type EntrySplitting } from "./EntryForm";
 import EntryBadge from "./EntryBadge";
 import { isFixedCategory } from "@/utils/ledgerCategories";
-import { isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
+import { isPayment } from "../../../../functions/src/ledgerAggregate";
 import { paymentWords, splitMarkWords } from "@/utils/split";
 import { reportError } from "@/utils/reportError";
 import { SublogDayRow, SublogPaths, withSublogDays } from "@/utils/sublogs";
@@ -194,14 +194,11 @@ export const EntryList = ({
         {days.map((day) => {
           const isToday = day.date === today;
           const note = dayNotes?.notes.get(day.date);
-          // Hidden payments still count in the day's total (a loan is money out), so the
-          // day stays, with a line saying how many are hidden (PR #420 review).
+          // A day of hidden payments stays, with a line saying how many are hidden (PR #420
+          // review). Payments are never spending, so the day's total is the same either way.
           const dayEntries = showPayments ? day.entries : day.entries.filter((e) => !isPayment(e));
           const hidden = showPayments ? [] : day.entries.filter(isPayment);
           const hiddenPayments = hidden.length;
-          // Only a payment to or from a placeholder person moves the total; one between two
-          // members doesn't (PR #420 review).
-          const hiddenCount = hidden.some((e) => spendingEffect(e) !== 0);
           const reorderable = canReorder(dayEntries);
           const reordering = reorderable && reorderingDay === day.date;
           const rows = dayEntries.map((entry) => {
@@ -429,7 +426,6 @@ export const EntryList = ({
               {hiddenPayments > 0 && (
                 <p className="EntryList__hiddenPayments">
                   {hiddenPayments === 1 ? "1 payment" : `${hiddenPayments} payments`} hidden
-                  {hiddenCount && " · counted in the total"}
                 </p>
               )}
               {day.sublogs.map((row) => (

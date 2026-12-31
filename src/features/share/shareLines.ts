@@ -3,14 +3,14 @@ import { Currency } from "@/types/user";
 import { CurrencyAmounts, LedgerCategory, LedgerEntry, LedgerRollup } from "@/types/ledger";
 import { resolveCategory, shiftMonth } from "@/utils/ledger";
 import {
+  aggregateMonth,
   isIncome,
   isOneOff,
   isPayment,
-  spendingEffect,
+  spendingOf,
 } from "../../../functions/src/ledgerAggregate";
 import { isFixedCategory } from "@/utils/ledgerCategories";
 import {
-  aggregateEntries,
   budgetSummary,
   categoryShares,
   currenciesByUse,
@@ -20,10 +20,21 @@ import { BUDDY_WAKE_AT, confirmedNoSpendStreak } from "@/features/ledger/buddy/b
 import { KNICK_KNACK_IDS, KnickKnackId } from "@/features/ledger/buddy/knickknacks/catalog";
 import type { KnickKnackFind } from "@/features/ledger/buddy/knickknacks/useUnseenFinds";
 
+// Every entry a card reads is the sharer's own (they logged it). Split costs (Dec 2026):
+// what counts is their share of each, whoever paid; nobody else's share of it.
+
+/** What an entry I logged did to my spending: my share of it (spendingOf). */
+const ownSpend = (e: Pick<LedgerEntry, "authorUid"> & Parameters<typeof spendingOf>[0]) =>
+  spendingOf(e, e.authorUid);
+
+/** My entries summarised as a month doc would be, counting only my shares of them. */
+const ownAggregate = (entries: ReadonlyArray<LedgerEntry>) =>
+  aggregateMonth(entries, { members: new Set(entries.map((e) => e.authorUid)) });
+
 /**
  * The card's currency: the one I spend in most here, else the one my sublog spending is
- * in, else the log's default. A cost someone else paid isn't my spending, so it picks no
- * currency (#422, as the year review's mainCurrencyOf).
+ * in, else the log's default. A cost with no share of mine picks no currency (as the year
+ * review's mainCurrencyOf).
  */
 export const shareCurrency = (
   mine: ReadonlyArray<LedgerEntry>,
@@ -31,7 +42,7 @@ export const shareCurrency = (
   myRollups: ReadonlyArray<Pick<LedgerRollup, "byMember">> = [],
   myUid = "",
 ): Currency =>
-  currenciesByUse(mine.filter((e) => spendingEffect(e) !== 0))[0] ??
+  currenciesByUse(mine.filter((e) => ownSpend(e) !== 0))[0] ??
   myRollups
     .flatMap((r) =>
       Object.entries(r.byMember?.[myUid] ?? {}).flatMap(([c, n]) => ((n ?? 0) > 0 ? [c] : [])),
@@ -99,7 +110,7 @@ const dailyTotals = (entries: ReadonlyArray<LedgerEntry>, currency: Currency) =>
   for (const e of entries) {
     if (e.currency !== currency) continue;
     // Net spending, as the month counts it: refunds come off, income doesn't count.
-    byDate.set(e.date, (byDate.get(e.date) ?? 0) + spendingEffect(e));
+    byDate.set(e.date, (byDate.get(e.date) ?? 0) + ownSpend(e));
   }
   return byDate;
 };
@@ -194,12 +205,12 @@ export const monthPaceLine = ({
   const day = Number(today.slice(8, 10));
   const lastDays = dayjs(`${lastMonth}-01`).daysInMonth();
   const current = spentThroughDay(
-    aggregateEntries(entries.filter((e) => e.month === month)).byDay,
+    ownAggregate(entries.filter((e) => e.month === month)).byDay,
     currency,
     day,
   );
   const previous = spentThroughDay(
-    aggregateEntries(entries.filter((e) => e.month === lastMonth)).byDay,
+    ownAggregate(entries.filter((e) => e.month === lastMonth)).byDay,
     currency,
     Math.min(day, lastDays),
   );
@@ -223,12 +234,12 @@ const monthOf = (entries: ReadonlyArray<ShareEntry>, month: string) => {
   const sublogFixedByCategory: Record<string, CurrencyAmounts> = {};
   for (const e of inMonth) {
     if (e.fixed !== true || isOneOff(e)) continue;
-    const n = spendingEffect(e);
+    const n = ownSpend(e);
     if (n === 0) continue;
     const line = (sublogFixedByCategory[e.categoryId] ??= {} as CurrencyAmounts);
     line[e.currency] = Math.round(((line[e.currency] ?? 0) + n) * 100) / 100;
   }
-  const agg = aggregateEntries(inMonth);
+  const agg = ownAggregate(inMonth);
   return Object.keys(sublogFixedByCategory).length ? { ...agg, sublogFixedByCategory } : agg;
 };
 
@@ -296,7 +307,7 @@ export const shareLines = ({
 }): ShareLine[] => {
   const mine = entries.filter((e) => e.authorUid === myUid && e.date <= today);
   // Entries someone else paid still count as days logged (firstDate, loggedToday): logging
-  // them is activity. Their amounts are nobody's spending here (spendingEffect, #422).
+  // them is activity. Only my share of each is my spending (ownSpend).
   const firstDate = mine.reduce<string | null>(
     (first, e) => (first === null || e.date < first ? e.date : first),
     null,
@@ -385,7 +396,7 @@ export const breakdownSlices = ({
         ? e.date === period.day && !isFixedEntry(e, categories)
         : e.month === period.month),
   );
-  const agg = aggregateEntries(mine);
+  const agg = ownAggregate(mine);
   if ("month" in period) {
     for (const r of rollups) {
       const amount = r.month === period.month ? (r.byMember?.[myUid]?.[currency] ?? 0) : 0;

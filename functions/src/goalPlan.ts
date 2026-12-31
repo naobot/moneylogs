@@ -392,6 +392,8 @@ export type GoalEntry = SearchableEntry & {
   authorUid?: string;
   from?: string;
   to?: string;
+  /** Split costs: counted by members' shares (spendingEffect). */
+  split?: unknown;
 };
 
 /**

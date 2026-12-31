@@ -246,16 +246,15 @@ const SPLIT_SLIDES: ReadonlyArray<Slide> = [
       <Art>
         <div className="MiniLog">
           <div className="MiniLog__body">
-            <Row name="a loan or payment you make" amount="counts" />
-            <Row name="a payback you receive" amount="comes off" />
-            <Row name="what someone paid for you" amount="0 until you pay" />
+            <Row name="your share, whoever paid" amount="counts" />
+            <Row name="someone else's share" amount="doesn't" />
+            <Row name="paying back, or a loan" amount="doesn't" />
           </div>
         </div>
       </Art>
     ),
-    text: "Your spending follows the cash. Money that leaves your hands counts, a payback comes off like a refund, and something a friend paid for costs you nothing until you pay them back.",
-    example:
-      "Stats can leave loans and paybacks out of the graphs, and the entries list can hide payments on this device.",
+    text: "Your spending is your share. Half a dinner counts as half a dinner in its category, on its day, whoever paid. Paying back, being paid back and lending only change what's owed.",
+    example: "The entries list can hide payments on this device.",
   },
 ];
 

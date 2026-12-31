@@ -3,76 +3,33 @@
  *
  * Shared by the `recomputeLedgerMonth` Cloud Function (which stores the result in
  * ledgers/{id}/months/{YYYY-MM}) and the web app (which computes the viewed month live from
- * its loaded entries). Keep this file dependency-free so both builds can import it.
+ * its loaded entries). Keep it free of dependencies beyond its pure siblings (entryKinds,
+ * splitPlan) so both builds can import it.
  */
 
-export type Amounts = { [currency: string]: number };
+export * from "./entryKinds";
 
-/**
- * Money in. An entry with `kind: "credit"` (stored amount still positive) is a refund or
- * cashback against its category, which nets it off that category's spending, or, filed
- * under INCOME_CATEGORY, income, which is kept apart and never nets against spending.
- * Without `kind` an entry is spending, so entries from before credits need no backfill.
- */
-export const CREDIT = "credit";
-
-/**
- * The reserved category id for income. Category ids made from names are only
- * [a-z0-9-] (newCategoryId), so this can never clash with a user's own "Income".
- */
-export const INCOME_CATEGORY = "__income";
-
-export const isCredit = (e: { kind?: unknown }): boolean => e.kind === CREDIT;
-
-export const isIncome = (e: { kind?: unknown; categoryId?: unknown }): boolean =>
-  isCredit(e) && e.categoryId === INCOME_CATEGORY;
-
-/**
- * A payment between two people (split costs, functions/src/splitPlan.ts): a payback, or a
- * loan. Filed under PAYMENTS_CATEGORY with `from` and `to`, each a member's uid or a
- * placeholder person's id. Money that leaves a member's hands is their spending, and money
- * that comes back nets off it like a refund, so a payback between two members moves
- * spending from one to the other and leaves the log's total as it was.
- */
-export const PAYMENT = "payment";
-
-/** The reserved category for payments ("loans & paybacks"). Only payments use it. */
-export const PAYMENTS_CATEGORY = "__payments";
-
-export const isPayment = (e: { kind?: unknown }): boolean => e.kind === PAYMENT;
-
-/**
- * A person without a moneylogs account, added to a log by name (Ledger.people). Their ids
- * start "p-"; Firebase uids never hold a "-". They have no money in the app: nothing
- * they pay or receive is anyone's spending.
- */
-export const isPlaceholder = (id: unknown): boolean =>
-  typeof id === "string" && id.startsWith("p-");
-
-/**
- * A one-off ("don't count in my budget"): an exceptional purchase its author keeps out of
- * their spending habits. Treated like a fixed cost that was never expected: it still
- * counts in the totals, every category's spending and the stats, but budgets set it apart
- * from its category at exactly what it cost (budgetLines), and the buddy, luck and pace
- * leave it out as they do fixed costs. Spending and refunds only: income and payments
- * are never one-offs.
- */
-export const isOneOff = (e: { oneOff?: unknown; kind?: unknown; categoryId?: unknown }): boolean =>
-  e.oneOff === true && !isIncome(e) && !isPayment(e);
-
-/**
- * The line one-offs are filed under in a month's byDayCategory and in budgets. Category
- * ids made from names are only [a-z0-9-] (newCategoryId), so it can never clash.
- */
-export const ONE_OFF_LINE = "__oneoff";
-
-/**
- * The line a sublog's fixed costs (spending in the sublog's own fixed categories) are filed
- * under in its parent's byDayCategory, apart from the sublog's linked line: the parent
- * can't tell which of the sublog's categories are fixed, so the roll-up says so
- * (rollupFor). Never a category id, like ONE_OFF_LINE.
- */
-export const SUBLOG_FIXED_LINE = "__fixed";
+import {
+  isAggregatable,
+  isCredit,
+  isIncome,
+  isOneOff,
+  isPayment,
+  isPlaceholder,
+  ONE_OFF_LINE,
+  PAYMENTS_CATEGORY,
+  SUBLOG_FIXED_LINE,
+} from "./entryKinds";
+import type { AggregatableEntry, Amounts } from "./entryKinds";
+import {
+  defaultParts,
+  entryShares,
+  inSplitScope,
+  payerOf,
+  type SplitEntry,
+  type SplitLog,
+  storedParts,
+} from "./splitPlan";
 
 type EffectEntry = {
   amount: number;
@@ -82,51 +39,58 @@ type EffectEntry = {
   paidBy?: unknown;
   from?: unknown;
   to?: unknown;
+  currency?: unknown;
+  date?: unknown;
+  split?: unknown;
 };
 
 /**
- * Each member's cash effect of an entry: + for money that left their hands, − for money
- * back. Spending is the author's, unless a placeholder paid for it (`paidBy`): then
- * nothing has left anyone's hands yet. A refund is − for its author; income is nobody's.
- * A payment is + for `from` and − for `to`, each only when they're a member.
+ * The proportions an expense or refund is shared in, if it's split. Given the log, exactly
+ * as its balances count it (entryNet): in scope only, the default while splitting is on.
+ * Without it (a reader that has only entries), the split the entry was stamped with.
  */
-export const memberEffects = (e: EffectEntry): Array<[string, number]> => {
-  if (isIncome(e)) return [];
-  if (isPayment(e)) {
-    const out: Array<[string, number]> = [];
-    if (typeof e.from === "string" && !isPlaceholder(e.from)) out.push([e.from, e.amount]);
-    if (typeof e.to === "string" && !isPlaceholder(e.to)) out.push([e.to, -e.amount]);
-    return out;
+const partsOf = (e: SplitEntry, log: SplitLog | null | undefined) => {
+  if (!log) return storedParts(e);
+  if (!inSplitScope(log.split, e)) return null;
+  return storedParts(e) ?? (log.split?.on === true ? defaultParts(log, e) : null);
+};
+
+/**
+ * Each member's spending in an entry: + for what they spent, − for a refund (split costs,
+ * Dec 2026: "your share, whoever paid"). A split expense is each member's share of it,
+ * whoever paid; a share of someone without an account (a placeholder) is nobody's. Not
+ * split, it's all its payer's: the author's, or nobody's when a placeholder paid.
+ * Payments (paybacks, loans) are never spending: they only move balances. Income is
+ * nobody's spending either.
+ */
+export const memberEffects = (e: EffectEntry, log?: SplitLog | null): Array<[string, number]> => {
+  if (isIncome(e) || isPayment(e)) return [];
+  const entry = e as SplitEntry;
+  const sign = isCredit(e) ? -1 : 1;
+  const parts = partsOf(entry, log);
+  if (parts) {
+    // In whole cents once, as entryNet does, so shares add up to what the balances use.
+    const amount = Math.round(Math.abs(e.amount) * 100) / 100;
+    return Object.entries(entryShares(amount, parts, e.currency))
+      .filter(([id, n]) => n !== 0 && !isPlaceholder(id))
+      .map(([id, n]): [string, number] => [id, sign * n]);
   }
-  const author = typeof e.authorUid === "string" ? e.authorUid : "";
-  if (isCredit(e)) return [[author, -e.amount]];
-  if (isPlaceholder(e.paidBy)) return [];
-  return [[author, e.amount]];
+  const payer = payerOf(entry);
+  if (isPlaceholder(payer)) return [];
+  return [[payer, sign * e.amount]];
 };
 
 /**
- * What an entry does to the log's spending: its amount, or minus it for a refund. Income:
- * 0. Paid by a placeholder: 0. A payment: its members' effects together (0 between two
- * members, the amount for a loan to a placeholder, minus it for their payback).
+ * What an entry does to the log's spending: its members' shares together. An expense
+ * shared only among members: its amount (minus it for a refund). Less any share of
+ * someone without an account. Income and payments: 0.
  */
-export const spendingEffect = (e: EffectEntry): number =>
-  memberEffects(e).reduce((sum, [, n]) => sum + n, 0);
+export const spendingEffect = (e: EffectEntry, log?: SplitLog | null): number =>
+  memberEffects(e, log).reduce((sum, [, n]) => sum + n, 0);
 
-export type AggregatableEntry = {
-  amount: number;
-  kind?: string;
-  currency: string;
-  categoryId: string;
-  authorUid: string;
-  date: string; // YYYY-MM-DD
-  /** A placeholder person who paid for it (split costs). */
-  paidBy?: string;
-  /** A payment's two sides (kind "payment"). */
-  from?: string;
-  to?: string;
-  /** Kept out of budgets and habits (isOneOff). */
-  oneOff?: boolean;
-};
+/** One member's spending in an entry: their share of it (memberEffects), else 0. */
+export const spendingOf = (e: EffectEntry, uid: string, log?: SplitLog | null): number =>
+  memberEffects(e, log).reduce((sum, [id, n]) => (id === uid ? sum + n : sum), 0);
 
 export type MonthAggregate = {
   entryCount: number;
@@ -141,9 +105,9 @@ export type MonthAggregate = {
    */
   income?: Amounts;
   /**
-   * Payments per day ("DD"), already inside byDay and totals (and byCategory under
-   * PAYMENTS_CATEGORY). Absent when there are none. Lets the buddy and luck leave loans
-   * and paybacks out (withoutPayments).
+   * Legacy: months summarised before Dec 2026's "your share" split costs counted payments
+   * as spending and kept them per day here. No longer written; withoutPayments still reads
+   * it from months that haven't been rebuilt.
    */
   paymentsByDay?: { [day: string]: Amounts };
   /**
@@ -175,20 +139,20 @@ const add = (bucket: Amounts, currency: string, amount: number) => {
   bucket[currency] = round2((bucket[currency] || 0) + amount);
 };
 
-/** Whether an entry counts: a positive finite amount, and well-formed keys and date. */
-export const isAggregatable = (e: Partial<AggregatableEntry>): e is AggregatableEntry =>
-  typeof e.amount === "number" &&
-  isFinite(e.amount) &&
-  e.amount > 0 &&
-  typeof e.currency === "string" &&
-  typeof e.categoryId === "string" &&
-  typeof e.authorUid === "string" &&
-  typeof e.date === "string" &&
-  /^\d{4}-\d{2}-\d{2}$/.test(e.date) &&
-  (!isPayment(e) || (typeof e.from === "string" && typeof e.to === "string"));
+/** What aggregateMonth needs besides the entries. */
+export type AggregateOptions = {
+  /**
+   * The log's split settings and members (splitLogOf), so shares are counted exactly as
+   * its balances are. Left out, each entry's stored split is used (memberEffects).
+   */
+  log?: SplitLog | null;
+  /** Only these members' spending counts (a sublog's roll-up: its parent's members). */
+  members?: ReadonlySet<string>;
+};
 
 export const aggregateMonth = (
   entries: ReadonlyArray<Partial<AggregatableEntry>>,
+  { log, members }: AggregateOptions = {},
 ): MonthAggregate => {
   const result: MonthAggregate = {
     entryCount: 0,
@@ -206,17 +170,16 @@ export const aggregateMonth = (
       continue;
     }
     const day = date.slice(8, 10);
-    for (const [uid, n] of memberEffects(entry)) {
+    const effects = memberEffects(entry, log).filter(([uid]) => !members || members.has(uid));
+    let amount = 0;
+    for (const [uid, n] of effects) {
       add((result.byMember[uid] = result.byMember[uid] || {}), currency, n);
+      amount += n;
     }
-    const amount = spendingEffect(entry);
-    // A payback between two members, or a cost a placeholder paid, is no spending at
-    // all (yet): leave no zero lines.
+    amount = round2(amount);
+    // A payment, or a cost shared only with people without an account, is nobody's
+    // spending: leave no zero lines.
     if (amount === 0) continue;
-    if (isPayment(entry)) {
-      const byDay = (result.paymentsByDay = result.paymentsByDay || {});
-      add((byDay[day] = byDay[day] || {}), currency, amount);
-    }
     add(result.totals, currency, amount);
     add((result.byCategory[categoryId] = result.byCategory[categoryId] || {}), currency, amount);
     add((result.byDay[day] = result.byDay[day] || {}), currency, amount);
@@ -242,9 +205,11 @@ const subtract = (from: Amounts | undefined, take: Amounts | undefined): Amounts
 };
 
 /**
- * A month without its loans and paybacks, for the buddy and luck: lending a friend money
- * is money out, but not a spending habit to grade. Totals, byDay and byCategory lose
- * PAYMENTS_CATEGORY; byMember is left alone (only stats read it).
+ * A month without its loans and paybacks. Months summarised before Dec 2026's "your
+ * share" split costs counted payments as spending (under PAYMENTS_CATEGORY, with
+ * paymentsByDay); the buddy and luck still take them out of any such month that hasn't
+ * been rebuilt (rebuild-split-months.ts). A month summarised since has none: no-op.
+ * byMember is left alone (only stats read it).
  */
 export const withoutPayments = <T extends Partial<MonthAggregate>>(agg: T): T => {
   const payments = agg.byCategory?.[PAYMENTS_CATEGORY];

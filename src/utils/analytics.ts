@@ -210,7 +210,6 @@ export type AnalyticsEvents = {
   /** The balances view opened (once a visit); shared: the log has other members. */
   balances_opened: { shared: boolean; square: boolean };
   /** Loans and paybacks shown or left out of the stats graphs (this device). */
-  stats_payments: { shown: boolean };
 
   // Display
   chart_colours: { charts: "colour" | "mono" };

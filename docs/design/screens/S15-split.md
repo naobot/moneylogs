@@ -12,8 +12,10 @@ the code wins.
   anything for them, and the balances so far stay.
 - **The payer is always the entry's author.** Nobody can log that another member paid. The only exception is a person
   without an account: the "paid by" row in the add form can name them (`entry.paidBy`).
-- **Cash model.** Money that leaves your hands is spending. A payment or loan you make counts as spending. A payback you
-  receive comes off it, like a refund. An expense a person paid for costs you nothing until you pay them back.
+- **Your share, whoever paid** (Dec 2026; replaced the first cash model). Each member's spending is their share of a
+  split expense, in its category, on its day, whoever paid. A refund comes off by the same shares. A share of a person
+  without an account is nobody's spending. Payments (paybacks and loans) are never spending: they only change what's
+  owed. The month summaries count it this way (`memberEffects`); `rebuild-split-months.ts` rebuilt the older months.
 - **Order of proportions.** "Just mine" comes first, then the entry's own split (equal, shares or amounts), then the
   category's default, then the log's proportions, then equal. In a solo log, the default is the payer alone, and an
   entry a person paid for defaults to half each.
@@ -49,7 +51,7 @@ the code wins.
      "÷ custom" or "just mine", with × back to the log's split, paid by you. `[÷]` stays pressed while it's set. An
      entry on the log's split (a stamped default included) shows no chip.
    - **Split sheet:** first "paid by" (you, the log's people, then "someone new…"), with a one-line effect: "You owe
-     Mum CAD 23. Nothing has left your hands yet: it counts as spending once you pay them back." Then equal | shares |
+     Mum CAD 23. That's your share, and it counts as your spending." Then equal | shares |
      amounts (sub-choice segmented), a check row per participant with their share at the right, and "+ someone new"
      under them. With amounts, the foot reads "adds up to USD 120 ✓". If you paid, there's also a "just mine · nobody
      owes anything for it" check. At the bottom are where the default comes from and "Use the default". Nothing about
@@ -81,10 +83,12 @@ the code wins.
 7. **Settle sheet** ("record a payment" / "edit payment"):
    - paid me | I paid, then who, the amount (pre-filled from the plan, and its hint says so), the date and a note
      ("bank transfer").
-   - One line on the cash effect ("Being paid back comes off your spending" / paying counts as spending), plus
+   - One line saying a payment isn't spending ("This isn't spending: it only changes what you owe…" / "This isn't
+     income or a refund…"), plus
      "Bob gets a notification" for a member.
    - Editing adds "Delete payment".
-8. **Stats.** A "loans & paybacks" graph switch, `ML__stats_hide_payments`, works like the fixed-costs one.
+8. **Stats.** Payments are never spending, so no graph holds them and there's no switch for them. (The first version's
+   "loans & paybacks" switch, `ML__stats_hide_payments`, is gone; the key is no longer read.)
 9. **Notifications.**
    - `split_changed`: push on, email off. One per log; a new change replaces the earlier one.
    - `payment_recorded` goes to the other member: push and email on. One per payment, named with the author's own

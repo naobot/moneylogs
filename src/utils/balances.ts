@@ -185,11 +185,14 @@ export const suggestWords = (
     : `You don't owe ${otherName} anything in ${currency}: this counts as lending it to them.`;
 };
 
-/** The cash model in a line: paying is spending, being paid back comes off it. */
-export const cashWords = (direction: SettleDirection): string =>
+/**
+ * What a payment does to spending, in a line: nothing (split costs, Dec 2026). Each
+ * person's spending is their share of what was bought; a payment only changes what's owed.
+ */
+export const paymentSpendingWords = (direction: SettleDirection): string =>
   direction === "in"
-    ? "Being paid back comes off your spending, like a refund."
-    : "Paying counts as spending: the money left your hands.";
+    ? "This isn't income or a refund: it only changes what you're owed."
+    : "This isn't spending: it only changes what you owe. Your share counted when the cost was logged.";
 
 /** A payment's two sides, from where you stand. */
 export const paymentSides = (

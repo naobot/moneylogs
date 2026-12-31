@@ -466,8 +466,8 @@ export const entrySplitMark = (entry: Pick<LedgerEntry, "split">): "custom" | "m
 };
 
 /**
- * What "paid by" means for you, under the entry form: you owe them your share, and
- * nothing has left your hands until you pay it back.
+ * What "paid by" means for you, under the entry form: you owe them your share, and your
+ * share is your spending, whoever paid (split costs, Dec 2026).
  */
 export const paidByEffect = (
   payerName: string,
@@ -476,9 +476,9 @@ export const paidByEffect = (
   currency: Currency,
 ): string => {
   if (!(amount > 0))
-    return `${payerName} paid. You'll owe them your share, and nothing counts as your spending until you pay it back.`;
+    return `${payerName} paid. You'll owe them your share, and your share counts as your spending.`;
   return yourShare > 0
-    ? `You owe ${payerName} ${formatAmount(yourShare, currency)}. Nothing has left your hands yet: it counts as spending once you pay them back.`
+    ? `You owe ${payerName} ${formatAmount(yourShare, currency)}. That's your share, and it counts as your spending.`
     : `${payerName} paid, and none of it is yours: it's not your spending.`;
 };
 

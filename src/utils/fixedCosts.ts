@@ -1,11 +1,6 @@
 import { CurrencyAmounts, LedgerCategory, LedgerMonth, LedgerRollup } from "@/types/ledger";
 import { isFixedCategory } from "@/utils/ledgerCategories";
-import {
-  isOneOff,
-  ONE_OFF_LINE,
-  PAYMENTS_CATEGORY,
-  SUBLOG_FIXED_LINE,
-} from "../../functions/src/ledgerAggregate";
+import { isOneOff, ONE_OFF_LINE, SUBLOG_FIXED_LINE } from "../../functions/src/ledgerAggregate";
 
 /**
  * Leaving fixed costs (rent, bills: paid in one go) and one-offs out of the stats graphs,
@@ -124,17 +119,11 @@ const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
  * The category ids the stats graphs leave out: fixed ones, one-offs (ONE_OFF_LINE) and
- * sublogs' fixed costs (SUBLOG_FIXED_LINE) while fixed costs are hidden, and loans &
- * paybacks (split costs) while those are.
+ * sublogs' fixed costs (SUBLOG_FIXED_LINE) while fixed costs are hidden. (Loans and
+ * paybacks are never spending since Dec 2026, so no graph holds them.)
  */
 export const chartHiddenIds = (
   fixed: ReadonlySet<string>,
   fixedShown: boolean,
-  paymentsShown: boolean,
 ): ReadonlySet<string> =>
-  fixedShown && paymentsShown
-    ? NO_IDS
-    : new Set([
-        ...(fixedShown ? [] : [...fixed, ONE_OFF_LINE, SUBLOG_FIXED_LINE]),
-        ...(paymentsShown ? [] : [PAYMENTS_CATEGORY]),
-      ]);
+  fixedShown ? NO_IDS : new Set([...fixed, ONE_OFF_LINE, SUBLOG_FIXED_LINE]);

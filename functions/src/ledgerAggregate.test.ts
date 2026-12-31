@@ -11,9 +11,11 @@ import {
   oneOffsIn,
   PAYMENTS_CATEGORY,
   spendingEffect,
+  spendingOf,
   withoutFixedCosts,
   withoutPayments,
 } from "./ledgerAggregate";
+import type { SplitLog } from "./splitPlan";
 
 const e = (
   amount: number,
@@ -147,7 +149,7 @@ describe("affectedMonths", () => {
   });
 });
 
-describe("payments and paid by", () => {
+describe("payments, paid by and shares", () => {
   const pay = (amount: number, from: string, to: string, day = "10") => ({
     amount,
     currency: "JPY",
@@ -159,30 +161,31 @@ describe("payments and paid by", () => {
     date: `2026-12-${day}`,
   });
 
-  it("moves spending between members and leaves the log's total alone", () => {
+  it("never counts a payment between members as spending", () => {
     const agg = aggregateMonth([
       e(9000, "JPY", "food", "alice", "2026-12-10"),
       pay(3000, "sam", "alice"),
     ]);
     expect(agg.totals).toEqual({ JPY: 9000 });
-    expect(agg.byMember).toEqual({ alice: { JPY: 6000 }, sam: { JPY: 3000 } });
+    expect(agg.byMember).toEqual({ alice: { JPY: 9000 } });
     expect(agg.byCategory[PAYMENTS_CATEGORY]).toBeUndefined();
     expect(agg.paymentsByDay).toBeUndefined();
     expect(agg.entryCount).toBe(2);
   });
 
-  it("counts a loan to a placeholder as spending and their payback as money back", () => {
+  it("never counts a loan to a placeholder, or their payback, as spending", () => {
     const agg = aggregateMonth([
       pay(10000, "alice", "p-mum00001", "07"),
       pay(4000, "p-mum00001", "alice", "09"),
     ]);
-    expect(agg.totals).toEqual({ JPY: 6000 });
-    expect(agg.byCategory).toEqual({ [PAYMENTS_CATEGORY]: { JPY: 6000 } });
-    expect(agg.byMember).toEqual({ alice: { JPY: 6000 } });
-    expect(agg.paymentsByDay).toEqual({ "07": { JPY: 10000 }, "09": { JPY: -4000 } });
+    expect(agg.entryCount).toBe(2);
+    expect(agg.totals).toEqual({});
+    expect(agg.byCategory).toEqual({});
+    expect(agg.byMember).toEqual({});
+    expect(agg.paymentsByDay).toBeUndefined();
   });
 
-  it("costs nothing until paid back when a placeholder paid", () => {
+  it("is nobody's spending when a placeholder paid and it isn't split", () => {
     const agg = aggregateMonth([
       { ...e(9000, "JPY", "food", "alice", "2026-12-10"), paidBy: "p-mum00001" },
     ]);
@@ -198,23 +201,144 @@ describe("payments and paid by", () => {
 
   it("spendingEffect follows the same rules", () => {
     expect(spendingEffect(pay(10, "alice", "sam"))).toBe(0);
-    expect(spendingEffect(pay(10, "alice", "p-x0000001"))).toBe(10);
-    expect(spendingEffect(pay(10, "p-x0000001", "alice"))).toBe(-10);
+    expect(spendingEffect(pay(10, "alice", "p-x0000001"))).toBe(0);
+    expect(spendingEffect(pay(10, "p-x0000001", "alice"))).toBe(0);
     expect(spendingEffect({ amount: 10, paidBy: "p-x0000001", authorUid: "a" })).toBe(0);
+    expect(spendingEffect({ amount: 10, authorUid: "a" })).toBe(10);
+    expect(spendingEffect({ amount: 10, kind: "credit", categoryId: "food", authorUid: "a" })).toBe(
+      -10,
+    );
   });
 
-  it("withoutPayments takes loans and paybacks back out", () => {
-    const agg = aggregateMonth([
-      e(1000, "JPY", "food", "alice", "2026-12-07"),
-      pay(10000, "alice", "p-mum00001", "07"),
-    ]);
-    const plain = withoutPayments(agg);
+  it("withoutPayments takes payments back out of a month summarised the old way", () => {
+    // A month stored before "your share": payments counted, kept per day.
+    const old = {
+      entryCount: 2,
+      totals: { JPY: 11000 },
+      byCategory: { food: { JPY: 1000 }, [PAYMENTS_CATEGORY]: { JPY: 10000 } },
+      byMember: { alice: { JPY: 11000 } },
+      byDay: { "07": { JPY: 11000 } },
+      paymentsByDay: { "07": { JPY: 10000 } },
+    };
+    const plain = withoutPayments(old);
     expect(plain.totals).toEqual({ JPY: 1000 });
     expect(plain.byDay).toEqual({ "07": { JPY: 1000 } });
     expect(plain.byCategory).toEqual({ food: { JPY: 1000 } });
     expect(withoutPayments(aggregateMonth([e(5, "JPY", "a", "u", "2026-12-01")])).totals).toEqual({
       JPY: 5,
     });
+  });
+
+  // Split costs (Dec 2026): your share, whoever paid.
+  const split = (parts: Record<string, number>, mode = "equal") => ({ split: { parts, mode } });
+  const day = (d: string) => `2026-12-${d}`;
+  const solo: SplitLog = {
+    split: { on: true, since: "2026-12-01" },
+    memberUids: ["me"],
+    peopleIds: ["p-mia00001"],
+  };
+
+  it("counts each member's share in its category, whoever paid", () => {
+    const agg = aggregateMonth([
+      // You paid 40 for both of you.
+      { ...e(40, "CAD", "food", "me", day("31")), ...split({ me: 1, "p-mia00001": 1 }) },
+      // Mia paid 30 for both of you.
+      {
+        ...e(30, "CAD", "food", "me", day("31")),
+        paidBy: "p-mia00001",
+        ...split({ me: 1, "p-mia00001": 1 }),
+      },
+      // Mia paid for your ticket: all yours.
+      {
+        ...e(24, "CAD", "fun", "me", day("31")),
+        paidBy: "p-mia00001",
+        ...split({ me: 1 }, "mine"),
+      },
+      // You settle up: no spending.
+      {
+        amount: 19,
+        currency: "CAD",
+        categoryId: PAYMENTS_CATEGORY,
+        kind: "payment",
+        from: "me",
+        to: "p-mia00001",
+        authorUid: "me",
+        date: day("31"),
+      },
+    ]);
+    expect(agg.totals).toEqual({ CAD: 59 });
+    expect(agg.byCategory).toEqual({ food: { CAD: 35 }, fun: { CAD: 24 } });
+    expect(agg.byMember).toEqual({ me: { CAD: 59 } });
+    expect(agg.byDay).toEqual({ "31": { CAD: 59 } });
+    expect(agg.byDayCategory).toEqual({ "31": { food: { CAD: 35 }, fun: { CAD: 24 } } });
+  });
+
+  it("shares a member's cost between members, leaving the log's total whole", () => {
+    const agg = aggregateMonth([
+      { ...e(9000, "JPY", "food", "alice", day("10")), ...split({ alice: 1, sam: 2 }) },
+    ]);
+    expect(agg.totals).toEqual({ JPY: 9000 });
+    expect(agg.byMember).toEqual({ alice: { JPY: 3000 }, sam: { JPY: 6000 } });
+  });
+
+  it("nets a refund off by the same shares", () => {
+    const agg = aggregateMonth([
+      { ...e(40, "CAD", "food", "me", day("02")), ...split({ me: 1, "p-mia00001": 1 }) },
+      {
+        ...e(10, "CAD", "food", "me", day("03")),
+        kind: "credit",
+        ...split({ me: 1, "p-mia00001": 1 }),
+      },
+    ]);
+    expect(agg.byCategory).toEqual({ food: { CAD: 15 } });
+    expect(agg.byDay).toEqual({ "02": { CAD: 20 }, "03": { CAD: -5 } });
+  });
+
+  it("keeps a one-off's share a one-off", () => {
+    const agg = aggregateMonth([
+      { ...e(300, "CAD", "gifts", "me", day("05")), oneOff: true, ...split({ me: 1, sam: 2 }) },
+    ]);
+    expect(agg.oneOffByCategory).toEqual({ gifts: { CAD: 300 } });
+    expect(agg.byMember).toEqual({ me: { CAD: 100 }, sam: { CAD: 200 } });
+    expect(agg.byDayCategory).toEqual({ "05": { [ONE_OFF_LINE]: { CAD: 300 } } });
+  });
+
+  it("is nobody's spending when only placeholders share it", () => {
+    const agg = aggregateMonth([
+      { ...e(50, "CAD", "food", "me", day("05")), ...split({ "p-mia00001": 1 }) },
+    ]);
+    expect(agg.entryCount).toBe(1);
+    expect(agg.totals).toEqual({});
+  });
+
+  it("with the log: the default split for an entry not yet stamped", () => {
+    const paidByMia = { ...e(30, "CAD", "food", "me", day("31")), paidBy: "p-mia00001" };
+    // A solo log's default when someone without an account paid: half each.
+    expect(aggregateMonth([paidByMia], { log: solo }).totals).toEqual({ CAD: 15 });
+    // Without the log, only a stamped split counts: none yet, so it's Mia's alone.
+    expect(aggregateMonth([paidByMia]).totals).toEqual({});
+  });
+
+  it("with the log: a stored split outside the split's scope counts as the payer's", () => {
+    const before = { ...e(40, "CAD", "food", "me", "2026-11-30"), ...split({ me: 1, sam: 1 }) };
+    expect(aggregateMonth([before], { log: solo }).byMember).toEqual({ me: { CAD: 40 } });
+    expect(aggregateMonth([before]).byMember).toEqual({ me: { CAD: 20 }, sam: { CAD: 20 } });
+  });
+
+  it("counts only the given members", () => {
+    const agg = aggregateMonth(
+      [{ ...e(9000, "JPY", "food", "alice", day("10")), ...split({ alice: 1, sam: 2 }) }],
+      { members: new Set(["sam"]) },
+    );
+    expect(agg.totals).toEqual({ JPY: 6000 });
+    expect(agg.byMember).toEqual({ sam: { JPY: 6000 } });
+  });
+
+  it("spendingOf is one member's share", () => {
+    const entry = { ...e(10, "JPY", "food", "alice", day("10")), ...split({ alice: 1, sam: 1 }) };
+    expect(spendingOf(entry, "alice")).toBe(5);
+    expect(spendingOf(entry, "sam")).toBe(5);
+    expect(spendingOf(entry, "kai")).toBe(0);
   });
 
   it("sees payment fields and splits as changes", () => {
