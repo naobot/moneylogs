@@ -360,8 +360,9 @@ As: Alice and Bob in two windows (seeded: `bali 2026` splits, and Alice's person
 - Add an entry as Alice: the chip reads "÷ you and Bob · … each". The split sheet's shares and amounts work, "amounts"
   only accepts a sum equal to the entry, and "just mine" is there only because she paid. Changing the log's
   proportions in Manage sends Bob a `split_changed` and leaves older entries as they were.
-- Personal log: balances show Mum owing CAD 77. Log a lunch "paid by Mum" (from `[÷]`): the chip says what Alice owes
-  her, and Alice's half counts in its category straight away. Pay Mum back: the total doesn't move. Lend Mum something,
+- Personal log: balances show Mum owing CAD 77. The add form has "paid by [you ▾]". Pick Mum: "[half each ▾]"
+  follows with what Alice owes her, and Alice's half counts in its category straight away (the row shows her half,
+  "paid by Mum · of …" beside it). "all mine" makes it all Alice's: she owes Mum all of it. Pay Mum back: the total doesn't move. Lend Mum something,
   then record her paying it back: neither is spending. In Manage, Mum can't be removed until she's square.
 - Leave `bali 2026` as Bob while he owes: the confirm warns, and leaving still works. Alice's balances keep him as a
   former member, and she can still record his payment.

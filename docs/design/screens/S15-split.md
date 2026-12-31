@@ -47,14 +47,19 @@ the code wins.
 3. **Entry form.**
    - An entry that isn't split looks as it did before split costs (split costs review): the only addition is `[÷]`
      beside `[↻]` at the top right of the add form, and beside Save when editing. It opens the split sheet.
-   - Someone else paid, or a split picked by hand: a dotted chip where a repeat's goes, "Mum paid · you owe CAD 23",
-     "÷ custom" or "just mine", with × back to the log's split, paid by you. `[÷]` stays pressed while it's set. An
-     entry on the log's split (a stamped default included) shows no chip.
+   - **Paid by** (Dec 2026): once the log has someone else who could have paid (a person without an account), a line
+     under the date reads "paid by [you ▾]": you, the log's people, then "someone new…" (opens the sheet on "who
+     paid?"). Pick someone else and a second inline select follows: "[half each ▾]" (the default's words), "all
+     mine" or "custom…" (opens the sheet), then the effect: "You owe Mum 15 CAD. Your 15 CAD counts as your Food
+     spending." A log with nobody else in it keeps the form as it was, `[÷]` only.
+   - A split picked by hand while you paid: a dotted chip where a repeat's goes, "÷ custom" or "just mine", with ×
+     back to the log's split. `[÷]` stays pressed while a payer or split is set. An entry on the log's split (a
+     stamped default included) shows no chip; the paid-by line says who paid, so it has no chip either.
    - **Split sheet:** first "paid by" (you, the log's people, then "someone new…"), with a one-line effect: "You owe
      Mum CAD 23. That's your share, and it counts as your spending." Then equal | shares |
      amounts (sub-choice segmented), a check row per participant with their share at the right, and "+ someone new"
-     under them. With amounts, the foot reads "adds up to USD 120 ✓". If you paid, there's also a "just mine · nobody
-     owes anything for it" check. At the bottom are where the default comes from and "Use the default". Nothing about
+     under them. With amounts, the foot reads "adds up to USD 120 ✓". Then "just mine · nobody owes anything for it"
+     if you paid, or "all mine · Mum paid for you" if someone else did (you owe them all of it). At the bottom are where the default comes from and "Use the default". Nothing about
      the entry saves until Add or Save.
    - **Someone new** is added in the sheet, by name, in place (a taken name or a full list says why): from paid by
      they become the payer; from "+ someone new" they're ticked into the split. In a log nobody else is in yet, `[÷]`
