@@ -338,6 +338,23 @@ describe("buildYearReview", () => {
     expect(r.months[2]).toBe(59);
   });
 
+  it("picks the biggest spend by the person's share of it, not its price", () => {
+    const half = { parts: { me: 1, "p-mia0000001": 1 }, mode: "equal" };
+    const r = buildYearReview(
+      base({
+        entries: [
+          entry({ amount: 200, authorUid: "me", note: "dinner", split: half }),
+          entry({ amount: 120, authorUid: "me", note: "boots" }),
+        ],
+      }),
+    );
+    expect(r.biggestEntry).toMatchObject({ amount: 120, note: "boots" });
+    const solo = buildYearReview(
+      base({ entries: [entry({ amount: 200, authorUid: "me", note: "dinner", split: half })] }),
+    );
+    expect(solo.biggestEntry).toMatchObject({ amount: 100, note: "dinner" });
+  });
+
   it("gives a December-only person one month and no quietest month", () => {
     const r = buildYearReview(base({ entries: [entry({ date: "2026-12-20" })] }));
     expect(r.biggestMonth).toBe(11);

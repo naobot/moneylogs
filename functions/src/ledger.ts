@@ -60,6 +60,26 @@ export const rewardLoggedEntry = async ({
 };
 
 /**
+ * An entry now counts as its author's spending on its day (startsCountingOnDay): their
+ * no-spend confirmation there no longer holds, unless they untracked the log.
+ */
+const voidAuthorsNoSpendDay = async (
+  db: Firestore,
+  ledgerId: string,
+  after: unknown,
+): Promise<void> => {
+  const day = (after as { date?: unknown } | undefined)?.date;
+  const authorRef = (after as { author?: DocumentReference } | undefined)?.author;
+  if (typeof day !== "string" || !authorRef || typeof authorRef.id !== "string") return;
+  try {
+    if (await userTracksLog(db, authorRef.id, ledgerId))
+      await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });
+  } catch (error) {
+    reportError(error, { action: "void_no_spend_day", level: "warning" });
+  }
+};
+
+/**
  * Keep ledgers/{ledgerId}/months/{YYYY-MM} in sync with its entries.
  *
  * Each affected month is fully recomputed from its entries inside a transaction rather than
@@ -96,12 +116,26 @@ export const recomputeLedgerMonth = onDocumentWritten(
       | undefined;
 
     if (isImportCreate(before, after)) return;
-    // The server's own default split stamp (below, or onLedgerSplitChanged): whatever
-    // wrote it has already recomputed with it.
-    if (isStampOnly(before as SplitEntry, after as SplitEntry)) return;
 
     const db = getFirestore();
     const ledgerRef = db.collection("ledgers").doc(ledgerId);
+
+    // The server's own default split stamp (below, or onLedgerSplitChanged): whatever
+    // wrote it has already recomputed with it. But the stamp can be what first gives the
+    // author a share (a cost someone without an account paid, logged unsplit), so their
+    // no-spend day that day no longer holds (PR #481 review). Rent and scheduled payments
+    // never end one (isFixedSpend), so the log's categories are read only when it might.
+    if (isStampOnly(before as SplitEntry, after as SplitEntry)) {
+      if (startsCountingOnDay(before, after, new Set())) {
+        const categories = (await ledgerRef.get()).get("categories") as
+          | Parameters<typeof fixedCategoryIds>[0]
+          | undefined;
+        if (startsCountingOnDay(before, after, fixedCategoryIds(categories ?? []))) {
+          await voidAuthorsNoSpendDay(db, ledgerId, after);
+        }
+      }
+      return;
+    }
 
     // Split costs: an expense logged without a split (an older app, a scheduled payment,
     // or one whose first stamp lost a race with an edit) gets the log's default stamped on
@@ -173,22 +207,11 @@ export const recomputeLedgerMonth = onDocumentWritten(
     // the day no longer counts. Imports returned above, so history never undoes a day.
     // Nor does a log its author untracked (trackedLogs.ts): the buddy isn't watching it.
     // Fixed costs (rent, bills) never end a no-spend day either (isFixedSpend).
-    const day = (after as { date?: unknown } | undefined)?.date;
     const fixedIds = fixedCategoryIds(
       (ledger.categories as Parameters<typeof fixedCategoryIds>[0] | undefined) ?? [],
     );
-    if (
-      startsCountingOnDay(before, after, fixedIds) &&
-      typeof day === "string" &&
-      authorRef &&
-      typeof authorRef.id === "string"
-    ) {
-      try {
-        if (await userTracksLog(db, authorRef.id, ledgerId))
-          await voidNoSpendDay({ db, userRef: db.collection("users").doc(authorRef.id), day });
-      } catch (error) {
-        reportError(error, { action: "void_no_spend_day", level: "warning" });
-      }
+    if (startsCountingOnDay(before, after, fixedIds)) {
+      await voidAuthorsNoSpendDay(db, ledgerId, after);
     }
 
     // New entries only: editing or deleting one never earns a roll.
