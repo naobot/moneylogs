@@ -44,32 +44,20 @@ describe("fixed costs in stats graphs", () => {
 
 describe("chartHiddenIds", () => {
   const fixed = new Set(["rent"]);
-  it("hides fixed costs and loans & paybacks, each on its own switch", () => {
-    expect([...chartHiddenIds(fixed, true, true)]).toEqual([]);
-    // One-offs go with fixed costs.
-    expect([...chartHiddenIds(fixed, false, true)]).toEqual([
-      "rent",
-      ONE_OFF_LINE,
-      SUBLOG_FIXED_LINE,
-    ]);
-    expect([...chartHiddenIds(fixed, true, false)]).toEqual(["__payments"]);
-    expect([...chartHiddenIds(fixed, false, false)]).toEqual([
-      "rent",
-      ONE_OFF_LINE,
-      SUBLOG_FIXED_LINE,
-      "__payments",
-    ]);
+  it("hides fixed costs, one-offs and sublogs' fixed costs together", () => {
+    expect([...chartHiddenIds(fixed, true)]).toEqual([]);
+    expect([...chartHiddenIds(fixed, false)]).toEqual(["rent", ONE_OFF_LINE, SUBLOG_FIXED_LINE]);
   });
 });
 
 describe("one-offs in stats graphs", () => {
-  const hidden = chartHiddenIds(new Set(["housing"]), false, true);
+  const hidden = chartHiddenIds(new Set(["housing"]), false);
   const entry = (categoryId: string, extra = {}) => ({ categoryId, amount: 1, ...extra });
 
   it("leave the graphs with fixed costs, and come back with them", () => {
     const list = [entry("food"), entry("food", { oneOff: true }), entry("housing")];
     expect(withoutFixed(list, hidden)).toEqual([entry("food")]);
-    expect(withoutFixed(list, chartHiddenIds(new Set(["housing"]), true, true))).toEqual(list);
+    expect(withoutFixed(list, chartHiddenIds(new Set(["housing"]), true))).toEqual(list);
   });
 
   it("come off a past month's totals once, even in a hidden category", () => {
@@ -104,7 +92,7 @@ describe("one-offs in stats graphs", () => {
 });
 
 describe("sublogs' fixed costs in stats graphs", () => {
-  const hidden = chartHiddenIds(new Set(), false, true);
+  const hidden = chartHiddenIds(new Set(), false);
   const rollup = {
     categoryId: "sublog-home",
     totals: { JPY: 101200 },
@@ -123,7 +111,7 @@ describe("sublogs' fixed costs in stats graphs", () => {
       byDay: { "01": { JPY: 500 }, "02": { JPY: 700 } },
       byMember: { u1: { JPY: 1200 } },
     });
-    expect(rollupsWithoutFixed([rollup], chartHiddenIds(new Set(), true, true))[0]).toBe(rollup);
+    expect(rollupsWithoutFixed([rollup], chartHiddenIds(new Set(), true))[0]).toBe(rollup);
   });
 
   it("come off a past month's totals", () => {

@@ -67,6 +67,26 @@ describe("rollupFor", () => {
     });
   });
 
+  it("rolls up parent members' shares of split costs, whoever logged them", () => {
+    const shared = (parts: Record<string, number>) => ({ split: { parts, mode: "equal" } });
+    const r = rollupFor(
+      [
+        // Sam (not in the parent) paid for dinner with Alice: Alice's half rolls up.
+        { ...e(100, "CAD", "food", "sam", "2026-11-03"), ...shared({ sam: 1, alice: 1 }) },
+        // Alice paid for both: only her half.
+        { ...e(40, "CAD", "food", "alice", "2026-11-04"), ...shared({ sam: 1, alice: 1 }) },
+        // Nothing of Alice's: not counted.
+        { ...e(9, "CAD", "food", "sam", "2026-11-05"), ...shared({ sam: 1 }) },
+      ],
+      ["alice"],
+      "sublog-trip",
+    );
+    expect(r.totals).toEqual({ CAD: 70 });
+    expect(r.byMember).toEqual({ alice: { CAD: 70 } });
+    expect(r.byDay).toEqual({ "03": { CAD: 50 }, "04": { CAD: 20 } });
+    expect(r.countByDay).toEqual({ "03": 1, "04": 1 });
+  });
+
   it("keeps the counted authors' names", () => {
     const r = rollupFor(
       [

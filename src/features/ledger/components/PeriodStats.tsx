@@ -46,9 +46,6 @@ import {
   YearReviewNotice,
 } from "@/features/yearReview/YearReviewEntry";
 import { useChartFixed } from "./useChartFixed";
-import PaymentsSwitch from "./PaymentsSwitch";
-import { useChartPayments } from "./useChartPayments";
-import { PAYMENTS_CATEGORY } from "@/utils/ledger";
 import { chartHiddenIds, fixedIdsOf, totalsWithoutFixed } from "@/utils/fixedCosts";
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
@@ -110,7 +107,6 @@ export const PeriodStats = ({
   );
   const [picked, setPicked] = useState<Currency | null>(null);
   const [fixedShown, setFixedShown] = useChartFixed();
-  const [paymentsShown, setPaymentsShown] = useChartPayments();
   const currencies = periodCurrencies(months, byMonth);
   const currency: Currency =
     picked && currencies.includes(picked) ? picked : (currencies[0] ?? ledger.defaultCurrency);
@@ -147,8 +143,7 @@ export const PeriodStats = ({
 
   // The month-by-month graph can leave fixed costs out, and loans and paybacks.
   const fixed = fixedIdsOf(categories);
-  const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
-  const hasPayments = months.some((m) => !!byMonth[m]?.byCategory?.[PAYMENTS_CATEGORY]);
+  const hidden = chartHiddenIds(fixed, fixedShown);
   const hasOneOffs = months.some((m) => !!byMonth[m]?.oneOffByCategory);
   const hasFixed = fixed.size > 0 || months.some((m) => !!byMonth[m]?.sublogFixedByCategory);
   const totalsByMonth: Record<string, CurrencyAmounts | undefined> = {};
@@ -241,7 +236,6 @@ export const PeriodStats = ({
               oneOffs={hasOneOffs}
             />
           )}
-          {hasPayments && <PaymentsSwitch checked={paymentsShown} onChange={setPaymentsShown} />}
 
           <section className="LedgerStats__section" aria-label="Month by month">
             <SectionLabel count={<span className="keep-case">{currency}</span>}>

@@ -23,7 +23,7 @@ import {
   isCredit,
   isIncome,
   isPayment,
-} from "./ledgerAggregate";
+} from "./entryKinds";
 
 /** Weights per participant. Any positive numbers; only their proportions matter. */
 export type SplitParts = { [participant: string]: number };

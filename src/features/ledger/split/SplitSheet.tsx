@@ -59,6 +59,10 @@ type SplitSheetProps = {
   onAddPerson?: (name: string) => Promise<string>;
   /** Done: the entry's own split (null: the default), and who paid. */
   onDone: (split: EntrySplit | null, paidBy: string | undefined) => void;
+  /** Open on "who paid?" to add someone new (the form's paid-by "someone new…"). */
+  addingPayer?: boolean;
+  /** The entry's category, for the effect line ("counts as your food spending"). */
+  categoryName?: string;
 };
 
 const HINTS: Record<SheetMode, string> = {
@@ -96,15 +100,18 @@ const SplitSheetForm = ({
   currency,
   onAddPerson,
   onDone,
+  addingPayer,
+  categoryName,
 }: Omit<SplitSheetProps, "isOpen">) => {
   const [paid, setPaid] = useState(paidBy);
   // The split the sheet opened on. A stamped default follows a new payer, as it does in
   // the form (PR #420 review).
   const [base, setBase] = useState(split);
-  const [state, setState] = useState<SheetState>(() => {
-    const opened = sheetFrom(split, defaultFor(paidBy).parts, participants);
-    return paidBy ? { ...opened, mine: false } : opened;
-  });
+  // "All mine" holds whoever paid: someone else paying for something that's all yours
+  // is what you owe them in full (split costs, Dec 2026).
+  const [state, setState] = useState<SheetState>(() =>
+    sheetFrom(split, defaultFor(paidBy).parts, participants),
+  );
   // Done without a change keeps the entry's split as it was, never today's proportions
   // (PR #420 review).
   const [touched, setTouched] = useState(false);
@@ -125,20 +132,17 @@ const SplitSheetForm = ({
 
   const pay = (id: string | undefined) => {
     setPaid(id);
-    if (touched) {
-      // Someone else paying is never yours alone.
-      if (id && state.mine) setState((s) => ({ ...s, mine: false }));
-      return;
-    }
+    if (touched) return;
     // Untouched, the sheet shows the default for whoever paid.
     const next = base?.mode === "default" ? null : base;
     setBase(next);
-    const opened = sheetFrom(next, defaultFor(id).parts, participants);
-    setState(id ? { ...opened, mine: false } : opened);
+    setState(sheetFrom(next, defaultFor(id).parts, participants));
   };
 
   // "Someone new": as who paid (from the select), or to split with (under the list).
-  const [adding, setAdding] = useState<null | "payer" | "split">(null);
+  const [adding, setAdding] = useState<null | "payer" | "split">(
+    addingPayer && onAddPerson ? "payer" : null,
+  );
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -195,7 +199,13 @@ const SplitSheetForm = ({
             />
             {payer && (
               <p className="SplitSheet__effect">
-                {paidByEffect(payer.name ?? "they", shares[you] ?? 0, amount, currency)}
+                {paidByEffect(
+                  payer.name ?? "they",
+                  shares[you] ?? 0,
+                  amount,
+                  currency,
+                  categoryName,
+                )}
               </p>
             )}
           </div>
@@ -249,7 +259,9 @@ const SplitSheetForm = ({
         />
         <p className="SplitSheet__hint">
           {state.mine
-            ? "Only you pay for this one."
+            ? payer
+              ? `It's all yours: ${payer.name ?? "they"} paid for you.`
+              : "Only you pay for this one."
             : state.mode === "amounts" && hasAmount
               ? `${HINTS.amounts} They must add up to ${formatAmount(amount, currency)}.`
               : HINTS[state.mode]}
@@ -307,11 +319,11 @@ const SplitSheetForm = ({
           </span>
           {hasAmount && <span>{formatAmount(amount, currency)}</span>}
         </p>
-        {!paid && (
-          <Check checked={state.mine} onChange={(mine) => set({ mine })}>
-            just mine · nobody owes anything for it
-          </Check>
-        )}
+        <Check checked={state.mine} onChange={(mine) => set({ mine })}>
+          {payer
+            ? `all mine · ${payer.name ?? "they"} paid for you`
+            : "just mine · nobody owes anything for it"}
+        </Check>
         {error === "nobody" && <p className="error-message">Tick at least one person.</p>}
         {error === "bad-number" && (
           <p className="error-message">Use numbers above 0 for everyone ticked.</p>

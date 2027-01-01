@@ -447,15 +447,17 @@ export const splitChipLabel = (
  * which reads "just theirs" rather than a wrong name.
  */
 export const splitMarkWords = (
-  entry: Pick<LedgerEntry, "split" | "authorUid">,
+  entry: Pick<LedgerEntry, "split" | "authorUid" | "paidBy">,
   viewerUid: string | undefined,
   authorName: string | undefined,
 ): string | null => {
   const mark = entrySplitMark(entry);
   if (mark === "custom") return "÷ custom";
   if (mark !== "mine") return null;
-  if (entry.authorUid === viewerUid) return "just mine";
-  return authorName ? `just ${authorName}'s` : "just theirs";
+  // Someone else paid for it, and it's all the logger's: "paid by Mum · all mine".
+  const word = entry.paidBy ? "all" : "just";
+  if (entry.authorUid === viewerUid) return `${word} mine`;
+  return authorName ? `${word} ${authorName}'s` : `${word} theirs`;
 };
 
 export const entrySplitMark = (entry: Pick<LedgerEntry, "split">): "custom" | "mine" | null => {
@@ -466,20 +468,49 @@ export const entrySplitMark = (entry: Pick<LedgerEntry, "split">): "custom" | "m
 };
 
 /**
- * What "paid by" means for you, under the entry form: you owe them your share, and
- * nothing has left your hands until you pay it back.
+ * What "paid by" means for you, under the entry form: you owe them your share, and your
+ * share is your spending, whoever paid (split costs, Dec 2026).
  */
 export const paidByEffect = (
   payerName: string,
   yourShare: number,
   amount: number,
   currency: Currency,
+  /** The entry's category, to say where your share counts ("food"). */
+  categoryName?: string,
 ): string => {
+  const where = categoryName ? `your ${categoryName} spending` : "your spending";
   if (!(amount > 0))
-    return `${payerName} paid. You'll owe them your share, and nothing counts as your spending until you pay it back.`;
-  return yourShare > 0
-    ? `You owe ${payerName} ${formatAmount(yourShare, currency)}. Nothing has left your hands yet: it counts as spending once you pay them back.`
-    : `${payerName} paid, and none of it is yours: it's not your spending.`;
+    return `${payerName} paid. You'll owe them your share, and it counts as ${where}.`;
+  if (!(yourShare > 0))
+    return `${payerName} paid, and none of it is yours: it's not your spending.`;
+  const share = formatAmount(yourShare, currency);
+  return yourShare >= amount
+    ? `You owe ${payerName} ${share}. All of it counts as ${where}.`
+    : `You owe ${payerName} ${share}. Your ${share} counts as ${where}.`;
+};
+
+/** How the entry form's "paid by" line has the entry split, when someone else paid. */
+export type PaidByChoice = "default" | "mine" | "custom";
+
+/** The form's choice for a split: the default, all yours, or one picked in the sheet. */
+export const paidByChoice = (split: EntrySplit | null | undefined): PaidByChoice =>
+  !split || split.mode === "default" ? "default" : split.mode === "mine" ? "mine" : "custom";
+
+/**
+ * The default split, in the "paid by" line's words: "half each" between you and the payer,
+ * "equal · 3 ways", "all yours" or, for anything else, "the usual split".
+ */
+export const defaultChoiceLabel = (
+  parts: SplitParts,
+  participants: ReadonlyArray<Pick<Participant, "id" | "you">>,
+): string => {
+  const cleaned = cleanParts(parts);
+  const ids = Object.keys(cleaned);
+  const you = participants.find((p) => p.you)?.id;
+  if (ids.length === 1) return ids[0] === you ? "all mine" : "none of it mine";
+  if (!isEqualParts(cleaned)) return "the usual split";
+  return ids.length === 2 ? "half each" : `equal · ${ids.length} ways`;
 };
 
 /** A payment row's words, from where you stand: "you paid Mum", "Kai paid you". */

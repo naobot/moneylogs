@@ -1,4 +1,5 @@
 import { ReactNode, useMemo, useState } from "react";
+import { splitLogOf } from "@/utils/split";
 import dayjs from "@/utils/configuredDayjs";
 import { LoadingDots } from "@/components/LoadingDots";
 import { useStatsCurrency } from "./useStatsCurrency";
@@ -53,9 +54,6 @@ import LedgerSummary from "./LedgerSummary";
 import StatsInsights from "./StatsInsights";
 import FixedCostsSwitch from "./FixedCostsSwitch";
 import { useChartFixed } from "./useChartFixed";
-import PaymentsSwitch from "./PaymentsSwitch";
-import { useChartPayments } from "./useChartPayments";
-import { isPayment } from "../../../../functions/src/ledgerAggregate";
 import {
   chartHiddenIds,
   fixedIdsOf,
@@ -113,8 +111,8 @@ export const LedgerStatsPanel = ({
 }: LedgerStatsProps) => {
   const [chartMode, setChartMode] = useState<"bars" | "cumulative">("bars");
   const [fixedShown, setFixedShown] = useChartFixed();
-  const [paymentsShown, setPaymentsShown] = useChartPayments();
-  const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
+  const log = useMemo(() => splitLogOf(ledger), [ledger]);
+  const agg = useMemo(() => mergeMonth(entries, rollups, log), [entries, rollups, log]);
   const { currency, currencies, setPicked } = useStatsCurrency(ledger, month, entries, rollups);
   const sublogLinks = useSublogLinks(ledger.categories ?? []);
   const sublogs = sublogPaths(sublogLinks, month, monthKeyOf(today));
@@ -149,16 +147,15 @@ export const LedgerStatsPanel = ({
   // The graphs (day by day, by person, the trend) can leave fixed costs out, and loans
   // and paybacks (split costs).
   const fixed = fixedIdsOf(categories);
-  const hasPayments = entries.some(isPayment);
   const hasOneOffs = !!agg.oneOffByCategory;
   // A sublog's fixed costs count too, though its line here never is one.
   const hasFixed = fixed.size > 0 || !!agg.sublogFixedByCategory;
-  const hidden = chartHiddenIds(fixed, fixedShown, paymentsShown);
+  const hidden = chartHiddenIds(fixed, fixedShown);
   const hiddenKey = [...hidden].join();
   const chartAgg = useMemo(
     () =>
       hiddenKey
-        ? mergeMonth(withoutFixed(entries, hidden), rollupsWithoutFixed(rollups, hidden))
+        ? mergeMonth(withoutFixed(entries, hidden), rollupsWithoutFixed(rollups, hidden), log)
         : agg,
     // hidden is rebuilt each render; its ids (hiddenKey) are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -303,9 +300,6 @@ export const LedgerStatsPanel = ({
               fixed={hasFixed}
               oneOffs={hasOneOffs}
             />
-          )}
-          {hasEntries && hasPayments && (
-            <PaymentsSwitch checked={paymentsShown} onChange={setPaymentsShown} />
           )}
 
           {hasEntries && (

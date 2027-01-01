@@ -4,6 +4,7 @@ import { LedgerCategory, LedgerEntry, LedgerMonth, LedgerRollup } from "@/types/
 import { formatDate } from "@/utils/dateFormat";
 import type { BudgetRow, StatPoint } from "@/utils/ledgerStats";
 import { aggregateMonth } from "../../functions/src/ledgerAggregate";
+import type { SplitLog } from "../../functions/src/splitPlan";
 import { isFixedCategory } from "../../functions/src/ledgerBudget";
 import type { MergedMonth } from "../../functions/src/ledgerRollup";
 
@@ -23,9 +24,13 @@ export const aggregateWeek = (
   days: ReadonlyArray<string>,
   entries: ReadonlyArray<LedgerEntry>,
   rollups: ReadonlyArray<LedgerRollup>,
+  log?: SplitLog | null,
 ): MergedMonth => {
   const inWeek = new Set(days);
-  const own = aggregateMonth(entries.filter((e) => inWeek.has(e.date)));
+  const own = aggregateMonth(
+    entries.filter((e) => inWeek.has(e.date)),
+    { log },
+  );
   const merged: MergedMonth = { ...own, rolledUp: {} };
   for (const r of rollups) {
     if (!r.categoryId) continue;

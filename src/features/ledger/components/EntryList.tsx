@@ -28,6 +28,7 @@ import { formatDate } from "@/utils/dateFormat";
 import Marquee from "@/components/Marquee";
 import {
   entryBadgeKind,
+  formatAmount,
   formatEntryAmount,
   groupEntriesByDay,
   planMove,
@@ -42,11 +43,25 @@ import SectionLabel from "@/components/SectionLabel";
 import EntryForm, { type EntrySplitting } from "./EntryForm";
 import EntryBadge from "./EntryBadge";
 import { isFixedCategory } from "@/utils/ledgerCategories";
-import { isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
+import { isIncome, isPayment, spendingEffect } from "../../../../functions/src/ledgerAggregate";
 import { paymentWords, splitMarkWords } from "@/utils/split";
 import { reportError } from "@/utils/reportError";
 import { SublogDayRow, SublogPaths, withSublogDays } from "@/utils/sublogs";
 import { SublogName } from "@/features/ledger/sublogs/SublogName";
+
+/**
+ * What a split expense adds to its log's totals (the members' shares: spendingEffect),
+ * when that isn't its whole price; null for anything else (not split, all the members',
+ * a payment, income). Unsigned: a refund's sign is the row's "+".
+ */
+export const shareCounted = (
+  entry: LedgerEntry,
+  splitting: Pick<EntrySplitting, "log"> | undefined,
+): number | null => {
+  if (!splitting || isPayment(entry) || isIncome(entry)) return null;
+  const counted = Math.abs(spendingEffect(entry, splitting.log));
+  return Math.round(counted * 100) === Math.round(entry.amount * 100) ? null : counted;
+};
 
 type EntryListProps = {
   entries: ReadonlyArray<LedgerEntry>;
@@ -129,7 +144,7 @@ export const EntryList = ({
   const placed = moving.size
     ? entries.map((e) => (moving.has(e.id) ? { ...e, position: moving.get(e.id) } : e))
     : entries;
-  const days = withSublogDays(groupEntriesByDay([...placed]), rollups, categories);
+  const days = withSublogDays(groupEntriesByDay([...placed], splitting?.log), rollups, categories);
   for (const date of dayNotes?.notes.keys() ?? []) {
     if (days.some((d) => d.date === date)) continue;
     const at = days.findIndex((d) => d.date < date);
@@ -194,14 +209,11 @@ export const EntryList = ({
         {days.map((day) => {
           const isToday = day.date === today;
           const note = dayNotes?.notes.get(day.date);
-          // Hidden payments still count in the day's total (a loan is money out), so the
-          // day stays, with a line saying how many are hidden (PR #420 review).
+          // A day of hidden payments stays, with a line saying how many are hidden (PR #420
+          // review). Payments are never spending, so the day's total is the same either way.
           const dayEntries = showPayments ? day.entries : day.entries.filter((e) => !isPayment(e));
           const hidden = showPayments ? [] : day.entries.filter(isPayment);
           const hiddenPayments = hidden.length;
-          // Only a payment to or from a placeholder person moves the total; one between two
-          // members doesn't (PR #420 review).
-          const hiddenCount = hidden.some((e) => spendingEffect(e) !== 0);
           const reorderable = canReorder(dayEntries);
           const reordering = reorderable && reorderingDay === day.date;
           const rows = dayEntries.map((entry) => {
@@ -222,9 +234,14 @@ export const EntryList = ({
             );
             const paidByName =
               entry.paidBy && splitting ? splitting.nameOf(entry.paidBy) : undefined;
+            // Split costs: the row's amount is what it adds to this log's totals, as the
+            // day's subtotal counts it: the members' shares (in a personal log, yours),
+            // whoever paid. When that isn't the whole price, the price says so beside it.
+            const counted = shareCounted(entry, splitting);
             const marks = [
               payment ? "loans & paybacks" : null,
               paidByName ? `paid by ${paidByName}` : null,
+              counted !== null ? `of ${formatAmount(entry.amount, entry.currency)}` : null,
               mark,
             ].filter((m): m is string => !!m);
             if (editingId === entry.id) {
@@ -314,7 +331,9 @@ export const EntryList = ({
                   title={entry.kind === "credit" ? "money in" : undefined}
                 >
                   {payment && entry.to === currentUid ? "+" : ""}
-                  {formatEntryAmount(entry)}
+                  {counted !== null
+                    ? `${entry.kind === "credit" ? "+" : ""}${formatAmount(counted, entry.currency)}`
+                    : formatEntryAmount(entry)}
                 </strong>
                 <span className="EntryList__actions">
                   {mine && (
@@ -429,7 +448,6 @@ export const EntryList = ({
               {hiddenPayments > 0 && (
                 <p className="EntryList__hiddenPayments">
                   {hiddenPayments === 1 ? "1 payment" : `${hiddenPayments} payments`} hidden
-                  {hiddenCount && " · counted in the total"}
                 </p>
               )}
               {day.sublogs.map((row) => (

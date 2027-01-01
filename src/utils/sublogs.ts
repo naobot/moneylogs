@@ -13,6 +13,7 @@ import { ledgerViewPath } from "@/utils/ledger";
 import { personalLedgerId } from "@/utils/personalLedger";
 import { MonthAggregate } from "@/utils/ledgerStats";
 import { aggregateMonth } from "../../functions/src/ledgerAggregate";
+import type { SplitLog } from "../../functions/src/splitPlan";
 import {
   isActiveSublog,
   LinkableLedger,
@@ -76,7 +77,8 @@ export const sublogPaths = (
 export const mergeMonth = (
   entries: ReadonlyArray<LedgerEntry>,
   rollups: ReadonlyArray<LedgerRollup>,
-): MergedMonth => mergeRollups(aggregateMonth(entries), rollups);
+  log?: SplitLog | null,
+): MergedMonth => mergeRollups(aggregateMonth(entries, { log }), rollups);
 
 /** Anything at all in the month, whether logged here or rolled up from a sublog. */
 export const hasSpending = (agg: MonthAggregate & { rolledUp?: Record<string, number> }) =>

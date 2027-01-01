@@ -1,4 +1,5 @@
 import { ReactNode, useMemo } from "react";
+import { splitLogOf } from "@/utils/split";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import cx from "classnames";
@@ -89,7 +90,10 @@ export const LedgerSummary = ({
   compare,
 }: LedgerSummaryProps) => {
   const stats = variant === "stats";
-  const agg = useMemo(() => mergeMonth(entries, rollups), [entries, rollups]);
+  const agg = useMemo(
+    () => mergeMonth(entries, rollups, splitLogOf(ledger)),
+    [entries, rollups, ledger],
+  );
   const { currency: mostUsed } = useStatsCurrency(ledger, month, entries, rollups);
   const currency = chosen ?? mostUsed;
   const shares = categoryShares(agg, currency, categories);

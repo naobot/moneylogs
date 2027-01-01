@@ -11,16 +11,17 @@ import { mergeRollups, RollupDoc } from "./ledgerRollup";
 import { monthSplitNet, SplitLog, SplitNet } from "./splitPlan";
 
 /**
- * The month summary recomputeMonth writes: own entries, plus any roll-ups into it. A log
- * that has set up split costs (`log.split`) also gets the month's balances, `splitNet`
- * (splitPlan.ts; roll-ups never carry any).
+ * The month summary recomputeMonth writes: own entries, plus any roll-ups into it. With
+ * the log, split expenses count by its members' shares exactly as its balances do
+ * (memberEffects). A log that has set up split costs (`log.split`) also gets the month's
+ * balances, `splitNet` (splitPlan.ts; roll-ups never carry any).
  */
 export const freshMonth = (
   entries: ReadonlyArray<Partial<AggregatableEntry>>,
   rollups: ReadonlyArray<Partial<RollupDoc>>,
   log?: SplitLog,
 ): MonthAggregate & { splitNet?: SplitNet } => {
-  const own = aggregateMonth(entries);
+  const own = aggregateMonth(entries, { log });
   const month = rollups.length ? mergeRollups(own, rollups) : own;
   return log?.split ? { ...month, splitNet: monthSplitNet(log, entries) } : month;
 };
