@@ -27,7 +27,7 @@ import { CirclePageView } from "@/features/circles/CirclePage";
 import { CircleWizard } from "@/features/circles/CircleWizard";
 import { CircleInviteView } from "@/features/circles/CircleRoute";
 import { CircleInviteRow, CircleListRowView } from "@/features/circles/CirclesSection";
-import { useVisualHarness } from "@/test/visual";
+import { PHONE, useVisualHarness } from "@/test/visual";
 
 const TODAY = "2027-01-10";
 const jan = { kind: "month" as const, start: "2027-01-01", end: "2027-01-31" };
@@ -181,6 +181,48 @@ describe("circles (visual)", () => {
     const yours = v.container.querySelector(".CircleMember__goal")?.textContent ?? "";
     expect(text.replace(yours, "")).not.toMatch(/JPY|¥|\$/);
     await v.sizes("circles · circle page");
+  });
+
+  it("on a phone: the page scrolls inside the bounded .Content, the composer pinned", async () => {
+    // .Content is bounded and clips (overflow hidden): a page that doesn't scroll itself
+    // loses everything below the fold, the members and the talk.
+    await v.viewport(PHONE);
+    v.render(
+      <MemoryRouter>
+        {/* The harness lays pages out in a flex column: hold .Content to a phone's height. */}
+        <div className="Content" style={{ height: 500, flex: "none" }}>
+          <CirclePageView
+            circle={circle}
+            members={members}
+            messages={messages}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            today="2027-01-10"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onCheer={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    await v.settled();
+    const page = v.container.querySelector<HTMLElement>(".CirclePage")!;
+    expect(page.clientHeight).toBeLessThanOrEqual(500);
+    expect(page.scrollHeight).toBeGreaterThan(page.clientHeight);
+    expect(getComputedStyle(page).overflowY).toBe("auto");
+    page.scrollTop = page.scrollHeight;
+    await v.settled();
+    expect(page.scrollTop).toBeGreaterThan(0);
+    // Scrolled to the end, the composer still sits at the pane's bottom.
+    const composer = v.container.querySelector<HTMLElement>(".CircleComposer")!;
+    const pane = page.getBoundingClientRect();
+    expect(Math.round(composer.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+      Math.round(pane.bottom),
+    );
+    await v.snapshot("circles phone · page scrolled to the talk");
   });
 
   it("a blocked member's message, and a talk cleared after the end", async () => {

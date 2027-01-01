@@ -5,6 +5,11 @@
 // its sheet. Shared wizard chrome is in components/Wizard/Wizard.scss.
 
 .GoalsPage {
+  // A direct child of the bounded .Content (overflow hidden): scroll inside, or a long
+  // list is clipped out of reach.
+  min-height: 0;
+  overflow-y: auto;
+
   // Room between the title bar and the first section label, as on home (the rhythm's
   // group step: 18px, 12px on wide screens with a mouse).
   > .TitleBar {

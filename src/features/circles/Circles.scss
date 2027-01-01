@@ -11,6 +11,11 @@
   flex-direction: column;
   gap: var(--gap-between);
   text-align: left;
+  // A direct child of the bounded .Content (overflow hidden): scroll inside, or the
+  // members and talk below the fold are clipped out of reach. The composer sticks to
+  // this pane's bottom.
+  min-height: 0;
+  overflow-y: auto;
 
   // Under the title bar on phones, where its meta line doesn't fit.
   &__meta {
