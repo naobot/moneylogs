@@ -28,7 +28,7 @@ export const CIRCLE_REACTIONS = ["♡", "☆", "(っ)", "✓"] as const;
 export const REACTION_ICON: Record<string, { icon: IconType; label: string }> = {
   "♡": { icon: "heart", label: "heart" },
   "☆": { icon: "star", label: "star" },
-  "(っ)": { icon: "handshake", label: "handshake" },
+  "(っ)": { icon: "hand", label: "high five" },
   "✓": { icon: "check", label: "check" },
 };
 

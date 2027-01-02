@@ -221,7 +221,7 @@ describe("circles (visual)", () => {
       "your heart: take it back",
       "heart from Sam",
       "star from Kai",
-      "handshake from Mika",
+      "high five from Mika",
       "your star: take it back",
       "star from Sam",
       "check from Mika",
@@ -349,7 +349,7 @@ describe("circles (visual)", () => {
     expect(quick.map((b) => b.getAttribute("aria-label"))).toEqual([
       "heart",
       "star",
-      "handshake",
+      "high five",
       "check",
     ]);
     expect(quick.map((b) => b.getAttribute("aria-pressed"))).toEqual([
