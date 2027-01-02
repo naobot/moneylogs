@@ -63,7 +63,16 @@ canvas wording differs, the code wins.
      - The talk sits in a fixed-height box (`clamp(16rem, 55vh, 30rem)`) that scrolls on its own, so it never
        lengthens the page. It opens at the newest message and follows new ones while you're at the bottom (your own
        always); scrolled up to read, you stay put.
-     - One person's text messages within 5 minutes of each other run under a single "who · time".
+       - One person's text messages within 5 minutes of each other run under a single "who · time".
+     - Photos: a photo, with or without words, sits under its caption in a frame fitted to a 200px square at its
+       own shape (held while it loads). It always shows "who · time", the place to tap to react to it. Tapping the
+       photo opens it full size, with "react or more…" (yours: "react or delete…"). The composer's photo button
+       picks one; a thumbnail with × sits above the line until it's sent, and send shows dots while it uploads.
+       Every photo is re-encoded to a JPEG of at most 1600px in the browser, which drops its location and other
+       metadata; a photo too big after that (5 MB) or that can't be read says so in a toast.
+     - Photos live at `circles/{circleId}/{uid}/` in Storage, seen by members only. Deleting a message deletes
+       its photo; a moderator's removal revokes its link (kept for a restore); clearing the talk, or the last
+       member leaving, deletes them all. Notifications say "sent a photo" or "photo: {caption}".
      - Reactions sit under a message as a bare row of pixel icons with counts (heart, star, handshake, check), no
        frames: yours in full ink and bold, others' muted; tapping one toggles your reaction. Stored as the glyphs
        ♡ ☆ (っ) ✓, as before.
@@ -71,7 +80,8 @@ canvas wording differs, the code wins.
      With no messages: "Nothing said yet. Say hello, or tap someone above to cheer them on." ("Say hello while you
      wait." before the start.)
 
-   - **Composer**, straight under the talk's box: "say something…" and send.
+     - **Composer**, straight under the talk's box: the photo button, "say something…" and send.
+
    - **Not a member** (left, removed, or a wrong link): "This circle isn't open to you…" with "to my goals".
    - **Invited**: who asked, when, the check-in rhythm, who's in it (names and labels, no %), what joining means, and
      "not now" / "join with a goal". If it can no longer be joined, a `!` line says why and join is off.

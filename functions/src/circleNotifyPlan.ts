@@ -46,16 +46,21 @@ const MOOD_WORDS: Record<CircleMood, string> = {
   rough: "rough",
 };
 
-/** One line for a message in a notification: its text, or a check-in's mood and line. */
+/** One line for a message in a notification: its text, a photo, or a check-in's mood and line. */
 export const messageExcerpt = (message: {
   kind?: unknown;
   text?: unknown;
   mood?: unknown;
+  image?: unknown;
 }): string | null => {
   const text = typeof message.text === "string" ? message.text.replace(/\s+/g, " ").trim() : "";
   const cut = (s: string) =>
     s.length > CIRCLE_EXCERPT_MAX ? `${s.slice(0, CIRCLE_EXCERPT_MAX - 1).trimEnd()}…` : s;
-  if (message.kind === "text") return text ? cut(text) : null;
+  if (message.kind === "text") {
+    const photo = !!message.image && typeof message.image === "object";
+    if (photo) return cut(text ? `photo: ${text}` : "sent a photo");
+    return text ? cut(text) : null;
+  }
   if (message.kind === "checkIn") {
     const mood = MOOD_WORDS[message.mood as CircleMood];
     if (!mood) return null;

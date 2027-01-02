@@ -495,6 +495,17 @@ service cloud.firestore {
       return signedIn()
         && request.auth.uid in get(/databases/$(database)/documents/circles/$(circleId)).data.memberUids;
     }
+    // A talk photo (functions/src/circlePlan.ts CirclePhoto, CIRCLE_PHOTO_PATH): a JPEG in
+    // the author's own folder of this circle in Storage, and its size. No download link.
+    function circlePhoto(circleId, p) {
+      return p is map
+        && p.keys().hasAll(['path', 'width', 'height'])
+        && p.keys().hasOnly(['path', 'width', 'height'])
+        && p.path is string
+        && p.path.matches('circles/' + circleId + '/' + request.auth.uid + '/[A-Za-z0-9_-]+[.]jpg')
+        && p.width is int && p.width >= 1 && p.width <= 4000
+        && p.height is int && p.height >= 1 && p.height <= 4000;
+    }
     // A message: its author's own member doc proves they're in the circle and who they are.
     function validCircleMessage(circleId) {
       let d = request.resource.data;
@@ -508,8 +519,12 @@ service cloud.firestore {
              == request.auth.uid
         && d.reactions == {}
         && d.createdAt == request.time
+        // Text, a photo, or a photo with a caption.
         && ((d.kind == 'text'
-              && d.keys().hasOnly(common.concat(['text'])) && circleLine(d.text))
+              && d.keys().hasOnly(common.concat(['text', 'image']))
+              && ('text' in d || 'image' in d)
+              && (!('text' in d) || circleLine(d.text))
+              && (!('image' in d) || circlePhoto(circleId, d.image)))
           || (d.kind == 'checkIn'
               && d.keys().hasOnly(common.concat(['mood', 'text']))
               // functions/src/circlePlan.ts CIRCLE_MOODS

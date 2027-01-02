@@ -38,6 +38,27 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
+    // Goal circle talk photos (functions/src/circlePlan.ts CirclePhoto): seen by the
+    // circle's members only, each sent by a member into their own folder and deleted by
+    // them (with their message) or by the server when the talk is cleared. Always a JPEG
+    // the app has re-encoded (CIRCLE_PHOTO_PATH); MAX_CIRCLE_PHOTO_BYTES is the cap. The
+    // message's link is fetched through these rules, never stored.
+    function inCircle(circleId) {
+      return request.auth != null
+        && request.auth.uid in firestore.get(/databases/(default)/documents/circles/$(circleId)).data.memberUids;
+    }
+    match /circles/{circleId}/{uid}/{filename} {
+      allow read: if inCircle(circleId);
+            // Once sent it stays as it was (a report stands by it): no overwriting.
+      allow create: if resource == null
+        && inCircle(circleId)
+        && request.auth.uid == uid
+        && filename.matches('[A-Za-z0-9_-]+[.]jpg')
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Cloud Function output, written by the backend only. Images processed before log
     // visibility were made public objects (GCS ACL), which these rules can't reach.
     match /images/{groupId}/{postId}/{filename} {

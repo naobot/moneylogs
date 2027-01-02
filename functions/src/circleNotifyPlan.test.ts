@@ -36,6 +36,12 @@ describe("messageExcerpt", () => {
     expect(messageExcerpt({ kind: "checkIn", mood: "ecstatic" })).toBeNull();
     expect(messageExcerpt({ kind: "text", text: "x".repeat(300) })!.length).toBe(120);
   });
+
+  it("says a photo was sent, with its caption if it has one", () => {
+    const image = { path: "circles/c/u/1.jpg", width: 4, height: 3 };
+    expect(messageExcerpt({ kind: "text", image })).toBe("sent a photo");
+    expect(messageExcerpt({ kind: "text", image, text: " soup night " })).toBe("photo: soup night");
+  });
 });
 
 describe("messageRecipients", () => {

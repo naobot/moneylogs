@@ -37,7 +37,8 @@ export const RUN_GAP_MS = 5 * 60 * 1000;
 
 /**
  * Whether `cur` starts a new run, so shows "who · time": anything but a text message
- * from the same person, sent within RUN_GAP_MS of the one before it on the same day.
+ * from the same person, sent within RUN_GAP_MS of the one before it on the same day. A
+ * photo always does: its "who · time" is where you tap to react to it.
  */
 export const startsRun = (
   prev: CircleMessage | undefined,
@@ -45,7 +46,7 @@ export const startsRun = (
   sameDay = true,
   now = Date.now(),
 ): boolean => {
-  if (!prev || !sameDay || prev.kind !== "text" || cur.kind !== "text") return true;
+  if (!prev || !sameDay || prev.kind !== "text" || cur.kind !== "text" || cur.image) return true;
   if (prev.authorDocId !== cur.authorDocId) return true;
   const a = prev.createdAt?.toMillis?.();
   if (a === undefined) return false;

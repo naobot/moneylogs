@@ -45,6 +45,34 @@ export const MAX_CIRCLE_TITLE = 40;
 export const MAX_CIRCLE_LABEL = 40;
 /** Longest text message, or line on a check-in. */
 export const MAX_CIRCLE_MESSAGE = 280;
+/** A talk photo's longest side once the client has resized it, and its size cap. */
+export const MAX_CIRCLE_PHOTO_SIDE = 1600;
+export const MAX_CIRCLE_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/**
+ * A photo in the talk: where it is in Storage (circles/{circleId}/{uid}/{file}, readable
+ * by the circle's members: storage.rules) and its size, so the talk can hold its place
+ * before it loads. No download link is stored: members ask Storage for one, so a link a
+ * moderator revokes stays revoked and comes back with a restore.
+ */
+export type CirclePhoto = { path: string; width: number; height: number };
+
+/**
+ * circles/{circleId}/{uid}/{name}.jpg: always a JPEG, as the client re-encodes every photo
+ * (which also drops its EXIF, a phone photo's location included). Repeated in
+ * firestore.rules and storage.rules.
+ */
+export const CIRCLE_PHOTO_PATH = /^circles\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.jpg$/;
+
+/** The folder of one circle's talk photos. */
+export const circlePhotoPrefix = (circleId: string) => `circles/${circleId}/`;
+
+/** A message's photo path, if it has a well-formed one. */
+export const circlePhotoPath = (message: { image?: unknown } | undefined): string | null => {
+  const path = (message?.image as { path?: unknown } | undefined)?.path;
+  return typeof path === "string" && CIRCLE_PHOTO_PATH.test(path) ? path : null;
+};
+
 /** Friends per invite call: a circle never holds more than this besides the inviter. */
 export const MAX_CIRCLE_INVITES_PER_CALL = MAX_CIRCLE_MEMBERS - 1;
 
@@ -104,7 +132,7 @@ export type CircleMemberDoc = {
 };
 
 /**
- * text: up to MAX_CIRCLE_MESSAGE characters. checkIn: a mood and an optional line. cheer:
+ * text: up to MAX_CIRCLE_MESSAGE characters, and/or a photo (CirclePhoto). checkIn: a mood and an optional line. cheer:
  * a preset cheer (src/features/nudges/cheers.ts) to one member, or to "all".
  */
 export type CircleMessageKind = "text" | "checkIn" | "cheer";

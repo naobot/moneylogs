@@ -1,19 +1,30 @@
-import { FormEvent, ReactNode, useMemo, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  CSSProperties,
+  FormEvent,
+  ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 import cx from "classnames";
 
 import dayjs from "@/utils/configuredDayjs";
 import Avatar from "@/components/Avatar";
+import Button from "@/components/Button";
 import Field from "@/components/Field";
 import Icon from "@/components/Icon";
+import Modal from "@/components/Modal";
 import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
 import { LoadingDots } from "@/components/LoadingDots";
 import HiddenByBlock from "@/features/moderation/HiddenByBlock";
 import type { ProfilesState } from "@/hooks/useProfiles";
 import { profileName } from "@/hooks/useProfiles";
-import type { CircleSay } from "@/hooks/useCircles";
-import type { Circle, CircleMember, CircleMessage, CircleMood } from "@/types/circle";
+import { useCirclePhotoUrl, type CircleSay } from "@/hooks/useCircles";
+import type { Circle, CircleMember, CircleMessage, CircleMood, CirclePhoto } from "@/types/circle";
 import { useDateFormat } from "@/utils/dateFormat";
 import { periodLabel } from "@/utils/goals";
 import { checkInDue, circlePace, MAX_CIRCLE_MESSAGE } from "../../../functions/src/circlePlan";
@@ -43,7 +54,8 @@ export type CirclePageViewProps = {
   today: string;
   timezone?: string | null;
   busy?: boolean;
-  onSay: (what: CircleSay) => Promise<void> | void;
+  /** Resolves false if it didn't go (the composer then keeps what you wrote). */
+  onSay: (what: CircleSay) => Promise<boolean | void> | void;
   onReact: (messageId: string, reaction: string | null) => void;
   onOpenMessage: (message: CircleMessage) => void;
   onOpenMenu: () => void;
@@ -135,6 +147,11 @@ export const CirclePageView = ({
   const last = feed.at(-1);
   const lastMessage = last?.kind === "message" ? last.message : undefined;
   const scroller = useRef<HTMLDivElement>(null);
+  const [viewing, setViewing] = useState<{
+    url: string;
+    who: string;
+    message: CircleMessage;
+  } | null>(null);
   // Your own message always brings you down to it; someone else's only if you're there.
   useStickToBottom(scroller, lastMessage?.id, lastMessage?.authorDocId === me.userDocId);
 
@@ -315,7 +332,7 @@ export const CirclePageView = ({
                                 {who} · {time}
                               </span>
                             )}
-                            <span className="CircleMessage__text">{m.text}</span>
+                            {m.text && <span className="CircleMessage__text">{m.text}</span>}
                           </>
                         )}
                         {m.kind === "checkIn" && m.mood && (
@@ -339,6 +356,13 @@ export const CirclePageView = ({
                           </span>
                         )}
                       </button>
+                      {m.kind === "text" && m.image && (
+                        <TalkPhoto
+                          photo={m.image}
+                          who={who}
+                          onView={(url) => setViewing({ url, who, message: m })}
+                        />
+                      )}
                       {tallies.length > 0 && (
                         <span className="CircleMessage__reactions">
                           {tallies.map((t) => {
@@ -373,7 +397,59 @@ export const CirclePageView = ({
       </section>
 
       {!circle.talkClearedAt && <Composer busy={busy} onSay={onSay} />}
+      {viewing && (
+        <Modal isOpen onClose={() => setViewing(null)} className="CirclePhotoSheet">
+          <Modal.Header title={`${viewing.who === "you" ? "your" : `${viewing.who}'s`} photo`} />
+          <Modal.Body>
+            <img className="CirclePhotoSheet__img" src={viewing.url} alt="" />
+          </Modal.Body>
+          <Modal.Actions>
+            <Button
+              text={viewing.who === "you" ? "react or delete…" : "react or more…"}
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                setViewing(null);
+                onOpenMessage(viewing.message);
+              }}
+            />
+          </Modal.Actions>
+        </Modal>
+      )}
     </div>
+  );
+};
+
+/**
+ * A photo in the talk, at its own shape from the start (so the talk doesn't jump as it
+ * loads); tap for it full size.
+ */
+const TalkPhoto = ({
+  photo,
+  who,
+  onView,
+}: {
+  photo: CirclePhoto;
+  who: string;
+  onView: (url: string) => void;
+}) => {
+  const url = useCirclePhotoUrl(photo.path);
+  return (
+    <button
+      type="button"
+      className="CircleMessage__photo"
+      style={
+        {
+          aspectRatio: `${photo.width} / ${photo.height}`,
+          "--photo-ratio": photo.width / photo.height,
+        } as CSSProperties
+      }
+      disabled={!url}
+      onClick={() => url && onView(url)}
+      aria-label={`${who === "you" ? "your" : `${who}'s`} photo, full size`}
+    >
+      {url && <img src={url} alt="" loading="lazy" decoding="async" />}
+    </button>
   );
 };
 
@@ -438,18 +514,78 @@ const CheckInCard = ({
   );
 };
 
-/** The line, send. */
+/** The line, a photo if you like, send. */
 const Composer = ({ busy, onSay }: { busy?: boolean; onSay: CirclePageViewProps["onSay"] }) => {
   const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  const clean = text.trim();
+  const ready = (!!clean || !!photo) && !busy && !sending;
   const send = async (e: FormEvent) => {
     e.preventDefault();
-    const clean = text.trim();
-    if (!clean || busy) return;
-    await onSay({ kind: "text", text: clean });
-    setText("");
+    if (!ready) return;
+    setSending(true);
+    try {
+      const sent = await onSay({
+        kind: "text",
+        ...(clean ? { text: clean } : {}),
+        ...(photo ? { photo } : {}),
+      });
+      if (sent === false) return;
+      setText("");
+      setPhoto(null);
+    } finally {
+      setSending(false);
+    }
+  };
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) setPhoto(file);
+    // The same file again still counts as a pick.
+    e.target.value = "";
   };
   return (
-    <form className="CircleComposer" onSubmit={send}>
+    <form className={cx("CircleComposer", { "CircleComposer--photo": !!preview })} onSubmit={send}>
+      {preview && (
+        <div className="CircleComposer__preview">
+          <img src={preview} alt="the photo you're sending" />
+          <button
+            type="button"
+            className="CircleComposer__unpick"
+            aria-label="remove the photo"
+            disabled={sending}
+            onClick={() => setPhoto(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={pick}
+      />
+      <button
+        type="button"
+        className="CircleComposer__pick"
+        aria-label={photo ? "choose a different photo" : "add a photo"}
+        disabled={sending}
+        onClick={() => picker.current?.click()}
+      >
+        <Icon type="photo" size={24} />
+      </button>
       <input
         type="text"
         className="CircleComposer__input"
@@ -459,8 +595,8 @@ const Composer = ({ busy, onSay }: { busy?: boolean; onSay: CirclePageViewProps[
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button type="submit" className="CircleComposer__send" disabled={!text.trim() || busy}>
-        send
+      <button type="submit" className="CircleComposer__send" disabled={!ready}>
+        {sending ? <LoadingDots label="sending" /> : "send"}
       </button>
     </form>
   );

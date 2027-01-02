@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { circlePhotoPath } from "./circlePlan";
 
 /**
  * Pure rules for reporting content and blocking people (moderation.ts), kept free of the
@@ -292,6 +293,12 @@ export const reportedText = (
 const imageLinks = (data: Record<string, unknown> | undefined): string[] =>
   Array.isArray(data?.images) ? (data.images.filter((u) => typeof u === "string") as string[]) : [];
 
+/** A circle message's photo, as a Storage path (it keeps no link), or nothing. */
+export const circleMessageImagePaths = (data: Record<string, unknown> | undefined): string[] => {
+  const path = circlePhotoPath(data);
+  return path ? [path] : [];
+};
+
 /** A digest of everything reportable in it: its whole text and its photos. */
 export const reportedVersion = (
   targetType: ReportTarget,
@@ -308,10 +315,13 @@ export const reportSnapshot = (
 ): ReportSnapshot => ({
   content: reportedText(targetType, data).slice(0, REPORT_SNAPSHOT_MAX),
   images: imageLinks(data).slice(0, REPORT_SNAPSHOT_IMAGES_MAX),
-  imagePaths:
-    data && targetType !== "profile" && targetType !== "circleMessage"
-      ? imagePathsIn(data, storage.bucket, storage.logId).slice(0, REPORT_SNAPSHOT_IMAGES_MAX)
-      : [],
+  imagePaths: !data
+    ? []
+    : targetType === "circleMessage"
+      ? circleMessageImagePaths(data)
+      : targetType !== "profile"
+        ? imagePathsIn(data, storage.bucket, storage.logId).slice(0, REPORT_SNAPSHOT_IMAGES_MAX)
+        : [],
   version: reportedVersion(targetType, data),
 });
 

@@ -64,6 +64,61 @@ export class ImageValidationError extends Error {
   name = "ImageValidationError";
 }
 
+/** The longest side `w`×`h` may keep to fit in `maxSide`, in whole pixels, at least 1. */
+export const fitWithin = (w: number, h: number, maxSide: number) => {
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  return {
+    width: Math.max(1, Math.round(w * scale)),
+    height: Math.max(1, Math.round(h * scale)),
+  };
+};
+
+/**
+ * Any picked photo as a fresh JPEG no larger than `maxSide` on its longest side. Drawing
+ * it to a canvas drops its metadata, a phone photo's location included, and turns
+ * whatever the browser can show (PNG, WebP, HEIC on Safari) into one format.
+ */
+export const encodeJpeg = (
+  file: File,
+  maxSide: number,
+): Promise<{ blob: Blob; width: number; height: number }> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const { width, height } = fitWithin(img.naturalWidth, img.naturalHeight, maxSide);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas context unavailable"));
+        return;
+      }
+      // A transparent PNG would turn black in a JPEG: paper white underneath.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) =>
+          blob ? resolve({ blob, width, height }) : reject(new Error("Failed to encode image")),
+        "image/jpeg",
+        0.85,
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new ImageValidationError("Couldn't read that photo. Try a JPEG or PNG."));
+    };
+    img.src = objectUrl;
+  });
+
+/** Uploads `blob` to `path` in Storage, with the usual timeout. */
+export const uploadBlob = async (path: string, blob: Blob, contentType: string) => {
+  await withTimeout(uploadBytes(ref(storage, path), blob, { contentType }), UPLOAD_TIMEOUT_MS);
+};
+
 export const useImageUpload = () => {
   const [isUploading, setIsUploading] = useState(false);
 

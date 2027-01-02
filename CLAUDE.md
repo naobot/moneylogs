@@ -125,11 +125,13 @@ A separate npm package with its own build and lint step, deployed via `firebase 
 
 ## Storage layout
 
-Three prefixes, each with distinct rules (`storage.rules`):
+Four prefixes, each with distinct rules (`storage.rules`):
 
 - `inline/{groupId}/…` — images embedded directly in markdown. Public read, authed write, 10 MB image-only cap.
 - `uploads/{groupId}/{postId}/…` — raw uploads awaiting Cloud Function processing. Authed read/write.
 - `images/{groupId}/{postId}/…` — optimized output. Public read, backend-only write.
+- `circles/{circleId}/{uid}/….jpg` — goal circle talk photos. Members read; the sender writes (into their own
+  folder, no overwrites, 5 MB JPEG) and deletes. Deleted with the talk when it's cleared.
 
 ## Development
 
