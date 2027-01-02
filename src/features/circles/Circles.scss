@@ -246,21 +246,43 @@
     color: var(--ink-muted);
   }
 
+  // A fixed box that scrolls, so a long talk doesn't keep lengthening the page. Positioned,
+  // so nothing absolutely placed inside (sr-only text, a fold) escapes it sideways.
+  &__scroll {
+    position: relative;
+    height: clamp(16rem, 55vh, 30rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: ui(6px) ui(8px);
+    border: var(--border-hairline) solid var(--ink);
+    background: var(--paper);
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+    }
+  }
+
   &__list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: ui(10px);
+    gap: ui(4px);
   }
 
   &__day {
+    margin-top: ui(4px);
     color: var(--ink-muted);
-    font-size: type-floor(0.85em);
+    font-size: type-floor(0.8em);
     text-align: center;
     border-bottom: var(--border-hairline) dotted var(--ink);
-    padding-bottom: 2px;
+    padding-bottom: 1px;
+
+    &:first-child {
+      margin-top: 0;
+    }
   }
 }
 
@@ -268,12 +290,17 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 1px;
+
+  // The same person again within a few minutes: no "who · time", tucked up to the last.
+  &--run {
+    margin-top: calc(ui(2px) - ui(4px));
+  }
 
   &__open {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
     max-width: 85%;
     padding: 0;
     border: 0;
@@ -290,11 +317,11 @@
 
   &__who {
     color: var(--ink-muted);
-    font-size: type-floor(0.85em);
+    font-size: type-floor(0.8em);
   }
 
   &__text {
-    padding: ui(6px) ui(10px);
+    padding: ui(3px) ui(8px);
     background: var(--sheet);
     border: var(--border-hairline) solid var(--ink);
     overflow-wrap: anywhere;
@@ -318,16 +345,16 @@
   &--checkIn &__open {
     flex-direction: row;
     align-items: center;
-    gap: ui(10px);
+    gap: ui(8px);
     width: 100%;
     max-width: none;
-    padding: ui(8px) ui(10px);
+    padding: ui(4px) ui(8px);
     border: var(--border-hairline) dashed var(--ink);
   }
 
   &__face {
     flex: none;
-    min-width: ui(52px);
+    min-width: ui(44px);
     font-weight: 700;
     white-space: nowrap;
   }
@@ -335,7 +362,7 @@
   &__checkIn {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
     min-width: 0;
   }
 
@@ -358,42 +385,63 @@
   }
 
   &__cheer {
-    font-size: type-floor(0.92em);
+    font-size: type-floor(0.9em);
     text-align: center;
   }
 
+  // Reactions: a bare row of pixel icons and counts under the message, no frames. Each
+  // is a plain button with room round it to tap; yours in full ink, others' muted.
   &__reactions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 0;
+    margin-top: -1px;
   }
 
   &__reaction {
-    min-height: ui(28px);
-    padding: 0 ui(8px);
-    border: var(--border-hairline) solid var(--ink);
-    background: var(--sheet);
-    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: ui(26px);
+    padding: 0 ui(5px);
+    border: 0;
+    background: none;
+    color: var(--ink-muted);
     font: inherit;
-    font-size: type-floor(0.85em);
+    font-size: type-floor(0.8em);
+    line-height: 1;
     cursor: pointer;
 
+    // Icons are single-ink images: faded to match --ink-muted's 0.7.
+    .Icon {
+      opacity: 0.7;
+    }
+
+    &:first-child {
+      padding-left: 0;
+    }
+
     &[aria-pressed="true"] {
-      background: var(--inverse-surface);
-      color: var(--inverse-ink);
+      color: var(--ink);
+      font-weight: 700;
+
+      .Icon {
+        opacity: 1;
+      }
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
     }
   }
 }
 
-// The composer: pinned under the talk like a sheet's footer.
+// The composer: straight under the talk's box.
 .CircleComposer {
-  position: sticky;
-  bottom: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-  padding: ui(8px) 0 calc(ui(8px) + var(--safe-bottom, 0px));
-  border-top: var(--border-hairline) solid var(--ink);
+  padding: ui(6px) 0 calc(ui(6px) + var(--safe-bottom, 0px));
   background: var(--paper);
 
   &__send {
@@ -437,13 +485,15 @@
   }
 
   &__reaction {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     min-width: ui(52px);
     min-height: var(--tap-target);
     border: var(--border-hairline) solid var(--ink);
     background: var(--sheet);
     color: var(--ink);
     font: inherit;
-    font-size: 1.1em;
     cursor: pointer;
 
     &[aria-pressed="true"] {

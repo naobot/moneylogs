@@ -24,6 +24,7 @@ vi.mock("@/contexts", () => ({
 
 import Modal from "@/components/Modal";
 import { CirclePageView } from "@/features/circles/CirclePage";
+import { CircleSheets } from "@/features/circles/CircleSheets";
 import { CircleWizard } from "@/features/circles/CircleWizard";
 import { CircleInviteView } from "@/features/circles/CircleRoute";
 import { CircleInviteRow, CircleListRowView } from "@/features/circles/CirclesSection";
@@ -112,6 +113,37 @@ const messages: CircleMessage[] = [
   msg("m6", { text: "same, the first week is the hardest", createdAt: at("2027-01-10T11:00:00Z") }),
 ];
 
+/** A longer talk: enough to scroll its box, with runs of one person and reactions. */
+const longTalk: CircleMessage[] = [
+  ...messages,
+  // A run: Alice again within minutes, so no second "you · 11:01".
+  msg("m7", {
+    text: "but it gets easier",
+    reactions: { "u-mika": "(っ)" },
+    createdAt: at("2027-01-10T11:01:00Z"),
+  }),
+  msg("m8", {
+    authorUid: "u-kai",
+    authorDocId: "kai",
+    text: "cooked four nights this week, felt good",
+    reactions: { "u-alice": "☆", "u-mika": "✓", "u-sam": "☆" },
+    createdAt: at("2027-01-10T12:10:00Z"),
+  }),
+  msg("m9", {
+    authorUid: "u-kai",
+    authorDocId: "kai",
+    text: "leftovers for lunch too",
+    createdAt: at("2027-01-10T12:11:00Z"),
+  }),
+  msg("m10", {
+    authorUid: "u-mika",
+    authorDocId: "mika",
+    text: "nice, that's the trick",
+    reactions: { "u-kai": "♡" },
+    createdAt: at("2027-01-10T12:30:00Z"),
+  }),
+];
+
 const profile = (id: string, displayName: string): Profile => ({
   id,
   displayName,
@@ -144,7 +176,7 @@ describe("circles (visual)", () => {
           <CirclePageView
             circle={circle}
             members={members}
-            messages={messages}
+            messages={longTalk}
             profiles={profiles}
             me={{ uid: "u-alice", userDocId: "alice" }}
             // A Sunday: the weekly check-in is asked.
@@ -168,7 +200,33 @@ describe("circles (visual)", () => {
     expect(text).toContain("no limit yet · no word yet");
     expect(text).toContain("your goal Eating out under 30,000 JPY");
     expect(text).toContain("Kai cheered Sam: one day at a time");
-    expect(text).toContain("♡ 2");
+    // Reactions are pixel icons with a count, named for screen readers; yours pressed.
+    const reactions = [...v.container.querySelectorAll(".CircleMessage__reaction")];
+    expect(reactions.map((r) => r.getAttribute("aria-label"))).toEqual([
+      "heart, 2",
+      "star, 1",
+      "handshake, 1",
+      "star, 2",
+      "check, 1",
+      "heart, 1",
+    ]);
+    expect(reactions.map((r) => r.getAttribute("aria-pressed"))).toEqual([
+      "true",
+      "false",
+      "false",
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(reactions.every((r) => r.querySelector(".Icon img"))).toBe(true);
+    // Runs: one "who · time" for Alice's two lines, and for Kai's.
+    const whos = [...v.container.querySelectorAll(".CircleMessage__who")].map((w) => w.textContent);
+    expect(whos).toEqual(["Sam · 09:12", "you · 11:00", "Kai · 12:10", "Mika · 12:30"]);
+    // The talk scrolls in its own box, opened at the newest message.
+    await v.settled();
+    const box = v.container.querySelector<HTMLElement>(".CircleTalk__scroll")!;
+    expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+    expect(box.scrollHeight - box.scrollTop - box.clientHeight).toBeLessThanOrEqual(1);
     // Others' rows cheer them on; your own doesn't, and the composer has no ♡ any more.
     const cheers = [...v.container.querySelectorAll(".CircleMember__row--cheer")];
     expect(cheers.map((b) => b.getAttribute("aria-label")?.split(":")[0])).toEqual([
@@ -181,6 +239,45 @@ describe("circles (visual)", () => {
     const yours = v.container.querySelector(".CircleMember__goal")?.textContent ?? "";
     expect(text.replace(yours, "")).not.toMatch(/JPY|¥|\$/);
     await v.sizes("circles · circle page");
+  });
+
+  it("a message's sheet: the pixel reactions, yours inverted", async () => {
+    v.render(
+      <CircleSheets
+        sheet={{ kind: "message", message: longTalk[7] }}
+        circle={circle}
+        me={{ uid: "u-alice", userDocId: "alice" }}
+        myLabel="less eating out"
+        muted={false}
+        running
+        nameOf={(id) => profiles.profiles.get(id)?.displayName ?? "…"}
+        onClose={noop}
+        onOpen={noop}
+        onReact={noop}
+        onDelete={noop}
+        onCheer={noop}
+        onInvite={noop}
+        onLabel={noop}
+        onRename={noop}
+        onLeave={noop}
+        onMute={noop}
+      />,
+    );
+    const body = document.getElementById("modal-root")!;
+    const quick = [...body.querySelectorAll(".CircleSheet__reaction")];
+    expect(quick.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "heart",
+      "star",
+      "handshake",
+      "check",
+    ]);
+    expect(quick.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "false",
+      "false",
+    ]);
+    await v.sizes("circles · message sheet");
   });
 
   it("on a phone: the page scrolls inside the bounded .Content, the composer pinned", async () => {

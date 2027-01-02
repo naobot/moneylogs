@@ -60,17 +60,23 @@ canvas wording differs, the code wins.
      - Text: "who · time" over a framed box, at the left; yours are at the right, inverted.
      - Check-ins: a dashed row with the face, "Mika is feeling good" and the line.
      - Cheers: one centred line, "Kai cheered Sam: _one day at a time_".
-     - Reactions sit under a message as "♡ 2" chips; tapping one toggles your reaction.
+     - The talk sits in a fixed-height box (`clamp(16rem, 55vh, 30rem)`) that scrolls on its own, so it never
+       lengthens the page. It opens at the newest message and follows new ones while you're at the bottom (your own
+       always); scrolled up to read, you stay put.
+     - One person's text messages within 5 minutes of each other run under a single "who · time".
+     - Reactions sit under a message as a bare row of pixel icons with counts (heart, star, handshake, check), no
+       frames: yours in full ink and bold, others' muted; tapping one toggles your reaction. Stored as the glyphs
+       ♡ ☆ (っ) ✓, as before.
 
      With no messages: "Nothing said yet. Say hello, or tap someone above to cheer them on." ("Say hello while you
      wait." before the start.)
 
-   - **Composer**, pinned under the talk: "say something…" and send.
+   - **Composer**, straight under the talk's box: "say something…" and send.
    - **Not a member** (left, removed, or a wrong link): "This circle isn't open to you…" with "to my goals".
    - **Invited**: who asked, when, the check-in rhythm, who's in it (names and labels, no %), what joining means, and
      "not now" / "join with a goal". If it can no longer be joined, a `!` line says why and join is off.
 2. **Sheets** (black header, ×).
-   - **A message**: react (♡ ✓ ☆ (っ), the picked one inverted). Someone else's message adds "cheer X on…" (while it runs); your own
+   - **A message**: react (heart, star, handshake, check as pixel icons, the picked one inverted). Someone else's message adds "cheer X on…" (while it runs); your own
      adds "delete this message".
    - **⋯**:
      - "invite friends" with "N of 8" (off when full);

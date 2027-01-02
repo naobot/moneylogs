@@ -1,3 +1,4 @@
+import type { IconType } from "@/components/Icon";
 import type { CircleMessage, CircleMood } from "@/types/circle";
 import { cheerText } from "@/features/nudges/cheers";
 import { CIRCLE_MOODS } from "../../../functions/src/circlePlan";
@@ -17,8 +18,41 @@ export const MOODS: Record<CircleMood, { face: string; word: string }> = {
 
 export const MOOD_ORDER: readonly CircleMood[] = CIRCLE_MOODS;
 
-/** Quick reactions on a message, as in the message sheet. Stored as the text itself. */
-export const CIRCLE_REACTIONS = ["♡", "✓", "☆", "(っ)"] as const;
+/**
+ * Quick reactions on a message, as in the message sheet. Stored as these glyphs (as they
+ * always have been, so older reactions still count) and drawn as pixel icons.
+ */
+export const CIRCLE_REACTIONS = ["♡", "☆", "(っ)", "✓"] as const;
+
+/** Each quick reaction's pixel icon and its name for screen readers. */
+export const REACTION_ICON: Record<string, { icon: IconType; label: string }> = {
+  "♡": { icon: "heart", label: "heart" },
+  "☆": { icon: "star", label: "star" },
+  "(っ)": { icon: "handshake", label: "handshake" },
+  "✓": { icon: "check", label: "check" },
+};
+
+/** How close together one person's messages run under a single "who · time". */
+export const RUN_GAP_MS = 5 * 60 * 1000;
+
+/**
+ * Whether `cur` starts a new run, so shows "who · time": anything but a text message
+ * from the same person, sent within RUN_GAP_MS of the one before it on the same day.
+ */
+export const startsRun = (
+  prev: CircleMessage | undefined,
+  cur: CircleMessage,
+  sameDay = true,
+  now = Date.now(),
+): boolean => {
+  if (!prev || !sameDay || prev.kind !== "text" || cur.kind !== "text") return true;
+  if (prev.authorDocId !== cur.authorDocId) return true;
+  const a = prev.createdAt?.toMillis?.();
+  if (a === undefined) return false;
+  // Still waiting for its server time: it was sent just now.
+  const b = cur.createdAt?.toMillis?.() ?? now;
+  return b - a > RUN_GAP_MS;
+};
 
 /** "YYYY-MM-DD" of a message in `timezone`; null while its server time is pending. */
 export const messageDay = (message: Pick<CircleMessage, "createdAt">, timezone?: string | null) => {
@@ -72,9 +106,12 @@ export const checkedInOn = (
 
 export type FeedItem =
   | { kind: "day"; key: string; day: string }
-  | { kind: "message"; key: string; message: CircleMessage };
+  | { kind: "message"; key: string; message: CircleMessage; showWho: boolean };
 
-/** The talk, oldest first, with a divider before each new day. */
+/**
+ * The talk, oldest first, with a divider before each new day; each message says whether
+ * it starts a run (startsRun) and so shows who sent it.
+ */
 export const feedItems = (
   messages: ReadonlyArray<CircleMessage>,
   timezone?: string | null,
@@ -82,11 +119,14 @@ export const feedItems = (
 ): FeedItem[] => {
   const out: FeedItem[] = [];
   let last: string | null | undefined;
+  let prev: CircleMessage | undefined;
   for (const m of sortMessages(messages)) {
     const day = messageDay(m, timezone) ?? today ?? null;
-    if (day && day !== last) out.push({ kind: "day", key: `day-${day}`, day });
+    const newDay = !!day && day !== last;
+    if (newDay) out.push({ kind: "day", key: `day-${day}`, day });
     last = day;
-    out.push({ kind: "message", key: m.id, message: m });
+    out.push({ kind: "message", key: m.id, message: m, showWho: startsRun(prev, m, !newDay) });
+    prev = m;
   }
   return out;
 };

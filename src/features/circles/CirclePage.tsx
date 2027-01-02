@@ -1,10 +1,11 @@
-import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import cx from "classnames";
 
 import dayjs from "@/utils/configuredDayjs";
 import Avatar from "@/components/Avatar";
 import Field from "@/components/Field";
+import Icon from "@/components/Icon";
 import SectionLabel from "@/components/SectionLabel";
 import TitleBar from "@/components/TitleBar";
 import { LoadingDots } from "@/components/LoadingDots";
@@ -24,8 +25,10 @@ import {
   LatestMood,
   MOOD_ORDER,
   MOODS,
+  REACTION_ICON,
   reactionTallies,
 } from "./circleFeed";
+import { useStickToBottom } from "./useStickToBottom";
 import { checkInQuestion, circlePhase, memberStanding, rhythmLabel, startsIn } from "./circleWords";
 
 import "./Circles.scss";
@@ -125,6 +128,15 @@ export const CirclePageView = ({
         : formatShortDate(dayjs(day)).toLowerCase();
   const moodWords = (m: LatestMood | undefined) =>
     m ? `${MOODS[m.mood].word}, ${m.day ? dayWord(m.day) : "today"}` : "no word yet";
+  const feed = useMemo(
+    () => (messages?.length ? feedItems(messages, timezone, today) : []),
+    [messages, timezone, today],
+  );
+  const last = feed.at(-1);
+  const lastMessage = last?.kind === "message" ? last.message : undefined;
+  const scroller = useRef<HTMLDivElement>(null);
+  // Your own message always brings you down to it; someone else's only if you're there.
+  useStickToBottom(scroller, lastMessage?.id, lastMessage?.authorDocId === me.userDocId);
 
   return (
     <div className="Window CirclePage">
@@ -258,85 +270,105 @@ export const CirclePageView = ({
                 : "Nothing said yet. Say hello."}
           </p>
         ) : (
-          <ol className="CircleTalk__list">
-            {feedItems(messages, timezone, today).map((item) => {
-              if (item.kind === "day") {
+          <div
+            ref={scroller}
+            className="CircleTalk__scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="messages"
+          >
+            <ol className="CircleTalk__list">
+              {feed.map((item) => {
+                if (item.kind === "day") {
+                  return (
+                    <li key={item.key} className="CircleTalk__day">
+                      {dayWord(item.day)}
+                    </li>
+                  );
+                }
+                const m = item.message;
+                const mine = m.authorDocId === me.userDocId;
+                const who = nameOf(m.authorDocId);
+                const time = m.createdAt?.toMillis
+                  ? formatTime(dayjs(m.createdAt.toMillis()).tz(timezone || undefined))
+                  : "";
+                const tallies = reactionTallies(m.reactions, me.uid);
                 return (
-                  <li key={item.key} className="CircleTalk__day">
-                    {dayWord(item.day)}
-                  </li>
-                );
-              }
-              const m = item.message;
-              const mine = m.authorDocId === me.userDocId;
-              const who = nameOf(m.authorDocId);
-              const time = m.createdAt?.toMillis
-                ? formatTime(dayjs(m.createdAt.toMillis()).tz(timezone || undefined))
-                : "";
-              const tallies = reactionTallies(m.reactions, me.uid);
-              return (
-                <li
-                  key={item.key}
-                  className={cx("CircleMessage", `CircleMessage--${m.kind}`, {
-                    "CircleMessage--mine": mine,
-                  })}
-                >
-                  <MaybeHidden hidden={!mine && isBlocked(m.authorDocId)}>
-                    <button
-                      type="button"
-                      className="CircleMessage__open"
-                      onClick={() => onOpenMessage(m)}
-                      aria-label={`${who}'s message: react${mine ? " or delete" : ", cheer or report"}`}
-                    >
-                      {m.kind === "text" && (
-                        <>
-                          <span className="CircleMessage__who">
-                            {who} · {time}
-                          </span>
-                          <span className="CircleMessage__text">{m.text}</span>
-                        </>
-                      )}
-                      {m.kind === "checkIn" && m.mood && (
-                        <>
-                          <span className="CircleMessage__face" aria-hidden="true">
-                            {MOODS[m.mood]?.face}
-                          </span>
-                          <span className="CircleMessage__checkIn">
-                            <span>
-                              <strong>{mine ? "you" : who}</strong> {mine ? "are" : "is"} feeling{" "}
-                              {MOODS[m.mood]?.word ?? m.mood}
+                  <li
+                    key={item.key}
+                    className={cx("CircleMessage", `CircleMessage--${m.kind}`, {
+                      "CircleMessage--mine": mine,
+                      "CircleMessage--run": !item.showWho,
+                    })}
+                  >
+                    <MaybeHidden hidden={!mine && isBlocked(m.authorDocId)}>
+                      <button
+                        type="button"
+                        className="CircleMessage__open"
+                        onClick={() => onOpenMessage(m)}
+                        aria-label={`${who}'s message: react${mine ? " or delete" : ", cheer or report"}`}
+                      >
+                        {m.kind === "text" && (
+                          <>
+                            {item.showWho && (
+                              <span className="CircleMessage__who">
+                                {who} · {time}
+                              </span>
+                            )}
+                            <span className="CircleMessage__text">{m.text}</span>
+                          </>
+                        )}
+                        {m.kind === "checkIn" && m.mood && (
+                          <>
+                            <span className="CircleMessage__face" aria-hidden="true">
+                              {MOODS[m.mood]?.face}
                             </span>
-                            {m.text && <span className="CircleMessage__line">{m.text}</span>}
+                            <span className="CircleMessage__checkIn">
+                              <span>
+                                <strong>{mine ? "you" : who}</strong> {mine ? "are" : "is"} feeling{" "}
+                                {MOODS[m.mood]?.word ?? m.mood}
+                              </span>
+                              {m.text && <span className="CircleMessage__line">{m.text}</span>}
+                            </span>
+                          </>
+                        )}
+                        {m.kind === "cheer" && (
+                          <span className="CircleMessage__cheer">
+                            {who} cheered {m.to === "all" ? "everyone" : nameOf(m.to ?? "")}:{" "}
+                            <em>{cheerWords(m.cheer)}</em>
                           </span>
-                        </>
-                      )}
-                      {m.kind === "cheer" && (
-                        <span className="CircleMessage__cheer">
-                          {who} cheered {m.to === "all" ? "everyone" : nameOf(m.to ?? "")}:{" "}
-                          <em>{cheerWords(m.cheer)}</em>
+                        )}
+                      </button>
+                      {tallies.length > 0 && (
+                        <span className="CircleMessage__reactions">
+                          {tallies.map((t) => {
+                            const quick = REACTION_ICON[t.reaction];
+                            return (
+                              <button
+                                key={t.reaction}
+                                type="button"
+                                aria-pressed={t.mine}
+                                aria-label={`${quick?.label ?? t.reaction}, ${t.count}`}
+                                className="CircleMessage__reaction"
+                                onClick={() => onReact(m.id, t.mine ? null : t.reaction)}
+                              >
+                                {quick ? (
+                                  <Icon type={quick.icon} size={16} />
+                                ) : (
+                                  <span aria-hidden="true">{t.reaction}</span>
+                                )}
+                                <span aria-hidden="true">{t.count}</span>
+                              </button>
+                            );
+                          })}
                         </span>
                       )}
-                    </button>
-                    {tallies.length > 0 && (
-                      <span className="CircleMessage__reactions">
-                        {tallies.map((t) => (
-                          <button
-                            key={t.reaction}
-                            type="button"
-                            aria-pressed={t.mine}
-                            className="CircleMessage__reaction"
-                            onClick={() => onReact(m.id, t.mine ? null : t.reaction)}
-                          >
-                            {t.reaction} {t.count}
-                          </button>
-                        ))}
-                      </span>
-                    )}
-                  </MaybeHidden>
-                </li>
-              );
-            })}
-          </ol>
+                    </MaybeHidden>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         )}
       </section>
 
