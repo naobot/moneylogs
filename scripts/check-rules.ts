@@ -1644,10 +1644,10 @@ async function main() {
   await denied("a photo in someone else's folder", () =>
     uploadBytes(storageRef(storage, `circles/${circleId}/${bob.uid}/${run}.jpg`), jpeg, asJpeg),
   );
-  await denied("a photo over 5 MB", () =>
+  await denied("a photo over 2 MB", () =>
     uploadBytes(
       storageRef(storage, `circles/${circleId}/${alice.uid}/${run}c.jpg`),
-      new Uint8Array(5 * 1024 * 1024 + 1),
+      new Uint8Array(2 * 1024 * 1024 + 1),
       asJpeg,
     ),
   );

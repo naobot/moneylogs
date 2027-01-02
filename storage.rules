@@ -41,7 +41,8 @@ service firebase.storage {
     // Goal circle talk photos (functions/src/circlePlan.ts CirclePhoto): seen by the
     // circle's members only, each sent by a member into their own folder and deleted by
     // them (with their message) or by the server when the talk is cleared. Always a JPEG
-    // the app has re-encoded (CIRCLE_PHOTO_PATH); MAX_CIRCLE_PHOTO_BYTES is the cap. The
+    // the app has re-encoded (CIRCLE_PHOTO_PATH); MAX_CIRCLE_PHOTO_BYTES is the cap, and
+    // circlePhotoLanded (functions) holds each person and circle to how many. The
     // message's link is fetched through these rules, never stored.
     function inCircle(circleId) {
       return request.auth != null
@@ -54,7 +55,7 @@ service firebase.storage {
         && inCircle(circleId)
         && request.auth.uid == uid
         && filename.matches('[A-Za-z0-9_-]+[.]jpg')
-        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType == 'image/jpeg';
       allow delete: if request.auth != null && request.auth.uid == uid;
     }

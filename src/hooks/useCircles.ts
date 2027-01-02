@@ -267,13 +267,20 @@ export const useCircleTalk = (
         : what.kind === "checkIn"
           ? { kind: "checkIn", mood: what.mood, ...(text ? { text } : {}) }
           : { kind: "cheer", cheer: what.cheer, to: what.to };
-    await addDoc(messages(), {
-      ...body,
-      authorUid: me.uid,
-      authorDocId: me.userDocId,
-      reactions: {},
-      createdAt: serverTimestamp(),
-    });
+    try {
+      await addDoc(messages(), {
+        ...body,
+        authorUid: me.uid,
+        authorDocId: me.userDocId,
+        reactions: {},
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      // Not sent: its photo would only sit in Storage, counted against the circle.
+      if (image)
+        await deleteObject(storageRef(storage, image.path)).catch(report("unsend_circle_photo"));
+      throw error;
+    }
     track("circle_message_sent", { kind: what.kind, ...(image ? { photo: true } : {}) });
   };
   /** A picked photo, re-encoded and uploaded into your folder of this circle. */
@@ -329,7 +336,10 @@ export const useCircleTalk = (
  */
 const photoUrls = new Map<string, Promise<string>>();
 
-/** A talk photo to show, or undefined while it loads (or if it can't be had). */
+/**
+ * A talk photo to show: its URL, "gone" if it can't be had (deleted, over the circle's
+ * limits, or no longer yours to see), or undefined while it loads.
+ */
 export const useCirclePhotoUrl = (path: string | undefined) => {
   const [url, setUrl] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
@@ -350,6 +360,7 @@ export const useCirclePhotoUrl = (path: string | undefined) => {
         if (code !== "storage/object-not-found" && code !== "storage/unauthorized") {
           report("load_circle_photo")(error);
         }
+        if (live) setUrl({ path, url: "gone" });
       },
     );
     return () => {

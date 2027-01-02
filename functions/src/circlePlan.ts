@@ -47,7 +47,45 @@ export const MAX_CIRCLE_LABEL = 40;
 export const MAX_CIRCLE_MESSAGE = 280;
 /** A talk photo's longest side once the client has resized it, and its size cap. */
 export const MAX_CIRCLE_PHOTO_SIDE = 1600;
-export const MAX_CIRCLE_PHOTO_BYTES = 5 * 1024 * 1024;
+export const MAX_CIRCLE_PHOTO_BYTES = 2 * 1024 * 1024;
+/**
+ * What the talk's photos may take up, checked as each lands (circlePhotos.ts): storage.rules
+ * can weigh one file but can't count them, and the bucket is shared with the logs' photos.
+ * Per person per circle per UTC day, and per circle over its whole life (deleted photos
+ * still count: it bounds what was sent, not what's kept).
+ */
+export const MAX_CIRCLE_PHOTOS_PER_DAY = 20;
+export const MAX_CIRCLE_PHOTO_TOTAL_BYTES = 250 * 1024 * 1024;
+
+/** circles/{id}/photoUsage/{doc}: server-only tallies behind the limits above. */
+export type CirclePhotoUsage = {
+  /** Per person: "YYYY-MM-DD" (UTC) their count is for. */
+  day?: string;
+  count?: number;
+  /** The circle's total ("total" doc). */
+  bytes?: number;
+};
+
+/**
+ * Whether a photo of `size` bytes that `uid` just sent on `day` may stay, given the
+ * tallies so far, and the tallies to keep: a photo over a limit is deleted and not counted.
+ */
+export const admitCirclePhoto = (
+  mine: CirclePhotoUsage | undefined,
+  total: CirclePhotoUsage | undefined,
+  size: number,
+  day: string,
+): { ok: boolean; mine: Required<Pick<CirclePhotoUsage, "day" | "count">>; bytes: number } => {
+  const count = mine?.day === day ? (mine.count ?? 0) : 0;
+  const bytes = total?.bytes ?? 0;
+  const ok =
+    count < MAX_CIRCLE_PHOTOS_PER_DAY &&
+    bytes + size <= MAX_CIRCLE_PHOTO_TOTAL_BYTES &&
+    size <= MAX_CIRCLE_PHOTO_BYTES;
+  return ok
+    ? { ok, mine: { day, count: count + 1 }, bytes: bytes + size }
+    : { ok, mine: { day, count }, bytes };
+};
 
 /**
  * A photo in the talk: where it is in Storage (circles/{circleId}/{uid}/{file}, readable

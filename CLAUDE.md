@@ -131,7 +131,8 @@ Four prefixes, each with distinct rules (`storage.rules`):
 - `uploads/{groupId}/{postId}/…` — raw uploads awaiting Cloud Function processing. Authed read/write.
 - `images/{groupId}/{postId}/…` — optimized output. Public read, backend-only write.
 - `circles/{circleId}/{uid}/….jpg` — goal circle talk photos. Members read; the sender writes (into their own
-  folder, no overwrites, 5 MB JPEG) and deletes. The app loads them with `getBlob` (rules-checked), never
+  folder, no overwrites, 2 MB JPEG) and deletes; `circlePhotoLanded` caps 20 a day per person and 250 MB per
+  circle. The app loads them with `getBlob` (rules-checked), never
   download links; leaving a circle revokes its photos' tokens. Deleted with the talk when it's cleared.
 
 ## Development

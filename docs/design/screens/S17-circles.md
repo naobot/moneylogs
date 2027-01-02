@@ -69,7 +69,10 @@ canvas wording differs, the code wins.
        photo opens it full size, with "react or more…" (yours: "react or delete…"). The composer's photo button
        picks one; a thumbnail with × sits above the line until it's sent, and send shows dots while it uploads.
        Every photo is re-encoded to a JPEG of at most 1600px in the browser, which drops its location and other
-       metadata; a photo too big after that (5 MB) or that can't be read says so in a toast.
+       metadata; a photo too big after that (2 MB) or that can't be read says so in a toast. Each person may send
+       20 photos a day in a circle, and a circle 250 MB over its life (`circlePhotoLanded` deletes any past that,
+       or any it can't count, and the message shows "photo unavailable"); a message that fails to send takes its
+       photo back out of Storage.
        - Photos live at `circles/{circleId}/{uid}/` in Storage, seen by members only: the app loads them through the
          rules (getBlob), never as download links, and anyone leaving the circle revokes any link minted earlier, so
          former members can't keep opening them. Deleting a message deletes its photo; a moderator's removal revokes its link (kept for a restore); clearing the talk, or the last

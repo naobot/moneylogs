@@ -444,6 +444,7 @@ const TalkPhoto = ({
   onView: (url: string) => void;
 }) => {
   const url = useCirclePhotoUrl(photo.path);
+  if (url === "gone") return <span className="CircleMessage__photoGone">photo unavailable</span>;
   return (
     <button
       type="button"
@@ -455,6 +456,7 @@ const TalkPhoto = ({
         } as CSSProperties
       }
       disabled={!url}
+      aria-busy={!url}
       onClick={() => url && onView(url)}
       aria-label={`${who === "you" ? "your" : `${who}'s`} photo, full size`}
     >

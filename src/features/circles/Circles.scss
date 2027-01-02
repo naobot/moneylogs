@@ -418,6 +418,14 @@
     }
   }
 
+  // A photo that's gone (deleted, or over the circle's limits): a quiet dashed note.
+  &__photoGone {
+    padding: ui(3px) ui(8px);
+    border: var(--border-hairline) dashed var(--ink);
+    color: var(--ink-muted);
+    font-size: type-floor(0.8em);
+  }
+
   // Reactions: the pixel icons themselves, one per person (two hearts for two), in a row
   // under the message: no frames, no counts. Yours in full ink, others' muted.
   &__reactions {

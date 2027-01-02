@@ -647,6 +647,7 @@ export {
   renameCircle,
 } from "./circles";
 export { circleSharesOnMonth, circleShareOnGoal } from "./circleProgress";
+export { circlePhotoLanded } from "./circlePhotos";
 export {
   circleMessageNotice,
   circleMessageRemoved,
