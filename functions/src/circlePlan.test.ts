@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  admitCirclePhoto,
+  someoneLeft,
+  MAX_CIRCLE_PHOTO_BYTES,
+  MAX_CIRCLE_PHOTO_TOTAL_BYTES,
+  MAX_CIRCLE_PHOTOS_PER_DAY,
   checkInDue,
   circleGoal,
   circleMemberState,
@@ -313,5 +318,44 @@ describe("goals in circles", () => {
     expect(linkError(null, "c1", january)).toBe("goalGone");
     // A new circle has no id yet.
     expect(linkError({ ...g, circleIds: ["c1"] }, null, january)).toBeNull();
+  });
+});
+
+describe("admitCirclePhoto", () => {
+  const MB = 1024 * 1024;
+  it("counts each person's photos per day, starting again the next", () => {
+    expect(admitCirclePhoto(undefined, undefined, MB, "2027-01-02")).toEqual({
+      ok: true,
+      mine: { day: "2027-01-02", count: 1 },
+      bytes: MB,
+    });
+    const full = { day: "2027-01-02", count: MAX_CIRCLE_PHOTOS_PER_DAY };
+    expect(admitCirclePhoto(full, { bytes: MB }, MB, "2027-01-02")).toEqual({
+      ok: false,
+      mine: full,
+      bytes: MB,
+    });
+    expect(admitCirclePhoto(full, { bytes: MB }, MB, "2027-01-03").ok).toBe(true);
+  });
+
+  it("holds the circle to its total, and each photo to its size", () => {
+    const nearly = { bytes: MAX_CIRCLE_PHOTO_TOTAL_BYTES - MB };
+    expect(admitCirclePhoto(undefined, nearly, MB, "2027-01-02").ok).toBe(true);
+    expect(admitCirclePhoto(undefined, nearly, MB + 1, "2027-01-02").ok).toBe(false);
+    expect(
+      admitCirclePhoto(undefined, undefined, MAX_CIRCLE_PHOTO_BYTES + 1, "2027-01-02").ok,
+    ).toBe(false);
+  });
+});
+
+describe("someoneLeft", () => {
+  it("is anyone in the circle before who isn't after", () => {
+    expect(someoneLeft(["a", "b"], ["a"])).toBe(true);
+    expect(someoneLeft(["a", "b"], ["b", "a"])).toBe(false);
+    expect(someoneLeft(["a"], ["a", "c"])).toBe(false);
+    // Joined and left at once still leaves someone out.
+    expect(someoneLeft(["a", "b"], ["a", "c"])).toBe(true);
+    expect(someoneLeft(undefined, ["a"])).toBe(false);
+    expect(someoneLeft(["a"], undefined)).toBe(true);
   });
 });

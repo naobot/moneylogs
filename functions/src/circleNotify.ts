@@ -12,8 +12,14 @@ import {
   QueryDocumentSnapshot,
   Timestamp,
 } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { blockedEitherWayAmong } from "./blocks";
-import { CircleDoc, circleInviteNotificationId, isCircleMood } from "./circlePlan";
+import {
+  CircleDoc,
+  circleInviteNotificationId,
+  circlePhotoPrefix,
+  isCircleMood,
+} from "./circlePlan";
 import {
   alreadyNoticed,
   checkInDay,
@@ -324,7 +330,7 @@ export const clearEndedCircleTalk = onSchedule(
 );
 
 /**
- * Deletes a circle's talk, its invites and their inbox notes. Safe to repeat.
+ * Deletes a circle's talk (its photos too), its invites and their inbox notes. Safe to repeat.
  * `talkClearedAt` goes on first, in a transaction, so a moderator's restore
  * (removedContent.ts) checking it can't put a message back into talk being cleared;
  * `talkKept` stays until everything's gone, so a run that fails partway is picked up
@@ -343,7 +349,15 @@ export const clearCircleTalk = async (db: Firestore, circleRef: DocumentReferenc
   await db.recursiveDelete(notices(circleRef));
   await deleteCircleInvites(db, circleRef);
   await db.recursiveDelete(circleRef.collection("messages"));
+  await deleteCirclePhotos(circleRef.id);
   await circleRef.update({ talkKept: FieldValue.delete() });
+};
+
+/** Every photo sent in a circle's talk (circles/{circleId}/ in Storage). Safe to repeat. */
+export const deleteCirclePhotos = async (circleId: string) => {
+  await getStorage()
+    .bucket()
+    .deleteFiles({ prefix: circlePhotoPrefix(circleId) });
 };
 
 /** A circle's invites, and the invite notes in their invitees' inboxes. */

@@ -23,6 +23,7 @@ import {
   excerpt,
   imagePathsIn,
   ownedImagePaths,
+  circleMessageImagePaths,
   parseBlockRequest,
   parseReportRequest,
   parseResolveRequest,
@@ -310,7 +311,10 @@ export const adminReportsList = onCall(
             ? await read(`users/${postAuthorId}`)
             : null;
         const text = reportedText(targetType, target.exists ? target.data() : undefined);
-        const images = target.get("images");
+        const images =
+          targetType === "circleMessage"
+            ? circleMessageImagePaths(target.exists ? target.data() : undefined)
+            : target.get("images");
         const snapshot = r.snapshot as Partial<ReportSnapshot> | undefined;
         return {
           id: d.id,
@@ -414,6 +418,13 @@ const cleanUpAfterRemoval = async (
   logId: string | null,
   docs: readonly CopiedDoc[],
 ): Promise<void> => {
+  // A circle message's photo is its own (each upload has its own name): its link goes.
+  if (targetType === "circleMessage") {
+    const removed = docs.find((d) => d.path === targetPath)?.data;
+    await revokeImageLinks(getStorage().bucket(), circleMessageImagePaths(removed), targetPath);
+    return;
+  }
+
   const commentIds = docs
     .filter((d) => /\/comments\/[^/]+$/.test(d.path))
     .map((d) => d.path.split("/").pop()!);
@@ -449,6 +460,15 @@ const cleanUpAfterRemoval = async (
     targetType === "post" ? targetPath.split("/").pop()! : null,
     hasInline ? await imagesLinkedInLog(db, logId, bucket.name) : new Set(),
   );
+  await revokeImageLinks(bucket, paths, targetPath);
+};
+
+/** New download tokens for removed content's images, so links handed out stop working. */
+const revokeImageLinks = async (
+  bucket: ReturnType<ReturnType<typeof getStorage>["bucket"]>,
+  paths: readonly string[],
+  targetPath: string,
+) => {
   let failures = 0;
   for (const path of paths) {
     try {
@@ -511,10 +531,13 @@ export const adminReportDetail = onCall(
       currentContent: target.exists ? reportedText(targetType, target.data()) : null,
       changed: editedSince(targetType, target, snapshot),
       reportedImages: await links(reportedPaths),
-      currentImages:
-        target.exists && targetType !== "profile"
-          ? await links(imagePathsIn(target.data()!, bucket, logId))
-          : [],
+      currentImages: !target.exists
+        ? []
+        : targetType === "circleMessage"
+          ? await links(circleMessageImagePaths(target.data()))
+          : targetType !== "profile"
+            ? await links(imagePathsIn(target.data()!, bucket, logId))
+            : [],
     };
     return detail;
   }),

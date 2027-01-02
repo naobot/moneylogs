@@ -2,11 +2,12 @@
 //
 // Checks the social-log Firestore rules (log_groups, log_posts, comments, processing),
 // plus ledger schedules, scheduled entries, budget snapshots, split costs, the `deleting` guards, the
-// server-only buddy caches, blocks + reports, goals and goal circles,
+// server-only buddy caches, blocks + reports, goals and goal circles (their talk photos
+// in Storage too),
 // against the local emulator: each case is a write the app makes, which must be allowed,
 // or a forged one, which must be denied. Run it after changing firestore.rules:
 //
-//   firebase emulators:start --only firestore,auth
+//   firebase emulators:start --only firestore,auth,storage
 //   npm run check-rules
 //
 // It signs up throwaway users (*@rules-check.test), so it's safe alongside seeded data.
@@ -38,6 +39,15 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
+import { getApp } from "firebase/app";
+import {
+  connectStorageEmulator,
+  deleteObject,
+  getBytes,
+  getStorage,
+  ref as storageRef,
+  uploadBytes,
+} from "firebase/storage";
 import { auth, db, docPath, ownerWrite } from "./emulator";
 import { earliestSplitSince } from "../functions/src/splitPlan";
 
@@ -1449,6 +1459,59 @@ async function main() {
   await denied("an empty message", () =>
     addDoc(messages, message(alice, { kind: "text", text: "   " })),
   );
+  const photo = (uid: string) => ({
+    path: `circles/${circlePath.split("/")[1]}/${uid}/1767225600000.jpg`,
+    width: 1200,
+    height: 900,
+  });
+  await allowed("sending a photo", () =>
+    addDoc(messages, message(alice, { kind: "text", image: photo(alice.uid) })),
+  );
+  await allowed("sending a photo with a caption", () =>
+    addDoc(messages, message(alice, { kind: "text", text: "soup night", image: photo(alice.uid) })),
+  );
+  await denied("a photo from someone else's folder", () =>
+    addDoc(messages, message(alice, { kind: "text", image: photo(bob.uid) })),
+  );
+  await denied("a photo from another circle", () =>
+    addDoc(
+      messages,
+      message(alice, {
+        kind: "text",
+        image: { ...photo(alice.uid), path: `circles/elsewhere/${alice.uid}/1.jpg` },
+      }),
+    ),
+  );
+  await denied("a photo that isn't a JPEG in the folder", () =>
+    addDoc(
+      messages,
+      message(alice, {
+        kind: "text",
+        image: { ...photo(alice.uid), path: `${photo(alice.uid).path.slice(0, -4)}.svg` },
+      }),
+    ),
+  );
+  await denied("a photo carrying a link of its own", () =>
+    addDoc(
+      messages,
+      message(alice, {
+        kind: "text",
+        image: { ...photo(alice.uid), url: "https://example.com/x.jpg" },
+      }),
+    ),
+  );
+  await denied("a photo with no size", () =>
+    addDoc(
+      messages,
+      message(alice, { kind: "text", image: { path: photo(alice.uid).path, width: 0, height: 9 } }),
+    ),
+  );
+  await denied("a text message with neither words nor a photo", () =>
+    addDoc(messages, message(alice, { kind: "text" })),
+  );
+  await denied("a photo on a check-in", () =>
+    addDoc(messages, message(alice, { kind: "checkIn", mood: "good", image: photo(alice.uid) })),
+  );
   await denied("a message with an amount tucked in", () =>
     addDoc(messages, message(alice, { kind: "text", text: "hi", spent: 8700 })),
   );
@@ -1556,6 +1619,47 @@ async function main() {
   await denied("an outsider posting as themselves", () =>
     addDoc(messages, message(mallory, { kind: "text", text: "hi" })),
   );
+
+  // Talk photos in Storage (storage.rules): members only, each into their own folder.
+  console.log("\ncircle photos (storage)");
+  const storage = getStorage(getApp());
+  connectStorageEmulator(storage, "localhost", 9199);
+  const circleId = circlePath.split("/")[1];
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const asJpeg = { contentType: "image/jpeg" };
+  const sent = storageRef(storage, `circles/${circleId}/${alice.uid}/${run}.jpg`);
+  await signInAs(alice);
+  await allowed("a member sending a JPEG into their folder", () => uploadBytes(sent, jpeg, asJpeg));
+  await allowed("a member seeing it", () => getBytes(sent));
+  await denied("a PNG", () =>
+    uploadBytes(storageRef(storage, `circles/${circleId}/${alice.uid}/${run}.png`), jpeg, {
+      contentType: "image/png",
+    }),
+  );
+  await denied("a .jpg that isn't image/jpeg", () =>
+    uploadBytes(storageRef(storage, `circles/${circleId}/${alice.uid}/${run}b.jpg`), jpeg, {
+      contentType: "text/html",
+    }),
+  );
+  await denied("a photo in someone else's folder", () =>
+    uploadBytes(storageRef(storage, `circles/${circleId}/${bob.uid}/${run}.jpg`), jpeg, asJpeg),
+  );
+  await denied("a photo over 2 MB", () =>
+    uploadBytes(
+      storageRef(storage, `circles/${circleId}/${alice.uid}/${run}c.jpg`),
+      new Uint8Array(2 * 1024 * 1024 + 1),
+      asJpeg,
+    ),
+  );
+  await denied("swapping a sent photo for another", () => uploadBytes(sent, jpeg, asJpeg));
+  await signInAs(mallory);
+  await denied("an outsider seeing a talk photo", () => getBytes(sent));
+  await denied("an outsider sending one", () =>
+    uploadBytes(storageRef(storage, `circles/${circleId}/${mallory.uid}/${run}.jpg`), jpeg, asJpeg),
+  );
+  await denied("someone else deleting it", () => deleteObject(sent));
+  await signInAs(alice);
+  await allowed("the sender deleting it", () => deleteObject(sent));
 
   console.log(failures ? `\n❌ ${failures} case(s) failed` : "\n🎉 every case passed");
   process.exit(failures ? 1 : 0);

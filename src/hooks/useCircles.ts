@@ -15,7 +15,8 @@ import {
   where,
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "@/config/firebase-config";
+import { deleteObject, getBlob, ref as storageRef } from "firebase/storage";
+import { db, functions, storage } from "@/config/firebase-config";
 import { useCurrentUser } from "@/contexts";
 import type {
   Circle,
@@ -28,8 +29,11 @@ import type {
   CircleMood,
 } from "@/types/circle";
 import type { GoalPeriod } from "@/types/goal";
+import { encodeJpeg, ImageValidationError, uploadBlob } from "@/hooks/useImageUpload";
+import { MAX_CIRCLE_PHOTO_BYTES, MAX_CIRCLE_PHOTO_SIDE } from "../../functions/src/circlePlan";
 import { track } from "@/utils/analytics";
 import { reportError } from "@/utils/reportError";
+import { limitConcurrency } from "@/utils/limitConcurrency";
 import { useFirebaseCollection, useMutation } from "./useFirebase";
 
 /** How much of a circle's talk is loaded: the latest messages, newest last. */
@@ -237,7 +241,7 @@ export const useCircleActions = () => {
 };
 
 export type CircleSay =
-  | { kind: "text"; text: string }
+  | { kind: "text"; text?: string; photo?: File }
   | { kind: "checkIn"; mood: CircleMood; text?: string }
   | { kind: "cheer"; cheer: string; to: string };
 
@@ -254,23 +258,42 @@ export const useCircleTalk = (
     return collection(db, "circles", circleId, "messages");
   };
   const say = async (what: CircleSay) => {
-    // Only the fields its kind has (the rules allow nothing else); a check-in's line is
-    // left out when empty.
+    // Only the fields its kind has (the rules allow nothing else); a line is left out
+    // when empty.
     const text = "text" in what ? what.text?.trim() : undefined;
+    const image = what.kind === "text" && what.photo ? await sendPhoto(what.photo) : undefined;
     const body =
       what.kind === "text"
-        ? { kind: "text", text }
+        ? { kind: "text", ...(text ? { text } : {}), ...(image ? { image } : {}) }
         : what.kind === "checkIn"
           ? { kind: "checkIn", mood: what.mood, ...(text ? { text } : {}) }
           : { kind: "cheer", cheer: what.cheer, to: what.to };
-    await addDoc(messages(), {
-      ...body,
-      authorUid: me.uid,
-      authorDocId: me.userDocId,
-      reactions: {},
-      createdAt: serverTimestamp(),
-    });
-    track("circle_message_sent", { kind: what.kind });
+    try {
+      await addDoc(messages(), {
+        ...body,
+        authorUid: me.uid,
+        authorDocId: me.userDocId,
+        reactions: {},
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      // Not sent: its photo would only sit in Storage, counted against the circle.
+      if (image)
+        await deleteObject(storageRef(storage, image.path)).catch(report("unsend_circle_photo"));
+      throw error;
+    }
+    track("circle_message_sent", { kind: what.kind, ...(image ? { photo: true } : {}) });
+  };
+  /** A picked photo, re-encoded and uploaded into your folder of this circle. */
+  const sendPhoto = async (file: File) => {
+    if (!circleId || !me.uid) throw new Error("Not in a circle");
+    const { blob, width, height } = await encodeJpeg(file, MAX_CIRCLE_PHOTO_SIDE);
+    if (blob.size >= MAX_CIRCLE_PHOTO_BYTES) {
+      throw new ImageValidationError("That photo is too big to send.");
+    }
+    const path = `circles/${circleId}/${me.uid}/${Date.now()}.jpg`;
+    await uploadBlob(path, blob, "image/jpeg");
+    return { path, width, height };
   };
   const react = async ({ messageId, reaction }: { messageId: string; reaction: string | null }) => {
     await updateDoc(doc(messages(), messageId), {
@@ -278,8 +301,13 @@ export const useCircleTalk = (
     });
     if (reaction) track("circle_reacted");
   };
-  const remove = async (messageId: string) => {
+  const remove = async ({ messageId, photoPath }: { messageId: string; photoPath?: string }) => {
     await deleteDoc(doc(messages(), messageId));
+    // Its photo goes with it; if that fails, the message is gone all the same and the
+    // file goes when the talk is cleared.
+    if (photoPath) {
+      await deleteObject(storageRef(storage, photoPath)).catch(report("delete_circle_photo"));
+    }
   };
   const setLabel = async (label: string) => {
     if (!circleId || !me.userDocId) throw new Error("Not in a circle");
@@ -299,6 +327,55 @@ export const useCircleTalk = (
     removeMessage: useMutation(remove),
     setLabel: useMutation(setLabel),
   };
+};
+
+/**
+ * Talk photos as local object URLs, by path, fetched once per page load. They're fetched
+ * with getBlob, through storage.rules (members only) on every load, never with
+ * getDownloadURL: a download link carries its own token and skips the rules, so it would
+ * keep working after someone left the circle.
+ */
+const photoUrls = new Map<string, Promise<string>>();
+/** How many talk photos download at once, so a long talk doesn't fetch them all together. */
+export const CIRCLE_PHOTO_LOADS = 3;
+const photoLoads = limitConcurrency(CIRCLE_PHOTO_LOADS);
+
+/**
+ * A talk photo to show: its URL, "gone" if it can't be had (deleted, over the circle's
+ * limits, or no longer yours to see), or undefined while it loads. Nothing is fetched
+ * until `wanted` (it's near the screen), and then only CIRCLE_PHOTO_LOADS at a time.
+ */
+export const useCirclePhotoUrl = (path: string | undefined, wanted = true) => {
+  const [url, setUrl] = useState<{ path: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!path || !wanted) return;
+    let live = true;
+    let pending = photoUrls.get(path);
+    if (!pending) {
+      const from = path;
+      pending = photoLoads(() => getBlob(storageRef(storage, from))).then((blob) =>
+        URL.createObjectURL(blob),
+      );
+      photoUrls.set(path, pending);
+      // Not kept when it fails, so a later look can try again.
+      pending.catch(() => photoUrls.delete(path));
+    }
+    pending.then(
+      (u) => live && setUrl({ path, url: u }),
+      (error: unknown) => {
+        // Deleted, or no longer yours to see: nothing to show, nothing to report.
+        const code = (error as { code?: string })?.code;
+        if (code !== "storage/object-not-found" && code !== "storage/unauthorized") {
+          report("load_circle_photo")(error);
+        }
+        if (live) setUrl({ path, url: "gone" });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [path, wanted]);
+  return url && url.path === path ? url.url : undefined;
 };
 
 /** The circles you're in and the invites waiting for you, live. */

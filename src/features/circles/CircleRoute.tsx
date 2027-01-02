@@ -34,6 +34,7 @@ import { goalSentence, periodLabel } from "@/utils/goals";
 import { todayInTz } from "@/utils/ledger";
 import { personalLedgerId } from "@/utils/personalLedger";
 import { reportError } from "@/utils/reportError";
+import { ImageValidationError } from "@/hooks/useImageUpload";
 import { CirclePageView } from "./CirclePage";
 import { CircleSheet, CircleSheets } from "./CircleSheets";
 import { CircleWizard, CircleWizardResult } from "./CircleWizard";
@@ -141,14 +142,22 @@ const MemberView = ({ circle }: { circle: Circle }) => {
   // Looking at the circle reads its talk and check-in notes as they come.
   useReadCircleNotes(me.userDocId, circle.id);
 
+  /** Runs it, telling you if it failed (a photo that won't do, in its own words). */
   const attempt =
-    (action: string, failed: string, done?: () => void) => async (run: () => Promise<unknown>) => {
+    (action: string, failed: string, done?: () => void) =>
+    async (run: () => Promise<unknown>): Promise<boolean> => {
       try {
         await run();
         done?.();
+        return true;
       } catch (err) {
-        reportError(err, { feature: "circles", action });
-        showToast(failed);
+        if (err instanceof ImageValidationError) {
+          showToast(err.message);
+        } else {
+          reportError(err, { feature: "circles", action });
+          showToast(failed);
+        }
+        return false;
       }
     };
 
@@ -206,12 +215,14 @@ const MemberView = ({ circle }: { circle: Circle }) => {
               "Couldn't react. Try again in a moment.",
             )(() => talk.react.mutate({ messageId, reaction }))
           }
-          onDelete={(messageId) =>
+          onDelete={(message) =>
             void attempt(
               "delete_message",
               "Couldn't delete it. Try again in a moment.",
               close,
-            )(() => talk.removeMessage.mutate(messageId))
+            )(() =>
+              talk.removeMessage.mutate({ messageId: message.id, photoPath: message.image?.path }),
+            )
           }
           onCheer={(cheer, to) =>
             void attempt(

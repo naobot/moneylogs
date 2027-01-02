@@ -15,6 +15,23 @@ vi.mock("@/config/firebase-config", () => ({
   functions: {},
   analytics: null,
 }));
+// Talk photos: Storage hands back a picture drawn here (a soup bowl on a table, a plant).
+const SOUP = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#c9b79c"/><ellipse cx="200" cy="170" rx="130" ry="70" fill="#f5f3f0"/><ellipse cx="200" cy="160" rx="105" ry="48" fill="#d98c4a"/><circle cx="170" cy="150" r="10" fill="#7a9a5a"/><circle cx="225" cy="165" r="8" fill="#7a9a5a"/></svg>',
+)}`;
+const PLANTS = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect width="300" height="400" fill="#dfe6da"/><rect x="100" y="250" width="100" height="110" fill="#b27e6c"/><ellipse cx="150" cy="200" rx="60" ry="90" fill="#5b8a4a"/></svg>',
+)}`;
+const fetchedPhotos: string[] = [];
+vi.mock("firebase/storage", () => ({
+  ref: (_: unknown, path: string) => ({ path }),
+  getBlob: ({ path }: { path: string }) => {
+    fetchedPhotos.push(path);
+    return fetch(path.includes("plants") ? PLANTS : SOUP).then((r) => r.blob());
+  },
+  deleteObject: () => Promise.resolve(),
+  uploadBytes: () => Promise.resolve({}),
+}));
 vi.mock("@/hooks/useFriendships", () => ({
   useFriendships: () => ({ friends: [], isLoading: false }),
 }));
@@ -235,6 +252,120 @@ describe("circles (visual)", () => {
     const yours = v.container.querySelector(".CircleMember__goal")?.textContent ?? "";
     expect(text.replace(yours, "")).not.toMatch(/JPY|¥|\$/);
     await v.sizes("circles · circle page");
+  });
+
+  it("photos in the talk: alone or with a caption, yours at the right", async () => {
+    const photo = (name: string, width: number, height: number) => ({
+      path: `circles/c1/u-x/${name}.jpg`,
+      width,
+      height,
+    });
+    v.render(
+      <MemoryRouter>
+        <div style={{ maxWidth: 560 }}>
+          <CirclePageView
+            circle={circle}
+            members={members}
+            messages={[
+              msg("p1", {
+                authorUid: "u-mika",
+                authorDocId: "mika",
+                text: "soup night, four portions for 600 yen",
+                image: photo("soup", 1600, 1200),
+                reactions: { "u-alice": "♡", "u-kai": "♡" },
+                createdAt: at("2027-01-10T18:00:00Z"),
+              }),
+              msg("p2", {
+                authorUid: "u-mika",
+                authorDocId: "mika",
+                text: "leftovers tomorrow",
+                createdAt: at("2027-01-10T18:01:00Z"),
+              }),
+              msg("p3", {
+                image: photo("plants", 900, 1200),
+                createdAt: at("2027-01-10T18:20:00Z"),
+              }),
+            ]}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            today="2027-01-10"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onCheer={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    await v.settled();
+    await vi.waitFor(() =>
+      expect(v.container.querySelectorAll(".CircleMessage__photo img")).toHaveLength(2),
+    );
+    await Promise.all(
+      [...v.container.querySelectorAll("img")].map((img) => img.decode().catch(() => {})),
+    );
+    const photos = [...v.container.querySelectorAll<HTMLElement>(".CircleMessage__photo")];
+    // Held at its own shape: 4:3 and 3:4.
+    const [soup, plants] = photos.map((p) => p.getBoundingClientRect());
+    expect(soup.width / soup.height).toBeCloseTo(4 / 3, 1);
+    expect(plants.width / plants.height).toBeCloseTo(3 / 4, 1);
+    expect(photos.map((p) => p.getAttribute("aria-label"))).toEqual([
+      "Mika's photo, full size",
+      "your photo, full size",
+    ]);
+    // A photo always says who sent it (that's where you tap to react); the words after
+    // it run on under it.
+    const whos = [...v.container.querySelectorAll(".CircleMessage__who")].map((w) => w.textContent);
+    expect(whos).toEqual(["Mika · 18:00", "you · 18:20"]);
+    expect(v.container.querySelector(".CircleComposer__pick")?.getAttribute("aria-label")).toBe(
+      "add a photo",
+    );
+    await v.sizes("circles · photos in the talk");
+  });
+
+  it("a long talk fetches only the photos near what's on screen", async () => {
+    fetchedPhotos.length = 0;
+    // Thirty photos, a minute apart, oldest first: the talk opens at the newest.
+    const many = Array.from({ length: 30 }, (_, i) =>
+      msg(`q${i}`, {
+        authorUid: "u-mika",
+        authorDocId: "mika",
+        image: { path: `circles/c1/u-mika/far-${i}.jpg`, width: 1600, height: 1200 },
+        createdAt: at(
+          `2027-01-10T${String(8 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:00Z`,
+        ),
+      }),
+    );
+    v.render(
+      <MemoryRouter>
+        <div style={{ maxWidth: 560 }}>
+          <CirclePageView
+            circle={circle}
+            members={members}
+            messages={many}
+            profiles={profiles}
+            me={{ uid: "u-alice", userDocId: "alice" }}
+            today="2027-01-10"
+            timezone="UTC"
+            onSay={noop}
+            onReact={noop}
+            onOpenMessage={noop}
+            onOpenMenu={noop}
+            onCheer={noop}
+          />
+        </div>
+      </MemoryRouter>,
+    );
+    await v.settled();
+    await vi.waitFor(() => expect(fetchedPhotos.length).toBeGreaterThan(0));
+    await v.settled();
+    const fetched = new Set(fetchedPhotos);
+    // The newest are fetched; the oldest, far above the box's view, aren't.
+    expect(fetched.has("circles/c1/u-mika/far-29.jpg")).toBe(true);
+    expect(fetched.has("circles/c1/u-mika/far-0.jpg")).toBe(false);
+    expect(fetched.size).toBeLessThan(15);
   });
 
   it("a message's sheet: the pixel reactions, yours inverted", async () => {

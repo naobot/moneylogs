@@ -45,7 +45,7 @@ type CircleSheetsProps = {
   onClose: () => void;
   onOpen: (sheet: CircleSheet) => void;
   onReact: (messageId: string, reaction: string | null) => void;
-  onDelete: (messageId: string) => void;
+  onDelete: (message: CircleMessage) => void;
   onCheer: (cheer: string, to: string) => void;
   onInvite: (friendIds: string[]) => void;
   onLabel: (label: string) => void;
@@ -145,7 +145,7 @@ export const CircleSheets = ({
                   type="button"
                   className="CircleSheet__row CircleSheet__row--strong"
                   disabled={busy}
-                  onClick={() => onDelete(m.id)}
+                  onClick={() => onDelete(m)}
                 >
                   delete this message
                 </button>

@@ -96,7 +96,7 @@ export type AnalyticsEvents = {
   circle_left: Record<string, never>;
   circle_invite_declined: Record<string, never>;
   circle_invited: { invited_friends: number };
-  circle_message_sent: { kind: "text" | "checkIn" | "cheer" };
+  circle_message_sent: { kind: "text" | "checkIn" | "cheer"; photo?: true };
   circle_reacted: Record<string, never>;
   /** Muted or unmuted a circle's notifications. */
   circle_muted: { muted: boolean };

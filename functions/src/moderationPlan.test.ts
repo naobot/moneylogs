@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vite-plus/test";
 import {
+  circleMessageImagePaths,
   anonymiseCopiedDocs,
   authorIdsIn,
   excerpt,
@@ -330,5 +331,15 @@ describe("reporting a circle message", () => {
     expect(
       reportSnapshot("circleMessage", { text: "hey" }, { bucket: "b", logId: null }),
     ).toMatchObject({ content: "hey", images: [], imagePaths: [] });
+  });
+
+  it("keeps a message's photo by its path, and nothing that isn't a talk photo", () => {
+    const image = { path: "circles/c1/u1/17.jpg", width: 4, height: 3 };
+    expect(
+      reportSnapshot("circleMessage", { kind: "text", image }, { bucket: "b", logId: null }),
+    ).toMatchObject({ content: "", imagePaths: ["circles/c1/u1/17.jpg"] });
+    expect(circleMessageImagePaths({ image: { path: "images/l/p/x.jpg" } })).toEqual([]);
+    expect(circleMessageImagePaths({ image: { path: "circles/c1/../x.jpg" } })).toEqual([]);
+    expect(circleMessageImagePaths(undefined)).toEqual([]);
   });
 });

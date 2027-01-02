@@ -16,7 +16,7 @@ import { requireConfirmedEmail } from "./confirmEmail";
 import { withSentryCall } from "./sentry";
 import { dayIn } from "./knickknacks";
 import { deleteTreeRootLast } from "./deleteTree";
-import { deleteCircleInvites } from "./circleNotify";
+import { deleteCircleInvites, deleteCirclePhotos } from "./circleNotify";
 import { MAX_OPEN_GOALS } from "./goalPlan";
 import {
   CircleDoc,
@@ -490,7 +490,8 @@ export const declineCircleInvite = onCall(
  * Takes people out of a circle: their member docs go, and their goals leave it (a goal in
  * no other circle is then an ordinary private one). Their messages stay, under their names. The creator's right to rename
  * passes to the longest-standing member left; a circle with nobody left is deleted with
- * its talk and invites. Used by leaveCircle and by account deletion.
+ * its talk (photos too) and invites; otherwise links to its photos are revoked
+ * (circlePhotoLinksOnLeave). Used by leaveCircle and by account deletion.
  */
 export const removeFromCircle = async (
   db: Firestore,
@@ -539,7 +540,10 @@ export const removeFromCircle = async (
     // Invites go with it, and the notes about them in their invitees' inboxes.
     await deleteCircleInvites(db, circleRef);
     await deleteTreeRootLast(db, circleRef);
+    await deleteCirclePhotos(circleId);
   }
+  // Otherwise circlePhotoLinksOnLeave (circlePhotos.ts) revokes its photos' links, retried
+  // until every one is done.
 };
 
 /** Leave a circle. Your goal carries on as your own. */
