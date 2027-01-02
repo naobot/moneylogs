@@ -73,9 +73,10 @@ canvas wording differs, the code wins.
      - Photos live at `circles/{circleId}/{uid}/` in Storage, seen by members only. Deleting a message deletes
        its photo; a moderator's removal revokes its link (kept for a restore); clearing the talk, or the last
        member leaving, deletes them all. Notifications say "sent a photo" or "photo: {caption}".
-     - Reactions sit under a message as a bare row of pixel icons with counts (heart, star, handshake, check), no
-       frames: yours in full ink and bold, others' muted; tapping one toggles your reaction. Stored as the glyphs
-       ♡ ☆ (っ) ✓, as before.
+     - Reactions sit under a message as the bare pixel icons (heart, star, handshake, check), one per person, with
+       no frames and no counts: two hearts are two hearts (circles are small). Alike ones sit together, yours first,
+       in full ink; others' muted. Tapping yours takes it back; tapping someone else's gives yours the same. Stored
+       as the glyphs ♡ ☆ (っ) ✓, as before.
 
      With no messages: "Nothing said yet. Say hello, or tap someone above to cheer them on." ("Say hello while you
      wait." before the start.)

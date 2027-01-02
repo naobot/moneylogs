@@ -37,7 +37,7 @@ import {
   MOOD_ORDER,
   MOODS,
   REACTION_ICON,
-  reactionTallies,
+  reactionList,
 } from "./circleFeed";
 import { useStickToBottom } from "./useStickToBottom";
 import { checkInQuestion, circlePhase, memberStanding, rhythmLabel, startsIn } from "./circleWords";
@@ -127,6 +127,11 @@ export const CirclePageView = ({
     checkInDue(circle, today) &&
     !checkedInOn(messages, me.userDocId, today, timezone);
   const nameOf = (id: string) => (id === me.userDocId ? "you" : (profileName(profiles, id) ?? "…"));
+  // Reactions are keyed by uid; names go by user doc id. Someone who's left reads "someone".
+  const nameByUid = (uid: string) => {
+    const member = members.find((m) => m.uid === uid);
+    return member ? nameOf(member.userDocId) : "someone";
+  };
   const ordered = [...members].sort(
     (a, b) =>
       Number(b.userDocId === me.userDocId) - Number(a.userDocId === me.userDocId) ||
@@ -309,7 +314,7 @@ export const CirclePageView = ({
                 const time = m.createdAt?.toMillis
                   ? formatTime(dayjs(m.createdAt.toMillis()).tz(timezone || undefined))
                   : "";
-                const tallies = reactionTallies(m.reactions, me.uid);
+                const reactions = reactionList(m.reactions, me.uid);
                 return (
                   <li
                     key={item.key}
@@ -363,25 +368,30 @@ export const CirclePageView = ({
                           onView={(url) => setViewing({ url, who, message: m })}
                         />
                       )}
-                      {tallies.length > 0 && (
+                      {reactions.length > 0 && (
                         <span className="CircleMessage__reactions">
-                          {tallies.map((t) => {
-                            const quick = REACTION_ICON[t.reaction];
+                          {reactions.map((r) => {
+                            const quick = REACTION_ICON[r.reaction];
+                            const what = quick?.label ?? r.reaction;
+                            const from = r.mine ? "you" : nameByUid(r.by);
                             return (
                               <button
-                                key={t.reaction}
+                                key={r.by}
                                 type="button"
-                                aria-pressed={t.mine}
-                                aria-label={`${quick?.label ?? t.reaction}, ${t.count}`}
+                                aria-pressed={r.mine}
+                                aria-label={
+                                  r.mine ? `your ${what}: take it back` : `${what} from ${from}`
+                                }
+                                title={`${what} from ${from}`}
                                 className="CircleMessage__reaction"
-                                onClick={() => onReact(m.id, t.mine ? null : t.reaction)}
+                                // Yours comes off; someone else's you join (or switch yours to).
+                                onClick={() => onReact(m.id, r.mine ? null : r.reaction)}
                               >
                                 {quick ? (
                                   <Icon type={quick.icon} size={16} />
                                 ) : (
-                                  <span aria-hidden="true">{t.reaction}</span>
+                                  <span aria-hidden="true">{r.reaction}</span>
                                 )}
-                                <span aria-hidden="true">{t.count}</span>
                               </button>
                             );
                           })}

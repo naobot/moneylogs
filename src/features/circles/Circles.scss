@@ -418,8 +418,8 @@
     }
   }
 
-  // Reactions: a bare row of pixel icons and counts under the message, no frames. Each
-  // is a plain button with room round it to tap; yours in full ink, others' muted.
+  // Reactions: the pixel icons themselves, one per person (two hearts for two), in a row
+  // under the message: no frames, no counts. Yours in full ink, others' muted.
   &__reactions {
     display: flex;
     flex-wrap: wrap;
@@ -430,9 +430,8 @@
   &__reaction {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
     min-height: ui(26px);
-    padding: 0 ui(5px);
+    padding: 0 ui(2px);
     border: 0;
     background: none;
     color: var(--ink-muted);
@@ -452,7 +451,6 @@
 
     &[aria-pressed="true"] {
       color: var(--ink);
-      font-weight: 700;
 
       .Icon {
         opacity: 1;

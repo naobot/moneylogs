@@ -214,24 +214,20 @@ describe("circles (visual)", () => {
     expect(text).toContain("no limit yet · no word yet");
     expect(text).toContain("your goal Eating out under 30,000 JPY");
     expect(text).toContain("Kai cheered Sam: one day at a time");
-    // Reactions are pixel icons with a count, named for screen readers; yours pressed.
+    // Reactions are bare pixel icons, one per person (no counts), named for screen
+    // readers; yours first among the same, pressed.
     const reactions = [...v.container.querySelectorAll(".CircleMessage__reaction")];
     expect(reactions.map((r) => r.getAttribute("aria-label"))).toEqual([
-      "heart, 2",
-      "star, 1",
-      "handshake, 1",
-      "star, 2",
-      "check, 1",
-      "heart, 1",
+      "your heart: take it back",
+      "heart from Sam",
+      "star from Kai",
+      "handshake from Mika",
+      "your star: take it back",
+      "star from Sam",
+      "check from Mika",
+      "heart from Kai",
     ]);
-    expect(reactions.map((r) => r.getAttribute("aria-pressed"))).toEqual([
-      "true",
-      "false",
-      "false",
-      "true",
-      "false",
-      "false",
-    ]);
+    expect(reactions.every((r) => !/\d/.test(r.textContent ?? ""))).toBe(true);
     expect(reactions.every((r) => r.querySelector(".Icon img"))).toBe(true);
     // Runs: one "who · time" for Alice's two lines, and for Kai's.
     const whos = [...v.container.querySelectorAll(".CircleMessage__who")].map((w) => w.textContent);

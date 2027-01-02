@@ -10,7 +10,7 @@ import {
   MOOD_ORDER,
   MOODS,
   REACTION_ICON,
-  reactionTallies,
+  reactionList,
   sortMessages,
   startsRun,
 } from "../circleFeed";
@@ -85,13 +85,14 @@ describe("the talk", () => {
     expect(checkedInOn([justPosted], "alice", "2027-01-10", "Asia/Tokyo")).toBe(true);
   });
 
-  it("tallies reactions, quick ones first, marking yours", () => {
-    expect(reactionTallies({ u1: "☆", u2: "♡", u3: "♡", u4: "wow" }, "u2")).toEqual([
-      { reaction: "♡", count: 2, mine: true },
-      { reaction: "☆", count: 1, mine: false },
-      { reaction: "wow", count: 1, mine: false },
+  it("lists reactions one each, quick ones first, yours first among the same", () => {
+    expect(reactionList({ u1: "☆", u3: "♡", u2: "♡", u4: "wow" }, "u3")).toEqual([
+      { by: "u3", reaction: "♡", mine: true },
+      { by: "u2", reaction: "♡", mine: false },
+      { by: "u1", reaction: "☆", mine: false },
+      { by: "u4", reaction: "wow", mine: false },
     ]);
-    expect(reactionTallies(undefined)).toEqual([]);
+    expect(reactionList(undefined)).toEqual([]);
   });
 
   it("draws every quick reaction as a pixel icon", () => {
