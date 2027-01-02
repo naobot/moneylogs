@@ -57,6 +57,12 @@ export const MAX_CIRCLE_PHOTO_BYTES = 2 * 1024 * 1024;
 export const MAX_CIRCLE_PHOTOS_PER_DAY = 20;
 export const MAX_CIRCLE_PHOTO_TOTAL_BYTES = 250 * 1024 * 1024;
 
+/** Whether anyone left between two versions of a circle: a uid in `before` gone from `after`. */
+export const someoneLeft = (before: unknown, after: unknown): boolean => {
+  const now = new Set(Array.isArray(after) ? after : []);
+  return Array.isArray(before) && before.some((uid) => !now.has(uid));
+};
+
 /** circles/{id}/photoUsage/{doc}: server-only tallies behind the limits above. */
 export type CirclePhotoUsage = {
   /** Per person: "YYYY-MM-DD" (UTC) their count is for. */

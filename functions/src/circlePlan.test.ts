@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   admitCirclePhoto,
+  someoneLeft,
   MAX_CIRCLE_PHOTO_BYTES,
   MAX_CIRCLE_PHOTO_TOTAL_BYTES,
   MAX_CIRCLE_PHOTOS_PER_DAY,
@@ -344,5 +345,17 @@ describe("admitCirclePhoto", () => {
     expect(
       admitCirclePhoto(undefined, undefined, MAX_CIRCLE_PHOTO_BYTES + 1, "2027-01-02").ok,
     ).toBe(false);
+  });
+});
+
+describe("someoneLeft", () => {
+  it("is anyone in the circle before who isn't after", () => {
+    expect(someoneLeft(["a", "b"], ["a"])).toBe(true);
+    expect(someoneLeft(["a", "b"], ["b", "a"])).toBe(false);
+    expect(someoneLeft(["a"], ["a", "c"])).toBe(false);
+    // Joined and left at once still leaves someone out.
+    expect(someoneLeft(["a", "b"], ["a", "c"])).toBe(true);
+    expect(someoneLeft(undefined, ["a"])).toBe(false);
+    expect(someoneLeft(["a"], undefined)).toBe(true);
   });
 });

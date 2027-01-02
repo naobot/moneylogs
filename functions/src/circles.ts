@@ -13,10 +13,10 @@ import { pairId } from "./friendsPlan";
 import { planInvites, SkipReason } from "./logInvitesPlan";
 import { blockedByAMember, blockedEitherWayAmong } from "./blocks";
 import { requireConfirmedEmail } from "./confirmEmail";
-import { reportError, withSentryCall } from "./sentry";
+import { withSentryCall } from "./sentry";
 import { dayIn } from "./knickknacks";
 import { deleteTreeRootLast } from "./deleteTree";
-import { deleteCircleInvites, deleteCirclePhotos, revokeCirclePhotoLinks } from "./circleNotify";
+import { deleteCircleInvites, deleteCirclePhotos } from "./circleNotify";
 import { MAX_OPEN_GOALS } from "./goalPlan";
 import {
   CircleDoc,
@@ -490,7 +490,8 @@ export const declineCircleInvite = onCall(
  * Takes people out of a circle: their member docs go, and their goals leave it (a goal in
  * no other circle is then an ordinary private one). Their messages stay, under their names. The creator's right to rename
  * passes to the longest-standing member left; a circle with nobody left is deleted with
- * its talk (photos too) and invites; otherwise links to its photos are revoked. Used by leaveCircle and by account deletion.
+ * its talk (photos too) and invites; otherwise links to its photos are revoked
+ * (circlePhotoLinksOnLeave). Used by leaveCircle and by account deletion.
  */
 export const removeFromCircle = async (
   db: Firestore,
@@ -540,13 +541,9 @@ export const removeFromCircle = async (
     await deleteCircleInvites(db, circleRef);
     await deleteTreeRootLast(db, circleRef);
     await deleteCirclePhotos(circleId);
-  } else {
-    // Whoever left keeps no way into the talk's photos, even a link they saved. Leaving
-    // has happened either way, so a failure here is reported, not thrown.
-    await revokeCirclePhotoLinks(circleId).catch((error) =>
-      reportError(error, { action: "revoke_circle_photo_links", extra: { circleId } }),
-    );
   }
+  // Otherwise circlePhotoLinksOnLeave (circlePhotos.ts) revokes its photos' links, retried
+  // until every one is done.
 };
 
 /** Leave a circle. Your goal carries on as your own. */
