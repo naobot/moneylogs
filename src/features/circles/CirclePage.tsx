@@ -1,6 +1,7 @@
 import {
   ChangeEvent,
   CSSProperties,
+  RefObject,
   FormEvent,
   ReactNode,
   useEffect,
@@ -432,7 +433,8 @@ export const CirclePageView = ({
 
 /**
  * A photo in the talk, at its own shape from the start (so the talk doesn't jump as it
- * loads); tap for it full size.
+ * loads); tap for it full size. It's fetched only once it's near the talk's visible part,
+ * so opening a long talk doesn't download every photo in it.
  */
 const TalkPhoto = ({
   photo,
@@ -443,10 +445,13 @@ const TalkPhoto = ({
   who: string;
   onView: (url: string) => void;
 }) => {
-  const url = useCirclePhotoUrl(photo.path);
+  const frame = useRef<HTMLButtonElement>(null);
+  const near = useNearScreen(frame);
+  const url = useCirclePhotoUrl(photo.path, near);
   if (url === "gone") return <span className="CircleMessage__photoGone">photo unavailable</span>;
   return (
     <button
+      ref={frame}
       type="button"
       className="CircleMessage__photo"
       style={
@@ -524,6 +529,30 @@ const CheckInCard = ({
       </button>
     </form>
   );
+};
+
+/**
+ * Whether `ref` has come within a screen's reach of the talk's scrolling box (or of the
+ * page, outside one). Once true it stays true. Without IntersectionObserver, it's true.
+ */
+const useNearScreen = (ref: RefObject<HTMLElement | null>) => {
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (near || !el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { root: el.closest(".CircleTalk__scroll"), rootMargin: "300px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, near]);
+  return near;
 };
 
 /** The line, a photo if you like, send. */

@@ -33,6 +33,7 @@ import { encodeJpeg, ImageValidationError, uploadBlob } from "@/hooks/useImageUp
 import { MAX_CIRCLE_PHOTO_BYTES, MAX_CIRCLE_PHOTO_SIDE } from "../../functions/src/circlePlan";
 import { track } from "@/utils/analytics";
 import { reportError } from "@/utils/reportError";
+import { limitConcurrency } from "@/utils/limitConcurrency";
 import { useFirebaseCollection, useMutation } from "./useFirebase";
 
 /** How much of a circle's talk is loaded: the latest messages, newest last. */
@@ -335,19 +336,26 @@ export const useCircleTalk = (
  * keep working after someone left the circle.
  */
 const photoUrls = new Map<string, Promise<string>>();
+/** How many talk photos download at once, so a long talk doesn't fetch them all together. */
+export const CIRCLE_PHOTO_LOADS = 3;
+const photoLoads = limitConcurrency(CIRCLE_PHOTO_LOADS);
 
 /**
  * A talk photo to show: its URL, "gone" if it can't be had (deleted, over the circle's
- * limits, or no longer yours to see), or undefined while it loads.
+ * limits, or no longer yours to see), or undefined while it loads. Nothing is fetched
+ * until `wanted` (it's near the screen), and then only CIRCLE_PHOTO_LOADS at a time.
  */
-export const useCirclePhotoUrl = (path: string | undefined) => {
+export const useCirclePhotoUrl = (path: string | undefined, wanted = true) => {
   const [url, setUrl] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
-    if (!path) return;
+    if (!path || !wanted) return;
     let live = true;
     let pending = photoUrls.get(path);
     if (!pending) {
-      pending = getBlob(storageRef(storage, path)).then((blob) => URL.createObjectURL(blob));
+      const from = path;
+      pending = photoLoads(() => getBlob(storageRef(storage, from))).then((blob) =>
+        URL.createObjectURL(blob),
+      );
       photoUrls.set(path, pending);
       // Not kept when it fails, so a later look can try again.
       pending.catch(() => photoUrls.delete(path));
@@ -366,7 +374,7 @@ export const useCirclePhotoUrl = (path: string | undefined) => {
     return () => {
       live = false;
     };
-  }, [path]);
+  }, [path, wanted]);
   return url && url.path === path ? url.url : undefined;
 };
 
