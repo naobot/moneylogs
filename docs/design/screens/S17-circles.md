@@ -64,7 +64,7 @@ canvas wording differs, the code wins.
        lengthens the page. It opens at the newest message and follows new ones while you're at the bottom (your own
        always); scrolled up to read, you stay put.
      - One person's text messages within 5 minutes of each other run under a single "who · time".
-       - Reactions sit under a message as the bare pixel icons (heart, star, handshake, check), one per person, with
+       - Reactions sit under a message as the bare pixel icons (heart, star, high five, check), one per person, with
          no frames and no counts: two hearts are two hearts (circles are small). Alike ones sit together, yours first,
          in full ink; others' muted. Tapping yours takes it back; tapping someone else's gives yours the same. Stored as the glyphs
          ♡ ☆ (っ) ✓, as before.
@@ -77,7 +77,7 @@ canvas wording differs, the code wins.
    - **Invited**: who asked, when, the check-in rhythm, who's in it (names and labels, no %), what joining means, and
      "not now" / "join with a goal". If it can no longer be joined, a `!` line says why and join is off.
 2. **Sheets** (black header, ×).
-   - **A message**: react (heart, star, handshake, check as pixel icons, the picked one inverted). Someone else's message adds "cheer X on…" (while it runs); your own
+   - **A message**: react (heart, star, high five (a raised hand), check as pixel icons, the picked one inverted). Someone else's message adds "cheer X on…" (while it runs); your own
      adds "delete this message".
    - **⋯**:
      - "invite friends" with "N of 8" (off when full);

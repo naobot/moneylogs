@@ -42,7 +42,7 @@ export type IconType =
   | "pull"
   | "goal"
   | "heart"
-  | "handshake"
+  | "hand"
   | "check";
 
 const Icon = ({ type, size = 24, fill, onClick }: IconProps) => {
@@ -64,7 +64,7 @@ const Icon = ({ type, size = 24, fill, onClick }: IconProps) => {
     "pull",
     "goal",
     "heart",
-    "handshake",
+    "hand",
     "check",
   ]; // drawn in-house
 
