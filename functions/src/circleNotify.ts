@@ -12,6 +12,7 @@ import {
   QueryDocumentSnapshot,
   Timestamp,
 } from "firebase-admin/firestore";
+import { randomUUID } from "node:crypto";
 import { getStorage } from "firebase-admin/storage";
 import { blockedEitherWayAmong } from "./blocks";
 import {
@@ -351,6 +352,27 @@ export const clearCircleTalk = async (db: Firestore, circleRef: DocumentReferenc
   await db.recursiveDelete(circleRef.collection("messages"));
   await deleteCirclePhotos(circleRef.id);
   await circleRef.update({ talkKept: FieldValue.delete() });
+};
+
+/**
+ * New download tokens for every photo in a circle's talk, so a link anyone minted while in
+ * it (getDownloadURL: the app itself never does) stops working once they've left. The
+ * app's members load photos through the rules and don't notice. Safe to repeat.
+ */
+export const revokeCirclePhotoLinks = async (circleId: string) => {
+  const [files] = await getStorage()
+    .bucket()
+    .getFiles({ prefix: circlePhotoPrefix(circleId) });
+  // A few at a time: a long talk can hold many photos.
+  for (let i = 0; i < files.length; i += 20) {
+    await Promise.all(
+      files
+        .slice(i, i + 20)
+        .map((file) =>
+          file.setMetadata({ metadata: { firebaseStorageDownloadTokens: randomUUID() } }),
+        ),
+    );
+  }
 };
 
 /** Every photo sent in a circle's talk (circles/{circleId}/ in Storage). Safe to repeat. */

@@ -15,7 +15,7 @@ vi.mock("@/config/firebase-config", () => ({
   functions: {},
   analytics: null,
 }));
-// Talk photos: Storage hands back a picture drawn here (a soup bowl on a table).
+// Talk photos: Storage hands back a picture drawn here (a soup bowl on a table, a plant).
 const SOUP = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#c9b79c"/><ellipse cx="200" cy="170" rx="130" ry="70" fill="#f5f3f0"/><ellipse cx="200" cy="160" rx="105" ry="48" fill="#d98c4a"/><circle cx="170" cy="150" r="10" fill="#7a9a5a"/><circle cx="225" cy="165" r="8" fill="#7a9a5a"/></svg>',
 )}`;
@@ -24,8 +24,8 @@ const PLANTS = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 vi.mock("firebase/storage", () => ({
   ref: (_: unknown, path: string) => ({ path }),
-  getDownloadURL: ({ path }: { path: string }) =>
-    Promise.resolve(path.includes("plants") ? PLANTS : SOUP),
+  getBlob: ({ path }: { path: string }) =>
+    fetch(path.includes("plants") ? PLANTS : SOUP).then((r) => r.blob()),
   deleteObject: () => Promise.resolve(),
   uploadBytes: () => Promise.resolve({}),
 }));

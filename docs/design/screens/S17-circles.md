@@ -70,9 +70,10 @@ canvas wording differs, the code wins.
        picks one; a thumbnail with × sits above the line until it's sent, and send shows dots while it uploads.
        Every photo is re-encoded to a JPEG of at most 1600px in the browser, which drops its location and other
        metadata; a photo too big after that (5 MB) or that can't be read says so in a toast.
-     - Photos live at `circles/{circleId}/{uid}/` in Storage, seen by members only. Deleting a message deletes
-       its photo; a moderator's removal revokes its link (kept for a restore); clearing the talk, or the last
-       member leaving, deletes them all. Notifications say "sent a photo" or "photo: {caption}".
+       - Photos live at `circles/{circleId}/{uid}/` in Storage, seen by members only: the app loads them through the
+         rules (getBlob), never as download links, and anyone leaving the circle revokes any link minted earlier, so
+         former members can't keep opening them. Deleting a message deletes its photo; a moderator's removal revokes its link (kept for a restore); clearing the talk, or the last
+         member leaving, deletes them all. Notifications say "sent a photo" or "photo: {caption}".
      - Reactions sit under a message as the bare pixel icons (heart, star, high five, check), one per person, with
        no frames and no counts: two hearts are two hearts (circles are small). Alike ones sit together, yours first,
        in full ink; others' muted. Tapping yours takes it back; tapping someone else's gives yours the same. Stored

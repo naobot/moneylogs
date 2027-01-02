@@ -15,7 +15,7 @@ import {
   where,
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
-import { deleteObject, getDownloadURL, ref as storageRef } from "firebase/storage";
+import { deleteObject, getBlob, ref as storageRef } from "firebase/storage";
 import { db, functions, storage } from "@/config/firebase-config";
 import { useCurrentUser } from "@/contexts";
 import type {
@@ -321,10 +321,15 @@ export const useCircleTalk = (
   };
 };
 
-/** Download links for talk photos, by path: asked once per page load, through storage.rules. */
+/**
+ * Talk photos as local object URLs, by path, fetched once per page load. They're fetched
+ * with getBlob, through storage.rules (members only) on every load, never with
+ * getDownloadURL: a download link carries its own token and skips the rules, so it would
+ * keep working after someone left the circle.
+ */
 const photoUrls = new Map<string, Promise<string>>();
 
-/** A talk photo's link, or undefined while it's asked for (or if it can't be had). */
+/** A talk photo to show, or undefined while it loads (or if it can't be had). */
 export const useCirclePhotoUrl = (path: string | undefined) => {
   const [url, setUrl] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
@@ -332,7 +337,7 @@ export const useCirclePhotoUrl = (path: string | undefined) => {
     let live = true;
     let pending = photoUrls.get(path);
     if (!pending) {
-      pending = getDownloadURL(storageRef(storage, path));
+      pending = getBlob(storageRef(storage, path)).then((blob) => URL.createObjectURL(blob));
       photoUrls.set(path, pending);
       // Not kept when it fails, so a later look can try again.
       pending.catch(() => photoUrls.delete(path));
@@ -340,8 +345,9 @@ export const useCirclePhotoUrl = (path: string | undefined) => {
     pending.then(
       (u) => live && setUrl({ path, url: u }),
       (error: unknown) => {
-        // Deleted, or revoked by a moderator: nothing to show, nothing to report.
-        if ((error as { code?: string })?.code !== "storage/object-not-found") {
+        // Deleted, or no longer yours to see: nothing to show, nothing to report.
+        const code = (error as { code?: string })?.code;
+        if (code !== "storage/object-not-found" && code !== "storage/unauthorized") {
           report("load_circle_photo")(error);
         }
       },
