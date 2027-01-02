@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import Button from "@/components/Button";
 import Field from "@/components/Field";
+import Icon from "@/components/Icon";
 import Modal from "@/components/Modal";
 import FriendPicker from "@/features/invites/FriendPicker";
 import BlockConfirmModal from "@/features/moderation/BlockConfirmModal";
@@ -14,7 +15,7 @@ import {
   MAX_CIRCLE_MEMBERS,
   MAX_CIRCLE_TITLE,
 } from "../../../functions/src/circlePlan";
-import { CIRCLE_REACTIONS } from "./circleFeed";
+import { CIRCLE_REACTIONS, REACTION_ICON } from "./circleFeed";
 
 export type CircleSheet =
   | { kind: "menu" }
@@ -96,13 +97,18 @@ export const CircleSheets = ({
                   key={r}
                   type="button"
                   aria-pressed={myReaction === r}
+                  aria-label={REACTION_ICON[r].label}
                   className="CircleSheet__reaction"
                   onClick={() => {
                     onReact(m.id, myReaction === r ? null : r);
                     onClose();
                   }}
                 >
-                  {r}
+                  <Icon
+                    type={REACTION_ICON[r].icon}
+                    size={22}
+                    fill={myReaction === r ? "white" : undefined}
+                  />
                 </button>
               ))}
             </div>

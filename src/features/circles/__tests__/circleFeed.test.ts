@@ -3,14 +3,18 @@ import { Timestamp } from "firebase/firestore";
 
 import type { CircleMessage } from "@/types/circle";
 import {
+  CIRCLE_REACTIONS,
   checkedInOn,
   feedItems,
   latestMoods,
   MOOD_ORDER,
   MOODS,
-  reactionTallies,
+  REACTION_ICON,
+  reactionList,
   sortMessages,
+  startsRun,
 } from "../circleFeed";
+import { isNearBottom } from "../useStickToBottom";
 
 const at = (iso: string) => Timestamp.fromDate(new Date(iso));
 const msg = (over: Partial<CircleMessage>): CircleMessage => ({
@@ -81,12 +85,71 @@ describe("the talk", () => {
     expect(checkedInOn([justPosted], "alice", "2027-01-10", "Asia/Tokyo")).toBe(true);
   });
 
-  it("tallies reactions, quick ones first, marking yours", () => {
-    expect(reactionTallies({ u1: "☆", u2: "♡", u3: "♡", u4: "wow" }, "u2")).toEqual([
-      { reaction: "♡", count: 2, mine: true },
-      { reaction: "☆", count: 1, mine: false },
-      { reaction: "wow", count: 1, mine: false },
+  it("lists reactions one each, quick ones first, yours first among the same", () => {
+    expect(reactionList({ u1: "☆", u3: "♡", u2: "♡", u4: "wow" }, "u3")).toEqual([
+      { by: "u3", reaction: "♡", mine: true },
+      { by: "u2", reaction: "♡", mine: false },
+      { by: "u1", reaction: "☆", mine: false },
+      { by: "u4", reaction: "wow", mine: false },
     ]);
-    expect(reactionTallies(undefined)).toEqual([]);
+    expect(reactionList(undefined)).toEqual([]);
+  });
+
+  it("draws every quick reaction as a pixel icon", () => {
+    for (const r of CIRCLE_REACTIONS) expect(REACTION_ICON[r]?.icon).toBeTruthy();
+  });
+});
+
+describe("runs", () => {
+  const text = (id: string, iso: string | null, authorDocId = "alice") =>
+    msg({
+      id,
+      authorDocId,
+      createdAt: (iso ? at(iso) : null) as unknown as Timestamp,
+    });
+
+  it("folds one person's messages a few minutes apart under one name", () => {
+    const a = text("a", "2027-01-10T03:00:00Z");
+    expect(startsRun(undefined, a)).toBe(true);
+    expect(startsRun(a, text("b", "2027-01-10T03:04:00Z"))).toBe(false);
+    expect(startsRun(a, text("c", "2027-01-10T03:06:00Z"))).toBe(true);
+    expect(startsRun(a, text("d", "2027-01-10T03:01:00Z", "sam"))).toBe(true);
+    // Just sent, no server time yet: it's now.
+    const now = Date.parse("2027-01-10T03:02:00Z");
+    expect(startsRun(a, text("e", null), true, now)).toBe(false);
+    expect(startsRun(a, text("e", null), true, now + 60 * 60 * 1000)).toBe(true);
+  });
+
+  it("starts again after a check-in, a cheer or a new day", () => {
+    const a = text("a", "2027-01-10T03:00:00Z");
+    const checkIn = msg({ kind: "checkIn", mood: "good", createdAt: at("2027-01-10T03:01:00Z") });
+    expect(startsRun(a, checkIn)).toBe(true);
+    expect(startsRun(checkIn, text("b", "2027-01-10T03:02:00Z"))).toBe(true);
+    expect(startsRun(a, text("c", "2027-01-10T03:01:00Z"), false)).toBe(true);
+  });
+
+  it("marks who starts each run in the feed", () => {
+    const items = feedItems(
+      [
+        text("a", "2027-01-09T14:58:00Z"),
+        // Past midnight in Tokyo: a new day, so a new run though only minutes later.
+        text("b", "2027-01-09T15:01:00Z"),
+        text("c", "2027-01-09T15:03:00Z"),
+      ],
+      "Asia/Tokyo",
+    );
+    expect(items.flatMap((i) => (i.kind === "message" ? [[i.key, i.showWho]] : []))).toEqual([
+      ["a", true],
+      ["b", true],
+      ["c", false],
+    ]);
+  });
+});
+
+describe("sticking to the bottom", () => {
+  it("counts a scroller within a few pixels of its end as at the bottom", () => {
+    expect(isNearBottom({ scrollHeight: 1000, clientHeight: 400, scrollTop: 600 })).toBe(true);
+    expect(isNearBottom({ scrollHeight: 1000, clientHeight: 400, scrollTop: 560 })).toBe(true);
+    expect(isNearBottom({ scrollHeight: 1000, clientHeight: 400, scrollTop: 400 })).toBe(false);
   });
 });
