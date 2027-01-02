@@ -131,24 +131,24 @@ export const feedItems = (
   return out;
 };
 
-/** Reactions on a message, each with how many and whether one is yours, in CIRCLE_REACTIONS order first. */
-export const reactionTallies = (
-  reactions: CircleMessage["reactions"] | undefined,
-  uid?: string,
-) => {
-  const counts = new Map<string, number>();
-  for (const r of Object.values(reactions ?? {})) counts.set(r, (counts.get(r) ?? 0) + 1);
+/**
+ * A message's reactions one by one (two hearts are two hearts: circles are small), in
+ * CIRCLE_REACTIONS order, then any other, yours first among the same.
+ */
+export const reactionList = (reactions: CircleMessage["reactions"] | undefined, uid?: string) => {
   const order = (r: string) => {
     const i = (CIRCLE_REACTIONS as readonly string[]).indexOf(r);
     return i === -1 ? CIRCLE_REACTIONS.length : i;
   };
-  return [...counts.entries()]
-    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
-    .map(([reaction, count]) => ({
-      reaction,
-      count,
-      mine: !!uid && reactions?.[uid] === reaction,
-    }));
+  return Object.entries(reactions ?? {})
+    .map(([by, reaction]) => ({ by, reaction, mine: !!uid && by === uid }))
+    .sort(
+      (a, b) =>
+        order(a.reaction) - order(b.reaction) ||
+        a.reaction.localeCompare(b.reaction) ||
+        Number(b.mine) - Number(a.mine) ||
+        a.by.localeCompare(b.by),
+    );
 };
 
 /** A cheer's words; a retired key reads as a plain cheer. */
